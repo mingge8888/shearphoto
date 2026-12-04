@@ -301,27 +301,6 @@ const options = {
 - Web Worker、OffscreenCanvas 为可选增强，失败自动回退主线程；
 - CSS 对 `display: contents`、Grid、`aspect-ratio`、flex `gap` 都有降级兜底。
 
-## 开发与发布
-
-```bash
-npm install
-npm run build
-
-npm login --registry=https://registry.npmjs.org/
-npm publish --registry=https://registry.npmjs.org/
-```
-
-`npm run build` 会先把主项目的 `shearphoto_common/js/ShearPhoto.js`、CSS 和图片同步到包内，再执行 Vite 构建。
-
-如果本机 npm 配置的是淘宝镜像，发布时请显式加上 `--registry=https://registry.npmjs.org/`，否则可能出现证书过期或登录失败。
-
-发布前请确认：
-
-- `package.json` 的 `name` 是否可用（当前为 `shearphoto-vue`）
-- `version` 是否正确
-- `LICENSE` 和 `license` 字段是否已填写（当前为 MIT）
-- 是否已执行 `npm run build`
-
 ## License
 
 MIT License，Copyright (c) 2026 明哥（大头仔）。
