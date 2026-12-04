@@ -586,6 +586,33 @@ photo.again();                                    //重新选图
 
 ## Vue 3 用法
 
+### 安装
+
+```bash
+npm install shearphoto-vue
+```
+
+组件依赖 `vue ^3.2.0`，项目里已有 Vue 3 就不用重复安装。包内已包含核心 JS、效果引擎、样式和图片，不需要另外下载。
+
+安装后把静态资源复制到项目的 `public` 目录（路径可自定义，保持和 `relativeUrl` 一致即可）：
+
+```bash
+mkdir -p public/shearphoto_common
+cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
+cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+```
+
+对应的参数：
+
+```js
+const options = {
+  //静态资源目录：必填，指向 public/shearphoto_common/
+  relativeUrl: "/shearphoto_common/",
+  //截图接口：必填
+  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+};
+```
+
 ### 注册插件
 
 ```js
