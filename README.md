@@ -33,11 +33,10 @@
 - [移动端适配](#移动端适配)
 - [摄像头拍照](#摄像头拍照)
 - [特效说明](#特效说明)
-- [后端接口（PHP）](#后端接口php)
 - [本地调试](#本地调试)
 - [常见问题](#常见问题)
 - [浏览器兼容性](#浏览器兼容性)
-- [上传到 GitHub](#上传到-github)
+- [后端接口（PHP）](#后端接口php)
 - [版权说明](#版权说明)
 
 ---
@@ -767,87 +766,6 @@ photo.init({
 
 ---
 
-## 后端接口（PHP）
-
-### 文件说明
-
-| 文件 | 作用 |
-| --- | --- |
-| `shearphoto_common/php/shearphoto.php` | 截图接口，接收 POST 并输出 JSON |
-| `shearphoto_common/php/shearphoto.config.php` | 保存目录、输出尺寸、水印、跨域等配置 |
-
-### 请求
-
-`POST multipart/form-data`：
-
-| 字段 | 说明 |
-| --- | --- |
-| `UpFile` | 裁剪后的图片 Blob |
-| `ShearPhotoIW` / `ShearPhotoIH` | 输出宽 / 高 |
-| `ShearPhotoFW` / `ShearPhotoFH` | 截图框宽 / 高 |
-| `ShearPhotoP` | 截图比例 |
-| `extraParams` 中的字段 | 原样提交 |
-
-### 返回
-
-成功（数组，每项对应一种输出尺寸）：
-
-```json
-[
-  {
-    "ImgUrl": "file/shearphoto_file/shearphoto_xxx_big.jpg",
-    "ImgName": "shearphoto_xxx_big.jpg",
-    "ImgWidth": 150,
-    "ImgHeight": 150
-  }
-]
-```
-
-失败：
-
-```json
-{ "erro": "错误原因" }
-```
-
-前端拿到结果后，按 `ImgUrl` 的三种写法规则拼出最终地址。
-
-### 配置项（`shearphoto.config.php`）
-
-| 配置 | 默认值 | 说明 |
-| --- | --- | --- |
-| `proportional` | `1 / 1` | 截框比例；数字强制比例，`false` 使用前端比例，`0` 按实际截框计算 |
-| `quality` | `90` | JPEG 质量，`1 ~ 100`，`0` 使用 PHP 默认 |
-| `allow_upscale` | `false` | 是否允许放大输出，`false` 时按原图尺寸输出 |
-| `force_jpg` | `true` | 是否强制输出 JPG |
-| `width` | `[[150,true,"big"],[100,true,"centre"],[70,true,"small"]]` | 输出尺寸：`[宽度, 是否加水印, 文件名后缀]`；宽度 `0` 用前端截框宽度，`-1` 用前端输出宽度 |
-| `water` | `false` | 水印 PNG 绝对路径，`false` 关闭 |
-| `water_scope` | `100` | 小于该尺寸的截图不再加水印 |
-| `saveURL` | `file/shearphoto_file/` | 截图保存目录（建议绝对路径，需可写） |
-| `saveURLWeb` | `"file/shearphoto_file/"` | 返回给前端的 URL 前缀；TP 可写 `"/uploads/avatar/"` |
-| `filename` | `shearphoto_随机_随机_` | 文件名前缀，系统自动追加尺寸后缀与扩展名 |
-| `uploadMaxSize` | `50` | 允许上传的图片大小（MB） |
-| `maxPixels` | `40000000` | 允许处理的最大像素数，防止超大图耗尽内存，`0` 不限制 |
-| `cors` | `""` | 跨域部署时填写前端域名，留空不输出 CORS 头 |
-
-### 接入 TP / Laravel
-
-通常是改两个配置即可：
-
-```php
-"saveURL" => "/data/www/project/public/uploads/avatar/",
-"saveURLWeb" => "/uploads/avatar/",
-```
-
-也可以完全使用自己的接口，只要：
-
-1. 接收上文列出的 POST 字段；
-2. 保存裁剪后的图片；
-3. 返回成功数组或 `{"erro":"..."}`。
-
-> 保存目录必须可写。返回相对路径时，前端会拼接 `relativeUrl`；返回 `/uploads/...` 或完整地址则原样使用。
-
----
-
 ## 本地调试
 
 项目根目录提供四个示例，覆盖不同的接入方式：
@@ -976,26 +894,84 @@ preview: false
 
 ---
 
-## 上传到 GitHub
+## 后端接口（PHP）
 
-```bash
-git init
-git add .
-git commit -m "Initial commit: ShearPhoto 3.0 正式版"
-git branch -M main
-git remote add origin https://github.com/<your-name>/<repo-name>.git
-git push -u origin main
+### 文件说明
+
+| 文件 | 作用 |
+| --- | --- |
+| `shearphoto_common/php/shearphoto.php` | 截图接口，接收 POST 并输出 JSON |
+| `shearphoto_common/php/shearphoto.config.php` | 保存目录、输出尺寸、水印、跨域等配置 |
+
+### 请求
+
+`POST multipart/form-data`：
+
+| 字段 | 说明 |
+| --- | --- |
+| `UpFile` | 裁剪后的图片 Blob |
+| `ShearPhotoIW` / `ShearPhotoIH` | 输出宽 / 高 |
+| `ShearPhotoFW` / `ShearPhotoFH` | 截图框宽 / 高 |
+| `ShearPhotoP` | 截图比例 |
+| `extraParams` 中的字段 | 原样提交 |
+
+### 返回
+
+成功（数组，每项对应一种输出尺寸）：
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/shearphoto_xxx_big.jpg",
+    "ImgName": "shearphoto_xxx_big.jpg",
+    "ImgWidth": 150,
+    "ImgHeight": 150
+  }
+]
 ```
 
-> 把 `<your-name>` 和 `<repo-name>` 替换成自己的 GitHub 用户名和仓库名。
+失败：
 
-建议忽略依赖和运行产物：
-
-```gitignore
-.DS_Store
-node_modules/
-shearphoto_common/file/shearphoto_file/*
+```json
+{ "erro": "错误原因" }
 ```
+
+前端拿到结果后，按 `ImgUrl` 的三种写法规则拼出最终地址。
+
+### 配置项（`shearphoto.config.php`）
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `proportional` | `1 / 1` | 截框比例；数字强制比例，`false` 使用前端比例，`0` 按实际截框计算 |
+| `quality` | `90` | JPEG 质量，`1 ~ 100`，`0` 使用 PHP 默认 |
+| `allow_upscale` | `false` | 是否允许放大输出，`false` 时按原图尺寸输出 |
+| `force_jpg` | `true` | 是否强制输出 JPG |
+| `width` | `[[150,true,"big"],[100,true,"centre"],[70,true,"small"]]` | 输出尺寸：`[宽度, 是否加水印, 文件名后缀]`；宽度 `0` 用前端截框宽度，`-1` 用前端输出宽度 |
+| `water` | `false` | 水印 PNG 绝对路径，`false` 关闭 |
+| `water_scope` | `100` | 小于该尺寸的截图不再加水印 |
+| `saveURL` | `file/shearphoto_file/` | 截图保存目录（建议绝对路径，需可写） |
+| `saveURLWeb` | `"file/shearphoto_file/"` | 返回给前端的 URL 前缀；TP 可写 `"/uploads/avatar/"` |
+| `filename` | `shearphoto_随机_随机_` | 文件名前缀，系统自动追加尺寸后缀与扩展名 |
+| `uploadMaxSize` | `50` | 允许上传的图片大小（MB） |
+| `maxPixels` | `40000000` | 允许处理的最大像素数，防止超大图耗尽内存，`0` 不限制 |
+| `cors` | `""` | 跨域部署时填写前端域名，留空不输出 CORS 头 |
+
+### 接入 TP / Laravel
+
+通常是改两个配置即可：
+
+```php
+"saveURL" => "/data/www/project/public/uploads/avatar/",
+"saveURLWeb" => "/uploads/avatar/",
+```
+
+也可以完全使用自己的接口，只要：
+
+1. 接收上文列出的 POST 字段；
+2. 保存裁剪后的图片；
+3. 返回成功数组或 `{"erro":"..."}`。
+
+> 保存目录必须可写。返回相对路径时，前端会拼接 `relativeUrl`；返回 `/uploads/...` 或完整地址则原样使用。
 
 ---
 
