@@ -2,6 +2,8 @@
 
 ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图、压缩和上传。
 
+在线演示：<https://mingge8888.github.io/shearphoto/>
+
 - Vue 3
 - 原生 `index.html` 仍然可以直接使用 `ShearPhoto.js`
 - npm 包内包含核心 JS、效果引擎、CSS，以及 `images/`、`js/` 静态资源
