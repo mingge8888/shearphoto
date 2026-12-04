@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="renderer" content="webkit" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<title>ShearPhoto Vue 3 插件示例</title>
+	<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all" />
+	<!--特效引擎在首次点击特效时按需加载-->
+	<!--Vue 3 使用 ESM 模块方式引入-->
+	<script type="importmap">
+		{
+			"imports": {
+				"vue": "./vue/vue.esm-browser.prod.js"
+			}
+		}
+	</script>
+	<style>
+		body {
+			margin: 0;
+			background: #f3f5f9;
+			color: #303642;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+		}
+
+		.vue-demo {
+			max-width: 1100px;
+			margin: 0 auto;
+			padding: 24px 16px 40px;
+		}
+
+		.vue-demo-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			margin-bottom: 18px;
+		}
+
+		.vue-demo-head h1 {
+			margin: 0 0 6px;
+			font-size: 20px;
+		}
+
+		.vue-demo-head p {
+			margin: 0;
+			color: #6b7280;
+			font-size: 13px;
+		}
+
+		.vue-demo-head a {
+			flex: none;
+			color: #1677ff;
+			font-size: 13px;
+			text-decoration: none;
+		}
+
+		.vue-demo-card {
+			background: #fff;
+			border-radius: 10px;
+			padding: 18px;
+			box-shadow: 0 8px 24px rgba(31, 45, 61, .08);
+			overflow: auto;
+		}
+
+		.vue-demo-toolbar {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			margin-bottom: 14px;
+		}
+
+		.vue-demo-toolbar button,
+		.vue-demo-reset {
+			border: 0;
+			border-radius: 5px;
+			padding: 8px 14px;
+			background: #1677ff;
+			color: #fff;
+			font-size: 13px;
+			cursor: pointer;
+		}
+
+		.vue-demo-toolbar span {
+			color: #6b7280;
+			font-size: 13px;
+		}
+
+		.vue-demo-json {
+			margin: 16px 0 0;
+			padding: 14px;
+			border-radius: 8px;
+			background: #1f2430;
+			color: #d7dae0;
+			font-size: 12px;
+			line-height: 1.6;
+			overflow: auto;
+		}
+
+		.vue-demo-card .sp-widget {
+			margin: 0 auto;
+		}
+		@media (max-width: 760px) {
+			html,
+			body {
+				overflow-x: hidden;
+			}
+			.vue-demo {
+				padding: 16px 10px 30px;
+			}
+			.vue-demo-head {
+				flex-wrap: wrap;
+				align-items: flex-start;
+			}
+			.vue-demo-card {
+				padding: 10px;
+			}
+			.vue-demo-toolbar {
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+		}
+	</style>
+</head>
+
+<body>
+	<div id="app"></div>
+
+	<script type="module">
+		import { createApp, computed, ref } from "vue";
+		import ShearPhotoPlugin from "./vue/shearphoto-vue.js";
+
+		var App = {
+			setup: function () {
+				/*
+				 * ============================ ShearPhoto Vue 参数说明 ============================
+				 * 组件通过 :options 接收参数，container 由组件自动注入，不要自己传。
+				 *
+				 * 最简写法：
+				 *   const options = { relativeUrl: "shearphoto_common/" };
+				 *
+				 * 一、后端地址
+				 *   uploadUrl: "shearphoto_common/php/shearphoto.php"   截图提交地址；不填自动拼接
+				 *   extraParams: { userId: 1, token: "xxx" }          额外提交参数；默认空值不传
+				 *
+				 *   relativeUrl 只表示静态资源目录（images、js），与 uploadUrl 相互独立。
+				 *   TP / Laravel 示例：
+				 *     relativeUrl: "/static/shearphoto_common/",
+				 *     uploadUrl: "/index.php/api/crop",
+				 *
+				 * 二、编辑器尺寸
+				 *   scopeWidth: 500               可拖动区域宽；"100%" 占满容器宽
+				 *   scopeHeight: 500              可拖动区域高；"100%" 表示与 scopeWidth 等高
+				 *   proportional: [1, 130, 130]   [宽高比例, 截框初始宽, 截框初始高]
+				 *                                 1 = 1:1；0.75 = 3:4；0 = 不限制比例
+				 *                                 设置比例后高度按宽度自动换算，第三项高度无效；
+				 *                                 只有比例为 0 时第三项高度才生效
+				 *   Min: 50                       截框最小尺寸
+				 *   Max: 500                      载入图片的最大初始尺寸
+				 *   mobile: true                  是否启用移动端自适应布局
+				 *   mobileBreakpoint: 760         触发移动端布局的宽度阈值
+				 *   mobileScopeWidth: 0           移动端编辑区最大宽度，0 不限制
+				 *   mobileEffectsHeight: 0        移动端效果栏最大高度，0 与编辑区等高
+				 *
+				 * 三、遮罩与边框
+				 *   backgroundColor: "#000"       遮罩颜色
+				 *   backgroundOpacity: 0.6        遮罩透明度 0-1
+				 *   Border: 0                     0 为动态边框；大于 0 为静态边框粗细
+				 *   BorderStyle: "solid"          静态边框样式
+				 *   BorderColor: "#09F"           静态边框颜色
+				 *
+				 * 四、HTML5 压缩（强制启用）
+				 *   HTML5MAX: 800                 截图最大宽/高；0 表示不限制
+				 *   HTML5Quality: 1               截图质量 0-1
+				 *   HTML5FilesSize: 50            选择图片最大多少 M
+				 *   HTML5Effects: true            是否开启特效
+				 *   selectImage: true              是否显示“选择照片”入口
+				 *   camera: true                  是否显示“拍摄照片”入口（页面内摄像头需 HTTPS）
+				 *   HTML5ZIP: [800, 1]            载入前压缩大图；false 关闭
+				 *
+				 * 五、预览与其他
+				 *   preview: [150]                预览图宽度数组；false 关闭
+				 *   traverse: true                拖动截框时大图是否跟随移动
+				 *   translate3d: true（本 demo 已开启） 是否使用 translate3d 移动
+				 *   album: [{ src, url }]         相册数据；默认 false 关闭，需要在 demo 中传入
+				 *
+				 * 六、Vue 事件与方法
+				 *   <ShearPhoto ref="photoRef" :options="options"
+				 *               @complete="onComplete" @ready="onReady" />
+				 *   @complete(serverdata)         serverdata 是数组：
+				 *                                 [{ ImgUrl, ImgName, ImgWidth, ImgHeight }, ...]
+				 *   @ready(instance)              instance 是 ShearPhoto 实例
+				 *   photoRef.value.save()                   保存截图
+				 *   photoRef.value.rotate("left")           向左旋转
+				 *   photoRef.value.rotate("right")          向右旋转
+				 *   photoRef.value.again()                  重新选择
+				 *   photoRef.value.setProportional(3 / 4)   动态修改比例
+				 *
+				 * 注意：
+				 *   1. 不要传 container，组件会自动使用自己的挂载节点。
+				 *   2. 截图完成请用 @complete，不要写 options.complete。
+				 *   3. options 只在组件挂载时读取，挂载后修改不会自动重建。
+				 * ================================================================================
+				 */
+				var photoRef = ref(null),
+					completeData = ref(null),
+					options = {
+						relativeUrl: "shearphoto_common/",
+
+						//后端地址：不填会自动使用 relativeUrl 拼接
+						// uploadUrl: "shearphoto_common/php/shearphoto.php",
+
+						//需要额外提交参数时打开
+						// extraParams: { userId: 1, token: "xxx" },
+
+						//编辑器尺寸与截框比例
+						// scopeWidth: 500,
+						// scopeHeight: 500,
+						// proportional: [1, 130, 130],
+
+						//预览与相册
+						// preview: [150],
+						translate3d: true,
+						album: [
+							{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+							{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+							{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+							{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+							{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+							{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+							{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+							{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
+						]
+					};
+
+				var pretty = computed(function () {
+					return completeData.value ? JSON.stringify(completeData.value, null, 2) : "";
+				});
+
+				function onComplete(serverdata) {
+					//serverdata: [{ ImgUrl, ImgName, ImgWidth, ImgHeight }, ...]
+					console.log("Vue @complete:", serverdata);
+					completeData.value = serverdata;
+				}
+
+				function onReady(instance) {
+					//instance 是 ShearPhoto 实例，可调用 instance.Rotate() 等方法
+					console.log("ShearPhoto ready:", instance);
+				}
+
+				function saveByRef() {
+					photoRef.value && photoRef.value.save();
+				}
+
+				return {
+					photoRef: photoRef,
+					completeData: completeData,
+					options: options,
+					pretty: pretty,
+					onComplete: onComplete,
+					onReady: onReady,
+					saveByRef: saveByRef
+				};
+			},
+			//组件用法：:options 传参数，@complete 接收截图结果，ref 调用实例方法
+			template: `
+				<div class="vue-demo">
+					<div class="vue-demo-head">
+						<div>
+							<h1>ShearPhoto Vue 3 插件示例</h1>
+							<p>通过 app.use(ShearPhotoPlugin) 注册组件，原生 index.html 仍然可用。</p>
+						</div>
+						<a href="index.html">返回原生引入示例</a>
+					</div>
+					<div class="vue-demo-card">
+						<div class="vue-demo-toolbar">
+							<button type="button" @click="saveByRef">通过 ref 调用保存</button>
+							<span v-if="completeData">已生成 {{ completeData.length }} 种尺寸</span>
+						</div>
+						<ShearPhoto ref="photoRef" :options="options" @complete="onComplete" @ready="onReady" />
+					</div>
+					<pre v-if="completeData" class="vue-demo-json">{{ pretty }}</pre>
+				</div>
+			`
+		};
+
+		var app = createApp(App);
+		//注册全局组件 <ShearPhoto>
+		app.use(ShearPhotoPlugin);
+		app.mount("#app");
+	</script>
+</body>
+
+</html>

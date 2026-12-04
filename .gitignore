@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+.php-env/
+.trae/
+.screenshots/
+.trae-html-share-packages/
+shearphoto_common/file/shearphoto_file/*
+!shearphoto_common/file/shearphoto_file/.gitkeep

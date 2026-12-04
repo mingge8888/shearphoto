@@ -3,261 +3,422 @@
 
 	<head>
 		<meta charset=utf-8 />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="renderer" content="webkit" />
-		<meta http-equiv="X-UA-Compatible" content="IE=8,9,10">
-		<title>ShearPhoto2.3正式版_支持HTML5头像截取工具_JS截图_切图插件_数码照片压缩截图插件_商品图片编辑_在线拍照截图</title>
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<title>ShearPhoto3.0正式版_支持HTML5头像截取工具_JS截图_切图插件_数码照片压缩截图插件_商品图片编辑_在线拍照截图</title>
+		<link rel="icon" href="data:," />
 		<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all">
 		<!--CSS文件，有点废话-->
 		<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js"></script>
-		<!--ShearPhoto的核心文件 截取，拖拽，HTML5切图，数据交互等都是由这个文件处理，全部由明哥先生汗水交织而成-->
-		<script type="text/javascript" src="shearphoto_common/js/webcam_ShearPhoto.js"></script>
-		<!--在线拍照那个FLASH的接口，非技术性文件-->
-		<script type="text/javascript" src="shearphoto_common/js/alloyimage.js"></script>
-		<!--图片特效处理,他只负责特效，其他功能与这个文件完全无关，这个JS从腾讯AI文件  如你不要特效的话，顺带删除这个文件，在hendle.js设置关闭特效-->
-		<script type="text/javascript" src="shearphoto_common/js/handle.js"></script>
-		<!--设置和处理对象方法的JS文件，要修改设置，请进入这个文件-->
+		<!--ShearPhoto的核心文件 截取，拖拽，HTML5切图，数据交互等都是由这个文件处理，全部由明哥（大头仔）汗水交织而成-->
+		<!--特效引擎改为按需加载，首次点击特效时自动加载 shearphoto_common/js/alloyimage.js-->
+		<!--原 handle.js 的配置与实例初始化已内联到这里-->
+		<script type="text/javascript">
+/*==========================================================================================================
+ * 使用说明
+ * 1. 页面引入：ShearPhoto.css、ShearPhoto.js；alloyimage.js 和 effects-worker.js 由插件按需加载
+ * 2. 页面准备一个容器，例如：<div id="my-photo"></div>
+ * 3. 创建实例并挂载：
+ *        var photo = new ShearPhoto;
+ *        photo.init({ container: "my-photo" });
+ *    图片统一在浏览器本地压缩、截图后提交，强制使用 HTML5，没有旧版上传流程。
+ * 4. 插件生成的所有节点都放在 .sp-widget 内，所有 id 都带随机前缀，
+ *    CSS 也全部限定在 .sp-* / .sp-widget 作用域内，不会和用户页面已有 id、class 冲突。
+ * 5. 同一页面可以创建任意多个实例，每个实例互不影响。
+ *==========================================================================================================*/
+
+
+/*==========================================================================================================
+ * init 参数表
+ * ★ 表示必填，其余参数都有默认值，只需要写需要修改的项即可。
+ *
+ * ★ container        String | HTMLElement   无默认值
+ *                    挂载容器，可以传元素 id 字符串，也可以直接传 DOM 对象。
+ *
+ *   relativeUrl      String   默认自动推断
+ *                    只表示静态资源目录（images、js），末尾加不加斜杠都可以。
+ *                    原生 script 引入时，会自动从 ShearPhoto.js 的路径反推；
+ *                    Vue/npm 打包环境默认 "shearphoto_common/"，可手动指定绝对路径或 CDN 地址。
+ *                    该参数与后端接口 uploadUrl 相互独立。
+ *
+ *   uploadUrl        String   默认 ""，留空自动使用 relativeUrl + "php/shearphoto.php"
+ *                    后端截图提交地址。TP、Laravel 等框架直接写自己的路由地址即可，
+ *                    例如 "/index.php/api/crop" 或 "/api/crop"。
+ *                    后端返回的 ImgUrl 支持 "/uploads/a.jpg" 或完整 URL，不会被 relativeUrl 拼接。
+ *
+ *   scopeWidth       Number | String   默认 500
+ *                    编辑区宽度。传数字为像素；传 "100%" 表示占满可用宽度
+ *                    （桌面端自动扣除特效栏和即时预览，移动端扣除特效栏）。
+ *
+ *   scopeHeight      Number | String   默认 500
+ *                    编辑区高度。传数字为像素；传 "100%" 表示与 scopeWidth 等高（正方形）。
+ *
+ *   mobile           Boolean  默认 true
+ *                    是否启用移动端自适应布局。
+ *
+ *   mobileBreakpoint Number   默认 760
+ *                    触发移动端布局的视口 / 容器宽度阈值（像素）。
+ *                    窗口尺寸变化时会自动重新计算，无需刷新页面。
+ *
+ *   mobileScopeWidth Number   默认 0
+ *                    移动端编辑区最大宽度，0 表示不额外限制。
+ *
+ *   mobileEffectsHeight Number 默认 0
+ *                    移动端截图效果栏最大高度，0 表示与编辑区等高。
+ *
+ *   proportional     Array    默认 [1, 130, 130]
+ *                    格式：[宽高比, 截框初始宽度, 截框初始高度]
+ *                    1 表示 1:1，3/4 表示 3:4，0 表示不限制比例。
+ *                    注意：设置比例（第一项不为 0）后，高度会按宽度自动换算，
+ *                    第三项“截框初始高度”无效；只有比例为 0 时第三项高度才生效。
+ *
+ *   Min              Number   默认 50
+ *                    截框允许的最小尺寸（像素）。
+ *
+ *   Max              Number   默认 500
+ *                    载入图片时允许的最大宽/高（像素）。
+ *
+ *   HTML5MAX         Number   默认 800
+ *                    HTML5 输出截图的最大宽/高，设 0 表示不限制。
+ *
+ *   HTML5Quality     Number   默认 1
+ *                    HTML5 输出截图的质量，范围 0 ~ 1。
+ *
+ *   HTML5FilesSize   Number   默认 50
+ *                    HTML5 选择图片的大小上限（单位 MB）。
+ *
+ *   HTML5ZIP         Array    默认 [800, 1]
+ *                    载入大图前压缩：[最大边, 质量]；设为 false 表示不压缩。
+ *
+ *   HTML5Effects     Boolean  默认 true
+ *                    是否启用截图特效。
+ *
+ *   selectImage      Boolean  默认 true
+ *                    是否显示“选择照片”入口；设为 false 隐藏本地上传入口。
+ *
+ *   camera           Boolean  默认 true
+ *                    是否显示“拍摄照片”入口；设为 false 隐藏拍照功能。
+ *                    页面内摄像头需要 HTTPS 或 localhost；HTTP 局域网下移动端改用系统相机，
+ *                    桌面端无法调用摄像头，会自动隐藏入口。
+ *
+ *   preview          Array    默认 [150]
+ *                    预览图宽度数组，例如 [150] 或 [100, 70]；设为 false 关闭预览。
+ *
+ *   traverse         Boolean  默认 true
+ *                    拖动或拉伸截框时，大图是否跟随移动。
+ *
+ *   translate3d      Boolean  默认 false
+ *                    是否使用 translate3d 移动（移动端可开启，PC 端一般不用）。
+ *
+ *   backgroundColor  String   默认 "#000"
+ *                    遮罩颜色。
+ *
+ *   backgroundOpacity Number  默认 0.6
+ *                    遮罩透明度，范围 0 ~ 1。
+ *
+ *   Border           Number   默认 0
+ *                    0 表示动态边框；大于 0 表示静态边框的粗细（像素）。
+ *
+ *   BorderStyle      String   默认 "solid"
+ *                    静态边框样式。
+ *
+ *   BorderColor      String   默认 "#09F"
+ *                    静态边框颜色。
+ *
+ *   album            Array | false   默认 false（关闭相册）
+ *                    相册数据格式：[{ src: "图片地址", url: "后端相对路径" }]
+ *                    正式使用请换成自己的图片，或传 false 关闭相册。
+ *
+ *   extraParams      Object   默认空值 false（不传）
+ *                    额外提交参数，需要时才设置，点击“保存截图”时会附加到后端。
+ *
+ *   beforeSubmit     Function 默认 false
+ *                    提交后端前的钩子，签名 (postData, instance)。
+ *                    postData 就是最终提交给后端的内容，字段与 PHP 接收的完全一致：
+ *                    你的 extraParams 字段 + ShearPhotoIW / ShearPhotoIH /
+ *                    ShearPhotoFW / ShearPhotoFH / ShearPhotoP / UpFile。
+ *                    修改 ShearPhotoIW 等字段会影响本次截图输出；
+ *                    替换 postData.UpFile 会上传你替换后的图片。
+ *                    返回 postData 则按它提交，返回 false 取消本次提交。
+ *
+ * 可选回调：
+ *   complete         Function 默认 false
+ *                    截图完成回调，可直接写在 init 参数里，例如：
+ *                    complete: function (serverdata) { ... }
+ *                    也支持 photo.complete = function (serverdata) { ... } 的写法。
+ *                    不设置则使用插件内置结果界面；this 指向当前 ShearPhoto 实例。
+ *
+ *                    serverdata 是后端返回的数组，每个元素对应一种输出尺寸：
+ *                    [
+ *                      {
+ *                        ImgUrl:    "file/shearphoto/xxx_100x100.jpg", // 图片相对路径
+ *                        ImgName:   "xxx_100x100.jpg",                 // 纯图片文件名
+ *                        ImgWidth:  100,                               // 图片宽度
+ *                        ImgHeight: 100                                // 图片高度
+ *                      },
+ *                      ...
+ *                    ]
+ *
+ *                    完整图片地址 = photo.arg.relativeUrl + serverdata[i].ImgUrl
+ *
+ *                    使用示例：
+ *                    complete: function (serverdata) {
+ *                      for (var i = 0; i < serverdata.length; i++) {
+ *                        var item = serverdata[i];
+ *                        var url = this.arg.relativeUrl + item.ImgUrl;
+ *                        // item.ImgName、item.ImgWidth、item.ImgHeight 按需使用
+ *                        console.log(item.ImgName, item.ImgWidth, item.ImgHeight, url);
+ *                      }
+ *                    }
+ *
+ *   photo.on("complete", function (serverdata) { ... })
+ *                    事件方式监听截图完成，参数结构与上面完全一致。
+ *
+ * 其他常用方法：
+ *   photo.run("图片地址")        直接载入一张图片
+ *   photo.Rotate("left")         向左旋转
+ *   photo.Rotate("right")        向右旋转
+ *   photo.SetProportional(3 / 4) 动态修改截框比例
+ *   photo.SendPHP(postData)      触发保存截图
+ *   photo.again()                重新选择图片
+ *==========================================================================================================*/
+
+window.ShearPhoto.MINGGE(function () {
+	//完整写法：容器 + 后端地址
+	var photo1 = new ShearPhoto;
+	photo1.init({
+		container: "shearphoto_demo1",
+		proportional:[1,130,130],
+		//启用 translate3d 移动（本 demo 开启）
+		translate3d: true,
+		//后端截图提交地址
+		uploadUrl: "shearphoto_common/php/shearphoto.php",
+		//TP / Laravel 等后端可分开配置，例如：
+		//relativeUrl: "/static/shearphoto_common/",
+		//uploadUrl: "/index.php/api/crop",
+		//相册数据，默认不显示；不需要可以删掉
+		album: [
+			{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+			{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+			{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+			{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+			{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+			{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+			{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+			{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
+		],
+		//需要额外参数时才传，默认不传
+		extraParams: {
+			shearphoto: "我要传参数到服端",
+			mingge: "我要传第二个参数到服务器"
+		},
+		//提交后端前的钩子：postData 就是最终提交内容，字段与 PHP 接收的一致
+		beforeSubmit: function (postData) {
+			console.log("提交给后端的内容：", postData);
+			return postData;
+			//return false; //需要拦截提交时返回 false
+		},
+		//截图完成回调：把后端返回的数据输出到控制台，方便调试
+		complete: function (serverdata) {
+			console.log("ShearPhoto 截图完成，后端返回：", serverdata);
+			for (var i = 0; i < serverdata.length; i++) {
+				var item = serverdata[i];
+				console.log(
+					"尺寸：" + item.ImgWidth + "×" + item.ImgHeight,
+					"文件名：" + item.ImgName,
+					"完整地址：" + this.arg.relativeUrl + item.ImgUrl
+				);
+			}
+			//调用插件内置的结果界面；如果只想自己处理，可以删掉这一行
+			this.renderComplete(serverdata);
+		}
+	});
+
+	//最少写法：只传容器，其余参数全部使用 ShearPhoto.defaults 中的默认值
+	var photo2 = new ShearPhoto;
+	photo2.init({
+		container: "shearphoto_demo2",
+		translate3d: true
+		// scopeWidth: 420,
+		// scopeHeight: 420,
+		// proportional: [3 / 4, 100, 100],
+		// preview: [120],
+		// HTML5Effects: false,
+		// album: false
+	});
+});
+		</script>
+		<style>
+			/*以下只是本示例页面的样式，不属于插件，用户页面无需引入*/
+			.demo-header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 10px 18px;
+				height: 65px;
+				width: 100%;
+				margin-bottom: 10px;
+				padding: 0 20px;
+				box-sizing: border-box;
+				overflow: hidden;
+				background: url(shearphoto_common/images/bg_headLine1.png) no-repeat 290px #505153;
+			}
+			.demo-header img {
+				float: none;
+				flex: 0 0 auto;
+				margin-left: 0;
+			}
+			.demo-header strong {
+				flex: 1 1 320px;
+				float: none;
+				height: auto;
+				margin: 0 0 0 auto;
+				color: #FFF;
+				font-size: 13px;
+				font-weight: 600;
+				line-height: 1.6;
+				text-align: right;
+			}
+			.demo {
+				width: 1000px;
+				max-width: 100%;
+				margin: 0 auto 30px;
+				clear: both;
+			}
+			.demo h2 {
+				font-size: 16px;
+				line-height: 32px;
+				color: #333;
+			}
+			.demo .demo-mount {
+				position: relative;
+			}
+			.demo-bottom {
+				width: 1000px;
+				max-width: 100%;
+				box-sizing: border-box;
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				clear: both;
+				margin: 0 auto 30px;
+				padding: 18px 24px;
+				text-align: left;
+				color: #555;
+				background: linear-gradient(180deg, #FFF 0%, #F4F6F9 100%);
+				border: 1px solid #E2E7EE;
+				border-radius: 12px;
+				box-shadow: 0 6px 18px rgba(27, 41, 61, .06);
+			}
+			.demo-bottom .author-avatar {
+				width: 48px;
+				height: 48px;
+				flex: 0 0 48px;
+				border-radius: 50%;
+				border: 2px solid #FFF;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+				object-fit: cover;
+			}
+			.demo-bottom .author-info {
+				flex: 1 1 auto;
+				min-width: 0;
+				line-height: 1.7;
+			}
+			.demo-bottom .author-info strong {
+				display: block;
+				color: #2B3442;
+				font-size: 14px;
+			}
+			.demo-bottom .author-info span {
+				display: block;
+				color: #7A8595;
+				font-size: 12px;
+			}
+			.demo-bottom .copyright {
+				flex: 0 0 auto;
+				color: #9AA4B2;
+				font-size: 12px;
+				white-space: nowrap;
+			}
+			@media (max-width: 760px) {
+				html,
+				body {
+					overflow-x: hidden;
+				}
+				.demo {
+					width: auto;
+					max-width: 1000px;
+					padding: 0 12px;
+					box-sizing: border-box;
+				}
+				.demo-header {
+					height: auto;
+					padding: 12px;
+					background-position: 0 0;
+					box-sizing: border-box;
+				}
+				.demo-header img {
+					margin-left: 0;
+				}
+				.demo-header strong {
+					flex: 1 1 100%;
+					margin: 8px 0 0;
+					line-height: 1.6;
+					text-align: left;
+				}
+				.demo-bottom {
+					width: auto;
+					max-width: 100%;
+					padding: 16px;
+					box-sizing: border-box;
+					flex-wrap: wrap;
+					gap: 10px 12px;
+				}
+				.demo-bottom .copyright {
+					flex: 1 1 100%;
+					white-space: normal;
+					padding-top: 10px;
+					border-top: 1px dashed #E3E8EF;
+				}
+			}
+		</style>
 	</head>
 
 	<body>
-		<!--ShearPhoto2.3 免费，开源，兼容目前所有浏览器，纯原生JS和PHP编写
- 从shearphoto 1.5直接跳跃到shearphoto 2.0，这是shearphoto重大革新。本来我是想shearphoto 1.6 、1.7、 1.8 慢慢升的，但是这样升级只会让shearphoto慢慢走向灭亡！
-结果我又辛苦了一个多星期，把shearphoto 2.0升级完成！
-shearphoto2.0之前，我认为没必要加入HTML5，兼容IE6 7 8就够。但是直到后来！我知道这是我一个错误的决定
-因为用户并没有为shearphoto 1.5埋单，原因shearphoto 1.5没有采用HTML5截取，用户觉得会增加服务器负载！而且又不是本地加载图片！我一个错误的决定！导致用户份额一直没有明显大增。
-
-   shearphoto 2.0是收集所有用户的意见开发而成的！
-
-   重大的特性就是全面支持HTML5
- 
-1：支持translate3d 硬件加速移动
-
-2：加入图片预览功能
- 
-3：加入了压缩数码相机图片， 以及HTML5 canvas本地切图,截图
-   但依然继续支持IE6 7  8 哦！有人问IE6 7 8不兼容HTML5啊，你骗人吗？
-   先不要急！shearphoto 2.0的机制是这样的：有HTML5则使用HTML5 canvas切图，截图，JS先会截取一张最合理化的截图，然后交给后端，根据用户设置，进行压缩截图
-   没有HTML5的浏览器则采用先上传再截取的策略，就是原先1.5的策略。
-   当然有些用户如果不喜欢HTML5，也可以根据接口自行关闭
-
-4：加HTML5图片特效，就一如美图秀秀这样的特效！shearphoto一共提供14种漂亮特效，感谢腾讯AI对图片特效提供支持
-   shearphoto 2.0增添很多接口，大部份是HTML5的设置！请下载源码体验
-
-
-  shearphoto外忧内患，已经没退路了。在WEB截图界，shearphoto必须要干个第一！.shearphoto不再局限于头像截取，shearphoto更可用于商城的商品图片编辑。
-  shearphoto含HTML5图片压缩功能！一张十M 二十M的图，照样能帮你压成你要的容量和尺寸，
-一般情况下！商城的商品图片都是通过数码相机拍摄后，要用PHOTOshop把数码相机内几十M的图片，压缩，截取，然后才能上传到商城服务器！
-这样的操作是不是太麻烦了！ 如果你使用shearphoto你就快捷很多了，shearphoto你只需要直接选择图片，就会帮你进行压缩截取，上传，添加到数据库。这样的一条龙服务！
-shearphoto 2.0的机制是无可挑剔的！但是不排除有BUG存在，如果用户遇到BUG情况，请到论坛 或官方QQ群进行反馈，我会第一时间发布补丁！
- shearphoto支持PHP和JAVA，JAVA由网友所写，但是JAVA版并不是太完善，使用的是以前的shearphoto1.3！我 一直很想把NET  python nodejs  JAVA的很完善地做出来！
-可惜个人能力有限，如果你喜欢shearphoto，你又会玩 NET  python nodejs  JAVA，又想为互联网做贡献，那么你可以加入shearphoto团队，把这些后端版本做出来。但shearphoto没有薪水给你！
-shearphoto免费开源的，没有利润可图，纯粹是抱着为互联网做贡献的心态！如果你跟我一样，请加入到shearphoto后端开发
-
-
-
-浏览器支持：
-兼容IE 6 及以上的所有浏览器
-
-后端支持：
-支持PHP5.X 至 PHP7.0或以上
-支持JAVA后端（shearphoto1.3开发）
-
-系统支持：
-支持linux WINDOW服务器
-shearphoto采用原生JS面向对象 + 原生PHP面向对象开发，绝对不含JQ插件，对JQ情有独忠的，这个插件不合适你                                                     
- 
-*******************************ShearPhoto2.3 免费，开源，兼容目前所有浏览器，纯原生JS和PHP编写-->
 		<!--头部-->
-		<div class="header">
-			<img src="shearphoto_common/images/logo.png" alt="ShearPhoto官方网站：www.shearphoto.com" title="ShearPhoto官方网站：www.shearphoto.com">
-			<a href="http://www.shearphoto.com/bbs" title="shearphoto官方论坛">进入官方论坛</a>
-			<strong>
-                ShearPhoto 作者：明哥先生 QQ399195513-兼容所有浏览器，乞今最好的切图，HTML5截图工具！
-  </strong>
-		</div>
+			<div class="demo-header">
+				<img src="shearphoto_common/images/logo.png" alt="ShearPhoto" title="ShearPhoto 图片裁剪插件">
+				<strong>
+	                ShearPhoto 作者：明哥（大头仔） QQ399195513，乞今最好的切图，HTML5截图工具！
+	  </strong>
+			</div>
 		<!--头部结束-->
-		<!--主功能部份 主功能部份的标签请勿随意删除，除非你对shearphoto的原理了如指掌，否则JS找不到DOM对象，会给你抱出错误-->
-		<div id="shearphoto_loading">程序加载中......</div>
-		<!--这是2.2版本加入的缓冲效果，JS方法加载前显示的等待效果-->
-		<div id="shearphoto_main">
-			<!--效果开始.............如果你不要特效，可以直接删了........-->
-			<div class="Effects" id="shearphoto_Effects" autocomplete="off">
-				<strong class="EffectsStrong">截图效果</strong>
-				<a href="javascript:;" StrEvent="原图" class="Aclick"><img src="shearphoto_common/images/Effects/e0.jpg" />原图</a>
-				<a href="javascript:;" StrEvent="美肤"><img src="shearphoto_common/images/Effects/e1.jpg" />美肤效果</a>
-				<a href="javascript:;" StrEvent="素描"><img src="shearphoto_common/images/Effects/e2.jpg" />素描效果</a>
-				<a href="javascript:;" StrEvent="自然增强"><img src="shearphoto_common/images/Effects/e3.jpg" />自然增强</a>
-				<a href="javascript:;" StrEvent="紫调"><img src="shearphoto_common/images/Effects/e4.jpg" />紫调效果</a>
-				<a href="javascript:;" StrEvent="柔焦"><img src="shearphoto_common/images/Effects/e5.jpg" />柔焦效果</a>
-				<a href="javascript:;" StrEvent="复古"><img src="shearphoto_common/images/Effects/e6.jpg" />复古效果</a>
-				<a href="javascript:;" StrEvent="黑白"><img src="shearphoto_common/images/Effects/e7.jpg" />黑白效果</a>
-				<a href="javascript:;" StrEvent="仿lomo"><img src="shearphoto_common/images/Effects/e8.jpg" />仿lomo</a>
-				<a href="javascript:;" StrEvent="亮白增强"><img src="shearphoto_common/images/Effects/e9.jpg" />亮白增强</a>
-				<a href="javascript:;" StrEvent="灰白"><img src="shearphoto_common/images/Effects/e10.jpg" />灰白效果</a>
-				<a href="javascript:;" StrEvent="灰色"><img src="shearphoto_common/images/Effects/e11.jpg" />灰色效果</a>
-				<a href="javascript:;" StrEvent="暖秋"><img src="shearphoto_common/images/Effects/e12.jpg" />暖秋效果</a>
-				<a href="javascript:;" StrEvent="木雕"><img src="shearphoto_common/images/Effects/e13.jpg" />木雕效果</a>
-				<a href="javascript:;" StrEvent="粗糙"><img src="shearphoto_common/images/Effects/e14.jpg" />粗糙效果</a>
+		<!--多实例演示：每个容器对应一个独立实例，DOM 由插件自动生成-->
+		<div class="demo">
+			<h2>实例 1（1:1）</h2>
+			<div class="demo-mount" id="shearphoto_demo1"></div>
+		</div>
+		<div class="demo">
+			<h2>实例 2（1:1）</h2>
+			<div class="demo-mount" id="shearphoto_demo2"></div>
+		</div>
+		<!--底部：保留作者肖像与版权信息-->
+		<div class="demo-bottom">
+			<img class="author-avatar" src="shearphoto_common/images/Author.png" alt="作者：明哥（大头仔）" title="ShearPhoto 作者：明哥（大头仔）" />
+			<div class="author-info">
+				<strong>ShearPhoto 作者：明哥（大头仔）</strong>
+				<span>QQ：399195513 · 官方QQ群：461550716</span>
 			</div>
-			<!--效果结束...........................如果你不要特效，可以直接删了.....................................................-->
-			<!--primary范围开始-->
-			<div class="primary">
-				<!--main范围开始-->
-				<div id="main">
-					<div class="point">
-					</div>
-					<!--选择加载图片方式开始-->
-					<div id="SelectBox">
-						<form id="ShearPhotoForm" enctype="multipart/form-data" method="post" target="POSTiframe">
-							<input name="shearphoto" type="hidden" value="我要传参数" autocomplete="off">
-							<!--示例传参数到服务端，后端文件UPLOAD.php用$_POST['shearphoto']接收,注意：HTML5切图时，这个参数是不会传的-->
-							<a href="javascript:;" id="selectImage">
-								<input type="file" name="UpFile" autocomplete="off" />
-							</a>
-						</form>
-						<a href="javascript:;" id="PhotoLoading"></a>
-						<a href="javascript:;" id="camerasImage"></a>
-					</div>
-					<!--选择加载图片方式结束--->
-					<div id="relat">
-						<div id="black">
-						</div>
-						<div id="movebox">
-							<div id="smallbox">
-								<img src="shearphoto_common/images/default.gif" class="MoveImg" />
-								<!--截框上的小图-->
-							</div>
-							<!--动态边框开始-->
-							<i id="borderTop">
-                                </i>
-
-							<i id="borderLeft">
-                                </i>
-
-							<i id="borderRight">
-                                </i>
-
-							<i id="borderBottom">
-                                </i>
-							<!--动态边框结束-->
-							<i id="BottomRight">
-                                </i>
-							<i id="TopRight">
-                                </i>
-							<i id="Bottomleft">
-                                </i>
-							<i id="Topleft">
-                                </i>
-							<i id="Topmiddle">
-                                </i>
-							<i id="leftmiddle">
-                                </i>
-							<i id="Rightmiddle">
-                                </i>
-							<i id="Bottommiddle">
-                                </i>
-						</div>
-						<img src="shearphoto_common/images/default.gif" class="BigImg" />
-						<!--MAIN上的大图-->
-					</div>
-				</div>
-				<!--main范围结束-->
-				<div style="clear: both"></div>
-				<!--工具条开始-->
-				<div id="Shearbar">
-					<a id="LeftRotate" href="javascript:;">
-						<em>
-                        </em> 向左旋转
-					</a>
-					<em class="hint L">
-                </em>
-					<div class="ZoomDist" id="ZoomDist">
-						<div id="Zoomcentre">
-						</div>
-						<div id="ZoomBar">
-						</div>
-						<span class="progress">
-                        </span>
-					</div>
-					<em class="hint R">
-                </em>
-					<a id="RightRotate" href="javascript:;">
-                        向右旋转
-                        <em>
-                        </em>
-                </a>
-					<p class="Psava">
-						<a id="againIMG" href="javascript:;">重新选择</a>
-						<a id="saveShear" href="javascript:;">保存截图</a>
-					</p>
-				</div>
-				<!--工具条结束-->
-			</div>
-			<!--primary范围结束-->
-			<div style="clear: both"></div>
+			<div class="copyright">Copyright &copy; 2026 明哥（大头仔） All Rights Reserved</div>
 		</div>
-		<!--shearphoto_main范围结束-->
-
-		<!--主功能部份 主功能部份的标签请勿随意删除，除非你对shearphoto的原理了如指掌，否则JS找不到DOM对象，会给你抱出错误-->
-		<!--相册-->
-		<div id="photoalbum">
-			<!--假如你不要这个相册功能。把相册标签删除了，JS会抱出一个console.log()给你，注意查收，console.log的内容是告诉，某个DOM对象找不到-->
-			<h1>假如：这是一个相册--------试试点击图片</h1>
-			<i id="close"></i>
-			<ul>
-				<li><img src="shearphoto_common/file/photo/1.jpg" serveUrl="file/photo/1.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/2.jpg" serveUrl="file/photo/2.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/3.jpg" serveUrl="file/photo/3.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/4.jpg" serveUrl="file/photo/4.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/5.jpg" serveUrl="file/photo/5.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/6.jpg" serveUrl="file/photo/6.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/7.jpg" serveUrl="file/photo/7.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-				<li><img src="shearphoto_common/file/photo/8.jpg" serveUrl="file/photo/8.jpg" /></li>
-				<!--serveUrl 是对于服务器路径而言，一般不需要改动，如果index.html位置改变时，你只需要改动 src就可以-->
-			</ul>
-		</div>
-		<!--相册-->
-		<!--拍照-->
-		<div id="CamBox">
-			<!--假如你不要这个拍照功能。把拍照标签删除了，JS会抱出一个console.log()给你，注意查收，console.log的内容是告诉，某个DOM对象找不到-->
-			<p class="lens"></p>
-			<div id="CamFlash"></div>
-			<p class="cambar">
-				<a href="javascript:;" id="CamOk">拍照</a>
-				<a href="javascript:;" id="setCam">设置</a>
-				<a href="javascript:;" id="camClose">关闭</a>
-				<span style="clear:both;"></span>
-			</p>
-			<div id="timing"></div>
-		</div>
-		<!--拍照-->
-		<!--底部 尽可能地保留作者肖像不要删，作者的肖像一如天安门毛泽东头一样神圣，请你保留着-->
-		<div class="bottom">
-			ShearPhoto作者：
-			<span><img src="shearphoto_common/images/Author.png" title="这是shearphoto作者肖像，请你保留，不要删除" /> </span> 明哥先生 QQ399195513&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;ShearPhoto兼容目前所有浏览器&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;ShearPhoto官方网站：
-			<a href="http://www.shearphoto.com">www.shearphoto.com</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;官方QQ群：461550716
-			<br /> Copyright &copy; 2015 明哥先生. All Rights Reserved
-			<!--作者统计使用量，你可以删走 -->
-			<script language="javascript" type="text/javascript" src="http://js.users.51.la/18250727.js"></script>
-			<noscript>
-				<a href="http://www.51.la/?18250727" target="_blank"><img alt="&#x6211;&#x8981;&#x5566;&#x514D;&#x8D39;&#x7EDF;&#x8BA1;" src="http://img.users.51.la/18250727.asp" style="border:none" /></a>
-			</noscript>
-			<!--作者统计使用量，你可以删走 -->
-		</div>
-		<!--底部 尽可能地保留作者肖像不要删,删，作者的肖像一如天安门毛泽东头一样神圣，请你保留着-->
 
 		<!--这里可以删走，纯粹给文盲看的-->
 		<script>
 			if (window.location.host === "") //没有域名，肯定是SB直接点开index.html
 			{
 				document.body.innerHTML = ""; //清除那些SB的页面，不让他看
-				alert("有病是吧！\n\n你直接点开index.html，程序是不可用的。我已经说过无数遍。\n\n必须要后端环境，后端环境！什么叫后端环境，PHP，JAVA等等后端环境！清楚了吗？\n\n2.0版本之前的事，那次一个SB加我QQ，第一句就说：为什么shearphoto用不了，我就问：\"你有乱改过里面代码吗？\",他说：\"没有\"。我就说怪了，有什么可能！我叫他发浏览器URL地址看下，我看到是这种地址:d:\\xxxx\\shearphoto\\index.html!  我当时很生气！我还是忍住，我说要用http(s)打开的。\"他就来一句：\"别人的JS都能直接点开就能用的，shearphoto是垃圾\"我忍不住跟上一句：\"靠你个妈，给我滚\"");
+				alert("有病是吧！\n\n你直接点开index.html，程序是不可用的。我已经说过无数遍。\n\n必须要后端环境，后端环境！什么叫后端环境，PHP，JAVA等等后端环境！清楚了吗？");
 				//给SB弹出提示，让他改过自身！摆脱文盲
 				window.close(); //关了SB的页面
 			}

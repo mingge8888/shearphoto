@@ -1,0 +1,51 @@
+/*
+ * 把主项目的 ShearPhoto 核心、CSS、图片同步到 npm 包源码目录。
+ * 运行：npm run sync
+ */
+const fs = require("fs");
+const path = require("path");
+
+const packageRoot = path.resolve(__dirname, "..");
+const projectRoot = path.resolve(packageRoot, "../..");
+const coreRoot = path.join(projectRoot, "shearphoto_common");
+const targetCore = path.join(packageRoot, "src/core");
+const targetImages = path.join(packageRoot, "images");
+const targetJs = path.join(packageRoot, "js");
+const targetCss = path.join(packageRoot, "src/style.css");
+
+function copyFile(from, to) {
+	fs.mkdirSync(path.dirname(to), { recursive: true });
+	fs.copyFileSync(from, to);
+}
+
+function copyDir(from, to) {
+	fs.mkdirSync(to, { recursive: true });
+	fs.readdirSync(from).forEach(function(name) {
+		/*跳过 .DS_Store 等隐藏文件，避免同步进 npm 包*/
+		if (name.charAt(0) === ".") return;
+		const source = path.join(from, name);
+		const target = path.join(to, name);
+		if (fs.statSync(source).isDirectory()) {
+			copyDir(source, target);
+		} else {
+			fs.copyFileSync(source, target);
+		}
+	});
+}
+
+if (!fs.existsSync(coreRoot)) {
+	console.error("找不到 shearphoto_common，请确认包目录位于主项目内。");
+	process.exit(1);
+}
+
+copyFile(path.join(coreRoot, "js/ShearPhoto.js"), path.join(targetCore, "ShearPhoto.js"));
+copyFile(path.join(coreRoot, "js/alloyimage.js"), path.join(targetCore, "alloyimage.js"));
+
+var css = fs.readFileSync(path.join(coreRoot, "css/ShearPhoto.css"), "utf8");
+css = css.replace(/\n\s*background:\s*url\(\);\s*\n/g, "\n");
+fs.writeFileSync(targetCss, css);
+
+copyDir(path.join(coreRoot, "images"), targetImages);
+copyFile(path.join(coreRoot, "js/effects-worker.js"), path.join(targetJs, "effects-worker.js"));
+copyFile(path.join(coreRoot, "js/alloyimage.js"), path.join(targetJs, "alloyimage.js"));
+console.log("ShearPhoto core synced.");

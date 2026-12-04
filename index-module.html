@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="renderer" content="webkit" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<title>ShearPhoto3.0 模块化 ESM 引入示例</title>
+		<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all">
+		<style>
+			body {
+				margin: 0;
+				background: #f5f6f8;
+				color: #333;
+				font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+			}
+			.module-head {
+				padding: 22px 24px;
+				background: #505153;
+				color: #fff;
+			}
+			.module-head h1 {
+				margin: 0 0 6px;
+				font-size: 18px;
+			}
+			.module-head p {
+				margin: 0;
+				color: #d8d8d8;
+				font-size: 13px;
+			}
+			.module-head a {
+				color: #8ec5ff;
+				font-size: 13px;
+			}
+			.module-demo {
+				width: 560px;
+				max-width: calc(100% - 32px);
+				margin: 24px auto;
+				padding: 16px;
+				border-radius: 12px;
+				background: #fff;
+				box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+			}
+			.module-demo h2 {
+				margin: 0 0 12px;
+				font-size: 15px;
+				color: #374151;
+			}
+			.module-foot {
+				padding: 0 16px 28px;
+				color: #8a8f98;
+				font-size: 12px;
+				text-align: center;
+			}
+			@media (max-width: 760px) {
+				html,
+				body {
+					overflow-x: hidden;
+				}
+				.module-head {
+					padding: 16px;
+				}
+				.module-head h1 {
+					font-size: 16px;
+				}
+				.module-demo {
+					width: auto;
+					margin: 16px;
+					padding: 12px;
+				}
+			}
+		</style>
+	</head>
+
+	<body>
+		<header class="module-head">
+			<h1>ShearPhoto 3.0 正式版 · 模块化 ESM 示例</h1>
+			<p>
+				本页不再使用 <code>&lt;script src&gt;</code>，而是通过
+				<code>import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js"</code>
+				引入同一个核心。
+				<a href="index.html">查看原生引入示例</a>
+			</p>
+		</header>
+
+		<div class="module-demo">
+			<h2>模块化实例</h2>
+			<!-- 插件 DOM 会自动生成到这个容器内 -->
+			<div id="shearphoto_module_demo"></div>
+		</div>
+
+		<div class="module-foot">
+			Copyright &copy; 2026 明哥（大头仔） QQ399195513 · ShearPhoto 3.0
+		</div>
+
+		<script type="module">
+			import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js";
+
+			/*
+			 * ESM 用法与原生用法完全一致，只是换成了 import 引入。
+			 *
+			 * 常用参数：
+			 *   container       String | HTMLElement   必填，挂载容器
+			 *   relativeUrl     String                 静态资源目录
+			 *   uploadUrl       String                 截图提交地址
+			 *   scopeWidth      Number | String        编辑区宽度，默认 500；"100%" 占满容器
+			 *   scopeHeight     Number | String        编辑区高度，默认 500；"100%" 与 scopeWidth 等高
+			 *   proportional    Array                  [宽高比, 截框初始宽, 截框初始高]
+			 *                                          设置比例后高度按宽度自动换算，第三项高度无效；
+			 *                                          比例为 0 时第三项高度才生效
+			 *   preview         Array                  预览图宽度，默认 [150]
+			 *   album           Array | false          相册数据，默认 false
+			 *   extraParams     Object                 额外提交参数，默认不传
+			 *   HTML5Effects    Boolean                是否开启特效，默认 true
+				 *   selectImage     Boolean                是否显示“选择照片”入口，默认 true
+				 *   camera          Boolean                是否显示“拍摄照片”入口，默认 true；页面内摄像头需 HTTPS 或 localhost
+ *   mobile          Boolean                是否启用移动端自适应，默认 true
+ *   mobileBreakpoint Number                移动端布局阈值，默认 760
+ *   mobileScopeWidth Number                移动端编辑区最大宽度，默认 0
+ *   mobileEffectsHeight Number             移动端效果栏最大高度，默认 0 与编辑区等高
+			 *
+			 * 完整参数说明见 README.md。
+			 */
+			ShearPhoto.MINGGE(function () {
+				var photo = new ShearPhoto();
+				photo.init({
+					container: "shearphoto_module_demo",
+
+					//静态资源目录；ESM 环境下没有 script 标签可推断，建议显式设置
+					relativeUrl: "shearphoto_common/",
+
+					//截图接口
+					uploadUrl: "shearphoto_common/php/shearphoto.php",
+
+					//编辑区与截框比例
+					scopeWidth: 500,
+					scopeHeight: 500,
+					proportional: [1, 130, 130],
+
+					//启用 translate3d 移动（本 demo 开启）
+					translate3d: true,
+
+					//预览图
+					preview: [150],
+
+					//相册数据；不需要可删掉
+					album: [
+						{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+						{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+						{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+						{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" }
+					],
+
+					//额外提交参数；默认不传
+					extraParams: {
+						from: "esm-demo"
+					},
+
+					//截图完成回调，返回结构与原生写法一致
+					complete: function (serverdata) {
+						console.log("ESM 截图完成：", serverdata);
+						this.renderComplete(serverdata);
+					}
+				});
+			});
+		</script>
+	</body>
+
+</html>
