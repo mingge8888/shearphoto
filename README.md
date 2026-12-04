@@ -13,7 +13,7 @@
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[在线演示](https://mingge8888.github.io/shearphoto/) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [后端接口](#后端接口php) · [常见问题](#常见问题)
+[在线演示](https://mingge8888.github.io/shearphoto/) · [Vue 演示](https://mingge8888.github.io/shearphoto/index-vue.html) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [后端接口](#后端接口php) · [常见问题](#常见问题)
 
 </div>
 
