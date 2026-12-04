@@ -13,7 +13,7 @@
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [后端接口](#后端接口php) · [常见问题](#常见问题)
+[在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
 
 </div>
 
@@ -25,19 +25,18 @@
 - [在线演示](#在线演示)
 - [目录结构](#目录结构)
 - [快速开始](#快速开始)
+- [Vue 3 用法](#vue-3-用法)
 - [参数总览](#参数总览)
 - [参数详解](#参数详解)
 - [回调与事件](#回调与事件)
 - [实例方法](#实例方法)
 - [多实例用法](#多实例用法)
-- [Vue 3 用法](#vue-3-用法)
 - [移动端适配](#移动端适配)
 - [摄像头拍照](#摄像头拍照)
 - [特效说明](#特效说明)
 - [本地调试](#本地调试)
 - [常见问题](#常见问题)
 - [浏览器兼容性](#浏览器兼容性)
-- [后端接口（PHP）](#后端接口php)
 - [版权说明](#版权说明)
 
 ---
@@ -197,6 +196,117 @@ import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
 - ESM 入口依赖 `window` 和 DOM，不支持 SSR；
 - 同一页面不要同时加载 `ShearPhoto.js` 和 `ShearPhoto.esm.js`，否则核心会重复执行；
 - 完整示例见 [index-module.html](index-module.html)。
+
+---
+
+## Vue 3 用法
+
+### 安装
+
+```bash
+npm install shearphoto-vue
+```
+
+组件依赖 `vue ^3.2.0`，项目里已有 Vue 3 就不用重复安装。包内已包含核心 JS、效果引擎、样式和图片，不需要另外下载。
+
+安装后把静态资源复制到项目的 `public` 目录（路径可自定义，保持和 `relativeUrl` 一致即可）：
+
+```bash
+mkdir -p public/shearphoto_common
+cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
+cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+```
+
+对应的参数：
+
+```js
+const options = {
+  //静态资源目录：必填，指向 public/shearphoto_common/
+  relativeUrl: "/shearphoto_common/",
+  //截图接口：必填
+  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+};
+```
+
+### 注册插件
+
+```js
+import { createApp } from "vue";
+import ShearPhotoPlugin from "shearphoto-vue";
+import "shearphoto-vue/style.css";
+import App from "./App.vue";
+
+createApp(App).use(ShearPhotoPlugin).mount("#app");
+```
+
+### 使用组件
+
+```vue
+<template>
+  <ShearPhoto
+    ref="photoRef"
+    :options="options"
+    @complete="onComplete"
+    @ready="onReady"
+    @error="onError"
+  />
+</template>
+
+<script setup>
+import { ref } from "vue";
+
+const photoRef = ref(null);
+
+const options = {
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "shearphoto_common/php/shearphoto.php",
+  proportional: [1, 130, 130],
+  preview: [150]
+};
+
+function onComplete(serverdata) {
+  console.log(serverdata);
+}
+
+function onReady(instance) {
+  console.log("ShearPhoto 实例：", instance);
+}
+
+function onError(error) {
+  console.error("初始化失败：", error);
+}
+</script>
+```
+
+> `container` 由组件自动注入，**不要自己传**。
+
+完整可运行示例见根目录 [index.vue](index.vue)，包含全部参数注解、事件和 ref 方法调用。
+
+### 事件
+
+| 事件 | 参数 | 说明 |
+| --- | --- | --- |
+| `complete` | `ShearPhotoResult[]` | 截图完成，返回后端数据 |
+| `ready` | `ShearPhotoInstance` | 组件初始化完成 |
+| `error` | `Error` | 核心加载或初始化失败 |
+
+### 通过 ref 调用方法
+
+```js
+photoRef.value.save();                  //保存截图
+photoRef.value.rotate("left");          //左转
+photoRef.value.rotate("right");         //右转
+photoRef.value.again();                 //重新选择
+photoRef.value.setProportional(3 / 4);  //修改比例
+photoRef.value.instance;                //原始 ShearPhoto 实例
+```
+
+### 注意事项
+
+1. `options` 只在组件挂载时读取，挂载后修改不会自动重建实例；
+2. 截图完成可用 `@complete` 事件；若在 options 中配置 `complete`，会接管内置完成界面，需要在回调里调用 `this.renderComplete(serverdata)`；
+3. 包只提供 ESM 入口，不支持 CommonJS `require()`；
+4. `vue` 需要单独安装，版本要求 `^3.2.0`。
 
 ---
 
@@ -584,117 +694,6 @@ photo.again();                                    //重新选图
 
 ---
 
-## Vue 3 用法
-
-### 安装
-
-```bash
-npm install shearphoto-vue
-```
-
-组件依赖 `vue ^3.2.0`，项目里已有 Vue 3 就不用重复安装。包内已包含核心 JS、效果引擎、样式和图片，不需要另外下载。
-
-安装后把静态资源复制到项目的 `public` 目录（路径可自定义，保持和 `relativeUrl` 一致即可）：
-
-```bash
-mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
-cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
-```
-
-对应的参数：
-
-```js
-const options = {
-  //静态资源目录：必填，指向 public/shearphoto_common/
-  relativeUrl: "/shearphoto_common/",
-  //截图接口：必填
-  uploadUrl: "/shearphoto_common/php/shearphoto.php"
-};
-```
-
-### 注册插件
-
-```js
-import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto-vue";
-import "shearphoto-vue/style.css";
-import App from "./App.vue";
-
-createApp(App).use(ShearPhotoPlugin).mount("#app");
-```
-
-### 使用组件
-
-```vue
-<template>
-  <ShearPhoto
-    ref="photoRef"
-    :options="options"
-    @complete="onComplete"
-    @ready="onReady"
-    @error="onError"
-  />
-</template>
-
-<script setup>
-import { ref } from "vue";
-
-const photoRef = ref(null);
-
-const options = {
-  relativeUrl: "shearphoto_common/",
-  uploadUrl: "shearphoto_common/php/shearphoto.php",
-  proportional: [1, 130, 130],
-  preview: [150]
-};
-
-function onComplete(serverdata) {
-  console.log(serverdata);
-}
-
-function onReady(instance) {
-  console.log("ShearPhoto 实例：", instance);
-}
-
-function onError(error) {
-  console.error("初始化失败：", error);
-}
-</script>
-```
-
-> `container` 由组件自动注入，**不要自己传**。
-
-完整可运行示例见根目录 [index.vue](index.vue)，包含全部参数注解、事件和 ref 方法调用。
-
-### 事件
-
-| 事件 | 参数 | 说明 |
-| --- | --- | --- |
-| `complete` | `ShearPhotoResult[]` | 截图完成，返回后端数据 |
-| `ready` | `ShearPhotoInstance` | 组件初始化完成 |
-| `error` | `Error` | 核心加载或初始化失败 |
-
-### 通过 ref 调用方法
-
-```js
-photoRef.value.save();                  //保存截图
-photoRef.value.rotate("left");          //左转
-photoRef.value.rotate("right");         //右转
-photoRef.value.again();                 //重新选择
-photoRef.value.setProportional(3 / 4);  //修改比例
-photoRef.value.instance;                //原始 ShearPhoto 实例
-```
-
-### 注意事项
-
-1. `options` 只在组件挂载时读取，挂载后修改不会自动重建实例；
-2. 截图完成可用 `@complete` 事件；若在 options 中配置 `complete`，会接管内置完成界面，需要在回调里调用 `this.renderComplete(serverdata)`；
-3. 包只提供 ESM 入口，不支持 CommonJS `require()`；
-4. `vue` 需要单独安装，版本要求 `^3.2.0`。
-
----
-
 ## 移动端适配
 
 满足 `mobileBreakpoint`（默认 760px，取视口与容器宽度中较小值）即进入移动端布局。
@@ -932,87 +931,6 @@ preview: false
 - `Promise` 仅特效回退需要：没有 `Promise` 时直接主线程同步处理；
 - Web Worker、OffscreenCanvas 为可选增强，失败自动回退；
 - CSS 对 `display: contents`、Grid、`aspect-ratio`、flex `gap` 等较新特性都有降级兜底，旧内核仍可正常操作。
-
----
-
-## 后端接口（PHP）
-
-### 文件说明
-
-| 文件 | 作用 |
-| --- | --- |
-| `shearphoto_common/php/shearphoto.php` | 截图接口，接收 POST 并输出 JSON |
-| `shearphoto_common/php/shearphoto.config.php` | 保存目录、输出尺寸、水印、跨域等配置 |
-
-### 请求
-
-`POST multipart/form-data`：
-
-| 字段 | 说明 |
-| --- | --- |
-| `UpFile` | 裁剪后的图片 Blob |
-| `ShearPhotoIW` / `ShearPhotoIH` | 输出宽 / 高 |
-| `ShearPhotoFW` / `ShearPhotoFH` | 截图框宽 / 高 |
-| `ShearPhotoP` | 截图比例 |
-| `extraParams` 中的字段 | 原样提交 |
-
-### 返回
-
-成功（数组，每项对应一种输出尺寸）：
-
-```json
-[
-  {
-    "ImgUrl": "file/shearphoto_file/shearphoto_xxx_big.jpg",
-    "ImgName": "shearphoto_xxx_big.jpg",
-    "ImgWidth": 150,
-    "ImgHeight": 150
-  }
-]
-```
-
-失败：
-
-```json
-{ "erro": "错误原因" }
-```
-
-前端拿到结果后，按 `ImgUrl` 的三种写法规则拼出最终地址。
-
-### 配置项（`shearphoto.config.php`）
-
-| 配置 | 默认值 | 说明 |
-| --- | --- | --- |
-| `proportional` | `1 / 1` | 截框比例；数字强制比例，`false` 使用前端比例，`0` 按实际截框计算 |
-| `quality` | `90` | JPEG 质量，`1 ~ 100`，`0` 使用 PHP 默认 |
-| `allow_upscale` | `false` | 是否允许放大输出，`false` 时按原图尺寸输出 |
-| `force_jpg` | `true` | 是否强制输出 JPG |
-| `width` | `[[150,true,"big"],[100,true,"centre"],[70,true,"small"]]` | 输出尺寸：`[宽度, 是否加水印, 文件名后缀]`；宽度 `0` 用前端截框宽度，`-1` 用前端输出宽度 |
-| `water` | `false` | 水印 PNG 绝对路径，`false` 关闭 |
-| `water_scope` | `100` | 小于该尺寸的截图不再加水印 |
-| `saveURL` | `file/shearphoto_file/` | 截图保存目录（建议绝对路径，需可写） |
-| `saveURLWeb` | `"file/shearphoto_file/"` | 返回给前端的 URL 前缀；TP 可写 `"/uploads/avatar/"` |
-| `filename` | `shearphoto_随机_随机_` | 文件名前缀，系统自动追加尺寸后缀与扩展名 |
-| `uploadMaxSize` | `50` | 允许上传的图片大小（MB） |
-| `maxPixels` | `40000000` | 允许处理的最大像素数，防止超大图耗尽内存，`0` 不限制 |
-| `cors` | `""` | 跨域部署时填写前端域名，留空不输出 CORS 头 |
-
-### 接入 TP / Laravel
-
-通常是改两个配置即可：
-
-```php
-"saveURL" => "/data/www/project/public/uploads/avatar/",
-"saveURLWeb" => "/uploads/avatar/",
-```
-
-也可以完全使用自己的接口，只要：
-
-1. 接收上文列出的 POST 字段；
-2. 保存裁剪后的图片；
-3. 返回成功数组或 `{"erro":"..."}`。
-
-> 保存目录必须可写。返回相对路径时，前端会拼接 `relativeUrl`；返回 `/uploads/...` 或完整地址则原样使用。
 
 ---
 
