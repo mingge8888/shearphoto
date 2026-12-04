@@ -856,8 +856,6 @@ photo.init({
 php -S 0.0.0.0:8765 -t .
 ```
 
-> 仓库内的 `.php-env/` 是本地 PHP 运行环境，提交代码时建议加入忽略列表；也可以直接使用系统安装的 PHP。
-
 然后访问：
 
 - `http://127.0.0.1:8765/index.html`：原生引入示例
@@ -1000,7 +998,6 @@ git push -u origin main
 ```gitignore
 .DS_Store
 node_modules/
-.php-env/
 shearphoto_common/file/shearphoto_file/*
 ```
 
