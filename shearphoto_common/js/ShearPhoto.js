@@ -25,26 +25,6 @@ function shearClone(source) {
 	return target;
 }
 
-/*自动推断静态资源根目录：从当前引入的 ShearPhoto.js 路径反推*/
-function detectBaseUrl() {
-	var script = document.currentScript,
-		scripts, src, i;
-	if (script && script.src) {
-		src = script.src.split("?")[0].split("#")[0];
-		if (/\/js\/ShearPhoto(\.min)?\.js$/i.test(src)) {
-			return src.replace(/\/js\/ShearPhoto(\.min)?\.js$/i, "/");
-		}
-	}
-	scripts = document.getElementsByTagName("script");
-	for (i = scripts.length - 1; i >= 0; i--) {
-		src = (scripts[i].src || "").split("?")[0].split("#")[0];
-		if (/\/js\/ShearPhoto(\.min)?\.js$/i.test(src)) {
-			return src.replace(/\/js\/ShearPhoto(\.min)?\.js$/i, "/");
-		}
-	}
-	return "shearphoto_common/";
-}
-
 /*补全相对路径；绝对地址、根路径、data/blob 原样返回*/
 function resolveUrl(base, url) {
 	url = String(url || "");
@@ -223,13 +203,10 @@ window.ShearPhoto = function() {
 	this.preview.EffTrue = false;
 };
 
-/*插件默认参数，调用时只需传 container，其他参数按需覆盖*/
-/*原生 script 引入时自动推断资源目录；Vue/npm 打包环境回退到默认值*/
-window.ShearPhoto.baseUrl = detectBaseUrl();
-
+/*插件默认参数：container、relativeUrl、uploadUrl 必填，其余按需覆盖*/
 window.ShearPhoto.defaults = {
-	/*只表示静态资源（images、js）目录，与后端接口 uploadUrl 相互独立*/
-	relativeUrl: window.ShearPhoto.baseUrl,
+	/*必填：静态资源（images、js）目录，不自动推断*/
+	relativeUrl: "",
 	traverse: true,
 	translate3d: false,
 	/*移动端自适应：默认开启，按容器宽度收缩编辑区*/
@@ -263,7 +240,7 @@ window.ShearPhoto.defaults = {
 	BorderColor: "#09F",
 	/*相册数据；默认空值 false，需要时传入 [{src, url}]*/
 	album: false,
-	/*后端截图提交地址；默认空值，留空自动使用 relativeUrl + "php/shearphoto.php"*/
+	/*后端截图提交地址；必填，不做自动拼接，未配置时保存会提示*/
 	uploadUrl: "",
 	/*额外提交参数；默认空值 false，需要时再设置对象*/
 	extraParams: false,
@@ -1686,8 +1663,10 @@ window.ShearPhoto.prototype = {
 		mobileUI = fitViewport(arg);
 		arg.mobileUI = mobileUI;
 		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(/^\s+|\s+$/g, "") : "";
-		arg.relativeUrl = relativeUrl === "" ? "" : (relativeUrl.charAt(relativeUrl.length - 1) === "/" ? relativeUrl : relativeUrl + "/");
-		arg.uploadUrl || (arg.uploadUrl = arg.relativeUrl + "php/shearphoto.php");
+		/*relativeUrl 必填，避免自动推断导致资源路径在不同部署环境出错*/
+		if (!relativeUrl) throw new Error("ShearPhoto: relativeUrl 为必填项，请传入静态资源目录，例如 \"shearphoto_common/\"");
+		arg.relativeUrl = relativeUrl.charAt(relativeUrl.length - 1) === "/" ? relativeUrl : relativeUrl + "/";
+		arg.uploadUrl = typeof arg.uploadUrl === "string" ? arg.uploadUrl.replace(/^\s+|\s+$/g, "") : "";
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true, arg.HTML5MAX);
 		if (!this.HTML5.canvas) throw new Error("ShearPhoto: 当前浏览器不支持 HTML5 上传，请升级浏览器");
@@ -2509,6 +2488,11 @@ window.ShearPhoto.prototype = {
 		SendArry.FH = Math.max(1, Math.round(SendArry.FH));
 	},
 	SendPHP: function(postArgs) {
+		/*uploadUrl 必填，未配置时直接提示，避免提交到空地址*/
+		if (!this.arg.uploadUrl) {
+			this.SendUserMsg("请先在 init 的 uploadUrl 中配置截图接口地址", 3e3, 1, "#fbeb61", "#3a414c", false);
+			return;
+		}
 		if (this.HTML5.lock) {
 			this.SendUserMsg("特效处理中，请稍等...", 1500, 1, "#fbeb61", "#3a414c", false);
 			return;

@@ -69,9 +69,9 @@ import { ShearPhoto } from "shearphoto-vue";
  *   container         由组件自动注入，不要手写。
  *
  * 一、资源与接口
- *   relativeUrl       String   默认自动推断
+ *   relativeUrl       String   必填，静态资源目录（不自动推断）
  *                     静态资源目录（images、js）。Vite 建议写 "/shearphoto_common/"。
- *   uploadUrl         String   默认 relativeUrl + "php/shearphoto.php"
+ *   uploadUrl         String   必填，截图接口地址（插件不做自动拼接）
  *                     截图提交地址。TP 示例："/index.php/api/crop"。
  *   extraParams       Object   默认 false（不传）
  *                     额外提交参数，例如 { userId: 1, token: "xxx" }。
@@ -142,14 +142,26 @@ const options = {
 	//静态资源目录：Vite 中对应 public/shearphoto_common/
 	relativeUrl: staticBase,
 
-	//截图接口：改成你的后端地址（PHP / TP / Laravel）
-	//Vite 开发时可配置 server.proxy，把 /api 转发到后端
-	uploadUrl: "/api/crop",
+	//截图接口：必填，指向部署后的 PHP 接口
+	//Vite 开发时可配置 server.proxy，把接口路径转发到后端
+	uploadUrl: "/shearphoto_common/php/shearphoto.php",
 
 	//需要额外参数时才设置，默认不传
 	extraParams: {
 		userId: 1,
 		token: "demo-token"
+	},
+
+	//提交前钩子：直接修改 postData 即会提交；返回 false 取消本次提交
+	beforeSubmit: function (postData) {
+		console.log("beforeSubmit:", postData);
+		return true;
+	},
+
+	//截图完成回调：接管内置完成界面，需要手动调用 renderComplete
+	complete: function (serverdata) {
+		console.log("complete:", serverdata);
+		this.renderComplete(serverdata);
 	},
 
 	//编辑区尺寸

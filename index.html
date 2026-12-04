@@ -36,13 +36,13 @@
  * ★ container        String | HTMLElement   无默认值
  *                    挂载容器，可以传元素 id 字符串，也可以直接传 DOM 对象。
  *
- *   relativeUrl      String   默认自动推断
+ *   relativeUrl      String   必填，静态资源目录（不自动推断）
  *                    只表示静态资源目录（images、js），末尾加不加斜杠都可以。
  *                    原生 script 引入时，会自动从 ShearPhoto.js 的路径反推；
  *                    Vue/npm 打包环境默认 "shearphoto_common/"，可手动指定绝对路径或 CDN 地址。
  *                    该参数与后端接口 uploadUrl 相互独立。
  *
- *   uploadUrl        String   默认 ""，留空自动使用 relativeUrl + "php/shearphoto.php"
+ *   uploadUrl        String   必填，截图接口地址（插件不做自动拼接）
  *                    后端截图提交地址。TP、Laravel 等框架直接写自己的路由地址即可，
  *                    例如 "/index.php/api/crop" 或 "/api/crop"。
  *                    后端返回的 ImgUrl 支持 "/uploads/a.jpg" 或完整 URL，不会被 relativeUrl 拼接。
@@ -189,10 +189,12 @@ window.ShearPhoto.MINGGE(function () {
 	var photo1 = new ShearPhoto;
 	photo1.init({
 		container: "shearphoto_demo1",
+		//静态资源目录：必填
+		relativeUrl: "shearphoto_common/",
 		proportional:[1,130,130],
 		//启用 translate3d 移动（本 demo 开启）
 		translate3d: true,
-		//后端截图提交地址
+		//后端截图提交地址：必填，插件不做自动拼接
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
 		//TP / Laravel 等后端可分开配置，例如：
 		//relativeUrl: "/static/shearphoto_common/",
@@ -216,7 +218,8 @@ window.ShearPhoto.MINGGE(function () {
 		//提交后端前的钩子：postData 就是最终提交内容，字段与 PHP 接收的一致
 		beforeSubmit: function (postData) {
 			console.log("提交给后端的内容：", postData);
-			return postData;
+			//直接修改 postData 就会提交，不需要 return 它
+			return true;
 			//return false; //需要拦截提交时返回 false
 		},
 		//截图完成回调：把后端返回的数据输出到控制台，方便调试
@@ -235,10 +238,14 @@ window.ShearPhoto.MINGGE(function () {
 		}
 	});
 
-	//最少写法：只传容器，其余参数全部使用 ShearPhoto.defaults 中的默认值
+	//最少写法：只传容器、静态资源目录和截图接口，其余参数全部使用 ShearPhoto.defaults 中的默认值
 	var photo2 = new ShearPhoto;
 	photo2.init({
 		container: "shearphoto_demo2",
+		//静态资源目录：必填
+		relativeUrl: "shearphoto_common/",
+		//后端截图提交地址：必填，插件不做自动拼接
+		uploadUrl: "shearphoto_common/php/shearphoto.php",
 		translate3d: true
 		// scopeWidth: 420,
 		// scopeHeight: 420,

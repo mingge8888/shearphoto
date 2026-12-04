@@ -102,8 +102,8 @@
 			 *
 			 * 常用参数：
 			 *   container       String | HTMLElement   必填，挂载容器
-			 *   relativeUrl     String                 静态资源目录
-			 *   uploadUrl       String                 截图提交地址
+			 *   relativeUrl     String                 必填，静态资源目录（不自动推断）
+			 *   uploadUrl       String                 截图提交地址（必填，不做自动拼接）
 			 *   scopeWidth      Number | String        编辑区宽度，默认 500；"100%" 占满容器
 			 *   scopeHeight     Number | String        编辑区高度，默认 500；"100%" 与 scopeWidth 等高
 			 *   proportional    Array                  [宽高比, 截框初始宽, 截框初始高]
@@ -130,7 +130,7 @@
 					//静态资源目录；ESM 环境下没有 script 标签可推断，建议显式设置
 					relativeUrl: "shearphoto_common/",
 
-					//截图接口
+					//截图接口：必填，插件不做自动拼接
 					uploadUrl: "shearphoto_common/php/shearphoto.php",
 
 					//编辑区与截框比例

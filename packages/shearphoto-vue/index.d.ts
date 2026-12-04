@@ -22,10 +22,10 @@ export interface ShearPhotoSubmitData extends Record<string, unknown> {
 }
 
 export interface ShearPhotoOptions {
-	relativeUrl?: string;
+	relativeUrl: string;
 	uploadUrl?: string;
 	extraParams?: ShearPhotoSubmitData | false;
-	beforeSubmit?: (postData: ShearPhotoSubmitData, instance: ShearPhotoInstance) => ShearPhotoSubmitData | false | void;
+	beforeSubmit?: (postData: ShearPhotoSubmitData, instance: ShearPhotoInstance) => boolean | ShearPhotoSubmitData | void;
 	complete?: (serverdata: ShearPhotoResult[]) => void;
 	scopeWidth?: number | string;
 	scopeHeight?: number | string;

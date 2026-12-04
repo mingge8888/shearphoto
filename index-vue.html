@@ -13,7 +13,7 @@
 	<script type="importmap">
 		{
 			"imports": {
-				"vue": "./vue/vue.esm-browser.prod.js"
+				"vue": "./shearphoto_common/js/vue/vue.esm-browser.prod.js"
 			}
 		}
 	</script>
@@ -130,7 +130,7 @@
 
 	<script type="module">
 		import { createApp, computed, ref } from "vue";
-		import ShearPhotoPlugin from "./vue/shearphoto-vue.js";
+		import ShearPhotoPlugin from "./shearphoto_common/js/vue/shearphoto-vue.js";
 
 		var App = {
 			setup: function () {
@@ -139,13 +139,13 @@
 				 * 组件通过 :options 接收参数，container 由组件自动注入，不要自己传。
 				 *
 				 * 最简写法：
-				 *   const options = { relativeUrl: "shearphoto_common/" };
+				 *   const options = { relativeUrl: "shearphoto_common/", uploadUrl: "shearphoto_common/php/shearphoto.php" };
 				 *
 				 * 一、后端地址
-				 *   uploadUrl: "shearphoto_common/php/shearphoto.php"   截图提交地址；不填自动拼接
+				 *   uploadUrl: "shearphoto_common/php/shearphoto.php"   截图提交地址；必填，不做自动拼接
 				 *   extraParams: { userId: 1, token: "xxx" }          额外提交参数；默认空值不传
 				 *
-				 *   relativeUrl 只表示静态资源目录（images、js），与 uploadUrl 相互独立。
+				 *   relativeUrl 为必填项，只表示静态资源目录（images、js），与 uploadUrl 相互独立。
 				 *   TP / Laravel 示例：
 				 *     relativeUrl: "/static/shearphoto_common/",
 				 *     uploadUrl: "/index.php/api/crop",
@@ -200,7 +200,7 @@
 				 *
 				 * 注意：
 				 *   1. 不要传 container，组件会自动使用自己的挂载节点。
-				 *   2. 截图完成请用 @complete，不要写 options.complete。
+				 *   2. 截图完成可用 @complete 事件；若在 options 中配置 complete，会接管内置完成界面，需要在回调里调用 this.renderComplete(serverdata)。
 				 *   3. options 只在组件挂载时读取，挂载后修改不会自动重建。
 				 * ================================================================================
 				 */
@@ -209,11 +209,23 @@
 					options = {
 						relativeUrl: "shearphoto_common/",
 
-						//后端地址：不填会自动使用 relativeUrl 拼接
-						// uploadUrl: "shearphoto_common/php/shearphoto.php",
+						//后端截图接口：必填，插件不做自动拼接
+						uploadUrl: "shearphoto_common/php/shearphoto.php",
 
 						//需要额外提交参数时打开
 						// extraParams: { userId: 1, token: "xxx" },
+
+						//提交前钩子：直接修改 postData 即会提交；返回 false 取消本次提交
+						beforeSubmit: function (postData) {
+							console.log("beforeSubmit:", postData);
+							return true;
+						},
+
+						//截图完成回调：接管内置完成界面，需要手动调用 renderComplete
+						complete: function (serverdata) {
+							console.log("complete:", serverdata);
+							this.renderComplete(serverdata);
+						},
 
 						//编辑器尺寸与截框比例
 						// scopeWidth: 500,

@@ -36,7 +36,9 @@ cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
 
 ```js
 const options = {
-  relativeUrl: "/shearphoto_common/"
+  //两者都必填：静态资源目录 + 截图接口
+  relativeUrl: "/shearphoto_common/",
+  uploadUrl: "/shearphoto_common/php/shearphoto.php"
 };
 ```
 
@@ -82,7 +84,8 @@ import { ref } from "vue";
 const photoRef = ref(null);
 
 const options = {
-  relativeUrl: "shearphoto_common/"
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "shearphoto_common/php/shearphoto.php"
 };
 
 function onComplete(serverdata) {
@@ -106,10 +109,10 @@ function onError(error) {
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `relativeUrl` | `string` | `"shearphoto_common/"` | 静态资源目录（`images`、`js`），与接口 `uploadUrl` 相互独立 |
-| `uploadUrl` | `string` | 自动拼接 | 截图提交地址，默认 `relativeUrl + "php/shearphoto.php"`；TP/Laravel 可直接写路由 |
+| `relativeUrl` | `string` | **必填** | 静态资源目录（`images`、`js`），不自动推断，与接口 `uploadUrl` 相互独立 |
+| `uploadUrl` | `string` | **必填** | 截图接口地址；插件不做自动拼接，未配置时保存会提示；TP/Laravel 可直接写路由 |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传 |
-| `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，字段与后端接收的一致，包含你的 `extraParams` 字段以及 `ShearPhotoIW`、`ShearPhotoIH`、`ShearPhotoFW`、`ShearPhotoFH`、`ShearPhotoP`、`UpFile`（裁剪后的图片 Blob）；返回对象替换参数，返回 `false` 取消提交 |
+| `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，字段与后端接收的一致，包含你的 `extraParams` 字段以及 `ShearPhotoIW`、`ShearPhotoIH`、`ShearPhotoFW`、`ShearPhotoFH`、`ShearPhotoP`、`UpFile`（裁剪后的图片 Blob）；返回 `false` 取消提交 |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；Vue 中通常直接用 `@complete` 事件 |
 | `scopeWidth` | `number \| string` | `500` | 可拖动区域宽，传 `"100%"` 占满可用宽度（自动扣除特效栏与预览） |
 | `scopeHeight` | `number \| string` | `500` | 可拖动区域高，传 `"100%"` 表示与 `scopeWidth` 等高 |
@@ -218,7 +221,8 @@ shearphoto_common/
 
 ```js
 const options = {
-  relativeUrl: "shearphoto_common/"
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "shearphoto_common/php/shearphoto.php"
 };
 ```
 

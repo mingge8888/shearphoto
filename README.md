@@ -77,7 +77,8 @@ shearphoto/
 │  │  ├─ ShearPhoto.js               # 核心（ES5 语法，可被旧内核解析）
 │  │  ├─ ShearPhoto.esm.js           # ESM 入口（薄封装，转发到 ShearPhoto.js）
 │  │  ├─ alloyimage.js               # 特效引擎，首次使用特效时按需加载
-│  │  └─ effects-worker.js           # 特效 Worker，按需加载
+│  │  ├─ effects-worker.js           # 特效 Worker，按需加载
+│  │  └─ vue/                        # 演示页使用的 Vue 运行文件
 │  ├─ images/                        # 背景图、图标、默认图
 │  ├─ file/
 │  │  ├─ photo/                      # 示例图片 / 相册素材
@@ -86,7 +87,6 @@ shearphoto/
 │     ├─ shearphoto.php              # 截图接口
 │     └─ shearphoto.config.php       # 后端配置
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
-├─ vue/                              # 演示页使用的 Vue 运行文件
 └─ README.md
 ```
 
@@ -115,6 +115,7 @@ shearphoto/
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
+      relativeUrl: "shearphoto_common/",
       uploadUrl: "shearphoto_common/php/shearphoto.php"
     });
   });
@@ -128,10 +129,14 @@ shearphoto/
 
 ```js
 var photo = new ShearPhoto;
-photo.init({ container: "my-photo" });
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "shearphoto_common/php/shearphoto.php"
+});
 ```
 
-不传 `uploadUrl` 时自动使用 `relativeUrl + "php/shearphoto.php"`。
+`relativeUrl` 与 `uploadUrl` 均为必填项：前者指向静态资源目录（不自动推断），后者是截图接口地址（不自动拼接）。
 
 ### 5. 直接载入图片
 
@@ -153,7 +158,7 @@ photo.run("shearphoto_common/file/photo/1.jpg");
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
-      //ESM 没有 script 标签可推断路径，建议显式设置
+      //静态资源目录：必填
       relativeUrl: "shearphoto_common/",
       uploadUrl: "shearphoto_common/php/shearphoto.php"
     });
@@ -191,10 +196,10 @@ import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象 |
-| `relativeUrl` | `string` | 自动推断 | 只表示静态资源目录（`images`、`js`），与后端接口无关 |
-| `uploadUrl` | `string` | `""` | 截图提交地址，留空自动拼接 `relativeUrl + "php/shearphoto.php"` |
+| `relativeUrl` | `string` | **必填** | 静态资源目录（`images`、`js`），不自动推断，与后端接口无关 |
+| `uploadUrl` | `string` | **必填** | 截图接口地址；插件不做自动拼接，未配置时点击保存会提示 |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传 |
-| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；返回对象可替换提交内容，返回 `false` 取消本次提交 |
+| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；直接修改 `postData` 即生效，返回 `false` 取消本次提交 |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete` |
 
 ### 尺寸与比例
@@ -264,11 +269,10 @@ photo.init({ container: document.getElementById("my-photo") });
 
 ### `relativeUrl`
 
-只表示**静态资源目录**（`images`、`js`），与后端接口 `uploadUrl` 相互独立。
+必填，只表示**静态资源目录**（`images`、`js`），与后端接口 `uploadUrl` 相互独立。
 
-- 原生 `<script>` 引入：默认从 `ShearPhoto.js` 路径自动反推，一般无需配置；
-- Vue / npm 打包环境：默认 `"shearphoto_common/"`，通常需要手动指定；
-- 支持绝对路径和 CDN 地址。
+- 插件不再自动推断，必须在 `init` 中显式传入；
+- 支持相对路径、绝对路径和 CDN 地址。
 
 ```js
 photo.init({
@@ -289,7 +293,7 @@ photo.init({
 });
 ```
 
-不填时自动拼接为 `relativeUrl + "php/shearphoto.php"`。静态资源在 CDN、接口在独立服务器时，必须显式设置 `uploadUrl`；跨域部署时后端需要允许 CORS。
+`uploadUrl` 为必填项，插件不再自动拼接。静态资源在 CDN、接口在独立服务器时，同样通过 `uploadUrl` 指定接口地址；跨域部署时后端需要允许 CORS。
 
 后端返回的 `ImgUrl` 支持三种写法：
 
@@ -493,14 +497,14 @@ photo.init({
     //postData.ShearPhotoIH = 300;
     //postData.UpFile = new Blob([...], { type: "image/jpeg" });
 
-    //返回对象：按返回值提交
-    return postData;
-    //返回 false：取消本次提交
+    //直接修改 postData 就会提交，不需要 return 它
+    return true;
+    //return false; //取消本次提交
   }
 });
 ```
 
-`beforeSubmit` 只有一个参数 `postData`，它就是最终提交内容，与后端收到的字段一一对应：
+`beforeSubmit` 只有一个参数 `postData`，它就是最终提交内容，与后端收到的字段一一对应；直接修改字段即生效。
 
 | 字段 | 说明 |
 | --- | --- |
@@ -547,11 +551,15 @@ photo.again();                                    //重新选图
 <script>
   window.ShearPhoto.MINGGE(function () {
     var a = new ShearPhoto;
-    a.init({ container: "photo-a" });
+    a.init({
+      container: "photo-a",
+      uploadUrl: "shearphoto_common/php/shearphoto.php"
+    });
 
     var b = new ShearPhoto;
     b.init({
       container: "photo-b",
+      uploadUrl: "shearphoto_common/php/shearphoto.php",
       proportional: [3 / 4, 100, 100],
       preview: [120]
     });
@@ -596,6 +604,7 @@ const photoRef = ref(null);
 
 const options = {
   relativeUrl: "shearphoto_common/",
+  uploadUrl: "shearphoto_common/php/shearphoto.php",
   proportional: [1, 130, 130],
   preview: [150]
 };
@@ -640,7 +649,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 ### 注意事项
 
 1. `options` 只在组件挂载时读取，挂载后修改不会自动重建实例；
-2. 截图完成请用 `@complete`，不要写 `options.complete`；
+2. 截图完成可用 `@complete` 事件；若在 options 中配置 `complete`，会接管内置完成界面，需要在回调里调用 `this.renderComplete(serverdata)`；
 3. 包只提供 ESM 入口，不支持 CommonJS `require()`；
 4. `vue` 需要单独安装，版本要求 `^3.2.0`。
 

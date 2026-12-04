@@ -1,12 +1,12 @@
 /*
  * ShearPhoto Vue 3 插件适配层
  * 原生页面继续使用 <script src="ShearPhoto.js">，Vue 项目使用：
- *   import ShearPhotoPlugin from './vue/shearphoto-vue.js'
+ *   import ShearPhotoPlugin from './shearphoto_common/js/vue/shearphoto-vue.js'
  *   app.use(ShearPhotoPlugin)
  *   <ShearPhoto :options="{ relativeUrl: 'shearphoto_common/' }" @complete="onComplete" />
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import "../shearphoto_common/js/ShearPhoto.js";
+import "../ShearPhoto.js";
 
 var Core = window.ShearPhoto;
 
