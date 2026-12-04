@@ -1,7 +1,7 @@
 import { defineComponent, ref, shallowRef, onMounted, onBeforeUnmount, h } from "vue";
 var style = "";
 function loadCore() {
-  return import("./chunks/ShearPhoto-714910f2.js");
+  return import("./chunks/ShearPhoto-8028b28b.js");
 }
 function loadEffects() {
   var Core = window.ShearPhoto;

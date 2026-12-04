@@ -219,8 +219,8 @@ import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局 |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口 / 容器宽度阈值（像素） |
-| `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 表示不额外限制 |
-| `mobileEffectsHeight` | `number` | `0` | 移动端效果栏最大高度，`0` 表示与编辑区等高 |
+| `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 表示不额外限制 |
+| `mobileEffectsHeight` | `number` | `500` | 移动端效果栏最大高度，`0` 表示与编辑区等高 |
 | `mobilePreview` | `boolean` | `false` | 移动端是否显示即时预览，默认隐藏 |
 
 > `scopeHeight` 的百分比以 `scopeWidth` 为参照：若 `scopeWidth: "100%"`、`scopeHeight: "100%"`，编辑区就是可用宽度的正方形。百分比会先解析成像素，再参与移动端收缩计算；桌面端扣特效栏和预览，移动端只扣特效栏。

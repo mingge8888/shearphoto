@@ -947,9 +947,14 @@
 	padding: 0;
 	box-sizing: border-box;
 	position: absolute;
-	left: 0;
+	/*限宽后水平居中*/
+	left: 50%;
 	top: 0;
+	transform: translateX(-50%);
 	width: 100% !important;
+	/*选图区宽高受 mobileScopeWidth / mobileEffectsHeight 限制*/
+	max-width: var(--sp-mobile-select-width, 100%);
+	max-height: var(--sp-mobile-select-height, none);
 }
 
 /*表单不参与布局，三个按钮直接作为弹性项排列*/
@@ -1006,6 +1011,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
+	justify-content: center;
 	width: 100% !important;
 	max-width: 100% !important;
 }
@@ -1116,10 +1122,10 @@
 	vertical-align: top;
 }
 
-/*工具条改网格：整行拉满，旋转一行、缩放一行、保存一行*/
+/*工具条改网格：宽度跟随特效栏 + 编辑区，旋转/缩放/保存分别占一行*/
 .sp-widget.sp-mobile .sp-shearbar {
 	order: 2;
-	flex: 0 0 100%;
+	flex: 0 0 var(--sp-mobile-row-width, 100%);
 	display: grid;
 	grid-template-columns: 112px 1fr 112px;
 	grid-template-areas:
@@ -1128,7 +1134,8 @@
 		"save save save";
 	align-items: center;
 	gap: 12px 12px;
-	width: 100% !important;
+	width: var(--sp-mobile-row-width, 100%) !important;
+	max-width: 100%;
 	margin-left: 0 !important;
 	margin-right: 0 !important;
 	padding: 12px 0 0;

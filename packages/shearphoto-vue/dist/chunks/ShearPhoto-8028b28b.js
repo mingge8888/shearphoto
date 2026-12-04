@@ -69,6 +69,30 @@
       return false;
     return window2.getComputedStyle(effects, null).display !== "none";
   }
+  function syncMobileRowWidth(arg, widget) {
+    var width;
+    if (!arg || !widget)
+      return;
+    if (!arg.mobileUI) {
+      widget.style.removeProperty("--sp-mobile-row-width");
+      return;
+    }
+    width = (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0) + (parseFloat(arg.scopeWidth) || 0);
+    if (width > 0)
+      widget.style.setProperty("--sp-mobile-row-width", Math.round(width) + "px");
+  }
+  function syncMobileSelectSize(arg, widget) {
+    var width = parseFloat(arg.mobileScopeWidth) || 0, height = parseFloat(arg.mobileEffectsHeight) || 0;
+    if (!arg || !widget)
+      return;
+    if (!arg.mobileUI) {
+      widget.style.removeProperty("--sp-mobile-select-width");
+      widget.style.removeProperty("--sp-mobile-select-height");
+      return;
+    }
+    width > 0 ? widget.style.setProperty("--sp-mobile-select-width", Math.round(width) + "px") : widget.style.removeProperty("--sp-mobile-select-width");
+    height > 0 ? widget.style.setProperty("--sp-mobile-select-height", Math.round(height) + "px") : widget.style.removeProperty("--sp-mobile-select-height");
+  }
   function pluginChromeWidth(arg) {
     var chrome = 0, preview = arg.preview, i;
     if (arg.HTML5Effects !== false)
@@ -173,8 +197,8 @@
     translate3d: false,
     mobile: true,
     mobileBreakpoint: 760,
-    mobileScopeWidth: 0,
-    mobileEffectsHeight: 0,
+    mobileScopeWidth: 500,
+    mobileEffectsHeight: 500,
     mobilePreview: false,
     HTML5MAX: 800,
     HTML5Quality: 1,
@@ -1444,6 +1468,8 @@
         if (widget && arg.mobileEffectsHeight > 0) {
           widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
         }
+        syncMobileRowWidth(arg, widget);
+        syncMobileSelectSize(arg, widget);
       }
       if (!arg.scope)
         throw new Error("ShearPhoto: \u7F3A\u5C11 container \u6216 scope \u5BF9\u8C61");
@@ -1537,8 +1563,11 @@
       };
       resolveScopeSize(next);
       next.mobileUI = fitViewport(next);
-      if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI)
+      if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) {
+        syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+        syncMobileSelectSize(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
         return;
+      }
       arg.scopeWidth = next.scopeWidth;
       arg.scopeHeight = next.scopeHeight;
       arg.preview = next.preview;
@@ -1546,6 +1575,7 @@
         arg.mobileUI = next.mobileUI;
         this.applyMobile(next.mobileUI);
       }
+      syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
       this.resizeLayout();
     },
     applyMobile: function(mobile) {
@@ -1559,6 +1589,8 @@
         if (arg.mobileEffectsHeight > 0) {
           widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
         }
+        syncMobileRowWidth(arg, widget);
+        syncMobileSelectSize(arg, widget);
         if (arg.SelectBox && arg.SelectBox.parentNode !== this.dom.root) {
           this.dom.root.appendChild(arg.SelectBox);
         }
@@ -1566,6 +1598,8 @@
         removeClass(widget, "sp-mobile");
         removeClass(widget, "sp-mobile-effects");
         removeClass(widget, "sp-mobile-preview");
+        widget.style.removeProperty("--sp-mobile-row-width");
+        syncMobileSelectSize(arg, widget);
         if (arg.SelectBox && arg.SelectBox.parentNode !== arg.scope) {
           arg.scope.insertBefore(arg.SelectBox, arg.relat);
         }
@@ -3141,4 +3175,4 @@
     }
   };
 })(window);
-//# sourceMappingURL=ShearPhoto-714910f2.js.map
+//# sourceMappingURL=ShearPhoto-8028b28b.js.map

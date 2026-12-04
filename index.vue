@@ -90,8 +90,8 @@ import { ShearPhoto } from "shearphoto-vue";
  *   Max               Number   默认 500     载入图片的最大初始宽/高
  *   mobile            Boolean  默认 true    是否启用移动端自适应布局
  *   mobileBreakpoint  Number   默认 760     触发移动端布局的宽度阈值
- *   mobileScopeWidth  Number   默认 0       移动端编辑区最大宽度，0 不限制
- *   mobileEffectsHeight Number 默认 0       移动端效果栏最大高度，0 与编辑区等高
+ *   mobileScopeWidth  Number   默认 500     移动端编辑区最大宽度，0 不限制
+ *   mobileEffectsHeight Number 默认 500     移动端效果栏最大高度，0 与编辑区等高
  *
  * 三、遮罩与边框
  *   backgroundColor   String   默认 "#000"  遮罩颜色

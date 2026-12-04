@@ -121,8 +121,8 @@ function onError(error) {
 | `Max` | `number` | `500` | 载入图片的最大初始尺寸 |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局 |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的宽度阈值 |
-| `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 不限制 |
-| `mobileEffectsHeight` | `number` | `0` | 移动端效果栏最大高度，`0` 与编辑区等高 |
+| `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 不限制 |
+| `mobileEffectsHeight` | `number` | `500` | 移动端效果栏最大高度，`0` 与编辑区等高 |
 | `mobilePreview` | `boolean` | `false` | 移动端是否显示即时预览，默认隐藏 |
 | `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
 | `backgroundOpacity` | `number` | `0.6` | 遮罩透明度 |

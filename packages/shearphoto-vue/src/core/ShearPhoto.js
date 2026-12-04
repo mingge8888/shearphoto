@@ -90,6 +90,32 @@ function effectsVisible(arg) {
 	return window.getComputedStyle(effects, null).display !== "none";
 }
 
+/*移动端工具条宽度：跟随特效栏 + 编辑区的实际宽度，避免宽屏时旋转按钮飞出编辑区*/
+function syncMobileRowWidth(arg, widget) {
+	var width;
+	if (!arg || !widget) return;
+	if (!arg.mobileUI) {
+		widget.style.removeProperty("--sp-mobile-row-width");
+		return;
+	}
+	width = (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0) + (parseFloat(arg.scopeWidth) || 0);
+	if (width > 0) widget.style.setProperty("--sp-mobile-row-width", Math.round(width) + "px");
+}
+
+/*移动端选图区尺寸：宽度受 mobileScopeWidth、高度受 mobileEffectsHeight 限制*/
+function syncMobileSelectSize(arg, widget) {
+	var width = parseFloat(arg.mobileScopeWidth) || 0,
+		height = parseFloat(arg.mobileEffectsHeight) || 0;
+	if (!arg || !widget) return;
+	if (!arg.mobileUI) {
+		widget.style.removeProperty("--sp-mobile-select-width");
+		widget.style.removeProperty("--sp-mobile-select-height");
+		return;
+	}
+	width > 0 ? widget.style.setProperty("--sp-mobile-select-width", Math.round(width) + "px") : widget.style.removeProperty("--sp-mobile-select-width");
+	height > 0 ? widget.style.setProperty("--sp-mobile-select-height", Math.round(height) + "px") : widget.style.removeProperty("--sp-mobile-select-height");
+}
+
 /*桌面端插件自身占用的宽度：特效栏 + 即时预览 + 间距*/
 function pluginChromeWidth(arg) {
 	var chrome = 0,
@@ -212,9 +238,10 @@ window.ShearPhoto.defaults = {
 	/*移动端自适应：默认开启，按容器宽度收缩编辑区*/
 	mobile: true,
 	mobileBreakpoint: 760,
-	mobileScopeWidth: 0,
-	/*移动端截图效果栏最大高度，0 表示与编辑区等高*/
-	mobileEffectsHeight: 0,
+	/*移动端编辑区最大宽度，默认 500；0 表示不额外限制*/
+	mobileScopeWidth: 500,
+	/*移动端截图效果栏最大高度，默认 500；0 表示与编辑区等高*/
+	mobileEffectsHeight: 500,
 	/*移动端是否显示即时预览，默认隐藏*/
 	mobilePreview: false,
 	HTML5MAX: 800,
@@ -1688,6 +1715,8 @@ window.ShearPhoto.prototype = {
 			if (widget && arg.mobileEffectsHeight > 0) {
 				widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
 			}
+			syncMobileRowWidth(arg, widget);
+			syncMobileSelectSize(arg, widget);
 		}
 		if (!arg.scope) throw new Error("ShearPhoto: 缺少 container 或 scope 对象");
 		this.arg = arg;
@@ -1784,7 +1813,12 @@ window.ShearPhoto.prototype = {
 		};
 		resolveScopeSize(next);
 		next.mobileUI = fitViewport(next);
-		if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) return;
+		if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) {
+			/*尺寸没变但特效栏可能刚显示/隐藏，工具条宽度仍需同步*/
+			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+			syncMobileSelectSize(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+			return;
+		}
 		arg.scopeWidth = next.scopeWidth;
 		arg.scopeHeight = next.scopeHeight;
 		arg.preview = next.preview;
@@ -1792,6 +1826,7 @@ window.ShearPhoto.prototype = {
 			arg.mobileUI = next.mobileUI;
 			this.applyMobile(next.mobileUI);
 		}
+		syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
 		this.resizeLayout();
 	},
 	/*切换移动端 / 桌面端标记，并调整选图层的归属*/
@@ -1806,6 +1841,8 @@ window.ShearPhoto.prototype = {
 			if (arg.mobileEffectsHeight > 0) {
 				widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
 			}
+			syncMobileRowWidth(arg, widget);
+			syncMobileSelectSize(arg, widget);
 			if (arg.SelectBox && arg.SelectBox.parentNode !== this.dom.root) {
 				this.dom.root.appendChild(arg.SelectBox);
 			}
@@ -1813,6 +1850,8 @@ window.ShearPhoto.prototype = {
 			removeClass(widget, "sp-mobile");
 			removeClass(widget, "sp-mobile-effects");
 			removeClass(widget, "sp-mobile-preview");
+			widget.style.removeProperty("--sp-mobile-row-width");
+			syncMobileSelectSize(arg, widget);
 			if (arg.SelectBox && arg.SelectBox.parentNode !== arg.scope) {
 				arg.scope.insertBefore(arg.SelectBox, arg.relat);
 			}
