@@ -4,8 +4,6 @@ ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、H
 
 在线演示：<https://mingge8888.github.io/shearphoto/>
 
-Vue 演示：<https://mingge8888.github.io/shearphoto/index-vue.html>
-
 - Vue 3
 - 原生 `index.html` 仍然可以直接使用 `ShearPhoto.js`
 - npm 包内包含核心 JS、效果引擎、CSS，以及 `images/`、`js/` 静态资源
@@ -15,6 +13,17 @@ Vue 演示：<https://mingge8888.github.io/shearphoto/index-vue.html>
 - 拍照入口按环境自动选择页面内摄像头或系统相机，HTTP 桌面浏览器自动隐藏
 - 移动端完成界面按内容自适应增高，原尺寸结果图完整显示
 - 组件卸载时自动销毁实例
+
+## 演示
+
+按引入方式分类：
+
+| 分类 | 示例 | 说明 | 地址 |
+| --- | --- | --- | --- |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
+| Vue 3（CDN） | `index-vue.html` | 页面内 CDN 引入 Vue 3，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| Vue 3（单文件组件） | `index.vue` | 通过 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
 ## 安装
 

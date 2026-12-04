@@ -13,7 +13,7 @@
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[在线演示](https://mingge8888.github.io/shearphoto/) · [Vue 演示](https://mingge8888.github.io/shearphoto/index-vue.html) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [后端接口](#后端接口php) · [常见问题](#常见问题)
+[在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [后端接口](#后端接口php) · [常见问题](#常见问题)
 
 </div>
 
@@ -22,6 +22,7 @@
 ## 目录
 
 - [特性一览](#特性一览)
+- [在线演示](#在线演示)
 - [目录结构](#目录结构)
 - [快速开始](#快速开始)
 - [参数总览](#参数总览)
@@ -60,6 +61,19 @@
 | **零依赖** | 不依赖 jQuery 或任何前端框架 |
 
 ---
+
+## 在线演示
+
+全部示例已部署到 GitHub Pages，按引入方式分类：
+
+| 分类 | 示例 | 说明 | 地址 |
+| --- | --- | --- | --- |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
+| Vue 3（CDN） | `index-vue.html` | 页面内 CDN 引入 Vue 3，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为脚手架示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+
+> 在线演示使用仓库自带的 PHP 接口，可以直接选图、旋转、保存截图体验完整流程。
 
 ## 目录结构
 
