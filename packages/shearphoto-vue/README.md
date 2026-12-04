@@ -260,24 +260,6 @@ const options = {
 - PHP 上传上限要大于前端 `HTML5FilesSize`
 - 前后端不同域时需要配置 CORS
 
-## 特效说明
-
-npm 包已内置效果引擎，第一次点击特效时才动态加载，不会阻塞首屏。
-
-- 优先使用 `relativeUrl + "js/effects-worker.js"`，在 Web Worker 中处理像素，切换特效不阻塞界面。
-- 没有 Worker 文件或浏览器不支持时，自动回退到主线程引擎。
-- Vue：包内的 `loadEffects()` 负责加载主线程回退引擎，不需要手动引入脚本。
-- 原生 `index.html`：没有 Worker 时，核心会从 `relativeUrl + "js/alloyimage.js"` 加载。
-- 已使用过的特效会走缓存，再次切换会明显更快。
-
-如果不使用特效，设置：
-
-```js
-const options = {
-  HTML5Effects: false
-};
-```
-
 ## SSR
 
 组件本身可以在 SSR 中导入，核心 `ShearPhoto.js` 会在组件挂载后动态加载，不会在服务端访问 `window`。
