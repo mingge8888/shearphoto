@@ -190,7 +190,7 @@ const options = {
 	HTML5ZIP: [800, 1],
 
 	//预览与交互
-	preview: [150, 300],
+	preview: [150],
 	traverse: true,
 	translate3d: true,
 
@@ -251,7 +251,8 @@ function setPortrait() {
 
 <style scoped>
 .sp-demo {
-	max-width: 760px;
+	width: 90%;
+	box-sizing: border-box;
 	margin: 0 auto;
 	padding: 24px;
 	color: #1f2937;

@@ -17,7 +17,7 @@ $ShearPhoto["config"] = array(
 	"proportional" => 1 / 1,
 
 	/*JPEG 质量：1-100；0 表示使用 PHP 默认质量*/
-	"quality" => 90,
+	"quality" => 95,
 
 	/*是否允许放大：false 时目标尺寸超过上传图片时按原图尺寸输出，避免放大造成模糊*/
 	"allow_upscale" => false,
