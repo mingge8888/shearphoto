@@ -4,6 +4,9 @@
  *
  * 所有目录建议使用绝对路径；返回给前端的图片地址由 saveURLWeb 决定。
  * 接入 TP / Laravel 时只需要改 saveURL、saveURLWeb 两项，其余保持默认即可。
+ *
+ * ★ 业务扩展：截图保存成功后的写库、OSS 上传、内容审核等逻辑，
+ *   请写在 shearphoto.php 底部的【业务扩展区】，不需要改本文件。
  */
 
 define('IOURL', dirname(dirname(__FILE__)));
@@ -16,10 +19,10 @@ $ShearPhoto["config"] = array(
 	/*截框比例：数字表示强制比例（如 1、3/4）；false 表示完全使用前端比例；0 表示按实际截框比例*/
 	"proportional" => 1 / 1,
 
-	/*JPEG 质量：1-100；0 表示使用 PHP 默认质量*/
+	/*JPEG 质量：1-100；0 表示使用 PHP 默认质量。PNG / GIF 不受此项影响*/
 	"quality" => 95,
 
-	/*是否允许放大：false 时目标尺寸超过上传图片时按原图尺寸输出，避免放大造成模糊*/
+	/*是否允许放大：false 时目标尺寸超过上传图片时按原图能提供的最大尺寸输出，避免放大造成模糊*/
 	"allow_upscale" => false,
 
 	/*是否强制输出 JPG；false 时保留原图格式（GIF / PNG / JPG）*/
@@ -28,6 +31,7 @@ $ShearPhoto["config"] = array(
 	/*生成截图的尺寸：array(宽度, 是否加水印, 文件名后缀)
 	 * 宽度：0 表示使用前端截框宽度；-1 表示使用前端输出宽度
 	 * 高度由比例自动计算
+	 * 是否真正加水印会按缩放后的实际输出尺寸再次判断 water_scope
 	 */
 	"width" => array(
 		array(150, true, "big"),
@@ -35,10 +39,10 @@ $ShearPhoto["config"] = array(
 		array(70, true, "small")
 	),
 
-	/*水印：false 关闭；开启时填写 PNG 绝对路径*/
+	/*水印：false 关闭；开启时填写 PNG 绝对路径（或相对 php 目录的路径）*/
 	"water" => false,//如"../images/waterimg2.png",
 
-	/*截图尺寸小于该值时不再添加水印*/
+	/*截图尺寸小于该值时不再添加水印；按缩放后的真实宽高判断*/
 	"water_scope" => 100,
 
 	/*截图保存目录（绝对路径）*/
@@ -49,15 +53,27 @@ $ShearPhoto["config"] = array(
 	 */
 	"saveURLWeb" => "file/shearphoto_file/",
 
-	/*截图文件名前缀，系统会自动追加尺寸后缀和扩展名*/
+	/*截图文件名前缀：uniqid 保证毫秒级唯一，随机数降低并发碰撞概率
+	 * 系统会自动追加尺寸后缀和扩展名
+	 */
 	"filename" => uniqid("shearphoto_") . "_" . mt_rand(100, 999) . "_",
+
+	/*是否复用最大尺寸作为中间图：
+	 * true  时先用最大尺寸生成一张基准图，再缩放其他较小尺寸，CPU 更快
+	 * false 时每个尺寸都从原图单独缩放，细节最好但更慢
+	 */
+	"reuse_largest" => true,
 
 	/*允许上传的图片大小（MB）*/
 	"uploadMaxSize" => 50,
 
-	/*允许处理的最大像素数，防止超大图片耗尽内存；0 表示不限制*/
+	/*允许处理的最大像素数，防止超大图片耗尽内存；0 表示不限制
+	 * 参考：4000 万像素的 JPEG 解码后约占 160MB，请确保 memory_limit 足够
+	 */
 	"maxPixels" => 40000000,
 
-	/*跨域部署时填写前端域名，例如 "https://www.example.com"；留空不输出 CORS 头*/
+	/*跨域部署时填写前端域名，例如 "https://www.example.com"；留空不输出 CORS 头
+	 * 填写具体域名时会输出 Vary: Origin，并缓存 OPTIONS 预检结果
+	 */
 	"cors" => ""
 );
