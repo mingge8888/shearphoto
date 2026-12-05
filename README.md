@@ -73,6 +73,7 @@
 | Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为脚手架示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
 > 在线演示使用仓库自带的 PHP 接口，可以直接选图、旋转、保存截图体验完整流程。
+> 想在本地运行 `index.vue`，见[本地调试](#本地调试)。
 
 ## 目录结构
 
@@ -98,6 +99,8 @@ shearphoto/
 │  └─ php/
 │     ├─ shearphoto.php              # 截图接口
 │     └─ shearphoto.config.php       # 后端配置
+├─ playground/                       # 本地开发脚手架（Vite + Vue 3，运行根目录 index.vue）
+├─ php-dev/                          # 便携 PHP、开发用 php.ini、start.sh / start.bat
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
 └─ README.md
 ```
@@ -808,16 +811,94 @@ photo.init({
 
 ## 本地调试
 
-项目根目录提供四个示例，覆盖不同的接入方式：
+### 1. 一键运行（推荐）
 
-| 文件 | 说明 |
+仓库自带 `playground/` 脚手架，用于直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。
+
+环境要求：Node.js >= 22.12（`node -v` 检查）。
+
+```bash
+cd playground
+npm install
+npm run dev
+```
+
+启动成功后终端会输出类似内容：
+
+```text
+[php] 已启动 127.0.0.1:8765（.../php-dev/php）
+
+VITE v8.4.1  ready in 451 ms
+➜  Local:   http://127.0.0.1:5173/
+[php] PHP 8.4.23 Development Server (http://127.0.0.1:8765) started
+```
+
+两个地址的用途：
+
+| 地址 | 内容 |
 | --- | --- |
-| `index.html` | 原生 `<script>` 引入，含完整参数注释和双实例演示 |
-| `index-module.html` | ESM `import` 引入 |
-| `index-vue.html` | Vue 3 组件（浏览器 ESM 方式） |
-| `index.vue` | Vue 3 单文件组件示例 |
+| `http://127.0.0.1:5173/` | 脚手架页面，直接加载根目录 `index.vue`，修改后热更新 |
+| `http://127.0.0.1:8765/` | PHP 内置服务器，以仓库根目录为站点根，可打开三个 HTML 示例 |
+
+`npm run dev` 自动完成以下事情：
+
+1. 启动 Vite（5173），`src/App.vue` 直接 `import` 根目录的 `index.vue`
+2. `vite.config.js` 中的 `phpServer()` 插件自动启动 PHP（8765）
+3. `/shearphoto_common` 静态资源映射到仓库目录，`/shearphoto_common/php/*` 反向代理到 8765
+4. 关闭 Vite（Ctrl+C）时同步结束 PHP 子进程
+
+因此选图、旋转、保存截图等完整流程都可以在本地直接体验。
+
+### 2. PHP 查找顺序与配置
+
+不需要手动安装 PHP：优先使用 `php-dev/` 内的便携版，找不到时才回退到系统 `php`。
+
+| 平台 | 查找顺序 |
+| --- | --- |
+| macOS / Linux | `PHP_BIN` → `php-dev/php` → `.php-env/php` → `PATH` 中的 `php` |
+| Windows | `PHP_BIN` → `php-dev/php.exe` → `php-dev/php-win/php.exe` → `.php-env/php.exe` → `PATH` 中的 `php` |
+
+两个平台共用 `php-dev/php.ini`；Windows 使用便携版时会自动追加 `extension_dir` 和 `extension=gd`，用于加载 `php_gd.dll`。
+
+> 如果克隆下来的仓库里没有便携 PHP 二进制，会自动回退到系统 `php`；想要开箱即用，把对应平台的 PHP 放入 `php-dev/` 即可。
+
+也可以脱离 Vite 单独启动 PHP：
+
+```bash
+# macOS / Linux（默认 8765，可传端口：php-dev/start.sh 9000）
+php-dev/start.sh
+
+# Windows
+php-dev\start.bat
+
+# 或手动指定 ini
+php -c php-dev/php.ini -S 127.0.0.1:8765 -t .
+```
+
+验证接口是否正常：
+
+```bash
+curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
+# {"erro":"请使用 POST 方式提交"}
+```
+
+### 3. 四个示例
+
+| 文件 | 说明 | 本地地址 |
+| --- | --- | --- |
+| `index.html` | 原生 `<script>` 引入，含完整参数注释和双实例演示 | `http://127.0.0.1:8765/index.html` |
+| `index-module.html` | ESM `import` 引入 | `http://127.0.0.1:8765/index-module.html` |
+| `index-vue.html` | Vue 3 组件（浏览器 ESM 方式） | `http://127.0.0.1:8765/index-vue.html` |
+| `index.vue` | Vue 3 单文件组件示例 | `http://127.0.0.1:5173/` |
 
 `localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
+
+### 4. 常见问题
+
+- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。先结束旧进程：`lsof -nP -iTCP:5173 -sTCP:LISTEN`。若提示 `Found another Vite dev process` 但进程已不存在，删除 `playground/node_modules/.vite/lock/` 下的锁文件后重试。
+- **8765 被占用**：日志显示 `[php] 8765 已有服务在运行，直接复用` 时会跳过启动；如果占用者不是本项目的 PHP，先结束对应进程再启动。
+- **保存没有生成图片**：确认 PHP 已启动、`gd` 扩展存在（`php -m` 查看），以及 `shearphoto_common/file/shearphoto_file/` 目录可写，终端里带 `[php]` 前缀的输出会给出错误信息。
+- **手机 / 局域网访问**：Vite 和 PHP 默认都只绑定 `127.0.0.1`，需要手机调试时改为监听 `0.0.0.0`，再通过电脑局域网 IP 访问。
 
 ---
 

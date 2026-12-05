@@ -1,0 +1,171 @@
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+import { spawn } from "child_process";
+import fs from "fs";
+import net from "net";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const previewRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(previewRoot, "..");
+const staticRoot = path.join(repoRoot, "shearphoto_common");
+
+const MIME = {
+	".css": "text/css",
+	".gif": "image/gif",
+	".html": "text/html",
+	".ico": "image/x-icon",
+	".jpeg": "image/jpeg",
+	".jpg": "image/jpeg",
+	".js": "application/javascript",
+	".json": "application/json",
+	".mp4": "video/mp4",
+	".png": "image/png",
+	".svg": "image/svg+xml",
+	".ttf": "font/ttf",
+	".webp": "image/webp",
+	".woff": "font/woff",
+	".woff2": "font/woff2"
+};
+
+/*把主项目的 shearphoto_common 映射到 /shearphoto_common/，不复制文件*/
+function shearphotoStatic() {
+	return {
+		name: "shearphoto-static",
+		configureServer(server) {
+			server.middlewares.use("/shearphoto_common", function (req, res, next) {
+				const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
+				/*PHP 接口交给下面的 proxy 处理*/
+				if (urlPath.indexOf("/php/") === 0) return next();
+				const file = path.join(staticRoot, urlPath);
+				if (file.indexOf(staticRoot) !== 0) return next();
+				fs.stat(file, function (err, stat) {
+					if (err || !stat.isFile()) return next();
+					res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
+					fs.createReadStream(file).pipe(res);
+				});
+			});
+		}
+	};
+}
+
+/*检查端口是否已有服务在监听*/
+function isPortBusy(port) {
+	return new Promise(function (resolve) {
+		const socket = net.createConnection({ host: "127.0.0.1", port });
+		socket.setTimeout(500);
+		socket.once("connect", function () {
+			socket.destroy();
+			resolve(true);
+		});
+		socket.once("timeout", function () {
+			socket.destroy();
+			resolve(false);
+		});
+		socket.once("error", function () {
+			resolve(false);
+		});
+	});
+}
+
+/*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH*/
+function findPhp() {
+	const candidates = [
+		process.env.PHP_BIN,
+		path.join(repoRoot, "php-dev/php"),
+		path.join(repoRoot, "php-dev/php.exe"),
+		path.join(repoRoot, "php-dev/php-win/php.exe"),
+		path.join(repoRoot, ".php-env/php"),
+		path.join(repoRoot, ".php-env/php.exe")
+	];
+	for (const bin of candidates) {
+		if (bin && fs.existsSync(bin)) return bin;
+	}
+	return "php";
+}
+
+/*Windows 便携版需要显式加载 ext 目录里的 DLL（如 gd）*/
+function phpArgs(bin, port) {
+	const args = ["-c", path.join(repoRoot, "php-dev/php.ini")];
+	if (process.platform === "win32" && bin !== "php") {
+		const extDir = path.join(path.dirname(bin), "ext");
+		if (fs.existsSync(extDir)) {
+			args.push("-d", "extension_dir=" + extDir, "-d", "extension=gd");
+		}
+	}
+	args.push("-S", "127.0.0.1:" + port, "-t", repoRoot);
+	return args;
+}
+
+/*启动 PHP 内置服务器，Vite 关闭时自动结束*/
+function phpServer() {
+	const port = 8765;
+	return {
+		name: "shearphoto-php",
+		async configureServer(server) {
+			if (await isPortBusy(port)) {
+				console.log("[php] 8765 已有服务在运行，直接复用");
+				return;
+			}
+			const bin = findPhp();
+			const child = spawn(bin, phpArgs(bin, port), {
+				cwd: repoRoot,
+				stdio: ["ignore", "pipe", "pipe"]
+			});
+			child.stdout.on("data", function (chunk) {
+				process.stdout.write("[php] " + chunk);
+			});
+			child.stderr.on("data", function (chunk) {
+				process.stderr.write("[php] " + chunk);
+			});
+			child.once("error", function (err) {
+				console.warn("[php] 启动失败（" + bin + "）：" + err.message + "，保存截图将不可用");
+			});
+			child.once("exit", function (code) {
+				if (code !== null) console.log("[php] 已退出，code=" + code);
+			});
+			const stop = function () {
+				if (!child.killed) child.kill();
+			};
+			if (server.httpServer) server.httpServer.once("close", stop);
+			process.once("exit", stop);
+			console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "）");
+		}
+	};
+}
+
+export default defineConfig({
+	plugins: [vue(), shearphotoStatic(), phpServer()],
+	resolve: {
+		/*index.vue 在仓库根目录，裸模块从这里解析，需要显式指向预览目录的依赖*/
+		alias: [
+			{
+				find: /^shearphoto-vue\/style\.css$/,
+				replacement: path.resolve(previewRoot, "node_modules/shearphoto-vue/dist/style.css")
+			},
+			{
+				find: /^shearphoto-vue$/,
+				replacement: path.resolve(previewRoot, "node_modules/shearphoto-vue")
+			}
+		],
+		dedupe: ["vue"]
+	},
+	server: {
+		host: "127.0.0.1",
+		/*关闭跨域响应头，降低 dev server 被其他网站读取的风险*/
+		cors: false,
+		port: 5173,
+		strictPort: true,
+		fs: {
+			/*允许直接引用仓库根目录的 index.vue*/
+			allow: [repoRoot]
+		},
+		proxy: {
+			/*截图接口转发给本地 PHP（php-dev/start.sh 默认 8765）*/
+			"/shearphoto_common/php": {
+				target: "http://127.0.0.1:8765",
+				changeOrigin: true
+			}
+		}
+	}
+});

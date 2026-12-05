@@ -47,5 +47,8 @@
     "upload"
   ],
   "author": "明哥（大头仔）",
-  "license": "MIT"
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  }
 }
