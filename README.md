@@ -65,6 +65,7 @@ npm run build             # 先构建 npm 包，再构建演示站
 npm run build:lib         # 只构建 packages/shearphoto-vue
 npm run build:playground  # 只构建 apps/playground
 npm run preview           # 本地预览构建结果（127.0.0.1:4173）
+npm run stop              # 停止本项目的 Vite 和 PHP 服务（5173 / 4173 / 8765）
 ```
 
 构建产物：
@@ -922,7 +923,7 @@ curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
 
 ### 3. 常见问题
 
-- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）。`npm run dev` 启动前会自动清理被挂起或已退出的残留进程；如果提示 `Found another Vite dev process` 且 5173 能正常打开，说明已有服务在运行，直接使用即可。
+- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目的 Vite 和 PHP 服务。`npm run dev` 启动前会自动清理被挂起或已退出的残留进程；如果提示 `Found another Vite dev process` 且 5173 能正常打开，说明已有服务在运行，直接使用即可。
 - **8765 被占用**：日志显示 `[php] 8765 已有服务在运行，直接复用` 时会跳过启动；如果占用者不是本项目的 PHP，先结束对应进程再启动。
 - **保存没有生成图片**：确认 PHP 已启动、`gd` 扩展存在（`php -m` 查看），以及 `shearphoto_common/file/shearphoto_file/` 目录可写，终端里带 `[php]` 前缀的输出会给出错误信息。
 - **手机 / 局域网访问**：Vite 已监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时直接访问 `http://<电脑IP>:5173/` 即可；PHP 仍只监听 `127.0.0.1`，接口通过 Vite 代理转发。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络；通过局域网 HTTP 访问时，摄像头会按移动端规则降级为系统相机。
