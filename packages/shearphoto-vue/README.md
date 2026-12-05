@@ -289,6 +289,6 @@ MIT License，Copyright (c) 2026 明哥（大头仔）。
 
 - 开发：明哥（大头仔）
 - 联系方式：QQ 399195513
-- 版本：ShearPhoto 3.0
+- 版本：ShearPhoto 3.0.2
 
 二次开发请保留源码内的版权注释。

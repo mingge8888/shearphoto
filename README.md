@@ -1070,7 +1070,7 @@ preview: false
 
 - 开发：明哥（大头仔），2026 年
 - 联系方式：QQ 399195513
-- 版本：ShearPhoto 3.0
+- 版本：ShearPhoto 3.0.2
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，
