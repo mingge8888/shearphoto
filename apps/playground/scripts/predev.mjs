@@ -1,12 +1,18 @@
 /**
- * npm run dev 之前执行：清理被 Ctrl+Z 挂起或异常退出留下的 dev server。
+ * dev / preview 之前执行：清理被 Ctrl+Z 挂起或异常退出留下的 Vite 进程。
  * 只用 Vite 自己写的锁文件判断，不影响其他项目的进程。
+ *
+ * 用法：
+ *   node scripts/predev.mjs         清理 dev 的残留进程
+ *   node scripts/predev.mjs preview 结束已有 preview，保证可以重新启动
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const mode = process.argv[2] === "preview" ? "preview" : "dev";
+const tag = mode === "preview" ? "[prepreview]" : "[predev]";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lockDir = path.join(root, "node_modules/.vite/lock");
 
@@ -68,10 +74,14 @@ for (const file of files) {
 		? record.root.toLowerCase() === root.toLowerCase()
 		: record.root === root;
 	if (!sameRoot) continue;
+	/*dev 和 preview 的锁互不干扰*/
+	const isPreview = record.command === "preview";
+	if (mode === "preview" ? !isPreview : isPreview) continue;
 	const state = stateOf(record.pid);
 	const stale = !isAlive(record.pid) || state.startsWith("T") || state.startsWith("Z");
-	if (!stale) continue;
-	console.log("[predev] 清理挂起或残留的 dev server（PID " + record.pid + "）");
+	/*preview 可以重复启动，直接结束旧进程；dev 只清挂起或残留进程*/
+	if (mode !== "preview" && !stale) continue;
+	console.log(tag + " 结束已有 " + (isPreview ? "preview" : "dev server") + "（PID " + record.pid + "）");
 	killTree(record.pid);
 	fs.rmSync(lockFile, { force: true });
 }

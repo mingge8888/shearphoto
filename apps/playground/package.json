@@ -7,6 +7,7 @@
     "predev": "node scripts/predev.mjs",
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
+    "prepreview": "node scripts/predev.mjs preview",
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "engines": {
