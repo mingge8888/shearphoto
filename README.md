@@ -21,73 +21,49 @@
 
 ## 一键运行演示
 
-仓库采用 npm workspaces 管理，`apps/playground/` 是本地演示应用，`packages/shearphoto-vue/` 是 npm 包。在仓库根目录执行即可直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。
-
-环境要求：Node.js >= 22.12（`node -v` 检查）。
+想先看效果，只要 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
 
 ```bash
 npm install
 npm run dev
 ```
 
-也可以合并成一条：
+打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转、特效和保存截图。
 
-```bash
-npm install && npm run dev
-```
+> 保存截图需要的本地演示接口会随 `npm run dev` 自动启动，**不需要安装或配置 PHP，也不需要数据库**。
+> 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
 
-停止演示服务：
-
-```bash
-npm run stop
-```
-
-`npm run stop` 会结束本项目的 Vite（5173 / 4173）和 PHP（8765），适合 `Ctrl+Z` 挂起后清理残留进程。
-
-启动成功后终端会输出类似内容：
+启动成功后终端会显示：
 
 ```text
-[php] 已启动 127.0.0.1:8765（.../php-dev/php）
+VITE v8.4.1  ready
 
-VITE v8.4.1  ready in 451 ms
 ➜  Local:   http://127.0.0.1:5173/
-[php] PHP 8.4.23 Development Server (http://127.0.0.1:8765) started
 ```
 
-两个地址的用途：
+`npm run dev` 会自动完成：
 
-| 地址 | 内容 |
-| --- | --- |
-| `http://127.0.0.1:5173/` | 脚手架页面，直接加载根目录 `index.vue`，修改后热更新 |
-| `http://127.0.0.1:8765/` | PHP 内置服务器，以仓库根目录为站点根，可打开三个 HTML 示例 |
-
-> Vite 监听 `0.0.0.0`，同一 Wi-Fi 下的手机可以用电脑局域网 IP 访问，例如 `http://192.168.3.33:5173/`。PHP 仍只监听本机，保存接口由 Vite 代理转发。
-
-`npm run dev` 自动完成以下事情：
-
-1. 启动 Vite（5173），`src/App.vue` 直接 `import` 根目录的 `index.vue`
-2. `vite.config.js` 中的 `phpServer()` 插件自动启动 PHP（8765）
-3. `/shearphoto_common` 静态资源映射到仓库目录，`/shearphoto_common/php/*` 反向代理到 8765
-4. 关闭 Vite（Ctrl+C）时同步结束 PHP 子进程
-
-因此选图、旋转、保存截图等完整流程都可以在本地直接体验。
+1. 启动 Vite 开发服务器
+2. 启动演示用的本地保存接口
+3. 映射 `shearphoto_common` 静态资源
+4. 退出时一起关闭
 
 ### 生产构建
 
 ```bash
-npm run build             # 先构建 npm 包，再构建演示站
-npm run build:lib         # 只构建 packages/shearphoto-vue
-npm run build:playground  # 只构建 apps/playground
+npm run build             # 构建 npm 包和演示站
+npm run build:lib         # 只构建 npm 包
+npm run build:playground  # 只构建演示站
 npm run preview           # 本地预览构建结果（127.0.0.1:4173）
-npm run stop              # 停止本项目的 Vite 和 PHP 服务（5173 / 4173 / 8765）
+npm run stop              # 停止本地服务
 ```
 
 构建产物：
 
 - `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩，图片输出为独立文件
-- `apps/playground/dist/`：演示站，图片不内联 base64；PNG/JPEG/GIF/SVG 构建期无损压缩（JPEG 使用 jpegtran，GIF 使用 gifsicle WASM）
+- `apps/playground/dist/`：演示站，图片不内联 base64；PNG/JPEG/GIF/SVG 构建期无损压缩
 
-部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录，静态文件交给 Nginx/Apache，PHP 接口交给 PHP-FPM。Vite 的 dev proxy 只用于本地开发，生产环境需要 Web 服务器直接转发 `/shearphoto_common/php`。
+部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
 
 > JPEG 无损压缩使用仓库内置的 macOS x64 `jpegtran`；Windows/Linux 会优先使用 PATH 中的 `jpegtran`，找不到时自动跳过 JPEG，不影响构建。GIF 使用 gifsicle WASM，跨平台可用。
 
@@ -109,7 +85,7 @@ npm run stop              # 停止本项目的 Vite 和 PHP 服务（5173 / 4173
 - [移动端适配](#移动端适配)
 - [摄像头拍照](#摄像头拍照)
 - [特效说明](#特效说明)
-- [本地调试](#本地调试)
+- [本地示例与排查](#本地示例与排查)
 - [常见问题](#常见问题)
 - [浏览器兼容性](#浏览器兼容性)
 - [版权说明](#版权说明)
@@ -147,7 +123,7 @@ npm run stop              # 停止本项目的 Vite 和 PHP 服务（5173 / 4173
 | Vue 3（CDN） | `index-vue.html` | 页面内 CDN 引入 Vue 3，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
 | Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
-> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地启动 PHP，见[一键运行演示](#一键运行演示)。
+> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[一键运行演示](#一键运行演示)。
 > 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
 
 ## 目录结构
@@ -172,12 +148,12 @@ shearphoto/
 │  │  ├─ photo/                      # 示例图片 / 相册素材
 │  │  └─ shearphoto_file/            # 截图输出目录（需可写）
 │  └─ php/
-│     ├─ shearphoto.php              # 截图接口
-│     └─ shearphoto.config.php       # 后端配置
+│     ├─ shearphoto.php              # 演示用保存接口（插件不依赖特定后端语言）
+│     └─ shearphoto.config.php       # 演示配置
 ├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
 ├─ tools/lossless-images.mjs         # 构建期图片无损压缩插件
-├─ php-dev/                          # 便携 PHP、开发用 php.ini、start.sh / start.bat
+├─ php-dev/                          # 演示用本地接口环境（自动启动，无需配置）
 ├─ package.json                      # npm workspaces 与根目录脚本
 └─ README.md
 ```
@@ -185,6 +161,14 @@ shearphoto/
 ---
 
 ## 快速开始
+
+先选你的接入方式：
+
+| 场景 | 推荐入口 |
+| --- | --- |
+| Vue 3 项目 | [Vue 3 用法](#vue-3-用法) |
+| 原生 HTML / 传统页面 | 下面的 1～4 步 |
+| 只想先看效果 | 回到开头[一键运行演示](#一键运行演示) |
 
 ### 1. 引入资源
 
@@ -208,7 +192,7 @@ shearphoto/
     photo.init({
       container: "my-photo",
       relativeUrl: "shearphoto_common/",
-      uploadUrl: "shearphoto_common/php/shearphoto.php"
+      uploadUrl: "/api/crop"
     });
   });
 </script>
@@ -224,7 +208,7 @@ var photo = new ShearPhoto;
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
-  uploadUrl: "shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/api/crop"
 });
 ```
 
@@ -252,7 +236,7 @@ photo.run("shearphoto_common/file/photo/1.jpg");
       container: "my-photo",
       //静态资源目录：必填
       relativeUrl: "shearphoto_common/",
-      uploadUrl: "shearphoto_common/php/shearphoto.php"
+      uploadUrl: "/api/crop"
     });
   });
 </script>
@@ -304,7 +288,7 @@ const options = {
   //静态资源目录：必填，指向 public/shearphoto_common/
   relativeUrl: "/shearphoto_common/",
   //截图接口：必填
-  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/api/crop"
 };
 ```
 
@@ -339,7 +323,7 @@ const photoRef = ref(null);
 
 const options = {
   relativeUrl: "shearphoto_common/",
-  uploadUrl: "shearphoto_common/php/shearphoto.php",
+  uploadUrl: "/api/crop",
   proportional: [1, 130, 130],
   preview: [150]
 };
@@ -484,31 +468,82 @@ photo.init({
 });
 ```
 
-### `uploadUrl`
+<a id="api-contract"></a>
 
-后端截图接口地址，与静态资源目录无关。TP、Laravel 等框架直接写自己的路由：
+### `uploadUrl` 与接口约定
 
-```js
-photo.init({
-  container: "my-photo",
-  relativeUrl: "/static/shearphoto_common/",
-  uploadUrl: "/index.php/api/crop"
-});
+`uploadUrl` 是你的上传接口地址，插件只负责前端裁剪和提交，不限定后端语言。Node.js、Java、Python、PHP 等都可以，只要按下面的约定接收请求即可。
+
+对接只需 3 步：
+
+| 步骤 | 你要做的事 |
+| --- | --- |
+| 1 | 后端提供一个接收 `POST multipart/form-data` 的接口 |
+| 2 | 按下方字段表读取图片和参数，保存后返回 JSON 数组 |
+| 3 | 把接口地址填入 `uploadUrl`，前端即可保存截图 |
+
+```text
+前端裁剪
+   ↓  POST multipart/form-data
+你的 uploadUrl
+   ↓  返回 JSON 数组
+complete 回调 / 完成界面
 ```
 
-`uploadUrl` 为必填项，插件不再自动拼接。静态资源在 CDN、接口在独立服务器时，同样通过 `uploadUrl` 指定接口地址；跨域部署时后端需要允许 CORS。
+#### 请求
 
-后端返回的 `ImgUrl` 支持三种写法：
+- 方法：`POST`
+- 类型：`multipart/form-data`
+- 地址：`uploadUrl` 配置的完整路径
 
-| 写法 | 示例 | 处理方式 |
+| 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| 相对路径 | `"file/shearphoto/a.jpg"` | 拼接 `relativeUrl` |
-| 根路径 | `"/uploads/a.jpg"` | 原样使用 |
-| 完整地址 | `"https://cdn.com/a.jpg"` | 原样使用 |
+| `UpFile` | Blob | 裁剪后的图片文件 |
+| `ShearPhotoIW` | number | 输出宽度 |
+| `ShearPhotoIH` | number | 输出高度 |
+| `ShearPhotoFW` | number | 截图框宽度 |
+| `ShearPhotoFH` | number | 截图框高度 |
+| `ShearPhotoP` | number | 截图比例 |
+| `extraParams` 中的字段 | 任意 | 原样附加提交 |
 
-因此 TP / Laravel 把裁剪结果保存到 `/uploads` 时，直接返回 `/uploads/xxx.jpg` 即可，不会被错误拼接。
+#### 成功响应
 
-> 跨域加载相册图片时，图片服务器必须返回 `Access-Control-Allow-Origin`，否则 canvas 会被污染，保存截图会失败。本地选图和拍照不受影响。
+返回 HTTP 200，响应体是一个 JSON 数组，每项对应一种输出尺寸：
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/xxx_150x150.jpg",
+    "ImgName": "xxx_150x150.jpg",
+    "ImgWidth": 150,
+    "ImgHeight": 150
+  }
+]
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `ImgUrl` | 图片地址，支持相对路径、根路径、完整 URL |
+| `ImgName` | 文件名 |
+| `ImgWidth` / `ImgHeight` | 图片尺寸 |
+
+`ImgUrl` 是相对路径时，前面会拼接 `relativeUrl`：
+
+```js
+//relativeUrl = "/shearphoto_common/"
+ImgUrl = "file/shearphoto_file/a.jpg"
+//最终地址：/shearphoto_common/file/shearphoto_file/a.jpg
+```
+
+#### 失败响应
+
+返回 HTTP 200，响应体为：
+
+```json
+{ "erro": "错误原因" }
+```
+
+插件会直接把 `erro` 显示在界面上。跨域部署时，接口需要允许 CORS；相册图片跨域时，图片服务器还需要返回 `Access-Control-Allow-Origin`，否则 canvas 会被污染，保存会失败。
 
 ### `proportional`
 
@@ -597,7 +632,7 @@ window.ShearPhoto.MINGGE(function () {
   photo.init({
     container: "my-photo",
     relativeUrl: "shearphoto_common/",
-    uploadUrl: "shearphoto_common/php/shearphoto.php",
+    uploadUrl: "/api/crop",
     scopeWidth: 500,
     scopeHeight: 500,
     proportional: [1, 130, 130],
@@ -730,7 +765,7 @@ photo.init({
 | `photo.Rotate("left")` | 向左旋转 |
 | `photo.Rotate("right")` | 向右旋转 |
 | `photo.SetProportional(value)` | 动态修改截框比例 |
-| `photo.SendPHP(postData)` | 触发保存截图 |
+| `photo.SendPHP(postData)` | 触发保存截图（历史方法名，实际只提交 HTTP 请求，与 PHP 无关） |
 | `photo.again()` | 重新选择图片 |
 | `photo.destroy()` | 销毁实例 |
 | `photo.on(event, fn)` | 绑定事件 |
@@ -756,13 +791,13 @@ photo.again();                                    //重新选图
     var a = new ShearPhoto;
     a.init({
       container: "photo-a",
-      uploadUrl: "shearphoto_common/php/shearphoto.php"
+      uploadUrl: "/api/crop"
     });
 
     var b = new ShearPhoto;
     b.init({
       container: "photo-b",
-      uploadUrl: "shearphoto_common/php/shearphoto.php",
+      uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
       preview: [120]
     });
@@ -886,45 +921,11 @@ photo.init({
 
 ---
 
-## 本地调试
+## 本地示例与排查
 
-> 快速启动见文档开头的[一键运行演示](#一键运行演示)；下面是对 PHP 配置、各示例地址和常见问题的补充。
+> 一键运行见文档开头的[一键运行演示](#一键运行演示)。这里只列示例地址和排查方法，不涉及后端实现。
 
-### 1. PHP 查找顺序与配置
-
-不需要手动安装 PHP：优先使用 `php-dev/` 内的便携版，找不到时才回退到系统 `php`。
-
-| 平台 | 查找顺序 |
-| --- | --- |
-| macOS / Linux | `PHP_BIN` → `php-dev/php` → `.php-env/php` → `PATH` 中的 `php` |
-| Windows | `PHP_BIN` → `php-dev/php.exe` → `php-dev/php-win/php.exe` → `.php-env/php.exe` → `PATH` 中的 `php` |
-
-两个平台共用 `php-dev/php.ini`；Windows 使用便携版时会自动追加 `extension_dir` 和 `extension=gd`，用于加载 `php_gd.dll`。
-
-> 如果克隆下来的仓库里没有便携 PHP 二进制，会自动回退到系统 `php`；想要开箱即用，把对应平台的 PHP 放入 `php-dev/` 即可。
-> Windows 便携版依赖系统安装 Visual C++ 2015-2022 Redistributable（x64），缺少时 `php.exe` 会启动失败，安装 `vc_redist.x64.exe` 即可。
-
-也可以脱离 Vite 单独启动 PHP：
-
-```bash
-# macOS / Linux（默认 8765，可传端口：php-dev/start.sh 9000）
-php-dev/start.sh
-
-# Windows
-php-dev\start.bat
-
-# 或手动指定 ini
-php -c php-dev/php.ini -S 127.0.0.1:8765 -t .
-```
-
-验证接口是否正常：
-
-```bash
-curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
-# {"erro":"请使用 POST 方式提交"}
-```
-
-### 2. 四个示例
+### 示例地址
 
 | 文件 | 说明 | 本地地址 |
 | --- | --- | --- |
@@ -935,12 +936,12 @@ curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
 
 `localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
 
-### 3. 常见问题
+### 运行排查
 
-- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目的 Vite 和 PHP 服务。`npm run dev` 启动前会自动清理被挂起或已退出的残留进程；如果提示 `Found another Vite dev process` 且 5173 能正常打开，说明已有服务在运行，直接使用即可。
-- **8765 被占用**：日志显示 `[php] 8765 已有服务在运行，直接复用` 时会跳过启动；如果占用者不是本项目的 PHP，先结束对应进程再启动。
-- **保存没有生成图片**：确认 PHP 已启动、`gd` 扩展存在（`php -m` 查看），以及 `shearphoto_common/file/shearphoto_file/` 目录可写，终端里带 `[php]` 前缀的输出会给出错误信息。
-- **手机 / 局域网访问**：Vite 已监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时直接访问 `http://<电脑IP>:5173/` 即可；PHP 仍只监听 `127.0.0.1`，接口通过 Vite 代理转发。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络；通过局域网 HTTP 访问时，摄像头会按移动端规则降级为系统相机。
+- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
+- **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
+- **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。
+- **想停止所有服务**：执行 `npm run stop`，会结束本项目的 Vite 和本地演示接口。
 
 ---
 
@@ -958,7 +959,11 @@ curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
 <details>
 <summary><b>Q2：点击保存没有反应？</b></summary>
 
-检查 `uploadUrl` 是否指向可用接口、保存目录是否可写，以及控制台是否有报错或跨域信息。
+按顺序检查：
+
+1. `uploadUrl` 是否指向可用接口；
+2. 浏览器 Network 中该请求的状态码和响应体（成功应为 JSON 数组，失败应为 `{ "erro": "..." }`）；
+3. Console 是否有跨域（CORS）或 JavaScript 报错。
 
 </details>
 
