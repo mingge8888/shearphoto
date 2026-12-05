@@ -30,6 +30,20 @@ npm install
 npm run dev
 ```
 
+也可以合并成一条：
+
+```bash
+npm install && npm run dev
+```
+
+停止演示服务：
+
+```bash
+npm run stop
+```
+
+`npm run stop` 会结束本项目的 Vite（5173 / 4173）和 PHP（8765），适合 `Ctrl+Z` 挂起后清理残留进程。
+
 启动成功后终端会输出类似内容：
 
 ```text
