@@ -104,9 +104,9 @@ function syncMobileRowWidth(arg, widget) {
 
 /*移动端选图区尺寸：宽度受 mobileScopeWidth、高度受 mobileEffectsHeight 限制*/
 function syncMobileSelectSize(arg, widget) {
+	if (!arg || !widget) return;
 	var width = parseFloat(arg.mobileScopeWidth) || 0,
 		height = parseFloat(arg.mobileEffectsHeight) || 0;
-	if (!arg || !widget) return;
 	if (!arg.mobileUI) {
 		widget.style.removeProperty("--sp-mobile-select-width");
 		widget.style.removeProperty("--sp-mobile-select-height");
@@ -399,13 +399,26 @@ window.ShearPhoto.prototype = {
 			var Image64 = new Image(),
 				this_ = this;
 			Image64.onload = function() {
-				var newcanvas = document.createElement("canvas");
-				newcanvas.style.display = "none";
-				var bodys = document.body;
-				bodys.appendChild(newcanvas);
-				var ctx = newcanvas.getContext("2d"),
-					width = this.width,
-					height = this.height;
+				var newcanvas = document.createElement("canvas"),
+					ctx, width = this.width, height = this.height,
+					quality = maxs ? maxs[1] : .85,
+					done = function(value) {
+						typeof functions === "function" && functions(value);
+						/*释放画布位图，避免大图压缩后长时间占用内存*/
+						newcanvas.width = newcanvas.height = 0;
+						Image64 = null;
+					},
+					fromDataUrl = function() {
+						var DATA64 = newcanvas.toDataURL(type, quality);
+						if (this_.URL) {
+							this_.BOLBID && this_.URL.revokeObjectURL(this_.BOLBID);
+							this_.BOLBID = this_.URL.createObjectURL(this_.FormBlob(DATA64));
+							done(this_.BOLBID);
+						} else {
+							done(DATA64);
+						}
+						DATA64 = null;
+					};
 				if (maxs) {
 					var P = width / height;
 					if (width > maxs[0]) {
@@ -423,21 +436,21 @@ window.ShearPhoto.prototype = {
 				}
 				newcanvas.width = width;
 				newcanvas.height = height;
+				ctx = newcanvas.getContext("2d");
 				ctx.fillStyle = "#FFFFFF";
 				ctx.fillRect(0, 0, width, height);
 				ctx.drawImage(Image64, 0, 0, this.width, this.height, 0, 0, width, height);
-				var DATA64 = newcanvas.toDataURL(type, maxs ? maxs[1] : .85);
-				if (this_.URL) {
-					this_.BOLBID && this_.URL.revokeObjectURL(this_.BOLBID);
-					this_.BOLBID = this_.URL.createObjectURL(this_.FormBlob(DATA64));
-					typeof functions === "function" && functions(this_.BOLBID);
+				/*优先用 toBlob，避免 toDataURL 生成大段 base64 字符串；不支持时回退*/
+				if (this_.URL && newcanvas.toBlob) {
+					newcanvas.toBlob(function(blob) {
+						if (!blob) return fromDataUrl();
+						this_.BOLBID && this_.URL.revokeObjectURL(this_.BOLBID);
+						this_.BOLBID = this_.URL.createObjectURL(blob);
+						done(this_.BOLBID);
+					}, type, quality);
 				} else {
-					typeof functions === "function" && functions(DATA64);
+					fromDataUrl();
 				}
-				ctx.clearRect(0, 0, width, height);
-				bodys.removeChild(newcanvas);
-				DATA64 = null;
-				Image64 = null;
 			};
 			Image64.src = DataUrl;
 			DataUrl = null;
@@ -634,15 +647,12 @@ window.ShearPhoto.prototype = {
 		/*按当前截图参数生成裁剪图 Blob，供 beforeSubmit 读取或替换*/
 		CanvasBlob: function(SendArry, this_) {
 			var newcanvas = document.createElement("canvas"),
-				bodys = document.body,
 				ctx, blob;
-			newcanvas.style.display = "none";
-			bodys.appendChild(newcanvas);
 			ctx = newcanvas.getContext("2d");
 			this.CtxDrawImage(ctx, SendArry, newcanvas, this_);
 			blob = this.FormBlob(newcanvas.toDataURL(this.ImagesType, this_.arg.HTML5Quality));
 			ctx.clearRect(0, 0, SendArry.IW, SendArry.IH);
-			bodys.removeChild(newcanvas);
+			newcanvas.width = newcanvas.height = 0;
 			return blob;
 		},
 		CanvasImg: function(SendArry, postArgs, this_, blob) {
@@ -1069,6 +1079,8 @@ window.ShearPhoto.prototype = {
 		this.ImgDomL = ImgDomL, this.ImgDomT = ImgDomT;
 		HTML3D.setLT(ImgMain, ImgMainL + "px", ImgMainT + "px");
 		HTML3D.setLT(ImgDom, ImgDomL + "px", ImgDomT + "px");
+		/*移动端默认不显示预览，隐藏状态下不做无效的 DOM 更新*/
+		if ((this.arg.mobileUI && !this.arg.mobilePreview) || (this.preview.dom && this.preview.dom.style.display === "none")) return;
 		/*复用参数对象，减少拖动时每帧创建对象产生的垃圾回收压力*/
 		previewArg = this._previewArg || (this._previewArg = {});
 		previewArg.left = ImgDomL;

@@ -40,8 +40,10 @@
 		e && t && (e.mobileUI ? (n = (l(e) ? 104 : 0) + (parseFloat(e.scopeWidth) || 0), n > 0 && t.style.setProperty("--sp-mobile-row-width", Math.round(n) + "px")) : t.style.removeProperty("--sp-mobile-row-width"));
 	}
 	function d(e, t) {
-		var n = parseFloat(e.mobileScopeWidth) || 0, r = parseFloat(e.mobileEffectsHeight) || 0;
-		e && t && (e.mobileUI ? (n > 0 ? t.style.setProperty("--sp-mobile-select-width", Math.round(n) + "px") : t.style.removeProperty("--sp-mobile-select-width"), r > 0 ? t.style.setProperty("--sp-mobile-select-height", Math.round(r) + "px") : t.style.removeProperty("--sp-mobile-select-height")) : (t.style.removeProperty("--sp-mobile-select-width"), t.style.removeProperty("--sp-mobile-select-height")));
+		if (e && t) {
+			var n = parseFloat(e.mobileScopeWidth) || 0, r = parseFloat(e.mobileEffectsHeight) || 0;
+			e.mobileUI ? (n > 0 ? t.style.setProperty("--sp-mobile-select-width", Math.round(n) + "px") : t.style.removeProperty("--sp-mobile-select-width"), r > 0 ? t.style.setProperty("--sp-mobile-select-height", Math.round(r) + "px") : t.style.removeProperty("--sp-mobile-select-height")) : (t.style.removeProperty("--sp-mobile-select-width"), t.style.removeProperty("--sp-mobile-select-height"));
+		}
 	}
 	function f(e) {
 		var t = 0, n = e.preview, r;
@@ -169,18 +171,20 @@
 			zipImg: function(e, t, n, r) {
 				var i = new Image(), a = this;
 				i.onload = function() {
-					var e = document.createElement("canvas");
-					e.style.display = "none";
-					var o = document.body;
-					o.appendChild(e);
-					var s = e.getContext("2d"), c = this.width, l = this.height;
+					var e = document.createElement("canvas"), o, s = this.width, c = this.height, l = t ? t[1] : .85, u = function(t) {
+						typeof r == "function" && r(t), e.width = e.height = 0, i = null;
+					}, d = function() {
+						var t = e.toDataURL(n, l);
+						a.URL ? (a.BOLBID && a.URL.revokeObjectURL(a.BOLBID), a.BOLBID = a.URL.createObjectURL(a.FormBlob(t)), u(a.BOLBID)) : u(t), t = null;
+					};
 					if (t) {
-						var u = c / l;
-						c > t[0] && (c = t[0], l = Math.round(t[0] / u)), l > t[0] && (l = t[0], c = Math.round(t[0] * u), c > t[0] && (c = t[0], l = Math.round(t[0] / u)));
+						var f = s / c;
+						s > t[0] && (s = t[0], c = Math.round(t[0] / f)), c > t[0] && (c = t[0], s = Math.round(t[0] * f), s > t[0] && (s = t[0], c = Math.round(t[0] / f)));
 					}
-					e.width = c, e.height = l, s.fillStyle = "#FFFFFF", s.fillRect(0, 0, c, l), s.drawImage(i, 0, 0, this.width, this.height, 0, 0, c, l);
-					var d = e.toDataURL(n, t ? t[1] : .85);
-					a.URL ? (a.BOLBID && a.URL.revokeObjectURL(a.BOLBID), a.BOLBID = a.URL.createObjectURL(a.FormBlob(d)), typeof r == "function" && r(a.BOLBID)) : typeof r == "function" && r(d), s.clearRect(0, 0, c, l), o.removeChild(e), d = null, i = null;
+					e.width = s, e.height = c, o = e.getContext("2d"), o.fillStyle = "#FFFFFF", o.fillRect(0, 0, s, c), o.drawImage(i, 0, 0, this.width, this.height, 0, 0, s, c), a.URL && e.toBlob ? e.toBlob(function(e) {
+						if (!e) return d();
+						a.BOLBID && a.URL.revokeObjectURL(a.BOLBID), a.BOLBID = a.URL.createObjectURL(e), u(a.BOLBID);
+					}, n, l) : d();
 				}, i.src = e, e = null;
 			},
 			CtxDrawImage: function(e, t, n, r) {
@@ -284,8 +288,8 @@
 				e && t && (this.canvas = !0, this.HTML5MAX = n);
 			},
 			CanvasBlob: function(e, t) {
-				var n = document.createElement("canvas"), r = document.body, i, a;
-				return n.style.display = "none", r.appendChild(n), i = n.getContext("2d"), this.CtxDrawImage(i, e, n, t), a = this.FormBlob(n.toDataURL(this.ImagesType, t.arg.HTML5Quality)), i.clearRect(0, 0, e.IW, e.IH), r.removeChild(n), a;
+				var n = document.createElement("canvas"), r = n.getContext("2d"), i;
+				return this.CtxDrawImage(r, e, n, t), i = this.FormBlob(n.toDataURL(this.ImagesType, t.arg.HTML5Quality)), r.clearRect(0, 0, e.IW, e.IH), n.width = n.height = 0, i;
 			},
 			CanvasImg: function(e, t, n, r) {
 				var i = {
@@ -506,7 +510,7 @@
 				var v = Math.round(-this.formTop * c);
 				u = v, f = v - this.formTop - this.Border;
 			} else u = n = i.traverse ? 0 : r ? n : this.ImgMainT, f = n - this.formTop - this.Border;
-			this.ImgMainT = u, this.ImgMainL = l, this.ImgDomL = d, this.ImgDomT = f, m.setLT(o, l + "px", u + "px"), m.setLT(a, d + "px", f + "px"), p = this._previewArg ||= {}, p.left = d, p.top = f, p.formAllW = this.formAllW, p.formAllH = this.formAllH, p.imgUrl = !1, p.TF = e, p.styleR = !1, p.R = !1, p.HTML3D = m, this.preview.handle(p);
+			this.ImgMainT = u, this.ImgMainL = l, this.ImgDomL = d, this.ImgDomT = f, m.setLT(o, l + "px", u + "px"), m.setLT(a, d + "px", f + "px"), this.arg.mobileUI && !this.arg.mobilePreview || this.preview.dom && this.preview.dom.style.display === "none" || (p = this._previewArg ||= {}, p.left = d, p.top = f, p.formAllW = this.formAllW, p.formAllH = this.formAllH, p.imgUrl = !1, p.TF = e, p.styleR = !1, p.R = !1, p.HTML3D = m, this.preview.handle(p));
 		},
 		AmendOffset: function() {
 			var e = this.HTML5, t;
@@ -1575,4 +1579,4 @@
 	};
 })(window);
 
-//# sourceMappingURL=ShearPhoto-D_PjPuJ4.js.map
+//# sourceMappingURL=ShearPhoto-BXiNRnLM.js.map
