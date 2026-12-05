@@ -73,7 +73,8 @@ for (const match of css.matchAll(dataUrlRe)) {
 		continue;
 	}
 
-	const buffer = Buffer.from(payload, "base64");
+	/*构建新内联的图片也做无损压缩，GIF 在 compressPayload 内部保持原样*/
+	const buffer = await compressPayload(payload, mime);
 	const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 10);
 	const fileName = "img-" + hash + "." + extOf(mime);
 

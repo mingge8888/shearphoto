@@ -33,23 +33,29 @@ const MIME = {
 };
 
 /*把主项目的 shearphoto_common 映射到 /shearphoto_common/，不复制文件*/
+/*静态资源中间件：dev 与 preview 共用*/
+function serveShearphotoStatic(req, res, next) {
+	const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
+	/*PHP 接口交给下面的 proxy 处理*/
+	if (urlPath.indexOf("/php/") === 0) return next();
+	const file = path.join(staticRoot, urlPath);
+	const relative = path.relative(staticRoot, file);
+	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
+	fs.stat(file, function (err, stat) {
+		if (err || !stat.isFile()) return next();
+		res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
+		fs.createReadStream(file).pipe(res);
+	});
+}
+
 function shearphotoStatic() {
 	return {
 		name: "shearphoto-static",
 		configureServer(server) {
-			server.middlewares.use("/shearphoto_common", function (req, res, next) {
-				const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
-				/*PHP 接口交给下面的 proxy 处理*/
-				if (urlPath.indexOf("/php/") === 0) return next();
-				const file = path.join(staticRoot, urlPath);
-				const relative = path.relative(staticRoot, file);
-				if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
-				fs.stat(file, function (err, stat) {
-					if (err || !stat.isFile()) return next();
-					res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
-					fs.createReadStream(file).pipe(res);
-				});
-			});
+			server.middlewares.use("/shearphoto_common", serveShearphotoStatic);
+		},
+		configurePreviewServer(server) {
+			server.middlewares.use("/shearphoto_common", serveShearphotoStatic);
 		}
 	};
 }
@@ -122,53 +128,71 @@ function phpArgs(bin, port) {
 	return args;
 }
 
-/*启动 PHP 内置服务器，Vite 关闭时自动结束*/
-function phpServer() {
+/*结束当前进程启动过的 PHP，避免配置重载时新旧实例抢 8765*/
+function stopPhpChildren() {
+	while (phpChildren.length) {
+		const old = phpChildren.pop();
+		if (old && !old.killed) {
+			try {
+				old.kill();
+			} catch {}
+		}
+	}
+}
+
+/*启动 PHP 内置服务器，dev/preview 共用；preview 优先复用已运行实例*/
+async function launchPhp(server, reuseExisting) {
 	const port = 8765;
+	if (reuseExisting) {
+		if (await isPortBusy(port)) {
+			console.log("[php] 8765 已有服务在运行，直接复用");
+			return;
+		}
+	} else {
+		stopPhpChildren();
+		if (await isPortBusy(port)) {
+			/*Vite 重启时旧 PHP 正在退出，等端口真正释放后再启动*/
+			const released = await waitPortFree(port, 2000);
+			if (!released) {
+				console.log("[php] 8765 已有服务在运行，直接复用");
+				return;
+			}
+		}
+	}
+	const bin = findPhp();
+	const child = spawn(bin, phpArgs(bin, port), {
+		cwd: repoRoot,
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	phpChildren.push(child);
+	child.stdout.on("data", function (chunk) {
+		process.stdout.write("[php] " + chunk);
+	});
+	child.stderr.on("data", function (chunk) {
+		process.stderr.write("[php] " + chunk);
+	});
+	child.once("error", function (err) {
+		console.warn("[php] 启动失败（" + bin + "）：" + err.message + "，保存截图将不可用");
+	});
+	child.once("exit", function (code) {
+		if (code !== null) console.log("[php] 已退出，code=" + code);
+	});
+	const stop = function () {
+		if (!child.killed) child.kill();
+	};
+	if (server.httpServer) server.httpServer.once("close", stop);
+	process.once("exit", stop);
+	console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "）");
+}
+
+function phpServer() {
 	return {
 		name: "shearphoto-php",
-		async configureServer(server) {
-			/*配置重载后先结束上一次启动的 PHP，避免新旧实例抢 8765*/
-			while (phpChildren.length) {
-				const old = phpChildren.pop();
-				if (old && !old.killed) {
-					try {
-						old.kill();
-					} catch {}
-				}
-			}
-			if (await isPortBusy(port)) {
-				/*Vite 重启时旧 PHP 正在退出，等端口真正释放后再启动*/
-				const released = await waitPortFree(port, 2000);
-				if (!released) {
-					console.log("[php] 8765 已有服务在运行，直接复用");
-					return;
-				}
-			}
-			const bin = findPhp();
-			const child = spawn(bin, phpArgs(bin, port), {
-				cwd: repoRoot,
-				stdio: ["ignore", "pipe", "pipe"]
-			});
-			phpChildren.push(child);
-			child.stdout.on("data", function (chunk) {
-				process.stdout.write("[php] " + chunk);
-			});
-			child.stderr.on("data", function (chunk) {
-				process.stderr.write("[php] " + chunk);
-			});
-			child.once("error", function (err) {
-				console.warn("[php] 启动失败（" + bin + "）：" + err.message + "，保存截图将不可用");
-			});
-			child.once("exit", function (code) {
-				if (code !== null) console.log("[php] 已退出，code=" + code);
-			});
-			const stop = function () {
-				if (!child.killed) child.kill();
-			};
-			if (server.httpServer) server.httpServer.once("close", stop);
-			process.once("exit", stop);
-			console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "）");
+		configureServer(server) {
+			return launchPhp(server, false);
+		},
+		configurePreviewServer(server) {
+			return launchPhp(server, true);
 		}
 	};
 }
@@ -186,6 +210,8 @@ export default defineConfig({
 			webp: { lossless: true },
 			avif: { lossless: true },
 			gif: {},
+			cache: true,
+			cacheLocation: path.join(repoRoot, "node_modules/.cache/shearphoto-images/playground"),
 			logStats: true
 		})
 	],
@@ -226,6 +252,15 @@ export default defineConfig({
 		},
 		proxy: {
 			/*截图接口转发给本地 PHP（php-dev/start.sh 默认 8765）*/
+			"/shearphoto_common/php": {
+				target: "http://127.0.0.1:8765",
+				changeOrigin: true
+			}
+		}
+	},
+	preview: {
+		/*预览同样提供静态资源和截图接口，保证构建产物可完整验收*/
+		proxy: {
 			"/shearphoto_common/php": {
 				target: "http://127.0.0.1:8765",
 				changeOrigin: true

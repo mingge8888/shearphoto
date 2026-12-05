@@ -12,6 +12,8 @@ export default defineConfig({
 			webp: { lossless: true },
 			avif: { lossless: true },
 			gif: {},
+			cache: true,
+			cacheLocation: resolve(process.cwd(), "../../node_modules/.cache/shearphoto-images/package"),
 			logStats: true
 		})
 	],
