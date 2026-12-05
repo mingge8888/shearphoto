@@ -21,12 +21,11 @@
 
 ## 一键运行演示
 
-仓库自带 `playground/` 脚手架，用于直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。推荐用它体验完整的选图、旋转、保存截图流程。
+仓库采用 npm workspaces 管理，`apps/playground/` 是本地演示应用，`packages/shearphoto-vue/` 是 npm 包。在仓库根目录执行即可直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。
 
 环境要求：Node.js >= 22.12（`node -v` 检查）。
 
 ```bash
-cd playground
 npm install
 npm run dev
 ```
@@ -58,6 +57,22 @@ VITE v8.4.1  ready in 451 ms
 4. 关闭 Vite（Ctrl+C）时同步结束 PHP 子进程
 
 因此选图、旋转、保存截图等完整流程都可以在本地直接体验。
+
+### 生产构建
+
+```bash
+npm run build             # 先构建 npm 包，再构建演示站
+npm run build:lib         # 只构建 packages/shearphoto-vue
+npm run build:playground  # 只构建 apps/playground
+npm run preview           # 本地预览构建结果（127.0.0.1:4173）
+```
+
+构建产物：
+
+- `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩，图片输出为独立文件
+- `apps/playground/dist/`：演示站，图片不内联 base64，PNG 构建期无损重压；JPEG/GIF 不重新编码，保持原始画质
+
+部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录，静态文件交给 Nginx/Apache，PHP 接口交给 PHP-FPM。Vite 的 dev proxy 只用于本地开发，生产环境需要 Web 服务器直接转发 `/shearphoto_common/php`。
 
 ---
 
@@ -113,7 +128,7 @@ VITE v8.4.1  ready in 451 ms
 | 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
 | Vue 3（CDN） | `index-vue.html` | 页面内 CDN 引入 Vue 3，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
-| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为脚手架示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
 > 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地启动 PHP，见[一键运行演示](#一键运行演示)。
 > 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
@@ -142,9 +157,11 @@ shearphoto/
 │  └─ php/
 │     ├─ shearphoto.php              # 截图接口
 │     └─ shearphoto.config.php       # 后端配置
-├─ playground/                       # 本地开发脚手架（Vite + Vue 3，运行根目录 index.vue）
-├─ php-dev/                          # 便携 PHP、开发用 php.ini、start.sh / start.bat
+├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
+├─ tools/lossless-images.mjs         # 构建期 PNG/SVG 无损压缩插件
+├─ php-dev/                          # 便携 PHP、开发用 php.ini、start.sh / start.bat
+├─ package.json                      # npm workspaces 与根目录脚本
 └─ README.md
 ```
 

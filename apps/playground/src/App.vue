@@ -4,5 +4,5 @@
 </template>
 
 <script setup>
-import Demo from "../../index.vue";
+import Demo from "../../../index.vue";
 </script>

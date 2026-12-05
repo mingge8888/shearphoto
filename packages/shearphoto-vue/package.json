@@ -29,6 +29,7 @@
   "scripts": {
     "sync": "node scripts/sync-core.cjs",
     "build": "npm run sync && vite build",
+    "postbuild": "node scripts/extract-css-assets.mjs",
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {

@@ -1,8 +1,12 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
+import losslessImages from "../../tools/lossless-images.mjs";
 
 export default defineConfig({
+	plugins: [losslessImages()],
 	build: {
+		/*图片不内联 base64，保持独立文件，方便浏览器缓存*/
+		assetsInlineLimit: 0,
 		lib: {
 			entry: resolve(process.cwd(), "src/index.js"),
 			formats: ["es"],

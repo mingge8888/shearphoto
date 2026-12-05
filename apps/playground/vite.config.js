@@ -5,9 +5,10 @@ import fs from "fs";
 import net from "net";
 import path from "path";
 import { fileURLToPath } from "url";
+import losslessImages from "../../tools/lossless-images.mjs";
 
 const previewRoot = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(previewRoot, "..");
+const repoRoot = path.resolve(previewRoot, "../..");
 const staticRoot = path.join(repoRoot, "shearphoto_common");
 
 /*跨 Vite 配置重载保留 PHP 子进程引用，重载时先结束旧进程再启动新的*/
@@ -173,20 +174,26 @@ function phpServer() {
 }
 
 export default defineConfig({
-	plugins: [vue(), shearphotoStatic(), phpServer()],
+	plugins: [vue(), shearphotoStatic(), phpServer(), losslessImages()],
 	resolve: {
-		/*index.vue 在仓库根目录，裸模块从这里解析，需要显式指向预览目录的依赖*/
+		/*index.vue 在仓库根目录，直接指向 workspace 里的 npm 包产物*/
 		alias: [
 			{
 				find: /^shearphoto-vue\/style\.css$/,
-				replacement: path.resolve(previewRoot, "node_modules/shearphoto-vue/dist/style.css")
+				replacement: path.resolve(repoRoot, "packages/shearphoto-vue/src/style.css")
 			},
 			{
 				find: /^shearphoto-vue$/,
-				replacement: path.resolve(previewRoot, "node_modules/shearphoto-vue")
+				replacement: path.resolve(repoRoot, "packages/shearphoto-vue/src/index.js")
 			}
 		],
 		dedupe: ["vue"]
+	},
+	build: {
+		/*图片不内联 base64，统一输出为可缓存的独立文件*/
+		assetsInlineLimit: 0,
+		minify: true,
+		cssMinify: true
 	},
 	server: {
 		/*监听所有网卡，便于同一 Wi-Fi 下的手机通过电脑 IP 访问*/
