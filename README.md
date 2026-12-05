@@ -66,6 +66,8 @@ npm run stop              # 停止本地服务
 部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
 
 > 构建期图片压缩由 `vite-plugin-image-optimizer` 完成：PNG/WebP/AVIF/SVG 无损，JPEG 使用 `quality: 100` + `4:4:4` 视觉无损，GIF 会重新编码。Windows/macOS/Linux 表现一致，不再依赖本地 `jpegtran` 或 gifsicle。
+>
+> CSS 代码压缩使用 Vite 内置的 `lightningcss`；JS 代码压缩使用 `Terser`。
 
 ---
 
