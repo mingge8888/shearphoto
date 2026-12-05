@@ -637,7 +637,7 @@
 			], f = "", p = "", m, h, g;
 			if (typeof r == "string" ? r = document.getElementById(r) || document.querySelector(r) : r && r.jquery && (r = r[0]), !r) throw Error("ShearPhoto: 请为 init 提供有效的 container");
 			for (e.container = r, c = 0; c < d.length; c++) f += "<a href=\"javascript:;\" StrEvent=\"" + d[c][0] + "\"" + (c === 0 ? " class=\"Aclick\"" : "") + ">" + d[c][1] + "</a>";
-			if (Object.prototype.toString.call(l) === "[object Array]") for (c = 0; c < l.length; c++) m = l[c], h = typeof m == "string" ? m : m.src, g = typeof m == "string" ? m : m.url, p += "<li><img src=\"" + h + "\" serveUrl=\"" + g + "\" /></li>";
+			if (Object.prototype.toString.call(l) === "[object Array]") for (c = 0; c < l.length; c++) m = l[c], h = typeof m == "string" ? m : m.src, g = typeof m == "string" ? m : m.url, p += "<li><img data-src=\"" + h + "\" serveUrl=\"" + g + "\" alt=\"\" /></li>";
 			i = "<div class=\"sp-loading\" id=\"" + t + "loading\">程序加载中......</div><div class=\"sp-root\" id=\"" + t + "root\"><div class=\"Effects sp-effects\" id=\"" + t + "Effects\" autocomplete=\"off\"><strong class=\"EffectsStrong sp-effects-strong\">截图效果</strong>" + f + "</div><div class=\"primary sp-primary\"><div class=\"sp-scope\" id=\"" + t + "main\"><div class=\"point\"></div><div class=\"sp-selectbox\" id=\"" + t + "SelectBox\"><form id=\"" + t + "ShearPhotoForm\" enctype=\"multipart/form-data\" method=\"post\"><input name=\"shearphoto\" type=\"hidden\" value=\"我要传参数\" autocomplete=\"off\"><a href=\"javascript:;\" class=\"sp-selectimage\" id=\"" + t + "selectImage\"><input type=\"file\" name=\"UpFile\" autocomplete=\"off\" /></a></form><a href=\"javascript:;\" class=\"sp-photoloading\" id=\"" + t + "PhotoLoading\"></a><a href=\"javascript:;\" class=\"sp-camerasimage\" id=\"" + t + "camerasImage\"></a></div><div class=\"sp-relat\" id=\"" + t + "relat\"><div class=\"sp-black\" id=\"" + t + "black\"></div><div class=\"sp-movebox\" id=\"" + t + "movebox\"><div class=\"sp-smallbox\" id=\"" + t + "smallbox\"><img src=\"" + n + "images/default.gif\" class=\"MoveImg sp-moveimg\" /></div><i class=\"sp-border sp-border-top\" id=\"" + t + "borderTop\"></i><i class=\"sp-border sp-border-left\" id=\"" + t + "borderLeft\"></i><i class=\"sp-border sp-border-right\" id=\"" + t + "borderRight\"></i><i class=\"sp-border sp-border-bottom\" id=\"" + t + "borderBottom\"></i><i class=\"sp-handle sp-h-br\" id=\"" + t + "BottomRight\"></i><i class=\"sp-handle sp-h-tr\" id=\"" + t + "TopRight\"></i><i class=\"sp-handle sp-h-bl\" id=\"" + t + "Bottomleft\"></i><i class=\"sp-handle sp-h-tl\" id=\"" + t + "Topleft\"></i><i class=\"sp-handle sp-h-tm\" id=\"" + t + "Topmiddle\"></i><i class=\"sp-handle sp-h-lm\" id=\"" + t + "leftmiddle\"></i><i class=\"sp-handle sp-h-rm\" id=\"" + t + "Rightmiddle\"></i><i class=\"sp-handle sp-h-bm\" id=\"" + t + "Bottommiddle\"></i></div><img src=\"" + n + "images/default.gif\" class=\"BigImg sp-bigimg\" /></div></div><div style=\"clear: both\"></div><div class=\"sp-shearbar\" id=\"" + t + "Shearbar\"><a class=\"sp-leftrotate\" id=\"" + t + "LeftRotate\" href=\"javascript:;\"><em></em> 向左旋转</a><em class=\"hint L sp-hint-l\"></em><div class=\"ZoomDist sp-zoomdist\" id=\"" + t + "ZoomDist\"><div class=\"sp-zoomcentre\" id=\"" + t + "Zoomcentre\"></div><div class=\"sp-zoombar\" id=\"" + t + "ZoomBar\"></div><span class=\"progress sp-progress\"></span></div><em class=\"hint R sp-hint-r\"></em><a class=\"sp-rightrotate\" id=\"" + t + "RightRotate\" href=\"javascript:;\">向右旋转<em></em></a><p class=\"Psava sp-psava\"><a class=\"sp-againimg\" id=\"" + t + "againIMG\" href=\"javascript:;\">重新选择</a><a class=\"sp-saveshear\" id=\"" + t + "saveShear\" href=\"javascript:;\">保存截图</a></p></div></div><div style=\"clear: both\"></div></div><div class=\"sp-photoalbum\" id=\"" + t + "photoalbum\"><h1>点击图片即可载入截图</h1><i class=\"sp-close\" id=\"" + t + "close\"></i><ul>" + p + "</ul></div><div class=\"sp-cambox\" id=\"" + t + "CamBox\"><div class=\"sp-cam-head\"><strong class=\"sp-cam-title\">拍照</strong><a href=\"javascript:;\" class=\"sp-camclose\" id=\"" + t + "camClose\" title=\"关闭\">×</a></div><div class=\"sp-cam-stage\"><div class=\"sp-camflash\" id=\"" + t + "CamFlash\"></div></div><div class=\"sp-cambar\"><a href=\"javascript:;\" class=\"sp-setcam\" id=\"" + t + "setCam\">切换摄像头</a><a href=\"javascript:;\" class=\"sp-camok\" id=\"" + t + "CamOk\" title=\"拍照\"><span class=\"sp-camok-inner\"></span></a><span class=\"sp-cam-spacer\"></span></div></div>", a = document.createElement("div"), a.className = "sp-widget", a.innerHTML = i, r.appendChild(a), o = function(e) {
 				return document.getElementById(t + e);
 			}, s = this.dom = {
@@ -735,13 +735,16 @@
 				var e = this.getElementsByTagName("img")[0].getAttribute("serveUrl");
 				t.HTML5.ImagesType = t.getImageType(e), t.run(e), r.photoalbum.style.display = "none";
 			};
+			var f = function() {
+				for (var e = r.photoalbum.getElementsByTagName("img"), t = 0, n; t < e.length; t++) e[t].getAttribute("src") || (n = e[t].getAttribute("data-src"), n && (e[t].src = n));
+			};
 			if (a.length || (r.PhotoLoading.style.display = "none"), s = [], r.selectImage.style.display !== "none" && s.push(r.selectImage), a.length && s.push(r.PhotoLoading), r.camerasImage.style.display !== "none" && s.push(r.camerasImage), !n.mobileUI) for (c = s.length === 3 ? [
 				"25%",
 				"52%",
 				"79%"
 			] : s.length === 2 ? ["37%", "63%"] : ["50%"], o = 0; o < s.length; o++) s[o].style.top = c[o];
 			s.length || (r.SelectBox.style.display = "none"), r.PhotoLoading.onclick = function() {
-				r.photoalbum.style.display = "block";
+				f(), r.photoalbum.style.display = "block";
 			}, r.close.onclick = function() {
 				r.photoalbum.style.display = "none";
 			}, r.camerasImage.onclick = function() {
@@ -1579,4 +1582,4 @@
 	};
 })(window);
 
-//# sourceMappingURL=ShearPhoto-BXiNRnLM.js.map
+//# sourceMappingURL=ShearPhoto-eOWhRqht.js.map

@@ -1366,7 +1366,7 @@ window.ShearPhoto.prototype = {
 				item = album[i];
 				albumSrc = typeof item === "string" ? item : item.src;
 				albumUrl = typeof item === "string" ? item : item.url;
-				albumHTML += '<li><img src="' + albumSrc + '" serveUrl="' + albumUrl + '" /></li>';
+				albumHTML += '<li><img data-src="' + albumSrc + '" serveUrl="' + albumUrl + '" alt="" /></li>';
 			}
 		}
 		html =
@@ -1608,6 +1608,16 @@ window.ShearPhoto.prototype = {
 				dom.photoalbum.style.display = "none";
 			};
 		}
+		/*相册默认不加载图片，打开相册时再赋值，避免首屏预加载整组大图*/
+		var loadAlbum = function() {
+			var imgs = dom.photoalbum.getElementsByTagName("img"),
+				j, src;
+			for (j = 0; j < imgs.length; j++) {
+				if (imgs[j].getAttribute("src")) continue;
+				src = imgs[j].getAttribute("data-src");
+				if (src) imgs[j].src = src;
+			}
+		};
 		/*按剩余入口数量重新排布：3 个保持原间距，2 个居中，1 个居中；移动端由 CSS 弹性布局控制*/
 		if (!albumLis.length) dom.PhotoLoading.style.display = "none";
 		entries = [];
@@ -1622,6 +1632,7 @@ window.ShearPhoto.prototype = {
 		}
 		if (!entries.length) dom.SelectBox.style.display = "none";
 		dom.PhotoLoading.onclick = function() {
+			loadAlbum();
 			dom.photoalbum.style.display = "block";
 		};
 		dom.close.onclick = function() {

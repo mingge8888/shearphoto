@@ -219,6 +219,7 @@ function handleComplete(serverdata) {
 
 function handleReady(instance) {
 	ready.value = true;
+	errorMessage.value = "";
 	console.log("ShearPhoto @ready:", instance);
 }
 
