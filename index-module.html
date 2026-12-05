@@ -34,10 +34,12 @@
 				font-size: 13px;
 			}
 			.module-demo {
-				width: 560px;
-				max-width: calc(100% - 32px);
+				/* 跟随视口 98%，桌面端自然大于插件移动端断点 760px */
+				width: 98%;
+				max-width: none;
 				margin: 24px auto;
 				padding: 16px;
+				box-sizing: border-box;
 				border-radius: 12px;
 				background: #fff;
 				box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
@@ -65,8 +67,7 @@
 					font-size: 16px;
 				}
 				.module-demo {
-					width: auto;
-					margin: 16px;
+					margin: 16px auto;
 					padding: 12px;
 				}
 			}
