@@ -70,9 +70,11 @@ npm run preview           # 本地预览构建结果（127.0.0.1:4173）
 构建产物：
 
 - `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩，图片输出为独立文件
-- `apps/playground/dist/`：演示站，图片不内联 base64，PNG 构建期无损重压；JPEG/GIF 不重新编码，保持原始画质
+- `apps/playground/dist/`：演示站，图片不内联 base64；PNG/JPEG/GIF/SVG 构建期无损压缩（JPEG 使用 jpegtran，GIF 使用 gifsicle WASM）
 
 部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录，静态文件交给 Nginx/Apache，PHP 接口交给 PHP-FPM。Vite 的 dev proxy 只用于本地开发，生产环境需要 Web 服务器直接转发 `/shearphoto_common/php`。
+
+> JPEG 无损压缩使用仓库内置的 macOS x64 `jpegtran`；Windows/Linux 会优先使用 PATH 中的 `jpegtran`，找不到时自动跳过 JPEG，不影响构建。GIF 使用 gifsicle WASM，跨平台可用。
 
 ---
 
@@ -159,7 +161,7 @@ shearphoto/
 │     └─ shearphoto.config.php       # 后端配置
 ├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
-├─ tools/lossless-images.mjs         # 构建期 PNG/SVG 无损压缩插件
+├─ tools/lossless-images.mjs         # 构建期图片无损压缩插件
 ├─ php-dev/                          # 便携 PHP、开发用 php.ini、start.sh / start.bat
 ├─ package.json                      # npm workspaces 与根目录脚本
 └─ README.md

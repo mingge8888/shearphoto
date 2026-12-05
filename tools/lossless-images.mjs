@@ -1,14 +1,8 @@
-import sharp from "sharp";
-import { optimize as optimizeSvg } from "svgo";
+import optimizeImage from "./optimize-image.mjs";
 
-const TARGET = /\.(png|svg)$/i;
+const TARGET = /\.(png|jpe?g|gif|svg)$/i;
 
-/*
- * 构建期对 PNG / SVG 做无损压缩：
- * - PNG 用 sharp 的 zlib level 9 重压，像素不变
- * - SVG 用 svgo 清理冗余节点
- * JPEG / GIF 不重新编码，避免任何画质损失；需要 jpegtran/gifsicle 时可再扩展。
- */
+/*构建期对所有图片做无损优化，图片本身保持独立文件，不内联 base64*/
 export default function losslessImages() {
 	return {
 		name: "shearphoto-lossless-images",
@@ -17,11 +11,10 @@ export default function losslessImages() {
 			for (const [fileName, item] of Object.entries(bundle)) {
 				if (item.type !== "asset" || !TARGET.test(fileName)) continue;
 				const source = Buffer.isBuffer(item.source) ? item.source : Buffer.from(item.source);
+				const ext = fileName.split(".").pop().toLowerCase();
 				let output;
 				try {
-					output = /\.png$/i.test(fileName)
-						? await sharp(source).png({ compressionLevel: 9, effort: 10 }).toBuffer()
-						: Buffer.from(optimizeSvg(source.toString("utf8")).data);
+					output = await optimizeImage(source, ext);
 				} catch (error) {
 					this.warn("[images] " + fileName + " 无损压缩失败：" + error.message);
 					continue;

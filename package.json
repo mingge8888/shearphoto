@@ -20,6 +20,7 @@
 		"publish:lib": "npm publish -w shearphoto-vue"
 	},
 	"devDependencies": {
+		"@wasm-codecs/gifsicle": "^1.0.0",
 		"sharp": "^0.35.6",
 		"svgo": "^4.1.0"
 	}

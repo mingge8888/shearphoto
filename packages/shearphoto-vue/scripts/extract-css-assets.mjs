@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
+import optimizeImage from "../../../tools/optimize-image.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(scriptDir, "../dist");
@@ -23,16 +23,7 @@ for (const match of css.matchAll(dataUrlRe)) {
 	const mime = match[1].toLowerCase();
 	const ext = mime === "svg+xml" ? "svg" : mime === "jpeg" ? "jpg" : mime;
 	let buffer = Buffer.from(match[2].replace(/\s/g, ""), "base64");
-
-	/*PNG 用 sharp 做无损重压，像素不变*/
-	if (ext === "png") {
-		try {
-			const optimized = await sharp(buffer).png({ compressionLevel: 9, effort: 10 }).toBuffer();
-			if (optimized.length < buffer.length) buffer = optimized;
-		} catch (error) {
-			console.warn("[css-assets] PNG 压缩失败：" + error.message);
-		}
-	}
+	buffer = await optimizeImage(buffer, ext);
 
 	const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 10);
 	const fileName = "img-" + hash + "." + ext;
