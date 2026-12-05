@@ -2158,7 +2158,22 @@ window.ShearPhoto.prototype = {
 			this.ShearPhotoDown(this.arg.to[a], this.DivDownEVe[a]);
 		}
 	},
-	/*触摸屏双指缩放截图框，围绕截框中心缩放并限制在图片范围内*/
+	/*触摸屏双指缩放截框：以截框中心为基准缩放，靠近图片边缘时自动向图片内部扩展*/
+	cancelPinch: function() {
+		var state = this.pinchState;
+		if (state) {
+			state.active = false;
+			if (state.raf && window.cancelAnimationFrame) {
+				window.cancelAnimationFrame(state.raf);
+			}
+			state.raf = 0;
+			state.last = null;
+		}
+		this.pinchActive = false;
+		if (this.MoveDiv) {
+			this.MoveDiv.pinchActive = false;
+		}
+	},
 	bindPinch: function() {
 		var this_ = this,
 			scope = this.arg.scope,
@@ -2170,7 +2185,9 @@ window.ShearPhoto.prototype = {
 				cx: 0,
 				cy: 0,
 				min: 0,
-				max: 0
+				max: 0,
+				raf: 0,
+				last: null
 			};
 		if (!scope || !scope.addEventListener) return;
 		function distance(touches) {
@@ -2182,6 +2199,12 @@ window.ShearPhoto.prototype = {
 			if (!this_.formAllW || !e.touches || e.touches.length !== 2) return;
 			e.cancelable && e.preventDefault();
 			e.stopPropagation && e.stopPropagation();
+			/*取消上一轮尚未执行的帧，避免旧坐标覆盖本轮手势*/
+			if (state.raf && window.cancelAnimationFrame) {
+				window.cancelAnimationFrame(state.raf);
+			}
+			state.raf = 0;
+			state.last = null;
 			this_.pinchActive = true;
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = true;
 			state.active = true;
@@ -2191,14 +2214,14 @@ window.ShearPhoto.prototype = {
 			state.cx = this_.formLeft + state.w / 2;
 			state.cy = this_.formTop + state.h / 2;
 			state.min = Math.max(this_.Min / state.w, this_.Min / state.h);
-			state.max = Math.min(Math.min(state.cx, this_.relatW - state.cx) * 2 / state.w, Math.min(state.cy, this_.relatH - state.cy) * 2 / state.h);
+			/*最大不超过整张图片；靠近边缘时由 L/T 约束自动向图片内部扩展*/
+			state.max = Math.min(this_.relatW / state.w, this_.relatH / state.h);
 			if (!(state.max > state.min)) state.max = state.min;
 		}
-		function move(e) {
-			if (!state.active || !e.touches || e.touches.length !== 2) return;
-			e.cancelable && e.preventDefault();
-			var scale = distance(e.touches) / state.dist,
-				iW, iH, maxW, maxH, L, T, k;
+		function apply(touches) {
+			if (this_._destroyed) return;
+			var scale = distance(touches) / state.dist,
+				iW, iH, L, T;
 			scale < state.min && (scale = state.min);
 			scale > state.max && (scale = state.max);
 			iW = Math.round(state.w * scale);
@@ -2206,12 +2229,14 @@ window.ShearPhoto.prototype = {
 			if (this_.arg.proportional[0]) iH = Math.round(iW / this_.arg.proportional[0]);
 			iW < this_.Min && (iW = this_.Min);
 			iH < this_.Min && (iH = this_.Min);
-			maxW = Math.min(state.cx, this_.relatW - state.cx) * 2;
-			maxH = Math.min(state.cy, this_.relatH - state.cy) * 2;
-			if (iW > maxW || iH > maxH) {
-				k = Math.min(maxW / iW, maxH / iH);
-				iW = Math.floor(iW * k);
-				iH = Math.floor(iH * k);
+			/*截框最大不超过图片本身，超出时向图片内部收缩*/
+			if (iW > this_.relatW) {
+				iW = this_.relatW;
+				if (this_.arg.proportional[0]) iH = Math.round(iW / this_.arg.proportional[0]);
+			}
+			if (iH > this_.relatH) {
+				iH = this_.relatH;
+				if (this_.arg.proportional[0]) iW = Math.round(iH * this_.arg.proportional[0]);
 			}
 			L = Math.round(state.cx - iW / 2);
 			T = Math.round(state.cy - iH / 2);
@@ -2235,7 +2260,37 @@ window.ShearPhoto.prototype = {
 			this_.MovePhoto(true, 0, 0);
 			this_.arg.traverse = traverse;
 		}
+		function move(e) {
+			if (!state.active || !e.touches || e.touches.length !== 2) return;
+			e.cancelable && e.preventDefault();
+			/*只记录最新坐标，每帧最多更新一次 DOM，降低高刷屏上的重排次数*/
+			state.last = [
+				{ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY },
+				{ clientX: e.touches[1].clientX, clientY: e.touches[1].clientY }
+			];
+			if (state.raf) return;
+			if (typeof window.requestAnimationFrame !== "function") {
+				apply(state.last);
+				state.last = null;
+				return;
+			}
+			state.raf = window.requestAnimationFrame(function() {
+				state.raf = 0;
+				var touches = state.last;
+				state.last = null;
+				if (state.active && touches) apply(touches);
+			});
+		}
 		function end(e) {
+			/*手指离开前把最后一帧坐标补上，避免松手时停在上一帧*/
+			if (state.raf && window.cancelAnimationFrame) {
+				window.cancelAnimationFrame(state.raf);
+			}
+			state.raf = 0;
+			if (state.last && state.active) {
+				apply(state.last);
+				state.last = null;
+			}
 			if (!state.active) return;
 			if (e.touches && e.touches.length > 1) return;
 			state.active = false;
@@ -2422,6 +2477,7 @@ window.ShearPhoto.prototype = {
 		};
 	},
 	defaultShear: function() {
+		this.cancelPinch();
 		this.arg.Shearbar.style.display = "none";
 		typeof this.MoveDivEve === "function" && this.MoveDivEve();
 		typeof this.zoomEve === "function" && this.zoomEve();
@@ -2440,6 +2496,7 @@ window.ShearPhoto.prototype = {
 		k ? this.arg.Shearbar.style.display = "none" : this.arg.Shearbar.style.display = "";
 	},
 	again: function() {
+		this.cancelPinch();
 		this.arg.SelectBox.style.visibility = "visible";
 		this.arg.Shearbar.style.display = "none";
 		this.runImgUrl = false;
@@ -2457,6 +2514,7 @@ window.ShearPhoto.prototype = {
 		this._destroyed = true;
 		var root = this.dom && this.dom.root,
 			wrap;
+		this.cancelPinch();
 		if (this.preview && typeof this.preview.close_ === "function") {
 			this.preview.close_();
 		}

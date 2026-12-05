@@ -916,8 +916,12 @@
 		et: function() {
 			for (var e in this.arg.to) Object.prototype.hasOwnProperty.call(this.arg.to, e) && (typeof this.DivDownEVe[e] == "function" ? this.delShearPhotoDown(this.arg.to[e], this.DivDownEVe[e]) : this.DivDownEVe[e] = this.DivDown(e), this.ShearPhotoDown(this.arg.to[e], this.DivDownEVe[e]));
 		},
+		cancelPinch: function() {
+			var t = this.pinchState;
+			t && (t.active = !1, t.raf && e.cancelAnimationFrame && e.cancelAnimationFrame(t.raf), t.raf = 0, t.last = null), this.pinchActive = !1, this.MoveDiv && (this.MoveDiv.pinchActive = !1);
+		},
 		bindPinch: function() {
-			var e = this, t = this.arg.scope, n = this.pinchState = {
+			var t = this, n = this.arg.scope, r = this.pinchState = {
 				active: !1,
 				dist: 0,
 				w: 0,
@@ -925,32 +929,46 @@
 				cx: 0,
 				cy: 0,
 				min: 0,
-				max: 0
+				max: 0,
+				raf: 0,
+				last: null
 			};
-			if (!t || !t.addEventListener) return;
-			function r(e) {
+			if (!n || !n.addEventListener) return;
+			function i(e) {
 				var t = e[0].clientX - e[1].clientX, n = e[0].clientY - e[1].clientY;
 				return Math.sqrt(t * t + n * n) || 1;
 			}
-			function i(t) {
-				e.formAllW && t.touches && t.touches.length === 2 && (t.cancelable && t.preventDefault(), t.stopPropagation && t.stopPropagation(), e.pinchActive = !0, e.MoveDiv && (e.MoveDiv.pinchActive = !0), n.active = !0, n.dist = r(t.touches), n.w = e.formAllW, n.h = e.formAllH, n.cx = e.formLeft + n.w / 2, n.cy = e.formTop + n.h / 2, n.min = Math.max(e.Min / n.w, e.Min / n.h), n.max = Math.min(Math.min(n.cx, e.relatW - n.cx) * 2 / n.w, Math.min(n.cy, e.relatH - n.cy) * 2 / n.h), n.max > n.min || (n.max = n.min));
+			function a(n) {
+				t.formAllW && n.touches && n.touches.length === 2 && (n.cancelable && n.preventDefault(), n.stopPropagation && n.stopPropagation(), r.raf && e.cancelAnimationFrame && e.cancelAnimationFrame(r.raf), r.raf = 0, r.last = null, t.pinchActive = !0, t.MoveDiv && (t.MoveDiv.pinchActive = !0), r.active = !0, r.dist = i(n.touches), r.w = t.formAllW, r.h = t.formAllH, r.cx = t.formLeft + r.w / 2, r.cy = t.formTop + r.h / 2, r.min = Math.max(t.Min / r.w, t.Min / r.h), r.max = Math.min(t.relatW / r.w, t.relatH / r.h), r.max > r.min || (r.max = r.min));
 			}
-			function a(t) {
-				if (n.active && t.touches && t.touches.length === 2) {
-					t.cancelable && t.preventDefault();
-					var i = r(t.touches) / n.dist, a, o, s, c, l, u, d;
-					i < n.min && (i = n.min), i > n.max && (i = n.max), a = Math.round(n.w * i), o = Math.round(n.h * i), e.arg.proportional[0] && (o = Math.round(a / e.arg.proportional[0])), a < e.Min && (a = e.Min), o < e.Min && (o = e.Min), s = Math.min(n.cx, e.relatW - n.cx) * 2, c = Math.min(n.cy, e.relatH - n.cy) * 2, (a > s || o > c) && (d = Math.min(s / a, c / o), a = Math.floor(a * d), o = Math.floor(o * d)), l = Math.round(n.cx - a / 2), u = Math.round(n.cy - o / 2), l < 0 && (l = 0), u < 0 && (u = 0), l > e.relatW - a && (l = e.relatW - a), u > e.relatH - o && (u = e.relatH - o), e.formAllW = a, e.formAllH = o, e.formW = a - e.Mdouble, e.formH = o - e.Mdouble, e.formLeft = l, e.formTop = u, e.HTML5.setLT(e.formParent, l + "px", u + "px"), e.arg.form.style.width = e.formW + "px", e.arg.form.style.height = e.formH + "px";
-					var f = e.arg.traverse;
-					e.arg.traverse = !1, e.MovePhoto(!0, 0, 0), e.arg.traverse = f;
+			function o(e) {
+				if (!t._destroyed) {
+					var n = i(e) / r.dist, a, o, s, c;
+					n < r.min && (n = r.min), n > r.max && (n = r.max), a = Math.round(r.w * n), o = Math.round(r.h * n), t.arg.proportional[0] && (o = Math.round(a / t.arg.proportional[0])), a < t.Min && (a = t.Min), o < t.Min && (o = t.Min), a > t.relatW && (a = t.relatW, t.arg.proportional[0] && (o = Math.round(a / t.arg.proportional[0]))), o > t.relatH && (o = t.relatH, t.arg.proportional[0] && (a = Math.round(o * t.arg.proportional[0]))), s = Math.round(r.cx - a / 2), c = Math.round(r.cy - o / 2), s < 0 && (s = 0), c < 0 && (c = 0), s > t.relatW - a && (s = t.relatW - a), c > t.relatH - o && (c = t.relatH - o), t.formAllW = a, t.formAllH = o, t.formW = a - t.Mdouble, t.formH = o - t.Mdouble, t.formLeft = s, t.formTop = c, t.HTML5.setLT(t.formParent, s + "px", c + "px"), t.arg.form.style.width = t.formW + "px", t.arg.form.style.height = t.formH + "px";
+					var l = t.arg.traverse;
+					t.arg.traverse = !1, t.MovePhoto(!0, 0, 0), t.arg.traverse = l;
 				}
 			}
-			function o(t) {
-				n.active && (t.touches && t.touches.length > 1 || (n.active = !1, e.pinchActive = !1, e.MoveDiv && (e.MoveDiv.pinchActive = !1), e.DomMoveEve && e.DomUp(e)(), e.MoveDiv && e.MoveDiv.DomMoveEve && e.MoveDiv.DomUp(e.MoveDiv)(), typeof e.arg.UpFun == "function" && e.arg.UpFun()));
+			function s(t) {
+				r.active && t.touches && t.touches.length === 2 && (t.cancelable && t.preventDefault(), r.last = [{
+					clientX: t.touches[0].clientX,
+					clientY: t.touches[0].clientY
+				}, {
+					clientX: t.touches[1].clientX,
+					clientY: t.touches[1].clientY
+				}], r.raf || (typeof e.requestAnimationFrame == "function" ? r.raf = e.requestAnimationFrame(function() {
+					r.raf = 0;
+					var e = r.last;
+					r.last = null, r.active && e && o(e);
+				}) : (o(r.last), r.last = null)));
 			}
-			t.addEventListener("touchstart", i, !0), t.addEventListener("touchmove", a, { passive: !1 }), t.addEventListener("touchend", o, !1), t.addEventListener("touchcancel", o, !1), t.addEventListener("gesturestart", function(t) {
-				e.formAllW && t.cancelable && t.preventDefault();
-			}, !1), t.addEventListener("gesturechange", function(t) {
-				e.formAllW && t.cancelable && t.preventDefault();
+			function c(n) {
+				r.raf && e.cancelAnimationFrame && e.cancelAnimationFrame(r.raf), r.raf = 0, r.last && r.active && (o(r.last), r.last = null), r.active && (n.touches && n.touches.length > 1 || (r.active = !1, t.pinchActive = !1, t.MoveDiv && (t.MoveDiv.pinchActive = !1), t.DomMoveEve && t.DomUp(t)(), t.MoveDiv && t.MoveDiv.DomMoveEve && t.MoveDiv.DomUp(t.MoveDiv)(), typeof t.arg.UpFun == "function" && t.arg.UpFun()));
+			}
+			n.addEventListener("touchstart", a, !0), n.addEventListener("touchmove", s, { passive: !1 }), n.addEventListener("touchend", c, !1), n.addEventListener("touchcancel", c, !1), n.addEventListener("gesturestart", function(e) {
+				t.formAllW && e.cancelable && e.preventDefault();
+			}, !1), n.addEventListener("gesturechange", function(e) {
+				t.formAllW && e.cancelable && e.preventDefault();
 			}, !1);
 		},
 		addEvent: function(e, t, n) {
@@ -1026,7 +1044,7 @@
 			};
 		},
 		defaultShear: function() {
-			this.arg.Shearbar.style.display = "none", typeof this.MoveDivEve == "function" && this.MoveDivEve(), typeof this.zoomEve == "function" && this.zoomEve(), this.arg.ImgMain.style.cssText = this.arg.ImgDom.style.cssText = "", this.arg = this.ImgUrl = this.formW = this.formH = this.formAllW = this.formAllH = this.drawfun = this.formParent = this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = this.BoxW = this.BoxH = this.Border = this.Mdouble = this.ImgScales = this.Min = this.formLeft = this.formTop = this.relatL = this.relatT = this.relatW = this.relatH = this.saveL = this.ImgOWidth = this.ImgOHeight = this.saveT = this.HTML5.lock = this.HTML5.PhotoHTML5True = !1, this.rotate = this.ImgMainT = this.ImgDomT = this.ImgMainL = this.ImgDomL = 0, this.preview.isW = [], this.preview.isH = [], this.ImgRotateFun = function(e, t) {
+			this.cancelPinch(), this.arg.Shearbar.style.display = "none", typeof this.MoveDivEve == "function" && this.MoveDivEve(), typeof this.zoomEve == "function" && this.zoomEve(), this.arg.ImgMain.style.cssText = this.arg.ImgDom.style.cssText = "", this.arg = this.ImgUrl = this.formW = this.formH = this.formAllW = this.formAllH = this.drawfun = this.formParent = this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = this.BoxW = this.BoxH = this.Border = this.Mdouble = this.ImgScales = this.Min = this.formLeft = this.formTop = this.relatL = this.relatT = this.relatW = this.relatH = this.saveL = this.ImgOWidth = this.ImgOHeight = this.saveT = this.HTML5.lock = this.HTML5.PhotoHTML5True = !1, this.rotate = this.ImgMainT = this.ImgDomT = this.ImgMainL = this.ImgDomL = 0, this.preview.isW = [], this.preview.isH = [], this.ImgRotateFun = function(e, t) {
 				return [e, t];
 			};
 		},
@@ -1034,13 +1052,13 @@
 			this.arg.black.style.zIndex = a ? 199 : 99, this.pointhandle(t, 5, e, n, r, i, s), o ? this.arg.Shearbar.style.display = "none" : this.arg.Shearbar.style.display = "";
 		},
 		again: function() {
-			this.arg.SelectBox.style.visibility = "visible", this.arg.Shearbar.style.display = "none", this.runImgUrl = !1, this.HTML5.effectCache = {}, this.HTML5.effectToken++, this.HTML5.lock = !1, this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = !1, this.arg.ImgDom.src = this.arg.ImgMain.src = this.arg.relativeUrl + "images/default.gif";
+			this.cancelPinch(), this.arg.SelectBox.style.visibility = "visible", this.arg.Shearbar.style.display = "none", this.runImgUrl = !1, this.HTML5.effectCache = {}, this.HTML5.effectToken++, this.HTML5.lock = !1, this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = !1, this.arg.ImgDom.src = this.arg.ImgMain.src = this.arg.relativeUrl + "images/default.gif";
 		},
 		destroy: function() {
 			if (!this._destroyed) {
 				this._destroyed = !0;
 				var t = this.dom && this.dom.root, n;
-				this.preview && typeof this.preview.close_ == "function" && this.preview.close_(), typeof this.closeCamera == "function" && this.closeCamera(), this.HTML5 && (this.HTML5.effectToken++, this.HTML5.lock = !1, this.HTML5.effectCache = {}, this.HTML5.Aclick = !1), this._resizeObserver &&= (this._resizeObserver.disconnect(), !1), this._responsiveHandler &&= (this.delEvent(e, "resize", this._responsiveHandler), this.delEvent(e, "orientationchange", this._responsiveHandler), !1), this._responsiveBound = !1, this._responsiveTimer &&= (clearTimeout(this._responsiveTimer), null), this._syncTimer &&= (clearTimeout(this._syncTimer), null), typeof this.MoveDivEve == "function" && this.MoveDivEve(), typeof this.zoomEve == "function" && this.zoomEve(), this.eveMold && typeof this.DomUpEve == "function" && (this.delEvent(document, this.eveMold[2], this.DomUpEve), this.delEvent(e, this.eveMold[2], this.DomUpEve), this.delEvent(e, "blur", this.DomUpEve)), this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL && (this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID), this.HTML5.BOLBID = !1), t && (n = t.parentNode, n && n.parentNode && a(n, "sp-widget") && n.parentNode.removeChild(n)), this.preview && (this.preview.dom = !1, this.preview.domimg = !1, this.preview.parentNodes = !1), this._completed = !1, this._events = {}, this.dom = !1, this.arg = !1;
+				this.cancelPinch(), this.preview && typeof this.preview.close_ == "function" && this.preview.close_(), typeof this.closeCamera == "function" && this.closeCamera(), this.HTML5 && (this.HTML5.effectToken++, this.HTML5.lock = !1, this.HTML5.effectCache = {}, this.HTML5.Aclick = !1), this._resizeObserver &&= (this._resizeObserver.disconnect(), !1), this._responsiveHandler &&= (this.delEvent(e, "resize", this._responsiveHandler), this.delEvent(e, "orientationchange", this._responsiveHandler), !1), this._responsiveBound = !1, this._responsiveTimer &&= (clearTimeout(this._responsiveTimer), null), this._syncTimer &&= (clearTimeout(this._syncTimer), null), typeof this.MoveDivEve == "function" && this.MoveDivEve(), typeof this.zoomEve == "function" && this.zoomEve(), this.eveMold && typeof this.DomUpEve == "function" && (this.delEvent(document, this.eveMold[2], this.DomUpEve), this.delEvent(e, this.eveMold[2], this.DomUpEve), this.delEvent(e, "blur", this.DomUpEve)), this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL && (this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID), this.HTML5.BOLBID = !1), t && (n = t.parentNode, n && n.parentNode && a(n, "sp-widget") && n.parentNode.removeChild(n)), this.preview && (this.preview.dom = !1, this.preview.domimg = !1, this.preview.parentNodes = !1), this._completed = !1, this._events = {}, this.dom = !1, this.arg = !1;
 			}
 		},
 		renderComplete: function(e) {
@@ -1603,4 +1621,4 @@
 	};
 })(window);
 
-//# sourceMappingURL=ShearPhoto-ce7JFNiL.js.map
+//# sourceMappingURL=ShearPhoto-SiSlgkNt.js.map

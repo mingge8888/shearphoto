@@ -1,7 +1,7 @@
 import { defineComponent as e, h as t, onBeforeUnmount as n, onMounted as r, ref as i, shallowRef as a } from "vue";
 // src/index.js
 function o() {
-	return import("./chunks/ShearPhoto-ce7JFNiL.js");
+	return import("./chunks/ShearPhoto-SiSlgkNt.js");
 }
 function s() {
 	var e = window.ShearPhoto;

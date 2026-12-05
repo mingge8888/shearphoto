@@ -1347,8 +1347,11 @@
 	transform: none;
 }
 
+/*移动端改用 4 列并收紧间距，8 张图只占两行，避免相册卡片过高*/
 .sp-widget.sp-mobile .sp-photoalbum ul {
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: repeat(4, 1fr);
+	gap: 6px;
+	padding: 8px;
 }
 
 .sp-widget.sp-mobile .sp-cambox {
