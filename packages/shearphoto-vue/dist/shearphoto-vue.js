@@ -1,95 +1,81 @@
-import { defineComponent, ref, shallowRef, onMounted, onBeforeUnmount, h } from "vue";
-var style = "";
-function loadCore() {
-  return import("./chunks/ShearPhoto-8028b28b.js");
+import { defineComponent as e, h as t, onBeforeUnmount as n, onMounted as r, ref as i, shallowRef as a } from "vue";
+// src/index.js
+function o() {
+	return import("./chunks/ShearPhoto-D_PjPuJ4.js");
 }
-function loadEffects() {
-  var Core = window.ShearPhoto;
-  if (Core && Core.psLib)
-    return Promise.resolve(Core);
-  return import("./chunks/alloyimage-9f14a743.js").then(function() {
-    var CoreNow = window.ShearPhoto;
-    if (!CoreNow || !CoreNow.psLib) {
-      throw new Error("ShearPhoto \u6548\u679C\u5F15\u64CE\u52A0\u8F7D\u5931\u8D25");
-    }
-    return CoreNow;
-  });
+function s() {
+	var e = window.ShearPhoto;
+	return e && e.psLib ? Promise.resolve(e) : import("./chunks/alloyimage-t83eoObP.js").then(function() {
+		var e = window.ShearPhoto;
+		if (!e || !e.psLib) throw Error("ShearPhoto 效果引擎加载失败");
+		return e;
+	});
 }
-var ShearPhoto = defineComponent({
-  name: "ShearPhoto",
-  props: {
-    options: {
-      type: Object,
-      default: function() {
-        return {};
-      }
-    }
-  },
-  emits: ["complete", "ready", "error"],
-  setup: function(props, context) {
-    var mount = ref(null), instance = shallowRef(null), disposed = false, emit = context.emit;
-    onMounted(function() {
-      loadCore().then(function() {
-        if (disposed || !mount.value)
-          return;
-        var Core = window.ShearPhoto;
-        if (!Core)
-          throw new Error("ShearPhoto: \u6838\u5FC3\u6587\u4EF6\u52A0\u8F7D\u5931\u8D25");
-        Core.loadEffects = loadEffects;
-        var options = {}, key;
-        for (key in props.options) {
-          if (Object.prototype.hasOwnProperty.call(props.options, key)) {
-            options[key] = props.options[key];
-          }
-        }
-        options.container = mount.value;
-        var photo = new Core();
-        photo.init(options);
-        photo.on("complete", function(serverdata) {
-          emit("complete", serverdata);
-        });
-        instance.value = photo;
-        emit("ready", photo);
-      }).catch(function(error) {
-        emit("error", error);
-      });
-    });
-    onBeforeUnmount(function() {
-      disposed = true;
-      if (instance.value) {
-        try {
-          instance.value.destroy();
-        } catch (error) {
-        }
-        instance.value = null;
-      }
-    });
-    context.expose({
-      get instance() {
-        return instance.value;
-      },
-      save: function(postData) {
-        instance.value && instance.value.SendPHP(postData);
-      },
-      rotate: function(direction) {
-        instance.value && instance.value.Rotate(direction);
-      },
-      again: function() {
-        instance.value && instance.value.again();
-      },
-      setProportional: function(value) {
-        instance.value && instance.value.SetProportional(value);
-      }
-    });
-    return function() {
-      return h("div", { ref: mount, class: "sp-vue-mount" });
-    };
-  }
-});
-var index = {
-  install: function(app) {
-    app.component("ShearPhoto", ShearPhoto);
-  }
-};
-export { ShearPhoto, index as default, loadEffects };
+var c = e({
+	name: "ShearPhoto",
+	props: { options: {
+		type: Object,
+		default: function() {
+			return {};
+		}
+	} },
+	emits: [
+		"complete",
+		"ready",
+		"error"
+	],
+	setup: function(e, c) {
+		var l = i(null), u = a(null), d = !1, f = c.emit;
+		return r(function() {
+			o().then(function() {
+				if (!d && l.value) {
+					var t = window.ShearPhoto;
+					if (!t) throw Error("ShearPhoto: 核心文件加载失败");
+					t.loadEffects = s;
+					var n = {}, r;
+					for (r in e.options) Object.prototype.hasOwnProperty.call(e.options, r) && (n[r] = e.options[r]);
+					n.container = l.value;
+					var i = new t();
+					i.init(n), i.on("complete", function(e) {
+						f("complete", e);
+					}), u.value = i, f("ready", i);
+				}
+			}).catch(function(e) {
+				f("error", e);
+			});
+		}), n(function() {
+			if (d = !0, u.value) {
+				try {
+					u.value.destroy();
+				} catch {}
+				u.value = null;
+			}
+		}), c.expose({
+			get instance() {
+				return u.value;
+			},
+			save: function(e) {
+				u.value && u.value.SendPHP(e);
+			},
+			rotate: function(e) {
+				u.value && u.value.Rotate(e);
+			},
+			again: function() {
+				u.value && u.value.again();
+			},
+			setProportional: function(e) {
+				u.value && u.value.SetProportional(e);
+			}
+		}), function() {
+			return t("div", {
+				ref: l,
+				class: "sp-vue-mount"
+			});
+		};
+	}
+}), l = { install: function(e) {
+	e.component("ShearPhoto", c);
+} };
+export { c as ShearPhoto, l as default, s as loadEffects };
+
 //# sourceMappingURL=shearphoto-vue.js.map
