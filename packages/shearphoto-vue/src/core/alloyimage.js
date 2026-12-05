@@ -1,17 +1,8 @@
+/*特效引擎独立作用域，避免向页面泄漏变量或修改原生原型*/
+(function() {
 try {
-	Array.prototype.del = function(a) {
-			a.sort();
-			for (var b = this.concat([]), c = a.length - 1; c >= 0; c--) b = b.slice(0, a[c]).concat(b.slice(a[c] + 1));
-			return b;
-		},
-
-		HTMLImageElement.prototype.loadOnce = function(a) {
-			var b = 0;
-			this.onload = function() {
-				b || a.call(this, null), b++;
-			};
-		},
-		function(a) {
+	void 0,
+	function(a) {
 			var b = {
 				lib: [],
 				init: function() {
@@ -46,7 +37,7 @@ try {
 				if (!(this instanceof ShearPhoto[a])) return new ShearPhoto[a](b, c, d);
 				this.startTime = +new Date();
 				var e = document.createElement("canvas"),
-					f = e.getContext("2d"),
+					f = e.getContext("2d", { willReadFrequently: true }),
 					imgWidth, imgHeight;
 				isNaN(b) ? (e.width = parseInt(b.width), e.height = parseInt(b.height), c = getComputedStyle(b),
 						imgWidth = parseInt(c.getPropertyValue("width")), imgHeight = parseInt(c.getPropertyValue("height")),
@@ -114,15 +105,19 @@ try {
 				},
 				clone: function() {
 					var b = new ShearPhoto[a](this.canvas.width, this.canvas.height);
-					return b.context.putImageData(this.imgData, 0, 0), b.imgData = b.context.getImageData(0, 0, this.canvas.width, this.canvas.height),
-						b;
+					/*直接复制像素缓冲，避免 putImageData + getImageData 的两次整图拷贝*/
+					b.imgData.data.set(this.imgData.data);
+					return b;
 				},
 				swap: function(a, b) {
 					var c = this.layers[a];
 					return this.layers[a] = this.layers[b], this.layers[b] = c, this;
 				},
 				deleteLayers: function(a) {
-					this.layers = this.layers.del(a);
+					a = (a || []).slice(0).sort(function(a, b) {
+						return a - b;
+					});
+					for (var b = a.length - 1; b >= 0; b--) this.layers.splice(a[b], 1);
 				},
 				save: function(b, c) {
 					var d, e, f, g, h;
@@ -147,14 +142,13 @@ try {
 					b.lineTo(a.width + 10, a.height), b.fill();
 				},
 				ps: function(a) {
-					var c;
-					return c = b.reflectEasy(a).call(this), this.logTime("组合效果" + a), c;
+					return b.reflectEasy(a).call(this);
 				},
 				logTime: function(a) {
 					console.log(a + ": " + (+new Date() - this.startTime) / 1e3 + "s");
 				},
 				ctx: function(a) {
-					var b = this.ctxContext;
+					var b = this.context;
 					return b.putImageData(this.imgData, 0, 0), a.call(b), this.imgData = b.getImageData(0, 0, this.canvas.width, this.canvas.height),
 						this;
 				}
@@ -165,7 +159,7 @@ try {
 				return {
 					process: function(a) {
 						for (var b = a.data, c = 0, d = b.length; d > c; c += 4);
-						return a.data = b, a;
+						return a;
 					}
 				};
 			});
@@ -179,7 +173,7 @@ try {
 							/[RGB]+/.test(h) || (h = "RGB"), k = h.replace("R", "0").replace("G", "1").replace("B", "2"),
 							h = a.width, l = i.length, b = b.width, k = [-1 < k.indexOf("0"), -1 < k.indexOf("1"), -1 < k.indexOf("2")],
 							o = 0, p = g.length; p > o; o += 4)
-							if (m = o / 4, n = parseInt(m / h), m %= h,
+							if (m = o / 4, n = m / h | 0, m %= h,
 								n -= f, m -= e, n = n * b + m, n *= 4, n >= 0 && l - 4 > n && b > m && m >= 0)
 								for (m = 0; 3 > m && 0 != i[n + 3]; m++) switch (g[o + 3] = i[n + 3],
 									c) {
@@ -196,11 +190,11 @@ try {
 										break;
 
 									case "正片叠底":
-										k[m] && (j = parseInt(g[o + m] * i[n + m] / 255), g[o + m] = (1 - d) * g[o + m] + d * j);
+										k[m] && (j = g[o + m] * i[n + m] / 255 | 0, g[o + m] = (1 - d) * g[o + m] + d * j);
 										break;
 
 									case "滤色":
-										k[m] && (j = parseInt(255 - (255 - g[o + m]) * (255 - i[n + m]) / 255), g[o + m] = (1 - d) * g[o + m] + d * j);
+										k[m] && (j = 255 - (255 - g[o + m]) * (255 - i[n + m]) / 255 | 0, g[o + m] = (1 - d) * g[o + m] + d * j);
 										break;
 
 									case "叠加":
@@ -294,7 +288,7 @@ try {
 									for (n = j + m, o = -2; 3 > o; o++)
 										for (p = 4 * (n * d + (k + o)),
 											i = 0; 3 > i; i++) l[i].push(c[p + i]);
-								for (j = new a.lib.dorsyMath.Matrix(l, 3, matrixSize).mutiply(e), i = 0; 3 > i; i++) f[g + i] = j.data[i];
+								for (j = new a.lib.dorsyMath.Matrix(l, 3, 25).mutiply(e), i = 0; 3 > i; i++) f[g + i] = j.data[i];
 								f[g + 4] = c[g + 4];
 							}
 						for (g = 0, h = c.length; h > g; g++) c[g] = f[g] || c[g];
@@ -356,8 +350,8 @@ try {
 						var c, d, e, f, g, h, i, j, k;
 						for (c = parseInt(b[0]) || 3, d = a.data, e = a.width, f = a.height, g = 0; e > g; g++)
 							for (h = 0; f > h; h++)
-								for (i = parseInt(2 * Math.random() * c) - c,
-									j = parseInt(2 * Math.random() * c) - c, k = h * e + g, i = (h + i) * e + g + j,
+								for (i = ((2 * Math.random() * c) | 0) - c,
+									j = ((2 * Math.random() * c) | 0) - c, k = h * e + g, i = (h + i) * e + g + j,
 									j = 0; 3 > j; j++) d[4 * k + j] = d[4 * i + j];
 						return a;
 					}
@@ -453,7 +447,7 @@ try {
 						for (e = e || 0, f = c.data, g = c.width, h = d.length, d = new b.Matrix(d, h, 1),
 							i = [], j = -(Math.sqrt(h) - 1) / 2, k = 0, l = f.length; l > k; k += 4)
 							if (m = k / 4,
-								n = parseInt(m / g), o = m % g, 0 != n && 0 != o) {
+								n = m / g | 0, o = m % g, 0 != n && 0 != o) {
 								for (p = [
 										[],
 										[],
@@ -608,7 +602,7 @@ try {
 								return this.add(a.act("高斯模糊", 6), "变暗");
 							},
 							vintage: function() {
-								return this.clone(), this.act("灰度处理").add(ShearPhoto[a](this.canvas.width, this.canvas.height, "#808080").act("添加杂色").act("高斯模糊", 4).act("色相/饱和度调节", 32, 19, 0, !0), "叠加");
+								return this.act("灰度处理").add(ShearPhoto[a](this.canvas.width, this.canvas.height, "#808080").act("添加杂色").act("高斯模糊", 4).act("色相/饱和度调节", 32, 19, 0, !0), "叠加");
 							},
 							gray: function() {
 								return this.act("灰度处理");
@@ -648,7 +642,7 @@ try {
 						var b, c, d, e, f, g, h, i, j;
 						for (b = a.data, c = a.width, d = [], e = 0, f = b.length; f > e; e += 4)
 							if (g = e / 4,
-								h = parseInt(g / c), i = g % c, g = 4 * ((h - 1) * c + (i - 1)), j = 4 * (h + 1) * c + 4 * (i + 1),
+								h = g / c | 0, i = g % c, g = 4 * ((h - 1) * c + (i - 1)), j = 4 * (h + 1) * c + 4 * (i + 1),
 								0 != h && 0 != i) {
 								for (h = 0; 3 > h; h++) d[e + h] = b[g + h] - b[j + h] + 127.5;
 								d[e + 4] = b[e + 4];
@@ -684,7 +678,7 @@ try {
 									e += j[h] * m[i + b], f += j[h + 1] * m[i + b], g += j[h + 2] * m[i + b], n += m[i + b]);
 								h = 4 * (d * k + c), j[h] = e / n, j[h + 1] = f / n, j[h + 2] = g / n;
 							}
-						return a.data = j, a;
+						return a;
 					}
 				};
 			});
@@ -766,7 +760,7 @@ try {
 						var c, d, e, f, g, h, i, j, k;
 						for (c = b[0] || .6, d = a.data, e = a.width, f = 0, g = d.length; g > f; f += 4)
 							if (h = f / 4,
-								i = parseInt(h / e), j = h % e, 0 != i && 0 != j)
+								i = h / e | 0, j = h % e, 0 != i && 0 != j)
 								for (k = 4 * ((i - 1) * e + (j - 1)),
 									i = 4 * ((i - 1) * e + j), h = 4 * (h - 1), j = 0; 3 > j; j++) d[f + j] += (d[f + j] - (d[i + j] + d[h + j] + d[k + j]) / 3) * c;
 						return a;
@@ -779,9 +773,9 @@ try {
 				return {
 					process: function(a) {
 						var b, c, d, e;
-						for (b = a.data, c = 0, d = b.length; d > c; c += 4) e = parseInt((b[c] + b[c + 1] + b[c + 2]) / 3),
+						for (b = a.data, c = 0, d = b.length; d > c; c += 4) e = (b[c] + b[c + 1] + b[c + 2]) / 3 | 0,
 							b[c + 2] = b[c + 1] = b[c] = e;
-						return a.data = b, a;
+						return a;
 					}
 				};
 			});
@@ -792,7 +786,7 @@ try {
 					process: function(a) {
 						for (var b = a.data, c = 0, d = b.length; d > c; c += 4) b[c] = 255 - b[c], b[c + 1] = 255 - b[c + 1],
 							b[c + 2] = 255 - b[c + 2];
-						return a.data = b, a;
+						return a;
 					}
 				};
 			});
@@ -803,9 +797,10 @@ try {
 					process: function(b, c) {
 						var d, e, f;
 						for (b = a.lib.toGray.process(b), d = b.data, c = c[0] || 128, e = 0, f = d.length; f > e; e++)(e + 1) % 4 && (d[e] = d[e] > c ? 255 : 0);
-						return b.data = d, b;
+						return b;
 					}
 				};
 			});
 		}("psLib");
 } catch (e) {}
+})();

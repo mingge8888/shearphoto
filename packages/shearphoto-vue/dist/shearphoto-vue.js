@@ -1,11 +1,11 @@
 import { defineComponent as e, h as t, onBeforeUnmount as n, onMounted as r, ref as i, shallowRef as a } from "vue";
 // src/index.js
 function o() {
-	return import("./chunks/ShearPhoto-eOWhRqht.js");
+	return import("./chunks/ShearPhoto-ce7JFNiL.js");
 }
 function s() {
 	var e = window.ShearPhoto;
-	return e && e.psLib ? Promise.resolve(e) : import("./chunks/alloyimage-t83eoObP.js").then(function() {
+	return e && e.psLib ? Promise.resolve(e) : import("./chunks/alloyimage-g5niIzKe.js").then(function() {
 		var e = window.ShearPhoto;
 		if (!e || !e.psLib) throw Error("ShearPhoto 效果引擎加载失败");
 		return e;

@@ -2,8 +2,6 @@
  * ShearPhoto 特效 Worker
  * 把 alloyimage 的像素处理移出主线程，避免切换特效时界面阻塞。
  */
-self.HTMLImageElement = self.HTMLImageElement || function() {};
-self.HTMLImageElement.prototype = self.HTMLImageElement.prototype || {};
 self.ShearPhoto = self.ShearPhoto || function() {};
 
 /* alloyimage.js 依赖 document / getComputedStyle，这里提供最小 shim */
@@ -32,8 +30,14 @@ self.getComputedStyle = function() {
 importScripts("./alloyimage.js");
 
 function processEffect(data) {
-	var AP = self.ShearPhoto.psLib(data.bitmap),
-		result = data.name === "原图" ? AP : AP.ps(data.name),
+	var AP;
+	try {
+		AP = self.ShearPhoto.psLib(data.bitmap);
+	} finally {
+		/*位图已经绘制到离屏 canvas，及时释放，避免连续切换特效时堆积内存*/
+		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();
+	}
+	var result = data.name === "原图" ? AP : AP.ps(data.name),
 		imgData = result.imgData,
 		canvas = new OffscreenCanvas(imgData.width, imgData.height),
 		ctx = canvas.getContext("2d");

@@ -252,7 +252,7 @@ function setPortrait() {
 
 <style scoped>
 .sp-demo {
-	width: 90%;
+	width: 98%;
 	box-sizing: border-box;
 	margin: 0 auto;
 	padding: 24px;
@@ -333,14 +333,14 @@ function setPortrait() {
 		overflow-x: hidden;
 	}
 	.sp-demo {
-		padding: 14px 10px;
+		padding: 14px 4px;
 	}
 	.sp-demo-head {
 		flex-wrap: wrap;
 		align-items: flex-start;
 	}
 	.sp-demo-card {
-		padding: 10px;
+		padding: 6px;
 	}
 }
 </style>

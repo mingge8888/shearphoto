@@ -35,36 +35,39 @@
 		var n = t.Effects;
 		return t.HTML5Effects === !1 || !n || !n.ownerDocument ? !1 : e.getComputedStyle(n, null).display !== "none";
 	}
-	function u(e, t) {
-		var n;
-		e && t && (e.mobileUI ? (n = (l(e) ? 104 : 0) + (parseFloat(e.scopeWidth) || 0), n > 0 && t.style.setProperty("--sp-mobile-row-width", Math.round(n) + "px")) : t.style.removeProperty("--sp-mobile-row-width"));
+	function u(e, t, n) {
+		n === null ? e.style.getPropertyValue(t) && e.style.removeProperty(t) : e.style.getPropertyValue(t) !== n && e.style.setProperty(t, n);
 	}
 	function d(e, t) {
+		var n;
+		e && t && (e.mobileUI ? (n = (l(e) ? 104 : 0) + (parseFloat(e.scopeWidth) || 0), n > 0 && u(t, "--sp-mobile-row-width", Math.round(n) + "px")) : u(t, "--sp-mobile-row-width", null));
+	}
+	function f(e, t) {
 		if (e && t) {
 			var n = parseFloat(e.mobileScopeWidth) || 0, r = parseFloat(e.mobileEffectsHeight) || 0;
-			e.mobileUI ? (n > 0 ? t.style.setProperty("--sp-mobile-select-width", Math.round(n) + "px") : t.style.removeProperty("--sp-mobile-select-width"), r > 0 ? t.style.setProperty("--sp-mobile-select-height", Math.round(r) + "px") : t.style.removeProperty("--sp-mobile-select-height")) : (t.style.removeProperty("--sp-mobile-select-width"), t.style.removeProperty("--sp-mobile-select-height"));
+			e.mobileUI ? (u(t, "--sp-mobile-select-width", n > 0 ? Math.round(n) + "px" : null), u(t, "--sp-mobile-select-height", r > 0 ? Math.round(r) + "px" : null)) : (u(t, "--sp-mobile-select-width", null), u(t, "--sp-mobile-select-height", null));
 		}
 	}
-	function f(e) {
+	function p(e) {
 		var t = 0, n = e.preview, r;
 		if (e.HTML5Effects !== !1 && (t += 125), Object.prototype.toString.call(n) === "[object Array]") for (t += 8, r = 0; r < n.length; r++) t += (parseFloat(n[r]) || 0) + 20;
 		else e.HTML5Effects !== !1 && (t += 8);
 		return t + 4;
 	}
-	function p(e) {
-		var t = NaN, n = NaN, r = 0;
-		typeof e.scopeWidth == "string" && e.scopeWidth.indexOf("%") > -1 ? (r = i(e.container), t = r * (parseFloat(e.scopeWidth) || 0) / 100) : e.scopeWidth !== void 0 && e.scopeWidth !== null && e.scopeWidth !== "" && (t = parseFloat(e.scopeWidth)), !isNaN(t) && t > 0 && (r ||= i(e.container), c(e, r) || (t = Math.min(t, r - f(e))), e.scopeWidth = Math.max(140, Math.round(t))), typeof e.scopeHeight == "string" && e.scopeHeight.indexOf("%") > -1 ? n = e.scopeWidth * (parseFloat(e.scopeHeight) || 0) / 100 : e.scopeHeight !== void 0 && e.scopeHeight !== null && e.scopeHeight !== "" && (n = parseFloat(e.scopeHeight)), !isNaN(n) && n > 0 && (e.scopeHeight = Math.round(n));
+	function m(e, t) {
+		var n = NaN, r = NaN, a = 0, o, s = t || 0;
+		t = s, typeof e.scopeWidth == "string" && e.scopeWidth.indexOf("%") > -1 ? (t = s || i(e.container), n = t * (parseFloat(e.scopeWidth) || 0) / 100) : e.scopeWidth !== void 0 && e.scopeWidth !== null && e.scopeWidth !== "" && (n = parseFloat(e.scopeWidth)), !isNaN(n) && n > 0 && (t ||= i(e.container), c(e, t) || (o = t - p(e), o > 0 && o < n && (a = o / n, n = o)), e.scopeWidth = Math.max(140, Math.round(n))), typeof e.scopeHeight == "string" && e.scopeHeight.indexOf("%") > -1 ? r = e.scopeWidth * (parseFloat(e.scopeHeight) || 0) / 100 : e.scopeHeight !== void 0 && e.scopeHeight !== null && e.scopeHeight !== "" && (r = parseFloat(e.scopeHeight)), !isNaN(r) && r > 0 && (!e._spHeightExplicit && a > 0 && (r *= a), e.scopeHeight = Math.round(r));
 	}
-	function m(e) {
-		var t = i(e.container), n, r, a;
-		if (!c(e, t)) return !1;
-		if (n = Math.max(140, t - (l(e) ? 104 : 0)), e.mobileScopeWidth > 0 && n > e.mobileScopeWidth && (n = e.mobileScopeWidth), n = Math.round(n), n !== e.scopeWidth && (r = e.scopeHeight / e.scopeWidth, e.scopeWidth = n, e.scopeHeight = Math.max(1, Math.round(n * r))), Object.prototype.toString.call(e.preview) === "[object Array]") for (e.preview = e.preview.slice(0), a = 0; a < e.preview.length; a++) e.preview[a] > e.scopeWidth - 20 && (e.preview[a] = e.scopeWidth - 20);
+	function h(e, t) {
+		var n, r, a;
+		if (t ||= i(e.container), !c(e, t)) return !1;
+		if (n = Math.max(1, t - (l(e) ? 104 : 0)), e.mobileScopeWidth > 0 && n > e.mobileScopeWidth && (n = e.mobileScopeWidth), n = Math.round(n), n !== e.scopeWidth && (r = e.scopeHeight / e.scopeWidth, e.scopeWidth = n, e.scopeHeight = Math.max(1, Math.round(n * r))), Object.prototype.toString.call(e.preview) === "[object Array]") for (e.preview = e.preview.slice(0), a = 0; a < e.preview.length; a++) e.preview[a] > e.scopeWidth - 20 && (e.preview[a] = e.scopeWidth - 20);
 		return !0;
 	}
 	e.ShearPhoto = function() {
 		this.transform = this.DomMoveEve = this.DomUpEve = this.MoveDivEve = this.zoomEve = this.eveMold = !1, this.pinchActive = !1, this.pinchState = !1, this.DivDownEVe = {}, this._events = {}, this.uid = ++t, this.idPrefix = "shearphoto" + this.uid + "_" + Math.random().toString(36).slice(2, 7) + "_", this.transformFun(), this.selectionempty = function() {
 			e.getSelection().removeAllRanges();
-		}, this.MyAjax = new e.ShearPhoto.MyAjax(), this.HTML5 = n(e.ShearPhoto.prototype.HTML5), this.HTML5.canvas = !1, this.HTML5.Images = !1, this.HTML5.ImagesType = "image/jpeg", this.HTML5.HTML5MAX = !1, this.HTML5.lock = !1, this.HTML5.PhotoHTML5True = !1, this.HTML5.BOLBID = !1, this.HTML5.Aclick = !1, this.HTML5.artwork = !1, this.HTML5.effectCache = {}, this.preview = n(e.ShearPhoto.prototype.preview), this.preview.isW = [], this.preview.isH = [], this.preview.dom = !1, this.preview.domWidth = 0, this.preview.domimg = !1, this.preview.WH = [], this.preview.parentNodes = !1, this.preview.arg = !1, this.preview.EffTrue = !1;
+		}, this.MyAjax = new e.ShearPhoto.MyAjax(), this.HTML5 = n(e.ShearPhoto.prototype.HTML5), this.HTML5.canvas = !1, this.HTML5.Images = !1, this.HTML5.ImagesType = "image/jpeg", this.HTML5.HTML5MAX = !1, this.HTML5.lock = !1, this.HTML5.PhotoHTML5True = !1, this.HTML5.BOLBID = !1, this.HTML5.Aclick = !1, this.HTML5.artwork = !1, this.HTML5.effectCache = {}, this.HTML5.effectToken = 0, this.preview = n(e.ShearPhoto.prototype.preview), this.preview.isW = [], this.preview.isH = [], this.preview.dom = !1, this.preview.domWidth = 0, this.preview.domimg = !1, this.preview.WH = [], this.preview.parentNodes = !1, this.preview.arg = !1, this.preview.EffTrue = !1;
 	}, e.ShearPhoto.defaults = {
 		relativeUrl: "",
 		traverse: !0,
@@ -218,53 +221,61 @@
 						o.pointhandle(1500, 1, "已经是" + t + "效果", 2, "#307ff6", "#fff");
 						return;
 					}
-					var s = this, c = n.effectCache ||= {}, l = c[t];
+					var s = this, c = n.effectCache ||= {}, l = c[t], u = n.effectToken, d = o.arg && o.arg.relativeUrl, f = n.Aclick;
 					n.lock = !0, n.Aclick && (n.Aclick.className = ""), n.Aclick = s, s.className = "Aclick";
-					function u(e) {
-						var s = a.domimg, c = e, l = e && typeof e != "string";
-						if (n.URL) n.BOLBID && n.URL.revokeObjectURL(n.BOLBID), n.BOLBID = n.URL.createObjectURL(l ? e : n.FormBlob(e)), c = n.BOLBID;
-						else if (l) {
-							n.lock = !1, o.pointhandle(3e3, 1, "当前浏览器不支持该特效", 2, "#f00", "#fff");
-							return;
-						}
-						n.SetSrc(c, r, i, s), o.runImgUrl = [
-							c,
-							!0,
-							!0
-						], o.pointhandle(1500, 1, t + "效果已应用", 1, "#307ff6", "#fff"), n.PhotoHTML5True = !0, n.lock = !1;
+					function p() {
+						n.Aclick === s && (s.className = "", n.Aclick = f || n.artwork || !1, n.Aclick && (n.Aclick.className = "Aclick"));
 					}
-					if (l) u(l);
-					else {
-						var d = n.Images;
-						o.pointhandle(0, 1, "正在应用" + t + "效果…", 2, "#fbeb61", "#3a414c", function() {
-							var r = e.ShearPhoto.effectWorker, i = !1, a = null, s = function() {
-								n.lock = !1, o.pointhandle(3e3, 1, "特效加载失败", 2, "#f00", "#fff");
-							}, l = function() {
-								var r, i, a = function() {
-									if (n.Images !== d) n.lock = !1;
-									else {
-										var r = e.ShearPhoto.psLib(d), i = t === "原图" ? r.save(!1, n.ImagesType) : r.ps(t).save(!1, n.ImagesType);
-										c[t] = i, u(i), i = null;
-									}
-								};
-								return typeof Promise == "function" ? (r = e.ShearPhoto.loadEffects, i = r ? r(o.arg.relativeUrl) : null, Promise.resolve(i).then(function() {
-									return new Promise(function(e) {
-										setTimeout(e, 16);
-									});
-								}).then(a)) : (a(), null);
-							};
-							if (r && r.supported()) try {
-								i = r.apply(d, t, n.ImagesType, .9, o.arg.relativeUrl);
-							} catch {
-								i = !1;
+					function m(e) {
+						if (!(o._destroyed || u !== n.effectToken)) {
+							var s = a.domimg, c = e, l = e && typeof e != "string";
+							if (n.URL) n.BOLBID && n.URL.revokeObjectURL(n.BOLBID), n.BOLBID = n.URL.createObjectURL(l ? e : n.FormBlob(e)), c = n.BOLBID;
+							else if (l) {
+								p(), n.lock = !1, o.pointhandle(3e3, 1, "当前浏览器不支持该特效", 2, "#f00", "#fff");
+								return;
 							}
-							if (i) i.then(function(e) {
-								n.Images === d ? (c[t] = e, u(e)) : n.lock = !1;
-							}, l).then(null, s);
-							else try {
-								a = l(), a && typeof a.then == "function" && a.then(null, s);
-							} catch {
-								s();
+							n.SetSrc(c, r, i, s), o.runImgUrl = [
+								c,
+								!0,
+								!0
+							], o.pointhandle(1500, 1, t + "效果已应用", 1, "#307ff6", "#fff"), n.PhotoHTML5True = !0, n.lock = !1;
+						}
+					}
+					if (l) m(l);
+					else {
+						var h = n.Images;
+						o.pointhandle(0, 1, "正在应用" + t + "效果…", 2, "#fbeb61", "#3a414c", function() {
+							if (!(o._destroyed || u !== n.effectToken)) {
+								var r = e.ShearPhoto.effectWorker, i = !1, a = null, s = function(e) {
+									o._destroyed || u !== n.effectToken || (p(), n.lock = !1, o.pointhandle(3e3, 1, e && e.code === "EFFECT_TIMEOUT" ? "特效处理超时，请重试" : "特效加载失败", 2, "#f00", "#fff"));
+								}, l = function() {
+									var r, i, a = function() {
+										if (!(o._destroyed || n.Images !== h || u !== n.effectToken)) {
+											var r = e.ShearPhoto.psLib(h), i = t === "原图" ? r.save(!1, n.ImagesType) : r.ps(t).save(!1, n.ImagesType);
+											c[t] = i, m(i), i = null;
+										}
+									};
+									return typeof Promise == "function" ? (r = e.ShearPhoto.loadEffects, i = r ? r(d) : null, Promise.resolve(i).then(function() {
+										return new Promise(function(e) {
+											setTimeout(e, 16);
+										});
+									}).then(a)) : (a(), null);
+								};
+								if (r && r.supported()) try {
+									i = r.apply(h, t, n.ImagesType, .9, d);
+								} catch {
+									i = !1;
+								}
+								if (i) i.then(function(e) {
+									o._destroyed || n.Images !== h || u !== n.effectToken || (c[t] = e, m(e));
+								}, function(e) {
+									e && e.code === "EFFECT_TIMEOUT" ? s(e) : l();
+								}).then(null, s);
+								else try {
+									a = l(), a && typeof a.then == "function" && a.then(null, s);
+								} catch {
+									s();
+								}
 							}
 						});
 					}
@@ -551,7 +562,7 @@
 				!0
 			];
 			var a = this, o = this.arg, s = n ? t : r(o.relativeUrl, t), c = new Image();
-			i || (this.HTML5.Images = c, this.HTML5.effectCache = {}), this.defaultShear(), this.arg = o, n || (this.ImgUrl = t), c.onload = function() {
+			i || (this.HTML5.EffectsReturn(), this.HTML5.Images = c, this.HTML5.effectCache = {}, this.HTML5.effectToken++), this.defaultShear(), this.arg = o, n || (this.ImgUrl = t), c.onload = function() {
 				if (!(this.width = Math.round(this.width)) > 0 || !(this.height = Math.round(this.height)) > 0) a.pointhandle(3e3, 10, "请选择正确图片", 0, "#f82373", "#fff");
 				else {
 					o.ImgMain.src = o.ImgDom.src = s, o.black.style.zIndex = 99, a.ImgScales = this.width / this.height, a.Min = o.Min, a.MaxMinLimit.call(this, a), o.ImgMain.style.width = o.ImgDom.style.width = a.artworkW + "px", o.ImgMain.style.height = o.ImgDom.style.height = a.artworkH + "px", a.BoxW = o.scope.offsetWidth - 2, a.BoxH = o.scope.offsetHeight - 2, a.Border = o.Border, a.Mdouble = o.Border * 2;
@@ -687,7 +698,7 @@
 			}, s.ImgDom = s.smallbox.getElementsByTagName("img")[0], s.ImgMain = s.relat.getElementsByTagName("img")[1], e.scope = s.scope, e.black = s.black, e.relat = s.relat, e.form = s.smallbox, e.ImgDom = s.ImgDom, e.ImgMain = s.ImgMain, e.ZoomDist = s.ZoomDist, e.ZoomBar = s.ZoomBar, e.to = s.to, e.DynamicBorder = s.DynamicBorder, e.SelectBox = s.SelectBox, e.Shearbar = s.Shearbar, e.Effects = u ? s.Effects : !1;
 		},
 		bindUI: function() {
-			var t = this, n = this.arg, r = this.dom, i, a, o, s, c;
+			var t = this, n = this.arg, r = this.dom, i, a, s, c, l;
 			n.UpFun ||= function() {
 				t.MoveDiv && t.MoveDiv.DivWHFun();
 			}, this.addEvent(r.saveShear, "click", function() {
@@ -721,34 +732,34 @@
 			}), i.run(function(n, r) {
 				r || (n = e.ShearPhoto.JsonString.StringToJson(n)), n === !1 ? t.SendUserMsg("错误：请保证后端环境运行正常", 5e3, 0, "#f4102b", "#fff", !0, !0) : n.erro ? t.SendUserMsg("错误：" + n.erro, 5e3, 0, "#f4102b", "#fff", !0, !0) : t.run(n.success, !0);
 			});
-			var l = e.isSecureContext === !1 || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia, u = "ontouchstart" in e || (navigator.maxTouchPoints || 0) > 0;
+			var u = e.isSecureContext === !1 || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia, d = "ontouchstart" in e || (navigator.maxTouchPoints || 0) > 0;
 			if (n.camera === !1) r.camerasImage.style.display = "none";
-			else if (l && u) {
-				var d = document.createElement("input");
-				d.type = "file", d.accept = "image/*", d.setAttribute("capture", "environment"), d.setAttribute("name", "CamFile"), d.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3;", d.onclick = function(e) {
+			else if (u && d) {
+				var f = document.createElement("input");
+				f.type = "file", f.accept = "image/*", f.setAttribute("capture", "environment"), f.setAttribute("name", "CamFile"), f.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3;", f.onclick = function(e) {
 					e.stopPropagation && e.stopPropagation();
-				}, d.onchange = function() {
-					d.files && d.files.length && i.Upsubmit(d), d.value = "";
-				}, r.camerasImage.appendChild(d), this.camInput = d;
-			} else l && (r.camerasImage.style.display = "none");
-			for (n.selectImage === !1 && (r.selectImage.style.display = "none"), a = r.photoalbum.getElementsByTagName("li"), o = 0; o < a.length; o++) a[o].onclick = function() {
+				}, f.onchange = function() {
+					f.files && f.files.length && i.Upsubmit(f), f.value = "";
+				}, r.camerasImage.appendChild(f), this.camInput = f;
+			} else u && (r.camerasImage.style.display = "none");
+			for (n.selectImage === !1 && (r.selectImage.style.display = "none"), a = r.photoalbum.getElementsByTagName("li"), s = 0; s < a.length; s++) a[s].onclick = function() {
 				var e = this.getElementsByTagName("img")[0].getAttribute("serveUrl");
 				t.HTML5.ImagesType = t.getImageType(e), t.run(e), r.photoalbum.style.display = "none";
 			};
-			var f = function() {
+			var p = function() {
 				for (var e = r.photoalbum.getElementsByTagName("img"), t = 0, n; t < e.length; t++) e[t].getAttribute("src") || (n = e[t].getAttribute("data-src"), n && (e[t].src = n));
 			};
-			if (a.length || (r.PhotoLoading.style.display = "none"), s = [], r.selectImage.style.display !== "none" && s.push(r.selectImage), a.length && s.push(r.PhotoLoading), r.camerasImage.style.display !== "none" && s.push(r.camerasImage), !n.mobileUI) for (c = s.length === 3 ? [
+			if (a.length || (r.PhotoLoading.style.display = "none"), c = [], r.selectImage.style.display !== "none" && c.push(r.selectImage), a.length && c.push(r.PhotoLoading), r.camerasImage.style.display !== "none" && c.push(r.camerasImage), o(r.SelectBox, "sp-select-count-" + c.length), !n.mobileUI) for (l = c.length === 3 ? [
 				"25%",
 				"52%",
 				"79%"
-			] : s.length === 2 ? ["37%", "63%"] : ["50%"], o = 0; o < s.length; o++) s[o].style.top = c[o];
-			s.length || (r.SelectBox.style.display = "none"), r.PhotoLoading.onclick = function() {
-				f(), r.photoalbum.style.display = "block";
+			] : c.length === 2 ? ["37%", "63%"] : ["50%"], s = 0; s < c.length; s++) c[s].style.top = l[s];
+			c.length || (r.SelectBox.style.display = "none"), r.PhotoLoading.onclick = function() {
+				p(), r.photoalbum.style.display = "block";
 			}, r.close.onclick = function() {
 				r.photoalbum.style.display = "none";
 			}, r.camerasImage.onclick = function() {
-				l ? t.camInput ? t.camInput.click() : t.SendUserMsg("当前使用 HTTP 访问，浏览器禁止调用摄像头，请改用 http://localhost 或 HTTPS 地址打开", 6e3, 0, "#f4102b", "#fff", !0, !0) : (r.CamBox.style.display = "block", t.camera = new e.ShearPhoto.Camera(r.CamFlash, {
+				u ? t.camInput ? t.camInput.click() : t.SendUserMsg("当前使用 HTTP 访问，浏览器禁止调用摄像头，请改用 http://localhost 或 HTTPS 地址打开", 6e3, 0, "#f4102b", "#fff", !0, !0) : (r.CamBox.style.display = "block", t.camera = new e.ShearPhoto.Camera(r.CamFlash, {
 					width: 1920,
 					height: 1440,
 					facingMode: "user",
@@ -769,32 +780,32 @@
 			};
 		},
 		init: function(t) {
-			var n, r, i, a = e.ShearPhoto.defaults, s;
+			var n, r, a, s, c = e.ShearPhoto.defaults, u;
 			if (typeof t != "object" || !t) throw Error("ShearPhoto: init 参数无效");
-			for (s in a) Object.prototype.hasOwnProperty.call(a, s) && t[s] === void 0 && (t[s] = a[s]);
-			if (Object.prototype.toString.call(t.proportional) === "[object Array]" && (t.proportional = t.proportional.slice(0)), t._spBaseWidth === void 0 && (t._spBaseWidth = t.scopeWidth, t._spBaseHeight = t.scopeHeight, t._spBasePreview = Object.prototype.toString.call(t.preview) === "[object Array]" ? t.preview.slice(0) : t.preview), p(t), r = m(t), t.mobileUI = r, n = typeof t.relativeUrl == "string" ? t.relativeUrl.replace(/^\s+|\s+$/g, "") : "", !n) throw Error("ShearPhoto: relativeUrl 为必填项，请传入静态资源目录，例如 \"shearphoto_common/\"");
+			for (u in t._spHeightExplicit === void 0 && (t._spHeightExplicit = t.scopeHeight !== void 0 && t.scopeHeight !== null && t.scopeHeight !== ""), c) Object.prototype.hasOwnProperty.call(c, u) && t[u] === void 0 && (t[u] = c[u]);
+			if (Object.prototype.toString.call(t.proportional) === "[object Array]" && (t.proportional = t.proportional.slice(0)), t._spBaseWidth === void 0 && (t._spBaseWidth = t.scopeWidth, t._spBaseHeight = t.scopeHeight, t._spBasePreview = Object.prototype.toString.call(t.preview) === "[object Array]" ? t.preview.slice(0) : t.preview), a = i(t.container), m(t, a), r = h(t, a), t.mobileUI = r, n = typeof t.relativeUrl == "string" ? t.relativeUrl.replace(/^\s+|\s+$/g, "") : "", !n) throw Error("ShearPhoto: relativeUrl 为必填项，请传入静态资源目录，例如 \"shearphoto_common/\"");
 			if (t.relativeUrl = n.charAt(n.length - 1) === "/" ? n : n + "/", t.uploadUrl = typeof t.uploadUrl == "string" ? t.uploadUrl.replace(/^\s+|\s+$/g, "") : "", this.HTML5.IfHTML5(this.transform, !0, t.HTML5MAX), !this.HTML5.canvas) throw Error("ShearPhoto: 当前浏览器不支持 HTML5 上传，请升级浏览器");
-			if (t.container && this.buildDOM(t), t.Shearbar && t.Shearbar.parentNode && t.Shearbar.parentNode.parentNode && t.Shearbar.parentNode.parentNode.appendChild(t.Shearbar), i = r && t.SelectBox && t.SelectBox.parentNode && t.SelectBox.parentNode.parentNode && t.SelectBox.parentNode.parentNode.parentNode, i && i.appendChild(t.SelectBox), r && this.dom && this.dom.root) {
-				var c = this.dom.root.parentNode;
-				o(c, "sp-widget"), o(c, "sp-mobile"), l(t) && o(c, "sp-mobile-effects"), t.mobilePreview && o(c, "sp-mobile-preview"), c && t.mobileEffectsHeight > 0 && c.style.setProperty("--sp-mobile-effects-height", t.mobileEffectsHeight + "px"), u(t, c), d(t, c);
+			if (t.container && this.buildDOM(t), t.Shearbar && t.Shearbar.parentNode && t.Shearbar.parentNode.parentNode && t.Shearbar.parentNode.parentNode.appendChild(t.Shearbar), s = r && t.SelectBox && t.SelectBox.parentNode && t.SelectBox.parentNode.parentNode && t.SelectBox.parentNode.parentNode.parentNode, s && s.appendChild(t.SelectBox), r && this.dom && this.dom.root) {
+				var p = this.dom.root.parentNode;
+				o(p, "sp-widget"), o(p, "sp-mobile"), l(t) && o(p, "sp-mobile-effects"), t.mobilePreview && o(p, "sp-mobile-preview"), p && t.mobileEffectsHeight > 0 && p.style.setProperty("--sp-mobile-effects-height", t.mobileEffectsHeight + "px"), d(t, p), f(t, p);
 			}
 			if (!t.scope) throw Error("ShearPhoto: 缺少 container 或 scope 对象");
 			this.arg = t, t._spInstance = this, typeof t.complete == "function" && (this.complete = t.complete), t.Shearbar.style.display = "none", t.scope.style.width = t.black.style.width = t.SelectBox.style.width = t.scopeWidth + "px", t.scope.style.height = t.black.style.height = t.SelectBox.style.height = t.scopeHeight + "px";
-			var f = t.scope.parentNode;
-			f.style.width = f.parentNode.style.width = t.scopeWidth + 2 + "px";
-			var h = function(e, t) {
+			var g = t.scope.parentNode;
+			g.style.width = g.parentNode.style.width = t.scopeWidth + 2 + "px";
+			var _ = function(e, t) {
 				e.style.opacity = t;
 			};
 			if (this.HTML5.HTML5LT(t.translate3d && this.transform), t.Border > 0) {
-				for (var g in t.DynamicBorder[0].style.display = t.DynamicBorder[1].style.display = t.DynamicBorder[2].style.display = t.DynamicBorder[3].style.display = "none", t.DynamicBorder[0].style.background = t.DynamicBorder[1].style.background = t.DynamicBorder[2].style.background = t.DynamicBorder[3].style.background = "#FFF", t.to) t.to[g].style.border = "1px solid " + t.BorderColor, t.to[g].style.background = t.BorderColor, h(t.to[g], 1);
+				for (var v in t.DynamicBorder[0].style.display = t.DynamicBorder[1].style.display = t.DynamicBorder[2].style.display = t.DynamicBorder[3].style.display = "none", t.DynamicBorder[0].style.background = t.DynamicBorder[1].style.background = t.DynamicBorder[2].style.background = t.DynamicBorder[3].style.background = "#FFF", t.to) t.to[v].style.border = "1px solid " + t.BorderColor, t.to[v].style.background = t.BorderColor, _(t.to[v], 1);
 				t.form.style.border = t.Border + "px  " + t.BorderStyle + "  " + t.BorderColor;
 			}
-			if (t.black.style.background = t.backgroundColor, h(t.black, t.backgroundOpacity), this.preview.run(t, this), this.preview.arg = t, t.Shearbar.style.width = "100%", t.Shearbar.style.marginLeft = "0", t.Shearbar.style.marginRight = "0", t.scope.ondragstart = function() {
+			if (t.black.style.background = t.backgroundColor, _(t.black, t.backgroundOpacity), this.preview.run(t, this), this.preview.arg = t, t.Shearbar.style.width = "100%", t.Shearbar.style.marginLeft = "0", t.Shearbar.style.marginRight = "0", t.scope.ondragstart = function() {
 				return !1;
 			}, this.preview.EffTrue = t.HTML5Effects !== !1 && this.HTML5.canvas && t.Effects) {
-				var _ = t.Effects.getElementsByTagName("a"), v, y = this.HTML5.Effects;
-				this.HTML5.artwork = this.HTML5.Aclick = _[0];
-				for (var b = 0; b < _.length; b++) v = _[b], v.onclick = y.call(this, v.getAttribute("StrEvent"), this.HTML5);
+				var y = t.Effects.getElementsByTagName("a"), b, x = this.HTML5.Effects;
+				this.HTML5.artwork = this.HTML5.Aclick = y[0];
+				for (var S = 0; S < y.length; S++) b = y[S], b.onclick = x.call(this, b.getAttribute("StrEvent"), this.HTML5);
 			}
 			this.dom && (this.bindUI(), this.bindPinch(), this.dom.loading && this.dom.loading.parentNode && this.dom.loading.parentNode.removeChild(this.dom.loading), this.dom.root.style.visibility = "visible"), this.bindResponsive(), this.pointhandle(3e3, 10, "请选择本地照片、相册、拍照，进行截取头像", 2, "#307ff6", "#fff");
 		},
@@ -804,11 +815,11 @@
 				t._responsiveTimer && clearTimeout(t._responsiveTimer), t._responsiveTimer = setTimeout(function() {
 					t._responsiveTimer = null, t.ResponsiveLayout();
 				}, 160);
-			}, this.addEvent(e, "resize", n), this.addEvent(e, "orientationchange", n), typeof e.ResizeObserver == "function" && this.arg && this.arg.container && (this._resizeObserver = new e.ResizeObserver(n), this._resizeObserver.observe(this.arg.container)));
+			}, this.addEvent(e, "resize", n), this.addEvent(e, "orientationchange", n), this._responsiveHandler = n, typeof e.ResizeObserver == "function" && this.arg && this.arg.container && (this._resizeObserver = new e.ResizeObserver(n), this._resizeObserver.observe(this.arg.container)));
 		},
 		ResponsiveLayout: function() {
-			var e = this.arg, t;
-			e && e.scope && e._spBaseWidth !== void 0 && (a(this.dom && this.dom.root && this.dom.root.parentNode, "sp-completed") || (t = {
+			var e = this.arg, t, n;
+			e && e.scope && e._spBaseWidth !== void 0 && (t = {
 				scopeWidth: e._spBaseWidth,
 				scopeHeight: e._spBaseHeight,
 				preview: Object.prototype.toString.call(e._spBasePreview) === "[object Array]" ? e._spBasePreview.slice(0) : e._spBasePreview,
@@ -816,13 +827,14 @@
 				mobile: e.mobile,
 				mobileBreakpoint: e.mobileBreakpoint,
 				mobileScopeWidth: e.mobileScopeWidth,
+				_spHeightExplicit: e._spHeightExplicit,
 				HTML5Effects: e.HTML5Effects,
 				Effects: e.Effects
-			}, p(t), t.mobileUI = m(t), t.scopeWidth === e.scopeWidth && t.scopeHeight === e.scopeHeight && t.mobileUI === e.mobileUI ? (u(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1), d(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1)) : (e.scopeWidth = t.scopeWidth, e.scopeHeight = t.scopeHeight, e.preview = t.preview, t.mobileUI !== e.mobileUI && (e.mobileUI = t.mobileUI, this.applyMobile(t.mobileUI)), u(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1), this.resizeLayout())));
+			}, n = i(e.container), m(t, n), t.mobileUI = h(t, n), t.scopeWidth === e.scopeWidth && t.scopeHeight === e.scopeHeight && t.mobileUI === e.mobileUI ? (d(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1), f(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1), this._completed && this.layoutComplete()) : (e.scopeWidth = t.scopeWidth, e.scopeHeight = t.scopeHeight, e.preview = t.preview, t.mobileUI !== e.mobileUI && (e.mobileUI = t.mobileUI, this.applyMobile(t.mobileUI)), d(e, this.dom && this.dom.root ? this.dom.root.parentNode : !1), this.resizeLayout()));
 		},
 		applyMobile: function(e) {
 			var t = this.arg, n = this.dom && this.dom.root ? this.dom.root.parentNode : !1;
-			n && (e ? (o(n, "sp-mobile"), l(t) ? o(n, "sp-mobile-effects") : s(n, "sp-mobile-effects"), t.mobilePreview ? o(n, "sp-mobile-preview") : s(n, "sp-mobile-preview"), t.mobileEffectsHeight > 0 && n.style.setProperty("--sp-mobile-effects-height", t.mobileEffectsHeight + "px"), u(t, n), d(t, n), t.SelectBox && t.SelectBox.parentNode !== this.dom.root && this.dom.root.appendChild(t.SelectBox)) : (s(n, "sp-mobile"), s(n, "sp-mobile-effects"), s(n, "sp-mobile-preview"), n.style.removeProperty("--sp-mobile-row-width"), d(t, n), t.SelectBox && t.SelectBox.parentNode !== t.scope && t.scope.insertBefore(t.SelectBox, t.relat)));
+			n && (this._completed && (e ? o(n, "sp-completed") : s(n, "sp-completed")), e ? (o(n, "sp-mobile"), l(t) ? o(n, "sp-mobile-effects") : s(n, "sp-mobile-effects"), t.mobilePreview ? o(n, "sp-mobile-preview") : s(n, "sp-mobile-preview"), t.mobileEffectsHeight > 0 && n.style.setProperty("--sp-mobile-effects-height", t.mobileEffectsHeight + "px"), d(t, n), f(t, n), t.SelectBox && t.SelectBox.parentNode !== this.dom.root && this.dom.root.appendChild(t.SelectBox)) : (s(n, "sp-mobile"), s(n, "sp-mobile-effects"), s(n, "sp-mobile-preview"), n.style.removeProperty("--sp-mobile-row-width"), f(t, n), t.SelectBox && t.SelectBox.parentNode !== t.scope && t.scope.insertBefore(t.SelectBox, t.relat)));
 		},
 		syncEffectsLayout: function() {
 			var e = this.arg, t = this.dom && this.dom.root ? this.dom.root.parentNode : !1, n = this;
@@ -1022,20 +1034,20 @@
 			this.arg.black.style.zIndex = a ? 199 : 99, this.pointhandle(t, 5, e, n, r, i, s), o ? this.arg.Shearbar.style.display = "none" : this.arg.Shearbar.style.display = "";
 		},
 		again: function() {
-			this.arg.SelectBox.style.visibility = "visible", this.arg.Shearbar.style.display = "none", this.runImgUrl = !1, this.HTML5.effectCache = {}, this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = !1, this.arg.ImgDom.src = this.arg.ImgMain.src = this.arg.relativeUrl + "images/default.gif";
+			this.arg.SelectBox.style.visibility = "visible", this.arg.Shearbar.style.display = "none", this.runImgUrl = !1, this.HTML5.effectCache = {}, this.HTML5.effectToken++, this.HTML5.lock = !1, this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = !1, this.arg.ImgDom.src = this.arg.ImgMain.src = this.arg.relativeUrl + "images/default.gif";
 		},
 		destroy: function() {
 			if (!this._destroyed) {
 				this._destroyed = !0;
-				var e = this.dom && this.dom.root, t;
-				this.preview && typeof this.preview.close_ == "function" && this.preview.close_(), typeof this.closeCamera == "function" && this.closeCamera(), this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL && (this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID), this.HTML5.BOLBID = !1), e && (t = e.parentNode, t && t.parentNode && a(t, "sp-widget") && t.parentNode.removeChild(t)), this._events = {};
+				var t = this.dom && this.dom.root, n;
+				this.preview && typeof this.preview.close_ == "function" && this.preview.close_(), typeof this.closeCamera == "function" && this.closeCamera(), this.HTML5 && (this.HTML5.effectToken++, this.HTML5.lock = !1, this.HTML5.effectCache = {}, this.HTML5.Aclick = !1), this._resizeObserver &&= (this._resizeObserver.disconnect(), !1), this._responsiveHandler &&= (this.delEvent(e, "resize", this._responsiveHandler), this.delEvent(e, "orientationchange", this._responsiveHandler), !1), this._responsiveBound = !1, this._responsiveTimer &&= (clearTimeout(this._responsiveTimer), null), this._syncTimer &&= (clearTimeout(this._syncTimer), null), typeof this.MoveDivEve == "function" && this.MoveDivEve(), typeof this.zoomEve == "function" && this.zoomEve(), this.eveMold && typeof this.DomUpEve == "function" && (this.delEvent(document, this.eveMold[2], this.DomUpEve), this.delEvent(e, this.eveMold[2], this.DomUpEve), this.delEvent(e, "blur", this.DomUpEve)), this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL && (this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID), this.HTML5.BOLBID = !1), t && (n = t.parentNode, n && n.parentNode && a(n, "sp-widget") && n.parentNode.removeChild(n)), this.preview && (this.preview.dom = !1, this.preview.domimg = !1, this.preview.parentNodes = !1), this._completed = !1, this._events = {}, this.dom = !1, this.arg = !1;
 			}
 		},
 		renderComplete: function(e) {
 			var t = this.arg.scope, n = t.childNodes[0], i = document.createElement("div"), a = e.length, c, l, u, d, f = this, p;
-			for (n && n.className === "point" && t.removeChild(n), i.className = "sp-complete", i.style.height = this.arg.scopeHeight + "px", i.style.minHeight = this.arg.scopeHeight + "px", this.arg.mobileUI ? (u = t.parentNode.parentNode, d = u && u.parentNode, u.appendChild(i), o(d, "sp-completed")) : t.insertBefore(i, t.childNodes[0]), p = 0; p < a; p++) c = document.createElement("img"), i.appendChild(c), c.src = r(this.arg.relativeUrl, e[p].ImgUrl);
+			for (n && n.className === "point" && t.removeChild(n), i.className = "sp-complete", i.style.height = this.arg.scopeHeight + "px", i.style.minHeight = this.arg.scopeHeight + "px", this._completed = !0, this.arg.mobileUI ? (u = t.parentNode.parentNode, d = u && u.parentNode, u.appendChild(i), o(d, "sp-completed")) : t.insertBefore(i, t.childNodes[0]), p = 0; p < a; p++) c = document.createElement("img"), i.appendChild(c), c.src = r(this.arg.relativeUrl, e[p].ImgUrl);
 			this.HTML5.EffectsReturn(), this.HTML5.BOLBID && this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID), c = document.createElement("DIV"), c.className = "sp-complete-txt", c.innerHTML = "<strong><i></i>恭喜你！截图成功</strong><p>以上是你图片的" + a + "种尺寸</p><a href=\"javascript:;\" class=\"sp-complete-a\">完成</a>", i.appendChild(c), l = i.getElementsByTagName("a")[0], this.preview.close_(), l.onclick = function() {
-				l.onclick = null, i.parentNode.removeChild(i), f.arg.mobileUI && f.dom && f.dom.root && s(f.dom.root.parentNode, "sp-completed"), f.again(), f.pointhandle(3e3, 10, "截图完成！已返回！", 2, "#fbeb61", "#3a414c");
+				l.onclick = null, f._completed = !1, i.parentNode.removeChild(i), f.dom && f.dom.root && s(f.dom.root.parentNode, "sp-completed"), f.again(), f.pointhandle(3e3, 10, "截图完成！已返回！", 2, "#fbeb61", "#3a414c");
 			};
 		},
 		CoordinateData: function() {
@@ -1508,7 +1520,7 @@
 		}
 	}, e.ShearPhoto.loadEffects = function(t) {
 		var n = e.ShearPhoto;
-		return n.psLib ? Promise.resolve(n) : (n._effectsLoading ||= new Promise(function(e, r) {
+		return t ? n.psLib ? Promise.resolve(n) : (n._effectsLoading ||= new Promise(function(e, r) {
 			var i = document.createElement("script");
 			i.async = !0, i.src = t + "js/alloyimage.js", i.onload = function() {
 				n.psLib ? e(n) : r(/* @__PURE__ */ Error("alloyimage.js 加载后未找到 psLib"));
@@ -1517,15 +1529,16 @@
 			}, (document.head || document.body).appendChild(i);
 		}).catch(function(e) {
 			throw n._effectsLoading = null, e;
-		}), n._effectsLoading);
+		}), n._effectsLoading) : Promise.reject(/* @__PURE__ */ Error("relativeUrl 未配置，无法加载特效引擎"));
 	}, e.ShearPhoto.effectWorker = {
 		worker: !1,
 		pending: {},
 		uid: 0,
 		supported: function() {
-			return typeof Worker < "u" && typeof createImageBitmap == "function" && typeof OffscreenCanvas < "u" && typeof URL < "u" && URL.createObjectURL;
+			return !!(typeof Worker < "u" && typeof createImageBitmap == "function" && typeof OffscreenCanvas < "u" && typeof URL < "u" && URL.createObjectURL);
 		},
 		get: function(e) {
+			if (!e) return !1;
 			if (this.worker) return this.worker;
 			if (!this.supported()) return !1;
 			try {
@@ -1554,8 +1567,16 @@
 					if (o.worker !== a) c(/* @__PURE__ */ Error("Worker 已退出"));
 					else {
 						var l = setTimeout(function() {
-							o.pending[s] && (delete o.pending[s], c(/* @__PURE__ */ Error("特效 Worker 超时")));
-						}, 5e3);
+							var e, t;
+							if (o.pending[s]) {
+								e = /* @__PURE__ */ Error("特效 Worker 超时"), e.code = "EFFECT_TIMEOUT";
+								try {
+									a.terminate();
+								} catch {}
+								for (t in o.worker === a && (o.worker = !1), o.pending) Object.prototype.hasOwnProperty.call(o.pending, t) && o.pending[t].reject(e);
+								o.pending = {};
+							}
+						}, 15e3);
 						o.pending[s] = {
 							resolve: function(e) {
 								clearTimeout(l), i(e);
@@ -1582,4 +1603,4 @@
 	};
 })(window);
 
-//# sourceMappingURL=ShearPhoto-eOWhRqht.js.map
+//# sourceMappingURL=ShearPhoto-ce7JFNiL.js.map

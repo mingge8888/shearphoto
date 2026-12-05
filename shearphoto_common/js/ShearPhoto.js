@@ -90,16 +90,25 @@ function effectsVisible(arg) {
 	return window.getComputedStyle(effects, null).display !== "none";
 }
 
+/*仅在值变化时写 CSS 变量，避免 resize 期间反复触发样式计算*/
+function setMobileVar(widget, name, value) {
+	if (value === null) {
+		if (widget.style.getPropertyValue(name)) widget.style.removeProperty(name);
+	} else if (widget.style.getPropertyValue(name) !== value) {
+		widget.style.setProperty(name, value);
+	}
+}
+
 /*移动端工具条宽度：跟随特效栏 + 编辑区的实际宽度，避免宽屏时旋转按钮飞出编辑区*/
 function syncMobileRowWidth(arg, widget) {
 	var width;
 	if (!arg || !widget) return;
 	if (!arg.mobileUI) {
-		widget.style.removeProperty("--sp-mobile-row-width");
+		setMobileVar(widget, "--sp-mobile-row-width", null);
 		return;
 	}
 	width = (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0) + (parseFloat(arg.scopeWidth) || 0);
-	if (width > 0) widget.style.setProperty("--sp-mobile-row-width", Math.round(width) + "px");
+	if (width > 0) setMobileVar(widget, "--sp-mobile-row-width", Math.round(width) + "px");
 }
 
 /*移动端选图区尺寸：宽度受 mobileScopeWidth、高度受 mobileEffectsHeight 限制*/
@@ -108,12 +117,12 @@ function syncMobileSelectSize(arg, widget) {
 	var width = parseFloat(arg.mobileScopeWidth) || 0,
 		height = parseFloat(arg.mobileEffectsHeight) || 0;
 	if (!arg.mobileUI) {
-		widget.style.removeProperty("--sp-mobile-select-width");
-		widget.style.removeProperty("--sp-mobile-select-height");
+		setMobileVar(widget, "--sp-mobile-select-width", null);
+		setMobileVar(widget, "--sp-mobile-select-height", null);
 		return;
 	}
-	width > 0 ? widget.style.setProperty("--sp-mobile-select-width", Math.round(width) + "px") : widget.style.removeProperty("--sp-mobile-select-width");
-	height > 0 ? widget.style.setProperty("--sp-mobile-select-height", Math.round(height) + "px") : widget.style.removeProperty("--sp-mobile-select-height");
+	setMobileVar(widget, "--sp-mobile-select-width", width > 0 ? Math.round(width) + "px" : null);
+	setMobileVar(widget, "--sp-mobile-select-height", height > 0 ? Math.round(height) + "px" : null);
 }
 
 /*桌面端插件自身占用的宽度：特效栏 + 即时预览 + 间距*/
@@ -135,12 +144,15 @@ function pluginChromeWidth(arg) {
 }
 
 /*支持 scopeWidth / scopeHeight 传百分比；scopeHeight 的百分比以 scopeWidth 为参照*/
-function resolveScopeSize(arg) {
+function resolveScopeSize(arg, containerWidth) {
 	var width = NaN,
 		height = NaN,
-		containerWidth = 0;
+		shrink = 0,
+		limit,
+		cachedWidth = containerWidth || 0;
+	containerWidth = cachedWidth;
 	if (typeof arg.scopeWidth === "string" && arg.scopeWidth.indexOf("%") > -1) {
-		containerWidth = getContainerWidth(arg.container);
+		containerWidth = cachedWidth || getContainerWidth(arg.container);
 		width = containerWidth * (parseFloat(arg.scopeWidth) || 0) / 100;
 	} else if (arg.scopeWidth !== undefined && arg.scopeWidth !== null && arg.scopeWidth !== "") {
 		width = parseFloat(arg.scopeWidth);
@@ -149,7 +161,11 @@ function resolveScopeSize(arg) {
 		/*桌面端不超过可用编辑宽度，避免特效栏和预览把截图区挤到下一行*/
 		if (!containerWidth) containerWidth = getContainerWidth(arg.container);
 		if (!isMobileLayout(arg, containerWidth)) {
-			width = Math.min(width, containerWidth - pluginChromeWidth(arg));
+			limit = containerWidth - pluginChromeWidth(arg);
+			if (limit > 0 && limit < width) {
+				shrink = limit / width;
+				width = limit;
+			}
 		}
 		arg.scopeWidth = Math.max(140, Math.round(width));
 	}
@@ -159,17 +175,19 @@ function resolveScopeSize(arg) {
 		height = parseFloat(arg.scopeHeight);
 	}
 	if (!isNaN(height) && height > 0) {
+		/*没有显式指定高度时，宽度被容器压缩后按原比例同步高度，避免默认正方形被拉长*/
+		if (!arg._spHeightExplicit && shrink > 0) height *= shrink;
 		arg.scopeHeight = Math.round(height);
 	}
 }
 
 /*小屏自适应：按挂载容器宽度收缩编辑区，保持宽高比例*/
-function fitViewport(arg) {
-	var containerWidth = getContainerWidth(arg.container),
-		maxWidth, ratio, i;
+function fitViewport(arg, containerWidth) {
+	var maxWidth, ratio, i;
+	containerWidth = containerWidth || getContainerWidth(arg.container);
 	if (!isMobileLayout(arg, containerWidth)) return false;
 	/*移动端截图效果面板固定在左侧，预留一列宽度，避免挤压溢出*/
-	maxWidth = Math.max(140, containerWidth - (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0));
+	maxWidth = Math.max(1, containerWidth - (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0));
 	if (arg.mobileScopeWidth > 0 && maxWidth > arg.mobileScopeWidth) {
 		maxWidth = arg.mobileScopeWidth;
 	}
@@ -217,6 +235,8 @@ window.ShearPhoto = function() {
 	this.HTML5.Aclick = false;
 	this.HTML5.artwork = false;
 	this.HTML5.effectCache = {};
+	/*特效任务版本号：换图、重选、销毁时递增，丢弃旧图片的迟到结果*/
+	this.HTML5.effectToken = 0;
 	this.preview = shearClone(window.ShearPhoto.prototype.preview);
 	this.preview.isW = [];
 	this.preview.isH = [];
@@ -522,13 +542,26 @@ window.ShearPhoto.prototype = {
 				}
 				var effectNode = this,
 					cache = HTML5.effectCache || (HTML5.effectCache = {}),
-					cached = cache[StrEvent];
+					cached = cache[StrEvent],
+					effectToken = HTML5.effectToken,
+					relativeUrl = this_.arg && this_.arg.relativeUrl,
+					previousAclick = HTML5.Aclick;
 				HTML5.lock = true;
 				HTML5.Aclick && (HTML5.Aclick.className = "");
 				HTML5.Aclick = effectNode;
 				effectNode.className = "Aclick";
 
+				/*特效失败时恢复上一个高亮项，保证同一个效果可以再次点击重试*/
+				function restoreActive() {
+					if (HTML5.Aclick !== effectNode) return;
+					effectNode.className = "";
+					HTML5.Aclick = previousAclick || HTML5.artwork || false;
+					HTML5.Aclick && (HTML5.Aclick.className = "Aclick");
+				}
+
 				function apply(result) {
+					/*旧图片 / 已销毁 / 已重新选择的迟到结果直接丢弃，不做任何界面写入*/
+					if (this_._destroyed || effectToken !== HTML5.effectToken) return;
 					var domimg = preview.domimg,
 						url = result,
 						isBlob = result && typeof result !== "string";
@@ -537,6 +570,7 @@ window.ShearPhoto.prototype = {
 						HTML5.BOLBID = HTML5.URL.createObjectURL(isBlob ? result : HTML5.FormBlob(result));
 						url = HTML5.BOLBID;
 					} else if (isBlob) {
+						restoreActive();
 						HTML5.lock = false;
 						this_.pointhandle(3000, 1, "当前浏览器不支持该特效", 2, "#f00", "#fff");
 						return;
@@ -555,21 +589,22 @@ window.ShearPhoto.prototype = {
 
 				var sourceImage = HTML5.Images;
 				this_.pointhandle(0, 1, "正在应用" + StrEvent + "效果…", 2, "#fbeb61", "#3a414c", function() {
+					/*提示动画播放期间用户可能已经换图、重新选择或销毁实例，此时不再启动特效任务*/
+					if (this_._destroyed || effectToken !== HTML5.effectToken) return;
 					/*优先把像素处理放到 Worker，失败时回退主线程；用 then 链代替 async/await，保证旧手机也能解析*/
 					var worker = window.ShearPhoto.effectWorker,
 						workerTask = false,
 						task = null,
-						fail = function() {
+						fail = function(error) {
+							if (this_._destroyed || effectToken !== HTML5.effectToken) return;
+							restoreActive();
 							HTML5.lock = false;
-							this_.pointhandle(3000, 1, "特效加载失败", 2, "#f00", "#fff");
+							this_.pointhandle(3000, 1, error && error.code === "EFFECT_TIMEOUT" ? "特效处理超时，请重试" : "特效加载失败", 2, "#f00", "#fff");
 						},
 						fallback = function() {
 							var loader, ready,
 								main = function() {
-									if (HTML5.Images !== sourceImage) {
-										HTML5.lock = false;
-										return;
-									}
+									if (this_._destroyed || HTML5.Images !== sourceImage || effectToken !== HTML5.effectToken) return;
 									var AP = window.ShearPhoto.psLib(sourceImage),
 										DATA64 = StrEvent === "原图" ? AP.save(false, HTML5.ImagesType) : AP.ps(StrEvent).save(false, HTML5.ImagesType);
 									cache[StrEvent] = DATA64;
@@ -582,7 +617,7 @@ window.ShearPhoto.prototype = {
 								return null;
 							}
 							loader = window.ShearPhoto.loadEffects;
-							ready = loader ? loader(this_.arg.relativeUrl) : null;
+							ready = loader ? loader(relativeUrl) : null;
 							return Promise.resolve(ready).then(function() {
 								return new Promise(function(resolve) {
 									setTimeout(resolve, 16);
@@ -591,20 +626,24 @@ window.ShearPhoto.prototype = {
 						};
 					if (worker && worker.supported()) {
 						try {
-							workerTask = worker.apply(sourceImage, StrEvent, HTML5.ImagesType, 0.9, this_.arg.relativeUrl);
+							workerTask = worker.apply(sourceImage, StrEvent, HTML5.ImagesType, 0.9, relativeUrl);
 						} catch (error) {
 							workerTask = false;
 						}
 					}
 					if (workerTask) {
 						workerTask.then(function(blob) {
-							if (HTML5.Images !== sourceImage) {
-								HTML5.lock = false;
-								return;
-							}
+							if (this_._destroyed || HTML5.Images !== sourceImage || effectToken !== HTML5.effectToken) return;
 							cache[StrEvent] = blob;
 							apply(blob);
-						}, fallback).then(null, fail);
+						}, function(error) {
+							/*Worker 超时说明计算量已超出预期，回退主线程只会卡住界面，直接提示重试*/
+							if (error && error.code === "EFFECT_TIMEOUT") {
+								fail(error);
+								return;
+							}
+							fallback();
+						}).then(null, fail);
 					} else {
 						try {
 							task = fallback();
@@ -1195,7 +1234,7 @@ window.ShearPhoto.prototype = {
 			arg = this.arg,
 			relatImgUrl = Trues ? ImgUrl : resolveUrl(arg.relativeUrl, ImgUrl),
 			image = new Image();
-		SetPro || (this.HTML5.Images = image, this.HTML5.effectCache = {});
+		SetPro || (this.HTML5.EffectsReturn(), this.HTML5.Images = image, this.HTML5.effectCache = {}, this.HTML5.effectToken++);
 		this.defaultShear();
 		this.arg = arg;
 		Trues || (this.ImgUrl = ImgUrl);
@@ -1624,6 +1663,8 @@ window.ShearPhoto.prototype = {
 		if (dom.selectImage.style.display !== "none") entries.push(dom.selectImage);
 		if (albumLis.length) entries.push(dom.PhotoLoading);
 		if (dom.camerasImage.style.display !== "none") entries.push(dom.camerasImage);
+		/*记录实际入口数量，移动端半透明面板据此调整高度*/
+		addClass(dom.SelectBox, "sp-select-count-" + entries.length);
 		if (!arg.mobileUI) {
 			tops = entries.length === 3 ? ["25%", "52%", "79%"] : entries.length === 2 ? ["37%", "63%"] : ["50%"];
 			for (i = 0; i < entries.length; i++) {
@@ -1690,10 +1731,15 @@ window.ShearPhoto.prototype = {
 	init: function(arg) {
 		var relativeUrl,
 			mobileUI,
+			containerWidth,
 			selectBoxRoot,
 			defaults = window.ShearPhoto.defaults,
 			key;
 		if (typeof arg !== "object" || arg === null) throw new Error("ShearPhoto: init 参数无效");
+		/*记录用户是否显式指定高度，默认高度在窄桌面下需要跟随宽度等比缩放*/
+		if (arg._spHeightExplicit === undefined) {
+			arg._spHeightExplicit = !(arg.scopeHeight === undefined || arg.scopeHeight === null || arg.scopeHeight === "");
+		}
 		for (key in defaults) {
 			if (Object.prototype.hasOwnProperty.call(defaults, key) && arg[key] === undefined) {
 				arg[key] = defaults[key];
@@ -1708,9 +1754,11 @@ window.ShearPhoto.prototype = {
 			arg._spBaseHeight = arg.scopeHeight;
 			arg._spBasePreview = Object.prototype.toString.call(arg.preview) === "[object Array]" ? arg.preview.slice(0) : arg.preview;
 		}
+		/*容器宽度只读一次，避免重复触发样式计算*/
+		containerWidth = getContainerWidth(arg.container);
 		/*先解析百分比尺寸，再按容器做移动端收缩*/
-		resolveScopeSize(arg);
-		mobileUI = fitViewport(arg);
+		resolveScopeSize(arg, containerWidth);
+		mobileUI = fitViewport(arg, containerWidth);
 		arg.mobileUI = mobileUI;
 		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(/^\s+|\s+$/g, "") : "";
 		/*relativeUrl 必填，避免自动推断导致资源路径在不同部署环境出错*/
@@ -1811,6 +1859,8 @@ window.ShearPhoto.prototype = {
 		};
 		this.addEvent(window, "resize", later);
 		this.addEvent(window, "orientationchange", later);
+		/*保存同一个引用，destroy 时才能正确解绑*/
+		this._responsiveHandler = later;
 		if (typeof window.ResizeObserver === "function" && this.arg && this.arg.container) {
 			this._resizeObserver = new window.ResizeObserver(later);
 			this._resizeObserver.observe(this.arg.container);
@@ -1819,10 +1869,9 @@ window.ShearPhoto.prototype = {
 	/*按当前容器和视口重新计算布局*/
 	ResponsiveLayout: function() {
 		var arg = this.arg,
-			next;
+			next,
+			containerWidth;
 		if (!arg || !arg.scope || arg._spBaseWidth === undefined) return;
-		/*完成界面显示时编辑区已隐藏，不再参与重排*/
-		if (hasClass(this.dom && this.dom.root && this.dom.root.parentNode, "sp-completed")) return;
 		next = {
 			scopeWidth: arg._spBaseWidth,
 			scopeHeight: arg._spBaseHeight,
@@ -1831,15 +1880,20 @@ window.ShearPhoto.prototype = {
 			mobile: arg.mobile,
 			mobileBreakpoint: arg.mobileBreakpoint,
 			mobileScopeWidth: arg.mobileScopeWidth,
+			_spHeightExplicit: arg._spHeightExplicit,
 			HTML5Effects: arg.HTML5Effects,
 			Effects: arg.Effects
 		};
-		resolveScopeSize(next);
-		next.mobileUI = fitViewport(next);
+		/*容器宽度只读一次，resolve 和 fit 共用，减少 resize 时的强制布局*/
+		containerWidth = getContainerWidth(arg.container);
+		resolveScopeSize(next, containerWidth);
+		next.mobileUI = fitViewport(next, containerWidth);
 		if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) {
 			/*尺寸没变但特效栏可能刚显示/隐藏，工具条宽度仍需同步*/
 			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
 			syncMobileSelectSize(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+			/*完成界面显示时同步一次归属，避免跨断点后留在错误的父节点*/
+			if (this._completed) this.layoutComplete();
 			return;
 		}
 		arg.scopeWidth = next.scopeWidth;
@@ -1857,6 +1911,10 @@ window.ShearPhoto.prototype = {
 		var arg = this.arg,
 			widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		if (!widget) return;
+		/*完成界面跨断点切换时，同步隐藏 / 显示编辑区*/
+		if (this._completed) {
+			mobile ? addClass(widget, "sp-completed") : removeClass(widget, "sp-completed");
+		}
 		if (mobile) {
 			addClass(widget, "sp-mobile");
 			effectsVisible(arg) ? addClass(widget, "sp-mobile-effects") : removeClass(widget, "sp-mobile-effects");
@@ -2386,6 +2444,9 @@ window.ShearPhoto.prototype = {
 		this.arg.Shearbar.style.display = "none";
 		this.runImgUrl = false;
 		this.HTML5.effectCache = {};
+		/*让仍在处理中的旧特效结果失效，避免回到选图状态后又被写回图片*/
+		this.HTML5.effectToken++;
+		this.HTML5.lock = false;
 		/*回到选图状态，清掉图片尺寸，resize 时不会再按旧图片重新排版*/
 		this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = false;
 		this.arg.ImgDom.src = this.arg.ImgMain.src = this.arg.relativeUrl + "images/default.gif";
@@ -2402,6 +2463,39 @@ window.ShearPhoto.prototype = {
 		if (typeof this.closeCamera === "function") {
 			this.closeCamera();
 		}
+		/*让未完成的特效任务失效，防止结果写回已销毁的实例*/
+		if (this.HTML5) {
+			this.HTML5.effectToken++;
+			this.HTML5.lock = false;
+			this.HTML5.effectCache = {};
+			this.HTML5.Aclick = false;
+		}
+		/*释放窗口监听与 ResizeObserver，避免组件卸载后实例被持续引用*/
+		if (this._resizeObserver) {
+			this._resizeObserver.disconnect();
+			this._resizeObserver = false;
+		}
+		if (this._responsiveHandler) {
+			this.delEvent(window, "resize", this._responsiveHandler);
+			this.delEvent(window, "orientationchange", this._responsiveHandler);
+			this._responsiveHandler = false;
+		}
+		this._responsiveBound = false;
+		if (this._responsiveTimer) {
+			clearTimeout(this._responsiveTimer);
+			this._responsiveTimer = null;
+		}
+		if (this._syncTimer) {
+			clearTimeout(this._syncTimer);
+			this._syncTimer = null;
+		}
+		if (typeof this.MoveDivEve === "function") this.MoveDivEve();
+		if (typeof this.zoomEve === "function") this.zoomEve();
+		if (this.eveMold && typeof this.DomUpEve === "function") {
+			this.delEvent(document, this.eveMold[2], this.DomUpEve);
+			this.delEvent(window, this.eveMold[2], this.DomUpEve);
+			this.delEvent(window, "blur", this.DomUpEve);
+		}
 		if (this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL) {
 			this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
 			this.HTML5.BOLBID = false;
@@ -2412,7 +2506,15 @@ window.ShearPhoto.prototype = {
 				wrap.parentNode.removeChild(wrap);
 			}
 		}
+		if (this.preview) {
+			this.preview.dom = false;
+			this.preview.domimg = false;
+			this.preview.parentNodes = false;
+		}
+		this._completed = false;
 		this._events = {};
+		this.dom = false;
+		this.arg = false;
 	},
 	renderComplete: function(serverdata) {
 		var scope = this.arg.scope,
@@ -2425,6 +2527,7 @@ window.ShearPhoto.prototype = {
 		complete.className = "sp-complete";
 		complete.style.height = this.arg.scopeHeight + "px";
 		complete.style.minHeight = this.arg.scopeHeight + "px";
+		this._completed = true;
 		if (this.arg.mobileUI) {
 			/*移动端完成界面挂到根节点，占满整行；插件高度随内容自适应*/
 			mobileRoot = scope.parentNode.parentNode;
@@ -2449,8 +2552,9 @@ window.ShearPhoto.prototype = {
 		this.preview.close_();
 		completeA.onclick = function() {
 			completeA.onclick = null;
+			this_._completed = false;
 			complete.parentNode.removeChild(complete);
-			if (this_.arg.mobileUI && this_.dom && this_.dom.root) {
+			if (this_.dom && this_.dom.root) {
 				removeClass(this_.dom.root.parentNode, "sp-completed");
 			}
 			this_.again();
@@ -3445,6 +3549,7 @@ window.ShearPhoto.Camera.prototype = {
 /*--------------------------效果引擎按需加载（ES6 Promise）-------------------------------------------------------------------------------*/
 window.ShearPhoto.loadEffects = function(relativeUrl) {
 	var SP = window.ShearPhoto;
+	if (!relativeUrl) return Promise.reject(new Error("relativeUrl 未配置，无法加载特效引擎"));
 	if (SP.psLib) return Promise.resolve(SP);
 	if (SP._effectsLoading) return SP._effectsLoading;
 	SP._effectsLoading = new Promise(function(resolve, reject) {
@@ -3475,9 +3580,10 @@ window.ShearPhoto.effectWorker = {
 	pending: {},
 	uid: 0,
 	supported: function() {
-		return typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL;
+		return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL);
 	},
 	get: function(relativeUrl) {
+		if (!relativeUrl) return false;
 		if (this.worker) return this.worker;
 		if (!this.supported()) return false;
 		try {
@@ -3524,11 +3630,22 @@ window.ShearPhoto.effectWorker = {
 					return;
 				}
 				var timer = setTimeout(function() {
-					if (self_.pending[id]) {
-						delete self_.pending[id];
-						reject(new Error("特效 Worker 超时"));
+					var error, key;
+					if (!self_.pending[id]) return;
+					error = new Error("特效 Worker 超时");
+					error.code = "EFFECT_TIMEOUT";
+					/*终止卡住的 Worker，避免后续特效全部排队超时*/
+					try {
+						worker.terminate();
+					} catch (e) {}
+					if (self_.worker === worker) self_.worker = false;
+					for (key in self_.pending) {
+						if (Object.prototype.hasOwnProperty.call(self_.pending, key)) {
+							self_.pending[key].reject(error);
+						}
 					}
-				}, 5000);
+					self_.pending = {};
+				}, 15000);
 				self_.pending[id] = {
 					resolve: function(blob) {
 						clearTimeout(timer);
