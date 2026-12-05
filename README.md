@@ -115,7 +115,7 @@ VITE v8.4.1  ready in 451 ms
 | Vue 3（CDN） | `index-vue.html` | 页面内 CDN 引入 Vue 3，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
 | Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为脚手架示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
-> 在线演示使用仓库自带的 PHP 接口，可以直接选图、旋转、保存截图体验完整流程。
+> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地启动 PHP，见[一键运行演示](#一键运行演示)。
 > 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
 
 ## 目录结构

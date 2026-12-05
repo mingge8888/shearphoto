@@ -41,7 +41,8 @@ function shearphotoStatic() {
 				/*PHP 接口交给下面的 proxy 处理*/
 				if (urlPath.indexOf("/php/") === 0) return next();
 				const file = path.join(staticRoot, urlPath);
-				if (file.indexOf(staticRoot) !== 0) return next();
+				const relative = path.relative(staticRoot, file);
+				if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
 				fs.stat(file, function (err, stat) {
 					if (err || !stat.isFile()) return next();
 					res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
