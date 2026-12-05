@@ -1,5 +1,3 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.sh text eol=lf
-tools/bin/jpegtran binary
-tools/bin/*.exe binary

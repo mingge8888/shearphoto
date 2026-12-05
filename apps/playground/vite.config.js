@@ -5,7 +5,7 @@ import fs from "fs";
 import net from "net";
 import path from "path";
 import { fileURLToPath } from "url";
-import losslessImages from "../../tools/lossless-images.mjs";
+import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
 
 const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "../..");
@@ -174,7 +174,21 @@ function phpServer() {
 }
 
 export default defineConfig({
-	plugins: [vue(), shearphotoStatic(), phpServer(), losslessImages()],
+	plugins: [
+		vue(),
+		shearphotoStatic(),
+		phpServer(),
+		ViteImageOptimizer({
+			/*PNG/WebP/AVIF/SVG 无损；JPEG 用 quality 100 + 4:4:4，视觉无损*/
+			png: { compressionLevel: 9, effort: 10 },
+			jpg: { quality: 100, chromaSubsampling: "4:4:4" },
+			jpeg: { quality: 100, chromaSubsampling: "4:4:4" },
+			webp: { lossless: true },
+			avif: { lossless: true },
+			gif: {},
+			logStats: true
+		})
+	],
 	resolve: {
 		/*index.vue 在仓库根目录，直接指向 workspace 里的 npm 包产物*/
 		alias: [
@@ -192,7 +206,11 @@ export default defineConfig({
 	build: {
 		/*图片不内联 base64，统一输出为可缓存的独立文件*/
 		assetsInlineLimit: 0,
-		minify: true,
+		minify: "terser",
+		terserOptions: {
+			compress: { passes: 2 },
+			mangle: true
+		},
 		cssMinify: true
 	},
 	server: {

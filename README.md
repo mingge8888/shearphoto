@@ -60,12 +60,12 @@ npm run stop              # 停止本地服务
 
 构建产物：
 
-- `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩，图片输出为独立文件
-- `apps/playground/dist/`：演示站，图片不内联 base64；PNG/JPEG/GIF/SVG 构建期无损压缩
+- `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩；CSS 中原有 base64 会无损压缩后仍保留为 base64，构建内联产生的图片外置为独立文件
+- `apps/playground/dist/`：演示站，图片不内联 base64；构建期由 `vite-plugin-image-optimizer` 压缩
 
 部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
 
-> JPEG 无损压缩使用仓库内置的 macOS x64 `jpegtran`；Windows/Linux 会优先使用 PATH 中的 `jpegtran`，找不到时自动跳过 JPEG，不影响构建。GIF 使用 gifsicle WASM，跨平台可用。
+> 构建期图片压缩由 `vite-plugin-image-optimizer` 完成：PNG/WebP/AVIF/SVG 无损，JPEG 使用 `quality: 100` + `4:4:4` 视觉无损，GIF 会重新编码。Windows/macOS/Linux 表现一致，不再依赖本地 `jpegtran` 或 gifsicle。
 
 ---
 
@@ -152,7 +152,7 @@ shearphoto/
 │     └─ shearphoto.config.php       # 演示配置
 ├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
-├─ tools/lossless-images.mjs         # 构建期图片无损压缩插件
+├─ tools/                            # 构建与本地服务脚本
 ├─ php-dev/                          # 演示用本地接口环境（自动启动，无需配置）
 ├─ package.json                      # npm workspaces 与根目录脚本
 └─ README.md

@@ -1,12 +1,28 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
-import losslessImages from "../../tools/lossless-images.mjs";
+import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
 
 export default defineConfig({
-	plugins: [losslessImages()],
+	plugins: [
+		ViteImageOptimizer({
+			/*PNG/WebP/AVIF/SVG 无损；JPEG 用 quality 100 + 4:4:4，视觉无损*/
+			png: { compressionLevel: 9, effort: 10 },
+			jpg: { quality: 100, chromaSubsampling: "4:4:4" },
+			jpeg: { quality: 100, chromaSubsampling: "4:4:4" },
+			webp: { lossless: true },
+			avif: { lossless: true },
+			gif: {},
+			logStats: true
+		})
+	],
 	build: {
 		/*图片不内联 base64，保持独立文件，方便浏览器缓存*/
 		assetsInlineLimit: 0,
+		minify: "terser",
+		terserOptions: {
+			compress: { passes: 2 },
+			mangle: true
+		},
 		lib: {
 			entry: resolve(process.cwd(), "src/index.js"),
 			formats: ["es"],

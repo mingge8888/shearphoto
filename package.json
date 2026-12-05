@@ -1,6 +1,6 @@
 {
 	"name": "shearphoto",
-	"version": "3.0.1",
+	"version": "3.0.2",
 	"private": true,
 	"description": "ShearPhoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
 	"workspaces": [
@@ -21,8 +21,9 @@
 		"publish:lib": "npm publish -w shearphoto-vue"
 	},
 	"devDependencies": {
-		"@wasm-codecs/gifsicle": "^1.0.0",
 		"sharp": "^0.35.6",
-		"svgo": "^4.1.0"
+		"svgo": "^4.1.0",
+		"terser": "^5.51.4",
+		"vite-plugin-image-optimizer": "^2.0.3"
 	}
 }

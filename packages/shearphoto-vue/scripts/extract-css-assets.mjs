@@ -1,42 +1,93 @@
+/*
+ * 1. 源码 CSS 自带的 base64：无损压缩后仍以 base64 写回。
+ * 2. Vite 库模式新内联的图片：外置成 dist/assets 文件，不再留在 CSS 里。
+ * 运行：npm run postbuild
+ */
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import optimizeImage from "../../../tools/optimize-image.mjs";
+import sharp from "sharp";
+import { optimize as optimizeSvg } from "svgo";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const distDir = path.resolve(scriptDir, "../dist");
-const cssFile = path.join(distDir, "style.css");
+const packageRoot = path.resolve(scriptDir, "..");
+const distDir = path.join(packageRoot, "dist");
+const distCss = path.join(distDir, "style.css");
+const srcCss = path.join(packageRoot, "src/style.css");
 const assetsDir = path.join(distDir, "assets");
+const dataUrlRe = /data:image\/(png|jpe?g|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)/g;
 
-if (!fs.existsSync(cssFile)) {
+if (!fs.existsSync(distCss)) {
 	console.error("[css-assets] 找不到 dist/style.css，请先执行 vite build");
 	process.exit(1);
 }
 
-let css = fs.readFileSync(cssFile, "utf8");
-const dataUrlRe = /data:image\/(png|jpe?g|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)/g;
+function extOf(mime) {
+	return mime === "svg+xml" ? "svg" : mime === "jpeg" ? "jpg" : mime;
+}
+
+/*源码 base64 图片无损压缩；压不小时保留原图，GIF 不重编码避免丢帧*/
+async function compressPayload(payload, mime) {
+	const original = Buffer.from(payload, "base64");
+	const ext = extOf(mime);
+	try {
+		let output;
+		if (ext === "png") {
+			output = await sharp(original).png({ compressionLevel: 9, effort: 10 }).toBuffer();
+		} else if (ext === "jpg") {
+			output = await sharp(original).jpeg({ quality: 100, chromaSubsampling: "4:4:4" }).toBuffer();
+		} else if (ext === "svg") {
+			output = Buffer.from(optimizeSvg(original.toString("utf8")).data);
+		} else {
+			return original;
+		}
+		return output.length < original.length ? output : original;
+	} catch {
+		return original;
+	}
+}
+
+/*收集源码 CSS 自带的 base64，构建后压缩并保持 base64*/
+const authored = new Set();
+if (fs.existsSync(srcCss)) {
+	for (const match of fs.readFileSync(srcCss, "utf8").matchAll(dataUrlRe)) {
+		authored.add(match[2].replace(/\s/g, ""));
+	}
+}
+
+let css = fs.readFileSync(distCss, "utf8");
 const replacements = new Map();
+let authoredCount = 0;
+let externalCount = 0;
 
 for (const match of css.matchAll(dataUrlRe)) {
-	if (replacements.has(match[0])) continue;
 	const mime = match[1].toLowerCase();
-	const ext = mime === "svg+xml" ? "svg" : mime === "jpeg" ? "jpg" : mime;
-	let buffer = Buffer.from(match[2].replace(/\s/g, ""), "base64");
-	buffer = await optimizeImage(buffer, ext);
+	const payload = match[2].replace(/\s/g, "");
+	if (replacements.has(payload)) continue;
 
+	if (authored.has(payload)) {
+		const compressed = await compressPayload(payload, mime);
+		replacements.set(payload, "data:image/" + mime + ";base64," + compressed.toString("base64"));
+		authoredCount++;
+		continue;
+	}
+
+	const buffer = Buffer.from(payload, "base64");
 	const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 10);
-	const fileName = "img-" + hash + "." + ext;
+	const fileName = "img-" + hash + "." + extOf(mime);
+
 	fs.mkdirSync(assetsDir, { recursive: true });
 	fs.writeFileSync(path.join(assetsDir, fileName), buffer);
-	replacements.set(match[0], "assets/" + fileName);
+	replacements.set(payload, "assets/" + fileName);
+	externalCount++;
 }
 
 if (replacements.size) {
-	css = css.replace(dataUrlRe, function (full) {
-		return replacements.get(full) || full;
+	css = css.replace(dataUrlRe, function (full, mime, payload) {
+		return replacements.get(payload.replace(/\s/g, "")) || full;
 	});
-	fs.writeFileSync(cssFile, css);
+	fs.writeFileSync(distCss, css);
 }
 
-console.log("[css-assets] 已外置 " + replacements.size + " 张图片，CSS 中不再内联 base64");
+console.log("[css-assets] 压缩源码 base64 " + authoredCount + " 张，外置构建图片 " + externalCount + " 张");
