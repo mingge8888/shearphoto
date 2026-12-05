@@ -13,14 +13,57 @@
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
+[一键运行](#一键运行演示) · [在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [方法](#实例方法) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
 
 </div>
 
 ---
 
+## 一键运行演示
+
+仓库自带 `playground/` 脚手架，用于直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。推荐用它体验完整的选图、旋转、保存截图流程。
+
+环境要求：Node.js >= 22.12（`node -v` 检查）。
+
+```bash
+cd playground
+npm install
+npm run dev
+```
+
+启动成功后终端会输出类似内容：
+
+```text
+[php] 已启动 127.0.0.1:8765（.../php-dev/php）
+
+VITE v8.4.1  ready in 451 ms
+➜  Local:   http://127.0.0.1:5173/
+[php] PHP 8.4.23 Development Server (http://127.0.0.1:8765) started
+```
+
+两个地址的用途：
+
+| 地址 | 内容 |
+| --- | --- |
+| `http://127.0.0.1:5173/` | 脚手架页面，直接加载根目录 `index.vue`，修改后热更新 |
+| `http://127.0.0.1:8765/` | PHP 内置服务器，以仓库根目录为站点根，可打开三个 HTML 示例 |
+
+> Vite 监听 `0.0.0.0`，同一 Wi-Fi 下的手机可以用电脑局域网 IP 访问，例如 `http://192.168.3.33:5173/`。PHP 仍只监听本机，保存接口由 Vite 代理转发。
+
+`npm run dev` 自动完成以下事情：
+
+1. 启动 Vite（5173），`src/App.vue` 直接 `import` 根目录的 `index.vue`
+2. `vite.config.js` 中的 `phpServer()` 插件自动启动 PHP（8765）
+3. `/shearphoto_common` 静态资源映射到仓库目录，`/shearphoto_common/php/*` 反向代理到 8765
+4. 关闭 Vite（Ctrl+C）时同步结束 PHP 子进程
+
+因此选图、旋转、保存截图等完整流程都可以在本地直接体验。
+
+---
+
 ## 目录
 
+- [一键运行演示](#一键运行演示)
 - [特性一览](#特性一览)
 - [在线演示](#在线演示)
 - [目录结构](#目录结构)
@@ -73,7 +116,7 @@
 | Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为脚手架示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
 > 在线演示使用仓库自带的 PHP 接口，可以直接选图、旋转、保存截图体验完整流程。
-> 想在本地运行 `index.vue`，见[本地调试](#本地调试)。
+> 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
 
 ## 目录结构
 
@@ -811,45 +854,9 @@ photo.init({
 
 ## 本地调试
 
-### 1. 一键运行（推荐）
+> 快速启动见文档开头的[一键运行演示](#一键运行演示)；下面是对 PHP 配置、各示例地址和常见问题的补充。
 
-仓库自带 `playground/` 脚手架，用于直接运行根目录的 `index.vue`，并自动拉起 PHP 接口，不需要单独部署后端。
-
-环境要求：Node.js >= 22.12（`node -v` 检查）。
-
-```bash
-cd playground
-npm install
-npm run dev
-```
-
-启动成功后终端会输出类似内容：
-
-```text
-[php] 已启动 127.0.0.1:8765（.../php-dev/php）
-
-VITE v8.4.1  ready in 451 ms
-➜  Local:   http://127.0.0.1:5173/
-[php] PHP 8.4.23 Development Server (http://127.0.0.1:8765) started
-```
-
-两个地址的用途：
-
-| 地址 | 内容 |
-| --- | --- |
-| `http://127.0.0.1:5173/` | 脚手架页面，直接加载根目录 `index.vue`，修改后热更新 |
-| `http://127.0.0.1:8765/` | PHP 内置服务器，以仓库根目录为站点根，可打开三个 HTML 示例 |
-
-`npm run dev` 自动完成以下事情：
-
-1. 启动 Vite（5173），`src/App.vue` 直接 `import` 根目录的 `index.vue`
-2. `vite.config.js` 中的 `phpServer()` 插件自动启动 PHP（8765）
-3. `/shearphoto_common` 静态资源映射到仓库目录，`/shearphoto_common/php/*` 反向代理到 8765
-4. 关闭 Vite（Ctrl+C）时同步结束 PHP 子进程
-
-因此选图、旋转、保存截图等完整流程都可以在本地直接体验。
-
-### 2. PHP 查找顺序与配置
+### 1. PHP 查找顺序与配置
 
 不需要手动安装 PHP：优先使用 `php-dev/` 内的便携版，找不到时才回退到系统 `php`。
 
@@ -861,6 +868,7 @@ VITE v8.4.1  ready in 451 ms
 两个平台共用 `php-dev/php.ini`；Windows 使用便携版时会自动追加 `extension_dir` 和 `extension=gd`，用于加载 `php_gd.dll`。
 
 > 如果克隆下来的仓库里没有便携 PHP 二进制，会自动回退到系统 `php`；想要开箱即用，把对应平台的 PHP 放入 `php-dev/` 即可。
+> Windows 便携版依赖系统安装 Visual C++ 2015-2022 Redistributable（x64），缺少时 `php.exe` 会启动失败，安装 `vc_redist.x64.exe` 即可。
 
 也可以脱离 Vite 单独启动 PHP：
 
@@ -882,7 +890,7 @@ curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
 # {"erro":"请使用 POST 方式提交"}
 ```
 
-### 3. 四个示例
+### 2. 四个示例
 
 | 文件 | 说明 | 本地地址 |
 | --- | --- | --- |
@@ -893,12 +901,12 @@ curl http://127.0.0.1:8765/shearphoto_common/php/shearphoto.php
 
 `localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
 
-### 4. 常见问题
+### 3. 常见问题
 
-- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。先结束旧进程：`lsof -nP -iTCP:5173 -sTCP:LISTEN`。若提示 `Found another Vite dev process` 但进程已不存在，删除 `playground/node_modules/.vite/lock/` 下的锁文件后重试。
+- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）。`npm run dev` 启动前会自动清理被挂起或已退出的残留进程；如果提示 `Found another Vite dev process` 且 5173 能正常打开，说明已有服务在运行，直接使用即可。
 - **8765 被占用**：日志显示 `[php] 8765 已有服务在运行，直接复用` 时会跳过启动；如果占用者不是本项目的 PHP，先结束对应进程再启动。
 - **保存没有生成图片**：确认 PHP 已启动、`gd` 扩展存在（`php -m` 查看），以及 `shearphoto_common/file/shearphoto_file/` 目录可写，终端里带 `[php]` 前缀的输出会给出错误信息。
-- **手机 / 局域网访问**：Vite 和 PHP 默认都只绑定 `127.0.0.1`，需要手机调试时改为监听 `0.0.0.0`，再通过电脑局域网 IP 访问。
+- **手机 / 局域网访问**：Vite 已监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时直接访问 `http://<电脑IP>:5173/` 即可；PHP 仍只监听 `127.0.0.1`，接口通过 Vite 代理转发。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络；通过局域网 HTTP 访问时，摄像头会按移动端规则降级为系统相机。
 
 ---
 

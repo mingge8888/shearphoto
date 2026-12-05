@@ -10,6 +10,9 @@ const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "..");
 const staticRoot = path.join(repoRoot, "shearphoto_common");
 
+/*跨 Vite 配置重载保留 PHP 子进程引用，重载时先结束旧进程再启动新的*/
+const phpChildren = globalThis.__shearphotoPhpChildren || (globalThis.__shearphotoPhpChildren = []);
+
 const MIME = {
 	".css": "text/css",
 	".gif": "image/gif",
@@ -68,16 +71,36 @@ function isPortBusy(port) {
 	});
 }
 
-/*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH*/
+/*等待端口释放；Vite 重启时旧 PHP 可能还没完全退出*/
+function waitPortFree(port, timeout) {
+	return new Promise(function (resolve) {
+		const start = Date.now();
+		(function check() {
+			isPortBusy(port).then(function (busy) {
+				if (!busy) return resolve(true);
+				if (Date.now() - start >= timeout) return resolve(false);
+				setTimeout(check, 100);
+			});
+		})();
+	});
+}
+
+/*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH
+ * 按平台区分二进制，避免在 Windows 上命中 macOS 的 php 文件（反之亦然）*/
 function findPhp() {
-	const candidates = [
-		process.env.PHP_BIN,
-		path.join(repoRoot, "php-dev/php"),
-		path.join(repoRoot, "php-dev/php.exe"),
-		path.join(repoRoot, "php-dev/php-win/php.exe"),
-		path.join(repoRoot, ".php-env/php"),
-		path.join(repoRoot, ".php-env/php.exe")
-	];
+	const isWin = process.platform === "win32";
+	const candidates = isWin
+		? [
+			process.env.PHP_BIN,
+			path.join(repoRoot, "php-dev/php.exe"),
+			path.join(repoRoot, "php-dev/php-win/php.exe"),
+			path.join(repoRoot, ".php-env/php.exe")
+		]
+		: [
+			process.env.PHP_BIN,
+			path.join(repoRoot, "php-dev/php"),
+			path.join(repoRoot, ".php-env/php")
+		];
 	for (const bin of candidates) {
 		if (bin && fs.existsSync(bin)) return bin;
 	}
@@ -89,7 +112,7 @@ function phpArgs(bin, port) {
 	const args = ["-c", path.join(repoRoot, "php-dev/php.ini")];
 	if (process.platform === "win32" && bin !== "php") {
 		const extDir = path.join(path.dirname(bin), "ext");
-		if (fs.existsSync(extDir)) {
+		if (fs.existsSync(path.join(extDir, "php_gd.dll"))) {
 			args.push("-d", "extension_dir=" + extDir, "-d", "extension=gd");
 		}
 	}
@@ -103,15 +126,29 @@ function phpServer() {
 	return {
 		name: "shearphoto-php",
 		async configureServer(server) {
+			/*配置重载后先结束上一次启动的 PHP，避免新旧实例抢 8765*/
+			while (phpChildren.length) {
+				const old = phpChildren.pop();
+				if (old && !old.killed) {
+					try {
+						old.kill();
+					} catch {}
+				}
+			}
 			if (await isPortBusy(port)) {
-				console.log("[php] 8765 已有服务在运行，直接复用");
-				return;
+				/*Vite 重启时旧 PHP 正在退出，等端口真正释放后再启动*/
+				const released = await waitPortFree(port, 2000);
+				if (!released) {
+					console.log("[php] 8765 已有服务在运行，直接复用");
+					return;
+				}
 			}
 			const bin = findPhp();
 			const child = spawn(bin, phpArgs(bin, port), {
 				cwd: repoRoot,
 				stdio: ["ignore", "pipe", "pipe"]
 			});
+			phpChildren.push(child);
 			child.stdout.on("data", function (chunk) {
 				process.stdout.write("[php] " + chunk);
 			});
@@ -151,7 +188,8 @@ export default defineConfig({
 		dedupe: ["vue"]
 	},
 	server: {
-		host: "127.0.0.1",
+		/*监听所有网卡，便于同一 Wi-Fi 下的手机通过电脑 IP 访问*/
+		host: "0.0.0.0",
 		/*关闭跨域响应头，降低 dev server 被其他网站读取的风险*/
 		cors: false,
 		port: 5173,
