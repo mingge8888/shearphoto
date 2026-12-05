@@ -1,6 +1,6 @@
-/*全局CSS文件，二次开发时小心操作里面的CSS样式 作者：明哥（大头仔） 版本号：ShearPhoto 3.0*/
-
 @charset "utf-8";
+
+/*全局CSS文件，二次开发时小心操作里面的CSS样式 作者：明哥（大头仔） 版本号：ShearPhoto 3.0*/
 
 /*公用开始*/
 
@@ -53,9 +53,7 @@
 .sp-root .sp-preview a {
 	display: inline;
 	float: left;
-	-moz-border-radius: 5px;
 	border-radius: 5px;
-	-moz-box-shadow: 1px 1px 3px 1px #999;
 	box-shadow: 1px 1px 3px 1px #999;
 	overflow: hidden;
 	position: relative;
@@ -71,10 +69,6 @@
 
 /*旋转开始*/
 
-.sp-shearbar .sp-leftrotate {
-	margin: 0;
-}
-
 .sp-shearbar .sp-leftrotate em,
 .sp-shearbar .sp-rightrotate em {
 	display: inline-block;
@@ -87,7 +81,6 @@
 
 .sp-shearbar .sp-leftrotate,
 .sp-shearbar .sp-rightrotate {
-	-moz-border-radius: 8px;
 	border: 1px solid #CCC;
 	border-radius: 8px;
 	color: #666;
@@ -115,34 +108,12 @@
 	background: #f2f4f7;
 }
 
-.sp-shearbar .sp-rightrotate {
-	margin-left: 0;
-}
-
 .sp-shearbar .sp-rightrotate em {
 	background-position: -91px 0;
 	margin: 1px 0 0 3px;
 }
 
-.sp-shearbar .hint {
-	color: #333;
-	display: block;
-	float: left;
-	font-size: 12px;
-	font-style: normal;
-	height: 19px;
-	line-height: 15px;
-	width: 19px
-}
-
-.sp-shearbar .hint.L,
-.sp-shearbar .hint.R {
-	background: url(../images/zoom.png) no-repeat -2px -1px
-}
-
-.sp-shearbar .hint.R {
-	background-position: -43px -1px
-}
+/*旧版缩放提示元素由 JS 渲染但已隐藏，无需外观样式*/
 
 
 /*旋转结束*/
@@ -170,9 +141,7 @@
 .sp-selectbox .sp-selectimage,
 .sp-selectbox .sp-photoloading,
 .sp-selectbox .sp-camerasimage {
-	-moz-border-radius: 10px;
 	border-radius: 10px;
-	-moz-box-shadow: 2px 2px 7px 1px #3e4044;
 	box-shadow: 2px 2px 7px 1px #3e4044;
 	display: block;
 	height: 74px;
@@ -319,7 +288,6 @@
 }
 
 .sp-zoomdist .progress {
-	-moz-border-radius: 15px;
 	border-radius: 15px;
 	background: #999;
 	display: block;
@@ -346,9 +314,9 @@
 }
 
 .sp-root .sp-scope {
-	-moz-user-select: none;
 	-ms-user-select: none;
 	-webkit-user-select: none;
+	user-select: none;
 	background: url(../images/bg.png);
 	overflow: hidden;
 	position: relative;
@@ -544,8 +512,6 @@
 }
 
 .sp-complete .sp-complete-txt {
-	-moz-border-radius: 10px;
-	-moz-box-shadow: 0 0 15px 0 #666;
 	border-radius: 10px;
 	bottom: 30px;
 	box-shadow: 0 0 15px 0 #666;
@@ -606,8 +572,6 @@
 /*弹出相册开始*/
 
 .sp-photoalbum {
-	-moz-border-radius: 10px;
-	-moz-box-shadow: 3px 3px 10px 0 #000;
 	border: 8px solid #999;
 	border-radius: 10px;
 	box-shadow: 3px 3px 10px 0 #000;
@@ -1180,6 +1144,7 @@
 .sp-widget.sp-mobile .sp-shearbar .sp-psava {
 	grid-area: save;
 	display: flex;
+	gap: 0;
 	align-items: center;
 	justify-content: center;
 	float: none;
@@ -1213,10 +1178,6 @@
 	right: 0;
 	top: -8px;
 	bottom: -8px;
-}
-
-.sp-widget.sp-mobile .sp-shearbar .hint {
-	display: none;
 }
 
 .sp-widget.sp-mobile .sp-photoalbum {
