@@ -8,7 +8,7 @@
 
 **Language:** [简体中文](README.md) (primary) · English
 
-Supports desktop & mobile · GIF animation · HEIC/HEIF · pinch to zoom · mobile responsive · local file picking · album · camera capture · rotation · image effects · HTML5 local compression
+Supports desktop & mobile · GIF animation · HEIC/HEIF · pinch to zoom · mobile responsive · 14 image effects · local file picking · album · camera capture · rotation · HTML5 local compression
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
@@ -32,6 +32,7 @@ From HEIC photos straight off an iPhone to animated GIF stickers; from local com
 | **GIF animation takes center stage** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame. Perfect for stickers, animated avatars and product demos. |
 | **Every format welcome** | Say goodbye to “format not supported”: JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
 | **Desktop and mobile, one plugin** | On desktop you get precise mouse dragging, crop-box resizing and a fine-tuning zoom bar; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
+| **14 built-in image effects** | Beauty, sketch, natural boost, purple tone, soft focus, vintage, black & white, lomo, bright white, grey-white, grey, warm autumn, woodcut and rough grain — one-tap switching, processed in a Worker whenever possible so the UI stays smooth. |
 | **Fast enough to feel native** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
 | **Professional features, out of the box** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper — all included. |
 | **Zero dependencies, truly native** | No jQuery, no framework lock-in, ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
@@ -52,28 +53,6 @@ All examples are deployed to GitHub Pages, grouped by integration style:
 
 > The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [One-Click Demo](#one-click-demo).
 > To run `index.vue` locally, see [One-Click Demo](#one-click-demo).
-
----
-
-## Features
-
-| Capability | Description |
-| --- | --- |
-| **GIF animation** | Full GIF import and export: every frame, frame delay and loop count are preserved, and the cropped output is still an animated GIF; the demo backend also saves GIF files as-is so animation never collapses into a static first frame |
-| **Local file picking** | Both the built-in “选择照片” (Choose Photo) entry and an external input accept JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) |
-| **HTML5 compression** | Large images are compressed locally in the browser to reduce transfer size |
-| **Free-form cropping** | Drag the image, drag the crop box, resize the crop box, with live preview |
-| **Pinch to zoom** | On touch screens, pinch to scale the crop box around its center; near the image edges it expands inward automatically |
-| **Album selection** | Pass your own image data through `album`, with switching between multiple images |
-| **Camera capture** | Uses an in-page camera over HTTPS / localhost; on HTTP mobile devices it automatically falls back to the system camera |
-| **Rotation** | Supports rotating left / right |
-| **Dynamic ratio** | Supports 1:1, 3:4, 4:3 or a free ratio |
-| **Image effects** | Skin smoothing, sketch, vintage and more, processed in a Worker when possible |
-| **Multiple instances** | Several croppers can coexist on one page without interfering |
-| **Desktop & mobile responsive** | On desktop, mouse dragging, crop-box resizing and a zoom bar are supported; when the container or viewport width is ≤ 760px, the layout switches to mobile automatically: the effects bar is pinned to the left, and the crop area and buttons reflow |
-| **Responsive completion screen** | On mobile the result screen grows with its content, showing full-resolution images without scrolling |
-| **Vue 3** | Ships a plugin-style component wrapper |
-| **Zero dependencies** | No jQuery or any frontend framework required |
 
 ---
 
@@ -132,7 +111,6 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 
 - [Why ShearPhoto](#why-shearphoto)
 - [Live Demos](#live-demos)
-- [Features](#features)
 - [One-Click Demo](#one-click-demo)
 - [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
