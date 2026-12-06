@@ -1254,20 +1254,29 @@
 	max-width: calc(100% - 104px);
 }
 
-/*八个手柄加透明热区，手指更容易按住*/
+/*八个手柄加透明热区，手指更容易按住；只扩大命中范围，不改变 8×8 的视觉尺寸*/
 .sp-widget.sp-mobile .sp-scope .sp-movebox .sp-handle {
 	overflow: visible;
 	touch-action: none;
 	-webkit-tap-highlight-color: transparent;
 }
 
+/*每个手柄约 46×46 的透明触摸区（Apple 建议不小于 44×44）*/
 .sp-widget.sp-mobile .sp-scope .sp-movebox .sp-handle::after {
 	content: "";
 	position: absolute;
-	left: -9px;
-	top: -9px;
-	right: -9px;
-	bottom: -9px;
+	left: -18px;
+	top: -18px;
+	right: -18px;
+	bottom: -18px;
+}
+
+/*四角优先于四边中点，热区重叠时确保角点仍可拖动*/
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-h-tl,
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-h-tr,
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-h-bl,
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-h-br {
+	z-index: 106;
 }
 
 /*特效面板固定为左侧一列，与编辑区等高*/
