@@ -6,6 +6,8 @@
 
 **纯原生 JavaScript 图片裁剪 / 头像截取插件**
 
+**语言 / Language：** 简体中文（主文档） · [English](README.en.md)
+
 支持本地选图 · 相册 · 摄像头拍照 · 拖动缩放 · 旋转 · 图片特效 · HTML5 本地压缩
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
@@ -13,7 +15,7 @@
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[一键运行](#一键运行演示) · [在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [外部接口](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
+[一键运行](#一键运行演示) · [在线演示](#在线演示) · [快速开始](#快速开始) · [官方手册](官方开发手册.html) · [参数总览](#参数总览) · [回调](#回调与事件) · [外部接口](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
 
 </div>
 
@@ -32,6 +34,7 @@ npm run dev
 
 > 保存截图需要的本地演示接口会随 `npm run dev` 自动启动，**macOS / Windows 不需要安装或配置 PHP，也不需要数据库**。Linux 请先安装 PHP 或设置 `PHP_BIN`，否则仍可裁剪，但保存截图不可用。
 > 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
+> 只想单独启动保存接口：执行 `npm run php`（默认 8765，`npm run php -- 9000` 可换端口）。Windows 自动读取 `php-dev/php.win.ini`，macOS / Linux 读取 `php-dev/php.ini`。
 
 启动成功后终端会显示：
 
@@ -137,6 +140,7 @@ shearphoto/
 ├─ index-vue.html                    # Vue 3（浏览器 ESM）示例
 ├─ index.vue                         # Vue 3 单文件组件示例
 ├─ 官方开发手册.html                 # 官方开发手册（读取 README.md 渲染）
+├─ developer-manual.en.html          # 英文版官方开发手册（读取 README.en.md 渲染）
 ├─ favicon.ico                       # 站点图标
 ├─ apple-touch-icon.png              # iOS 主屏图标
 ├─ logo-design/                      # 品牌 Logo、应用图标与社交预览图
@@ -187,17 +191,21 @@ shearphoto/
 │  └─ LICENSE
 ├─ tools/
 │  ├─ build.mjs                      # 一键同步并构建 npm 包与演示站
+│  ├─ php-server.mjs                 # npm run php：跨平台启动演示接口
+│  ├─ php-runtime.mjs                # PHP 查找与平台配置选择
 │  └─ stop-servers.mjs               # 停止本地开发服务
 ├─ php-dev/                          # 演示用便携 PHP 环境（自动启动）
 │  ├─ php                            # macOS 可执行文件
 │  ├─ php-win/                       # Windows PHP 运行时与扩展
-│  ├─ php.ini                        # 演示用 PHP 配置
+│  ├─ php.ini                        # macOS / Linux 配置
+│  ├─ php.win.ini                    # Windows 配置（加载 GD 扩展）
 │  ├─ start.sh                       # macOS / Linux 启动脚本
 │  └─ start.bat                      # Windows 启动脚本
 ├─ package.json                      # npm workspaces 与根目录脚本
 ├─ package-lock.json
 ├─ LICENSE
-└─ README.md
+├─ README.md                         # 简体中文说明（主文档）
+└─ README.en.md                      # English documentation
 ```
 
 ---
@@ -1580,6 +1588,7 @@ photo.init({
 ### 运行排查
 
 - **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
+- **只想启动保存接口**：执行 `npm run php`，默认地址 `http://127.0.0.1:8765`；可用 `npm run php -- 9000` 换端口。平台配置会自动选择，不需要记两套命令。
 - **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
 - **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。
 - **想停止所有服务**：执行 `npm run stop`，会结束本项目的 Vite 和本地演示接口。
