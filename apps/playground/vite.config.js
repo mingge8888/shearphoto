@@ -6,6 +6,7 @@ import net from "net";
 import path from "path";
 import { fileURLToPath } from "url";
 import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
+import { findPhp, phpIniPath, phpServerArgs } from "../../tools/php-runtime.mjs";
 
 const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "../..");
@@ -13,7 +14,9 @@ const staticRoot = path.join(repoRoot, "shearphoto_common");
 /*dev/preview 下额外提供根目录的官方手册与 README*/
 const rootDocs = {
 	"/官方开发手册.html": "text/html; charset=utf-8",
-	"/README.md": "text/markdown; charset=utf-8"
+	"/developer-manual.en.html": "text/html; charset=utf-8",
+	"/README.md": "text/markdown; charset=utf-8",
+	"/README.en.md": "text/markdown; charset=utf-8"
 };
 
 /*跨 Vite 配置重载保留 PHP 子进程引用，重载时先结束旧进程再启动新的*/
@@ -113,41 +116,6 @@ function waitPortFree(port, timeout) {
 	});
 }
 
-/*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH
- * 按平台区分二进制，避免在 Windows 上命中 macOS 的 php 文件（反之亦然）*/
-function findPhp() {
-	const isWin = process.platform === "win32";
-	const candidates = isWin
-		? [
-			process.env.PHP_BIN,
-			path.join(repoRoot, "php-dev/php.exe"),
-			path.join(repoRoot, "php-dev/php-win/php.exe"),
-			path.join(repoRoot, ".php-env/php.exe")
-		]
-		: [
-			process.env.PHP_BIN,
-			path.join(repoRoot, "php-dev/php"),
-			path.join(repoRoot, ".php-env/php")
-		];
-	for (const bin of candidates) {
-		if (bin && fs.existsSync(bin)) return bin;
-	}
-	return "php";
-}
-
-/*Windows 便携版需要显式加载 ext 目录里的 DLL（如 gd）*/
-function phpArgs(bin, port) {
-	const args = ["-c", path.join(repoRoot, "php-dev/php.ini")];
-	if (process.platform === "win32" && bin !== "php") {
-		const extDir = path.join(path.dirname(bin), "ext");
-		if (fs.existsSync(path.join(extDir, "php_gd.dll"))) {
-			args.push("-d", "extension_dir=" + extDir, "-d", "extension=gd");
-		}
-	}
-	args.push("-S", "127.0.0.1:" + port, "-t", repoRoot);
-	return args;
-}
-
 /*结束当前进程启动过的 PHP，避免配置重载时新旧实例抢 8765*/
 function stopPhpChildren() {
 	while (phpChildren.length) {
@@ -180,7 +148,7 @@ async function launchPhp(server, reuseExisting) {
 		}
 	}
 	const bin = findPhp();
-	const child = spawn(bin, phpArgs(bin, port), {
+	const child = spawn(bin, phpServerArgs(bin, port), {
 		cwd: repoRoot,
 		stdio: ["ignore", "pipe", "pipe"]
 	});
@@ -202,7 +170,7 @@ async function launchPhp(server, reuseExisting) {
 	};
 	if (server.httpServer) server.httpServer.once("close", stop);
 	process.once("exit", stop);
-	console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "）");
+	console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "，" + path.basename(phpIniPath()) + "）");
 }
 
 function phpServer() {
@@ -276,7 +244,7 @@ export default defineConfig({
 			allow: [repoRoot]
 		},
 		proxy: {
-			/*截图接口转发给本地 PHP（php-dev/start.sh 默认 8765）*/
+			/*截图接口转发给本地 PHP（npm run php 或 npm run dev 自动启动，默认 8765）*/
 			"/shearphoto_common/php": {
 				target: "http://127.0.0.1:8765",
 				changeOrigin: true

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 使用 php-dev/php.ini 启动 PHP 内置服务器
+# 启动演示用 PHP 内置服务器（macOS / Linux，读取 php.ini）
 # 用法：php-dev/start.sh [端口]，默认 8765
+# 推荐：npm run php   自动选择平台配置，Windows 也能用
+#
 # 浏览器访问：http://127.0.0.1:8765/index.html
 #
 # PHP 可执行文件查找顺序：

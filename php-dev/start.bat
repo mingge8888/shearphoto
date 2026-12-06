@@ -1,6 +1,7 @@
 @echo off
-rem 使用 php-dev\php.ini 启动 PHP 内置服务器（Windows）
+rem 启动演示用 PHP 内置服务器（Windows，读取 php.win.ini）
 rem 用法：php-dev\start.bat [端口]，默认 8765
+rem 推荐：npm run php   自动选择平台配置，macOS / Linux 也能用
 rem
 rem PHP 查找顺序：
 rem   1. 环境变量 PHP_BIN
@@ -29,8 +30,9 @@ if exist "%ROOT%\.php-env\php.exe" (
 set "PHP_BIN=php"
 
 :run
+rem GD 由 php.win.ini 的 extension=gd 开启；这里只补绝对 extension_dir，防止工作目录不同导致找不到扩展
 set "EXT_ARGS="
 for %%D in ("%PHP_BIN%") do set "PHP_DIR=%%~dpD"
-if exist "%PHP_DIR%ext\php_gd.dll" set "EXT_ARGS=-d extension_dir="%PHP_DIR%ext" -d extension=gd"
-"%PHP_BIN%" -c "%ROOT%\php-dev\php.ini" %EXT_ARGS% -S 127.0.0.1:%PORT% -t "%ROOT%"
+if exist "%PHP_DIR%ext\php_gd.dll" set "EXT_ARGS=-d extension_dir="%PHP_DIR%ext""
+"%PHP_BIN%" -c "%ROOT%\php-dev\php.win.ini" %EXT_ARGS% -S 127.0.0.1:%PORT% -t "%ROOT%"
 endlocal
