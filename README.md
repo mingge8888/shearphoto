@@ -26,11 +26,13 @@
 想先看效果，只要 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转、特效和保存截图。
+
+> 首次安装请用 `npm ci`。npm 11 的 `npm install` 存在可选依赖已知问题，可能改写 lock 并删掉其他平台的二进制包，导致 Vite 启动时报 `Cannot find native binding`。
 
 > 保存截图需要的本地演示接口会随 `npm run dev` 自动启动，**macOS / Windows 不需要安装或配置 PHP，也不需要数据库**。Linux 请先安装 PHP 或设置 `PHP_BIN`，否则仍可裁剪，但保存截图不可用。
 > 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
@@ -1589,6 +1591,7 @@ photo.init({
 
 - **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
 - **只想启动保存接口**：执行 `npm run php`，默认地址 `http://127.0.0.1:8765`；可用 `npm run php -- 9000` 换端口。平台配置会自动选择，不需要记两套命令。
+- **Vite 报 `Cannot find native binding`**：执行 `npm ci` 重新安装依赖。不要提交 `npm install` 自动改写的 `package-lock.json`，它可能删掉其他平台的二进制包。
 - **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
 - **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。
 - **想停止所有服务**：执行 `npm run stop`，会结束本项目的 Vite 和本地演示接口。

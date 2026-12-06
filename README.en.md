@@ -26,11 +26,13 @@ Supports local file picking · album · camera capture · drag & zoom · rotatio
 Just want to see it working? Three steps. Requirements: Node.js >= 22.12 (check with `node -v`).
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open `http://127.0.0.1:5173/` to try picking an image, dragging, rotating, applying effects and saving screenshots.
+
+> Use `npm ci` for the first install. npm 11's `npm install` has a known optional-dependency bug that can rewrite the lock and remove other platforms' native binaries, causing Vite to fail with `Cannot find native binding`.
 
 > The local demo endpoint required for saving screenshots starts automatically with `npm run dev`. **On macOS / Windows you do not need to install or configure PHP, and no database is required.** On Linux, install PHP first or set `PHP_BIN`; otherwise cropping still works but saving screenshots is unavailable.
 > To stop the servers: press `Ctrl+C`, or run `npm run stop`.
@@ -1589,6 +1591,7 @@ Hand off to a Web Worker first
 
 - **Port 5173 is in use**: the scaffold uses `strictPort` and will not switch ports automatically. Stop the server with `Ctrl+C`, not `Ctrl+Z` (a suspended process still holds port 5173 and the lock file); you can also run `npm run stop` to end all services of this project at once.
 - **Start only the save endpoint**: run `npm run php` to serve `http://127.0.0.1:8765`; use `npm run php -- 9000` for another port. The platform-specific config is selected automatically, so there is only one command to remember.
+- **Vite reports `Cannot find native binding`**: run `npm ci` to reinstall dependencies. Do not commit a `package-lock.json` rewritten by `npm install`; it may remove native packages for other platforms.
 - **Saving produces no image**: check whether `uploadUrl` points to your endpoint, whether the endpoint returns JSON per the [API contract](#api-contract), and whether the browser Network / Console shows errors or CORS messages.
 - **Phone / LAN access**: Vite listens on `0.0.0.0`; when the phone and computer are on the same Wi-Fi, visit `http://<computer-ip>:5173/`. On Windows, if a firewall prompt appears on first start, allow Node.js access to private networks.
 - **Stopping all services**: run `npm run stop` to end the Vite server and the local demo endpoint of this project.
