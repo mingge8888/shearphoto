@@ -14,6 +14,18 @@ export function phpIniPath(platform = process.platform) {
 	return path.join(phpDev, platform === "win32" ? "php.win.ini" : "php.ini");
 }
 
+/*候选路径必须是真实文件；POSIX 下还要求可执行，避免 PHP_BIN 指向普通文本文件*/
+function usablePhp(bin, platform) {
+	if (!bin) return false;
+	try {
+		if (!fs.statSync(bin).isFile()) return false;
+		if (platform !== "win32") fs.accessSync(bin, fs.constants.X_OK);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH*/
 export function findPhp(platform = process.platform) {
 	const isWin = platform === "win32";
@@ -30,7 +42,7 @@ export function findPhp(platform = process.platform) {
 			path.join(projectRoot, ".php-env", "php")
 		];
 	for (const bin of candidates) {
-		if (bin && fs.existsSync(bin)) return path.resolve(bin);
+		if (usablePhp(bin, platform)) return path.resolve(bin);
 	}
 	/*PATH 中的 php，交给系统解析*/
 	return "php";
