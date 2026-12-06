@@ -23,7 +23,7 @@ Supports desktop & mobile · GIF animation · HEIC/HEIF · pinch to zoom · mobi
 
 ## Why ShearPhoto
 
-> **ShearPhoto 3.0 is more than a crop box — it is a complete, ready-to-use avatar workflow.**
+> **ShearPhoto 3.0 is not just about cropping avatars — it is a high-performance image cropping plugin for every kind of image, and we dare say it is the most powerful and the number-one tool on the entire internet.**
 
 From HEIC photos straight off an iPhone to animated GIF stickers; from local compression of 4K images to two-finger pinch zoom and buttery dragging on mobile — ShearPhoto packs professional-grade cropping into a zero-dependency native plugin that takes just a few lines to integrate.
 
