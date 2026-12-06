@@ -136,6 +136,10 @@ shearphoto/
 ├─ index-module.html                 # ESM 模块化引入示例
 ├─ index-vue.html                    # Vue 3（浏览器 ESM）示例
 ├─ index.vue                         # Vue 3 单文件组件示例
+├─ 官方开发手册.html                 # 官方开发手册（读取 README.md 渲染）
+├─ favicon.ico                       # 站点图标
+├─ apple-touch-icon.png              # iOS 主屏图标
+├─ logo-design/                      # 品牌 Logo、应用图标与社交预览图
 ├─ shearphoto_common/
 │  ├─ css/
 │  │  └─ ShearPhoto.css              # 插件样式（含移动端布局）
@@ -146,20 +150,53 @@ shearphoto/
 │  │  ├─ effects-worker.js           # 特效 Worker，按需加载
 │  │  ├─ heic2any.min.js             # HEIC 解码器，按需加载
 │  │  ├─ modern-gif.min.js           # GIF 动画编解码，按需加载
+│  │  ├─ LICENSE.heic2any.txt        # HEIC 解码器许可证
+│  │  ├─ LICENSE.modern-gif.txt      # GIF 编解码许可证
 │  │  └─ vue/                        # 演示页使用的 Vue 运行文件
-│  ├─ images/                        # 背景图、图标、默认图
+│  ├─ images/                        # 背景图、图标、默认图、缩放条素材
 │  ├─ file/
 │  │  ├─ photo/                      # 示例图片 / 相册素材
-│  │  └─ shearphoto_file/            # 截图输出目录（需可写）
+│  │  └─ shearphoto_file/            # 截图输出目录（需可写，产物默认忽略）
 │  └─ php/
 │     ├─ shearphoto.php              # 演示用保存接口（插件不依赖特定后端语言）
 │     ├─ shearphoto.config.php       # 演示配置
 │     └─ zip_img.php                 # 图片缩放、水印与落盘
-├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
-├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
-├─ tools/                            # 构建与本地服务脚本
-├─ php-dev/                          # 演示用本地接口环境（自动启动，无需配置）
+├─ apps/playground/                  # Vite + Vue 3 演示应用
+│  ├─ index.html                     # 演示页入口
+│  ├─ src/
+│  │  ├─ App.vue                     # 复用根目录 index.vue 的示例组件
+│  │  └─ main.js                     # Vue 应用入口
+│  ├─ scripts/
+│  │  └─ predev.mjs                  # 开发/预览前清理残留 Vite 进程
+│  └─ vite.config.js                 # 开发服务器与 PHP 接口转发配置
+├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件）
+│  ├─ src/
+│  │  ├─ core/                       # 同步自 shearphoto_common/js 的核心副本
+│  │  ├─ index.js                    # 组件入口
+│  │  └─ style.css                   # 同步自 ShearPhoto.css
+│  ├─ images/                        # 包内样式所需图片
+│  ├─ js/                            # 特效、HEIC、GIF 等运行时资源
+│  ├─ scripts/
+│  │  ├─ sync-core.cjs               # 从主项目同步核心、CSS 与图片
+│  │  └─ extract-css-assets.mjs      # 构建后外置 CSS 引用图片
+│  ├─ dist/                          # 构建产物（ESM 入口、chunks、style.css）
+│  ├─ index.d.ts                     # TypeScript 类型声明
+│  ├─ vite.config.js                 # 库模式构建配置
+│  ├─ package.json
+│  ├─ README.md
+│  └─ LICENSE
+├─ tools/
+│  ├─ build.mjs                      # 一键同步并构建 npm 包与演示站
+│  └─ stop-servers.mjs               # 停止本地开发服务
+├─ php-dev/                          # 演示用便携 PHP 环境（自动启动）
+│  ├─ php                            # macOS 可执行文件
+│  ├─ php-win/                       # Windows PHP 运行时与扩展
+│  ├─ php.ini                        # 演示用 PHP 配置
+│  ├─ start.sh                       # macOS / Linux 启动脚本
+│  └─ start.bat                      # Windows 启动脚本
 ├─ package.json                      # npm workspaces 与根目录脚本
+├─ package-lock.json
+├─ LICENSE
 └─ README.md
 ```
 
