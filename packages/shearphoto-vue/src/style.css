@@ -1,0 +1,1617 @@
+@charset "utf-8";
+
+/*全局CSS文件，二次开发时小心操作里面的CSS样式 作者：明哥（大头仔） 版本号：ShearPhoto 3.0*/
+
+/*公用开始*/
+
+/*所有选择器都限定在 .sp-widget 内，避免影响用户页面原有元素*/
+.sp-widget {
+	position: relative;
+}
+
+.sp-widget * {
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	border-style: none;
+	font-size: 12px;
+	list-style-type: none;
+	margin: 0;
+	padding: 0;
+	text-decoration: none
+}
+
+/*键盘操作时给出清晰的焦点提示*/
+.sp-widget a:focus-visible {
+	outline: 2px solid #2F8CFF;
+	outline-offset: 2px;
+}
+
+
+/*公用结束*/
+
+
+/*缓冲效果开始 3.0加入的*/
+
+.sp-root {
+	visibility: hidden;
+}
+
+.sp-loading {
+	width: 100px;
+	text-align: center;
+	line-height: 130px;
+	color: #999;
+	margin: 0 auto;
+	background: url(../images/loading.gif) no-repeat
+}
+
+
+/*缓冲效果结束*/
+
+
+/*预览开始*/
+
+.sp-root .sp-preview {
+	float: left;
+	position: relative;
+}
+
+.sp-root .sp-preview a {
+	display: inline;
+	float: left;
+	border-radius: 5px;
+	box-shadow: 1px 1px 3px 1px #999;
+	overflow: hidden;
+	position: relative;
+}
+
+.sp-root .sp-preview a img {
+	position: relative;
+}
+
+
+/*预览结束*/
+
+
+/*旋转开始*/
+
+.sp-shearbar .sp-leftrotate em,
+.sp-shearbar .sp-rightrotate em {
+	display: inline-block;
+	height: 21px;
+	vertical-align: middle;
+	width: 15px;
+	margin: 1px 3px 0 0;
+	background: url(../images/bch.jpg) no-repeat;
+}
+
+.sp-shearbar .sp-leftrotate,
+.sp-shearbar .sp-rightrotate {
+	border: 1px solid #CCC;
+	border-radius: 8px;
+	color: #666;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	float: left;
+	font-size: 14px;
+	height: 44px;
+	line-height: 1;
+	min-width: 110px;
+	margin-top: 0;
+	margin-left: 0;
+	text-align: center;
+	padding: 0 16px;
+	box-sizing: border-box;
+	transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.sp-shearbar .sp-leftrotate:hover,
+.sp-shearbar .sp-rightrotate:hover {
+	border: 1px solid #919191;
+	color: #414141;
+	background: #f2f4f7;
+}
+
+.sp-shearbar .sp-rightrotate em {
+	background-position: -91px 0;
+	margin: 1px 0 0 3px;
+}
+
+/*旧版缩放提示元素由 JS 渲染但已隐藏，无需外观样式*/
+
+
+/*旋转结束*/
+
+
+/*选择图片方式开始*/
+
+.sp-root .sp-selectbox {
+	background: url(../images/bg.png);
+	position: absolute;
+	z-index: 180
+}
+
+/*桌面端在三个入口后面加一层半透明面板，避免大片棋盘格显得空散*/
+.sp-widget:not(.sp-mobile) .sp-selectbox::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 52%;
+	width: 300px;
+	height: 380px;
+	width: min(300px, calc(100% - 32px));
+	height: min(380px, calc(100% - 32px));
+	transform: translate(-50%, -50%);
+	border: 1px solid rgba(255, 255, 255, .6);
+	border-radius: 18px;
+	background: rgba(255, 255, 255, .22);
+	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+	pointer-events: none;
+}
+
+.sp-selectbox .sp-selectimage input {
+	height: 74px;
+	width: 224px;
+	background-color: #FFF;
+	opacity: 0;
+	position: absolute;
+	float: left;
+	cursor: pointer;
+	display: block;
+}
+
+.sp-selectbox .sp-selectimage,
+.sp-selectbox .sp-photoloading,
+.sp-selectbox .sp-camerasimage {
+	border-radius: 10px;
+	box-shadow: 2px 2px 7px 1px #3e4044;
+	display: block;
+	height: 74px;
+	outline: 0 none;
+	position: absolute;
+	width: 223px;
+	overflow: hidden;
+	margin: -37px 0 0 -112px;
+	background: url(../images/Select.jpg) no-repeat;
+}
+
+.sp-selectbox .sp-photoloading {
+	background-position: 0 -148px;
+	left: 50%;
+	top: 52%
+}
+
+.sp-selectbox .sp-selectimage {
+	left: 50%;
+	top: 25%
+}
+
+.sp-selectbox .sp-camerasimage {
+	background-position: 0 -74px;
+	left: 50%;
+	top: 79%
+}
+
+.sp-selectbox .sp-selectimage:hover,
+.sp-selectbox .sp-photoloading:hover,
+.sp-selectbox .sp-camerasimage:hover {
+	/*用 outline 做悬停高亮，不占布局，避免鼠标移入时按钮位移*/
+	outline: 3px solid #666;
+	outline-offset: -3px;
+}
+
+
+/*选择图片方式结束*/
+
+
+/*工具条开始*/
+
+.sp-root .sp-shearbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	clear: both;
+	gap: 12px 14px;
+	padding: 18px 0 10px;
+	width: 100%;
+	margin: 0;
+	box-sizing: border-box;
+}
+
+.sp-shearbar .hint {
+	display: none;
+}
+
+.sp-shearbar .sp-psava {
+	display: flex;
+	flex: 0 0 100%;
+	align-items: center;
+	justify-content: center;
+	gap: 32px;
+	float: none;
+	clear: none;
+	width: auto;
+	height: auto;
+	box-sizing: border-box;
+	padding: 0;
+	margin: 0;
+}
+
+.sp-shearbar .sp-psava .sp-againimg,
+.sp-shearbar .sp-psava .sp-saveshear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background-image: none;
+	border-radius: 8px;
+	color: #666;
+	float: none;
+	font-size: 14px;
+	line-height: 1;
+	margin-right: 0;
+	text-align: center;
+	width: 112px;
+	height: 48px;
+	box-sizing: border-box;
+	transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.sp-shearbar .sp-psava .sp-againimg {
+	background: #f4f5f7;
+	border: 1px solid #d8dce2;
+}
+
+.sp-shearbar .sp-psava .sp-againimg:hover {
+	background: #e9ecf1;
+	border-color: #c7ccd5;
+	color: #333;
+}
+
+.sp-shearbar .sp-psava .sp-saveshear {
+	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
+	border: 1px solid #0d93c6;
+	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
+	color: #FFF;
+}
+
+.sp-shearbar .sp-psava .sp-saveshear:hover {
+	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
+}
+
+.sp-shearbar .sp-zoomdist {
+	flex: 1 1 auto;
+	min-width: 120px;
+	float: none;
+	height: 20px;
+	position: relative;
+	width: auto;
+	margin: 0;
+	cursor: pointer;
+}
+
+.sp-shearbar .sp-zoomdist .sp-zoombar {
+	background: url(../images/ZoomBar.gif) no-repeat;
+	opacity: 0.8;
+	height: 20px;
+	left: 0;
+	position: absolute;
+	width: 15px
+}
+
+.sp-zoomdist .sp-zoomcentre {
+	height: 9px;
+	left: 50%;
+	top: 25px;
+	position: absolute;
+	width: 10px;
+	margin-left: -4px;
+	background: url(../images/Zoomcentre.jpg) no-repeat
+}
+
+.sp-zoomdist .progress {
+	border-radius: 15px;
+	background: #999;
+	display: block;
+	float: left;
+	height: 8px;
+	margin-top: 4px;
+	overflow: hidden;
+	width: 100%
+}
+
+
+/*工具条结束*/
+
+
+/*主功能界面开始*/
+
+.sp-root .sp-black {
+	position: absolute;
+	z-index: 99
+}
+
+.sp-root .sp-primary {
+	float: left;
+}
+
+.sp-root .sp-scope {
+	-ms-user-select: none;
+	-webkit-user-select: none;
+	user-select: none;
+	background: url(../images/bg.png);
+	overflow: hidden;
+	position: relative;
+	z-index: 50;
+	border: 1px solid #CCC;
+	float: left;
+	/*触摸拖动时交给插件处理，避免浏览器手势抢占导致卡顿*/
+	touch-action: none;
+}
+
+.sp-scope .sp-bigimg {
+	float: left;
+	position: relative;
+	z-index: 51
+}
+
+.sp-scope .sp-bigimg img,
+.sp-scope .sp-smallbox img {
+	/*提前提升为合成层，触摸拖动时直接走 GPU 位移*/
+	will-change: transform;
+}
+
+.sp-scope .sp-moveimg {
+	position: relative;
+	z-index: 98
+}
+
+.sp-scope .sp-movebox {
+	position: absolute;
+	z-index: 100;
+	float: left;
+}
+
+
+/*动态边框开始*/
+
+.sp-movebox .sp-border {
+	background: url(../images/border.gif) #FFF;
+	display: inline-block;
+	opacity: 0.5;
+	overflow: hidden;
+	position: absolute;
+	z-index: 104;
+}
+
+.sp-movebox .sp-border-top {
+	height: 1px;
+	left: 0;
+	top: 0;
+	width: 100%;
+}
+
+.sp-movebox .sp-border-left {
+	height: 100%;
+	left: 0;
+	top: 0;
+	width: 1px;
+}
+
+.sp-movebox .sp-border-right {
+	height: 100%;
+	right: 0;
+	top: 0;
+	width: 1px;
+}
+
+.sp-movebox .sp-border-bottom {
+	bottom: 0;
+	height: 1px;
+	left: 0;
+	width: 100%;
+}
+
+
+/*动态边框结束*/
+
+
+/*拉伸截框的八个点开始*/
+
+.sp-scope .sp-movebox .sp-handle {
+	background: #000;
+	border: 1px solid #FFF;
+	bottom: -5px;
+	cursor: nw-resize;
+	display: block;
+	height: 8px;
+	opacity: 0.5;
+	overflow: hidden;
+	position: absolute;
+	right: -5px;
+	width: 8px;
+	z-index: 105;
+}
+
+.sp-scope .sp-movebox .sp-h-bl {
+	bottom: -5px;
+	cursor: ne-resize;
+	left: -5px
+}
+
+.sp-scope .sp-movebox .sp-h-bm {
+	bottom: -5px;
+	cursor: n-resize;
+	left: 50%;
+	margin-left: -5px
+}
+
+.sp-scope .sp-movebox .sp-h-rm {
+	cursor: e-resize;
+	margin-top: -5px;
+	right: -5px;
+	top: 50%
+}
+
+.sp-scope .sp-movebox .sp-h-tr {
+	cursor: ne-resize;
+	right: -5px;
+	top: -5px
+}
+
+.sp-scope .sp-movebox .sp-h-tl {
+	cursor: nw-resize;
+	left: -5px;
+	top: -5px
+}
+
+.sp-scope .sp-movebox .sp-h-tm {
+	cursor: n-resize;
+	left: 50%;
+	margin-left: -5px;
+	top: -5px
+}
+
+.sp-scope .sp-movebox .sp-h-lm {
+	cursor: e-resize;
+	left: -5px;
+	margin-top: -5px;
+	top: 50%
+}
+
+
+/*拉伸截框的八个点结束*/
+
+.sp-scope .sp-relat {
+	position: relative;
+	z-index: 60
+}
+
+.sp-scope .sp-smallbox {
+	overflow: hidden;
+	position: relative;
+	z-index: 100
+}
+
+
+/*主功能界面结束*/
+
+
+/*上滚下滚提示的CSS*/
+
+/*提示裁剪层：与截图区同尺寸，入场和收起超出截图区顶部的部分不可见*/
+.sp-widget .sp-point-clip {
+	position: absolute;
+	z-index: 200;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.sp-widget .sp-point-clip .point {
+	left: 0;
+	top: 0;
+	width: 100%;
+}
+
+.sp-widget .point {
+	width: 100%;
+	line-height: 35px;
+	font-size: 12px;
+	position: absolute;
+	z-index: 200;
+	background: transparent;
+	/*双层透明黑色阴影：贴字轮廓 + 柔和扩散，浅色背景上也能看清白字*/
+	text-shadow:
+		0 1px 2px rgba(0, 0, 0, .75),
+		0 0 6px rgba(0, 0, 0, .5);
+	/*位移过渡交给合成器，提示滑动更顺滑*/
+	will-change: transform;
+}
+
+/*背景单独一层，0.4 透明度；文字和图标保持不透明*/
+.sp-widget .point::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	background: var(--sp-tip-bg, transparent);
+	opacity: 0.4;
+	z-index: -1;
+	pointer-events: none;
+}
+
+.sp-widget .point i {
+	display: flex;
+	box-sizing: border-box;
+	align-items: center;
+	justify-content: center;
+	height: 12px;
+	width: 12px;
+	float: left;
+	margin: 11px 7px 0 15px;
+	border-radius: 50%;
+	color: #FFF;
+	/*白色外圈和投影，让图标清晰浮出提示条*/
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, .85), 0 1px 4px rgba(15, 23, 42, .32);
+}
+
+/*四种类型使用高饱和渐变圆底和加粗符号，增强辨识度*/
+.sp-widget .point i[data-tip-icon="info"] {
+	background: linear-gradient(135deg, #60A5FA 0%, #2563EB 100%);
+}
+
+.sp-widget .point i[data-tip-icon="success"] {
+	background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
+}
+
+.sp-widget .point i[data-tip-icon="wait"] {
+	background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
+	color: #78350F;
+}
+
+.sp-widget .point i[data-tip-icon="error"] {
+	background: linear-gradient(135deg, #FB7185 0%, #DC2626 100%);
+}
+
+/*SVG 图标线条：继承文字颜色，圆头圆角，清晰精致*/
+.sp-widget .point i svg {
+	display: block;
+	width: 10px;
+	height: 10px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 3.1;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.sp-widget .point .sp-point-text {
+	display: inline;
+	word-break: break-word;
+	white-space: pre-wrap;
+}
+
+
+/*上滚下滚提示的CSS结束*/
+
+
+/*截图完成后的CSS开始*/
+
+.sp-root .sp-complete {
+	float: left;
+	overflow: hidden;
+	position: absolute;
+	width: 100%;
+	z-index: 250;
+	padding: 10px 0 0 5px;
+	box-sizing: border-box;
+	background: url(../images/bg.jpg) #CCC;
+}
+
+.sp-complete .sp-complete-txt {
+	border-radius: 14px;
+	bottom: 30px;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, .16);
+	position: absolute;
+	right: 30px;
+	text-align: center;
+	width: 280px;
+	padding: 28px 0;
+	background: #FFF;
+}
+
+.sp-complete .sp-complete-txt a {
+	color: #FFF;
+	display: block;
+	font-size: 14px;
+	line-height: 42px;
+	width: 132px;
+	margin: 0 auto;
+	border-radius: 8px;
+	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
+	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
+	transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.sp-complete .sp-complete-txt a:hover {
+	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
+	box-shadow: 0 4px 10px rgba(14, 155, 209, .35);
+}
+
+.sp-complete .sp-complete-txt p {
+	color: #777;
+	font-size: 12px;
+	margin: 10px 0;
+}
+
+.sp-complete .sp-complete-txt strong {
+	font-size: 14px
+}
+
+.sp-complete img {
+	border: 1px solid #CCC;
+	display: inline-block;
+	float: left;
+	margin: 5px 5px;
+	padding: 2px;
+}
+
+.sp-complete .sp-complete-txt strong i {
+	display: inline-flex;
+	box-sizing: border-box;
+	align-items: center;
+	justify-content: center;
+	height: 16px;
+	width: 16px;
+	vertical-align: middle;
+	margin: -3px 5px 0 0;
+	border-radius: 50%;
+	background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
+	color: #FFF;
+	font-size: 11px;
+	font-style: normal;
+	font-weight: 800;
+	line-height: 1;
+	box-shadow: 0 2px 5px rgba(22, 163, 74, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.sp-complete .sp-complete-txt strong i svg {
+	display: block;
+	width: 10px;
+	height: 10px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+
+/*截图完成后的CSS结束*/
+
+
+/*弹出相册开始*/
+
+.sp-photoalbum {
+	border: 1px solid rgba(255, 255, 255, .14);
+	border-radius: 14px;
+	box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
+	display: none;
+	width: 465px;
+	max-width: calc(100% - 20px);
+	height: auto;
+	max-height: 78vh;
+	max-height: 78dvh;
+	left: 50%;
+	top: 50%;
+	position: absolute;
+	z-index: 210;
+	margin: 0;
+	transform: translate(-50%, -50%);
+	background: #242932;
+	color: #E5E9F0;
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+.sp-photoalbum h1 {
+	background: #2F3540;
+	color: #F5F6F8;
+	font-size: 14px;
+	font-weight: 600;
+	height: 46px;
+	line-height: 46px;
+	padding: 0 52px 0 14px;
+	width: auto;
+	border-bottom: 1px solid rgba(255, 255, 255, .08);
+	box-sizing: border-box;
+}
+
+.sp-photoalbum .sp-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	float: none;
+	position: absolute;
+	left: auto;
+	right: 8px;
+	top: 5px;
+	width: 36px;
+	height: 36px;
+	box-sizing: border-box;
+	border: 1px solid rgba(255, 255, 255, .16);
+	border-radius: 50%;
+	background: rgba(255, 255, 255, .08);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.sp-photoalbum .sp-close:hover {
+	background: rgba(255, 255, 255, .18);
+	border-color: rgba(255, 255, 255, .3);
+	box-shadow: 0 6px 16px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16);
+	transform: translateY(-1px);
+}
+
+.sp-photoalbum .sp-close:active {
+	background: rgba(255, 255, 255, .24);
+	transform: translateY(0) scale(.94);
+}
+
+.sp-photoalbum .sp-close::before,
+.sp-photoalbum .sp-close::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 14px;
+	height: 2px;
+	border-radius: 1px;
+	background: #F5F6F8;
+	transform: translate(-50%, -50%) rotate(45deg);
+	transition: transform .18s ease, background-color .18s ease;
+}
+
+.sp-photoalbum .sp-close::after {
+	transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.sp-photoalbum .sp-close:hover::before {
+	background: #FFF;
+	transform: translate(-50%, -50%) rotate(135deg);
+}
+
+.sp-photoalbum .sp-close:hover::after {
+	background: #FFF;
+	transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.sp-photoalbum ul {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+	padding: 12px;
+	height: auto;
+	width: auto;
+	max-height: calc(78vh - 46px);
+	max-height: calc(78dvh - 46px);
+	overflow-y: auto;
+	box-sizing: border-box;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 255, 255, .22) transparent;
+}
+
+.sp-photoalbum ul::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+.sp-photoalbum ul::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, .22);
+	border-radius: 3px;
+}
+
+.sp-photoalbum ul::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.sp-photoalbum ul li {
+	position: relative;
+	display: block;
+	float: none;
+	cursor: pointer;
+	width: auto;
+	height: 0;
+	margin: 0;
+	padding: 0 0 100%;
+	border: 0;
+	border-radius: 10px;
+	overflow: hidden;
+	background: #1B2029;
+}
+
+.sp-photoalbum ul li img {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.sp-photoalbum ul li:hover {
+	border: 0;
+	box-shadow: 0 0 0 2px #2F8CFF inset;
+}
+
+
+/*弹出相册结束*/
+
+
+/*弹出拍照开始*/
+
+.sp-cambox {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: 560px;
+	max-width: calc(100vw - 32px);
+	z-index: 400;
+	display: none;
+	background: #16181d;
+	border-radius: 18px;
+	box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08) inset;
+	overflow: hidden;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+.sp-cambox .sp-cam-head {
+	position: relative;
+	height: 54px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+.sp-cambox .sp-cam-title {
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: .08em;
+	color: #f5f6f8;
+}
+
+.sp-cambox .sp-camclose {
+	position: absolute;
+	right: 12px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 34px;
+	height: 34px;
+	line-height: 32px;
+	text-align: center;
+	font-size: 24px;
+	color: #aeb4c0;
+	border-radius: 50%;
+	transition: background .15s ease, color .15s ease;
+}
+
+.sp-cambox .sp-camclose:hover {
+	background: rgba(255, 255, 255, .1);
+	color: #fff;
+}
+
+.sp-cambox .sp-cam-stage {
+	margin: 0 16px;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #000;
+	aspect-ratio: 4 / 3;
+}
+
+/*横屏 / 矮窗口：压低预览区高度，保证底部拍照按钮仍在弹窗内*/
+@media (max-height: 480px) {
+	.sp-cambox .sp-cam-stage {
+		aspect-ratio: auto;
+		height: 48vh;
+		height: 48dvh;
+	}
+}
+
+/*旧内核不支持 aspect-ratio 时，用 padding 撑出 4:3 预览高度*/
+@supports not (aspect-ratio: 4 / 3) {
+	.sp-cambox .sp-cam-stage {
+		position: relative;
+		height: 0;
+		padding-top: 75%;
+	}
+
+	.sp-cambox .sp-camflash {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+.sp-cambox .sp-camflash {
+	width: 100%;
+	height: 100%;
+	background: #000;
+}
+
+.sp-cambox .sp-camflash video {
+	display: block;
+	width: 100% !important;
+	height: 100% !important;
+	object-fit: contain;
+	background: #000;
+}
+
+.sp-cambox .sp-cambar {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	padding: 16px 30px 22px;
+}
+
+.sp-cambox .sp-setcam {
+	justify-self: start;
+	min-width: 96px;
+	height: 38px;
+	line-height: 38px;
+	padding: 0 18px;
+	box-sizing: border-box;
+	border-radius: 19px;
+	background: rgba(255, 255, 255, .08);
+	color: #d6dae2;
+	font-size: 13px;
+	text-align: center;
+	transition: background .15s ease, color .15s ease;
+}
+
+.sp-cambox .sp-setcam:hover {
+	background: rgba(255, 255, 255, .16);
+	color: #fff;
+}
+
+.sp-cambox .sp-camok {
+	justify-self: center;
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
+	background: #fff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 0 0 4px rgba(255, 255, 255, .18);
+	transition: transform .15s ease;
+}
+
+.sp-cambox .sp-camok:hover {
+	transform: scale(1.05);
+}
+
+.sp-cambox .sp-camok:active {
+	transform: scale(.96);
+}
+
+.sp-cambox .sp-camok-inner {
+	display: block;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: #eef0f4;
+}
+
+.sp-cambox .sp-cam-spacer {
+	width: 96px;
+	height: 38px;
+}
+
+
+/*弹出拍照结束*/
+
+
+/*图片特效*/
+
+.sp-root .sp-effects {
+	color: #e5e9f0;
+	overflow-x: hidden;
+	width: 124px;
+	display: none;
+	float: left;
+	border: 1px solid rgba(255, 255, 255, .06);
+	border-right: 0;
+	border-radius: 8px 0 0 8px;
+	background: linear-gradient(180deg, #2f3540 0%, #242932 100%);
+	box-shadow: 0 8px 24px rgba(15, 20, 28, .18);
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 255, 255, .22) transparent;
+}
+
+.sp-root .sp-effects .sp-effects-strong {
+	display: block;
+	height: 38px;
+	line-height: 38px;
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 2px;
+	text-align: center;
+	color: #9fb0c7;
+	background: rgba(0, 0, 0, .18);
+	border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+.sp-root .sp-effects a {
+	position: relative;
+	display: flex;
+	align-items: center;
+	height: 36px;
+	padding: 0 10px 0 22px;
+	font-size: 13px;
+	color: #d5dbe4;
+	text-shadow: none;
+	border-bottom: 1px solid rgba(255, 255, 255, .05);
+	transition: background-color .18s ease, color .18s ease;
+}
+
+.sp-root .sp-effects a::before {
+	content: "";
+	position: absolute;
+	left: 10px;
+	top: 50%;
+	width: 5px;
+	height: 5px;
+	margin-top: -2.5px;
+	border-radius: 50%;
+	background: #55607a;
+	transition: background-color .18s ease, transform .18s ease;
+}
+
+.sp-root .sp-effects a:hover {
+	background: rgba(255, 255, 255, .07);
+	color: #FFF;
+}
+
+.sp-root .sp-effects a:hover::before {
+	background: #7fa6ff;
+}
+
+.sp-root .sp-effects .Aclick {
+	background: linear-gradient(90deg, #1677ff 0%, #3b8cff 100%);
+	color: #FFF;
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 #9cc3ff;
+}
+
+.sp-root .sp-effects .Aclick::before {
+	background: #FFF;
+	transform: scale(1.3);
+}
+
+.sp-effects::-webkit-scrollbar {
+	height: 6px;
+	width: 6px;
+}
+
+.sp-effects::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, .22);
+	border: 0;
+	border-radius: 3px;
+	min-height: 28px;
+}
+
+.sp-effects::-webkit-scrollbar-thumb:hover {
+	background: rgba(255, 255, 255, .34);
+}
+
+.sp-effects::-webkit-scrollbar-track-piece {
+	background: transparent;
+	border: 0;
+}
+
+
+/*图片特效结束*/
+
+
+/*移动端自适应：由 JS 依据 mobile / mobileBreakpoint 参数给 .sp-widget 添加 .sp-mobile 类*/
+.sp-widget.sp-mobile {
+	width: 100%;
+	max-width: 100%;
+}
+
+/*移动端选图方式：按钮缩小，固定适中间距并整体居中*/
+.sp-widget.sp-mobile .sp-selectbox {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	/*按可用高度自动收紧间距，窄屏时三个入口不会被压扁或溢出*/
+	gap: clamp(8px, 6%, 40px);
+	padding: 0;
+	box-sizing: border-box;
+	position: absolute;
+	/*限宽后水平居中*/
+	left: 50%;
+	top: 0;
+	transform: translateX(-50%);
+	width: 100% !important;
+	/*选图区宽高受 mobileScopeWidth / mobileEffectsHeight 限制*/
+	max-width: var(--sp-mobile-select-width, 100%);
+	max-height: var(--sp-mobile-select-height, none);
+}
+
+/*移动端选图入口同样使用半透明面板，与桌面端保持一致*/
+.sp-widget.sp-mobile .sp-selectbox::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: min(240px, calc(100% - 24px));
+	height: min(284px, calc(100% - 24px));
+	border: 1px solid rgba(255, 255, 255, .85);
+	border-radius: 18px;
+	background: rgba(255, 255, 255, .45);
+	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+	pointer-events: none;
+}
+
+/*没有相册 / 拍照入口时，面板按剩余入口数量收紧，避免大片空白*/
+.sp-widget.sp-mobile .sp-selectbox.sp-select-count-2::before {
+	height: min(212px, calc(100% - 24px));
+}
+
+.sp-widget.sp-mobile .sp-selectbox.sp-select-count-1::before {
+	height: min(140px, calc(100% - 24px));
+}
+
+/*表单不参与布局，三个按钮直接作为弹性项排列*/
+.sp-widget.sp-mobile .sp-selectbox form {
+	display: contents;
+}
+
+.sp-widget.sp-mobile .sp-selectbox .sp-selectimage,
+.sp-widget.sp-mobile .sp-selectbox .sp-photoloading,
+.sp-widget.sp-mobile .sp-selectbox .sp-camerasimage {
+	position: relative;
+	left: auto !important;
+	top: auto !important;
+	flex: 0 0 56px;
+	width: 168px;
+	height: 56px;
+	margin: 0;
+	box-sizing: border-box;
+	background-size: 168px 167px;
+	border-radius: 8px;
+	box-shadow: 1px 2px 5px rgba(62, 64, 68, .4);
+}
+
+.sp-widget.sp-mobile .sp-selectbox .sp-photoloading {
+	background-position: 0 -112px;
+}
+
+.sp-widget.sp-mobile .sp-selectbox .sp-camerasimage {
+	background-position: 0 -56px;
+}
+
+.sp-widget.sp-mobile .sp-selectbox .sp-selectimage input {
+	width: 100%;
+	height: 100%;
+	left: 0;
+	top: 0;
+}
+
+/*按钮之间由 flex gap 控制间距，不再使用固定 margin*/
+
+/*移动端不保留 hover 边框，避免点按后按钮位移*/
+.sp-widget.sp-mobile .sp-selectbox .sp-selectimage:hover,
+.sp-widget.sp-mobile .sp-selectbox .sp-photoloading:hover,
+.sp-widget.sp-mobile .sp-selectbox .sp-camerasimage:hover {
+	outline: 0;
+	border: 0;
+}
+
+/*移动端：截图效果在左，截图区在右，工具条和预览占满整行*/
+.sp-widget.sp-mobile .sp-root {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: center;
+	width: 100% !important;
+	max-width: 100% !important;
+}
+
+/*让内部元素直接参与整行排版，工具条和预览才能拉满宽度*/
+.sp-widget.sp-mobile .sp-primary {
+	display: contents;
+}
+
+.sp-widget.sp-mobile .sp-scope {
+	order: 1;
+	flex: 0 0 auto;
+	float: none;
+	max-width: 100%;
+	margin: 0;
+	box-sizing: border-box;
+	/*禁止页面跟随手指左右/上下拖动*/
+	touch-action: none;
+}
+
+/*左侧特效栏存在时，截图区最大宽度扣除 104px，避免小数宽度把截图区挤到下一行*/
+.sp-widget.sp-mobile.sp-mobile-effects .sp-scope {
+	max-width: calc(100% - 104px);
+}
+
+/*八个手柄加透明热区，手指更容易按住*/
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-handle {
+	overflow: visible;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.sp-widget.sp-mobile .sp-scope .sp-movebox .sp-handle::after {
+	content: "";
+	position: absolute;
+	left: -9px;
+	top: -9px;
+	right: -9px;
+	bottom: -9px;
+}
+
+/*特效面板固定为左侧一列，与编辑区等高*/
+.sp-widget.sp-mobile .sp-effects {
+	order: 1;
+	flex: 0 0 104px;
+	float: none;
+	width: 104px !important;
+	max-height: var(--sp-mobile-effects-height, none);
+	margin: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	border: 1px solid rgba(255, 255, 255, .08);
+	border-radius: 10px;
+	box-shadow: 0 6px 18px rgba(15, 20, 28, .16);
+	box-sizing: border-box;
+	-webkit-overflow-scrolling: touch;
+}
+
+.sp-widget.sp-mobile .sp-effects .sp-effects-strong {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	height: 34px;
+	line-height: 34px;
+	font-size: 12px;
+	letter-spacing: 1px;
+	background: #262b34;
+}
+
+.sp-widget.sp-mobile .sp-effects a {
+	height: 40px;
+	padding: 0 10px;
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/*窄栏里去掉圆点，文字左对齐更整齐*/
+.sp-widget.sp-mobile .sp-effects a::before {
+	display: none;
+}
+
+.sp-widget.sp-mobile .sp-effects::-webkit-scrollbar {
+	width: 4px;
+}
+
+/*预览图换行居中；未开启 mobilePreview 时隐藏*/
+.sp-widget.sp-mobile:not(.sp-mobile-preview) .sp-preview {
+	display: none !important;
+}
+
+.sp-widget.sp-mobile .sp-preview {
+	order: 3;
+	flex: 0 0 100%;
+	float: none;
+	width: 100% !important;
+	margin: 12px 0 0 !important;
+	text-align: center;
+}
+
+/*预览框保持原固定宽高，图片在框内按原比例裁切，不能改成 auto 高度*/
+.sp-widget.sp-mobile .sp-preview a {
+	display: inline-block;
+	float: none;
+	margin: 4px;
+	vertical-align: top;
+}
+
+/*工具条改网格：宽度跟随特效栏 + 编辑区，旋转/缩放/保存分别占一行*/
+.sp-widget.sp-mobile .sp-shearbar {
+	order: 2;
+	flex: 0 0 var(--sp-mobile-row-width, 100%);
+	display: grid;
+	grid-template-columns: minmax(88px, 112px) minmax(24px, 1fr) minmax(88px, 112px);
+	grid-template-areas:
+		"left . right"
+		"zoom zoom zoom"
+		"save save save";
+	align-items: center;
+	gap: 12px 8px;
+	width: var(--sp-mobile-row-width, 100%) !important;
+	max-width: 100%;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+	padding: 12px 0 0;
+	box-sizing: border-box;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-leftrotate,
+.sp-widget.sp-mobile .sp-shearbar .sp-rightrotate {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	float: none;
+	width: auto;
+	min-width: 0;
+	height: 44px;
+	padding: 0 6px;
+	margin: 0;
+	box-sizing: border-box;
+	font-size: 13px;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-leftrotate {
+	grid-area: left;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-rightrotate {
+	grid-area: right;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-zoomdist {
+	grid-area: zoom;
+	float: none;
+	width: 100% !important;
+	max-width: none;
+	height: 40px;
+	min-height: 40px;
+	margin: 2px 0 0;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .sp-zoombar {
+	z-index: 3;
+	touch-action: none;
+}
+
+/*移动端放大滑块触摸热区：纵向 44px 解决手指点不中 20px 高的小图，
+  横向只扩到 28px，避免太宽后吃掉轨道左右两侧的点击跳转区域*/
+.sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .sp-zoombar::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 28px;
+	height: 44px;
+	transform: translate(-50%, -50%);
+}
+
+/*进度条在加高后的轨道里垂直居中，避免移动端看起来贴着顶部*/
+.sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	width: 100%;
+	height: 8px;
+	float: none;
+	margin-top: -4px;
+	z-index: 1;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .sp-zoomcentre {
+	z-index: 2;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-psava {
+	grid-area: save;
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	justify-content: center;
+	float: none;
+	clear: none;
+	width: 100%;
+	height: auto;
+	padding: 2px 0 0;
+	margin: 0;
+	box-sizing: border-box;
+}
+
+.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-againimg,
+.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-saveshear {
+	position: relative;
+	flex: 0 1 112px;
+	min-width: 0;
+	margin-right: 0;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/*按钮本身是固定精灵图，用伪元素扩大点击热区而不改变外观*/
+.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-againimg::after,
+.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-saveshear::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: -8px;
+	bottom: -8px;
+}
+
+/*移动端只改变位置和列数，视觉样式与桌面端保持一致*/
+.sp-widget.sp-mobile .sp-photoalbum {
+	left: 10px;
+	right: 10px;
+	top: 8px;
+	width: auto;
+	height: auto;
+	margin: 0;
+	transform: none;
+}
+
+/*移动端改用 4 列并收紧间距，8 张图只占两行，避免相册卡片过高*/
+.sp-widget.sp-mobile .sp-photoalbum ul {
+	grid-template-columns: repeat(4, 1fr);
+	gap: 6px;
+	padding: 8px;
+}
+
+.sp-widget.sp-mobile .sp-cambox {
+	max-height: 90vh;
+	max-height: 90dvh;
+	overflow-y: auto;
+}
+
+.sp-widget.sp-mobile .sp-cambox .sp-cambar {
+	padding: 12px 16px 16px;
+}
+
+/*窄屏压缩“切换摄像头”按钮，给中间的拍照键留出居中空间*/
+.sp-widget.sp-mobile .sp-cambox .sp-setcam {
+	min-width: 84px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+
+.sp-widget.sp-mobile .sp-cambox .sp-cam-spacer {
+	width: 64px;
+}
+
+/*移动端完成界面参与布局：插件高度随内容自适应增高，下方内容自然下移*/
+.sp-widget.sp-mobile .sp-complete {
+	position: relative;
+	left: auto;
+	top: auto;
+	right: auto;
+	bottom: auto;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-content: flex-start;
+	align-items: center;
+	flex: 0 0 100%;
+	width: 100% !important;
+	max-width: 100%;
+	height: auto !important;
+	min-height: 0 !important;
+	padding: 14px 12px;
+	box-sizing: border-box;
+	border-radius: 0;
+	background: #F2F5F9;
+	text-align: center;
+	overflow: visible;
+}
+
+/*显示完成界面时隐藏编辑区，插件只保留完成内容*/
+.sp-widget.sp-mobile.sp-completed .sp-primary,
+.sp-widget.sp-mobile.sp-completed .sp-shearbar {
+	display: none !important;
+}
+
+/*保留原图尺寸显示，只在超过完成层宽度时才缩小*/
+.sp-widget.sp-mobile .sp-complete img {
+	display: block;
+	float: none;
+	flex: 0 0 auto;
+	max-width: calc(100% - 8px);
+	height: auto;
+	margin: 4px;
+	padding: 0;
+	border: 0;
+	border-radius: 10px;
+	background: #FFF;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .12);
+}
+
+.sp-widget.sp-mobile .sp-complete .sp-complete-txt {
+	position: static;
+	left: auto;
+	right: auto;
+	bottom: auto;
+	flex: 1 1 100%;
+	width: 100%;
+	margin: 4px 0 0;
+	padding: 18px 14px;
+	box-sizing: border-box;
+	border-radius: 12px;
+	background: #FFF;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, .08);
+}
+
+.sp-widget.sp-mobile .sp-complete .sp-complete-txt p {
+	color: #888;
+	margin: 8px 0 14px;
+}
+
+.sp-widget.sp-mobile .sp-complete .sp-complete-txt a {
+	width: 100%;
+	max-width: 220px;
+	height: 44px;
+	line-height: 44px;
+	margin: 0 auto;
+	border-radius: 22px;
+	background: #2F8CFF;
+	color: #FFF;
+	font-size: 15px;
+	box-shadow: 0 6px 16px rgba(47, 140, 255, .35);
+}
+
+.sp-widget.sp-mobile .sp-complete .sp-complete-txt a:hover {
+	background: #1B7BF0;
+}
+
+/*旧内核不支持 display:contents 时的降级布局，避免横向溢出和错位*/
+@supports not (display: contents) {
+	.sp-widget.sp-mobile .sp-primary {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		float: none;
+		width: auto !important;
+		order: 1;
+	}
+
+	.sp-widget.sp-mobile .sp-shearbar {
+		order: 2;
+	}
+}
+
+/*旧内核不支持 flex gap 时用 margin 兜底，避免按钮贴在一起*/
+@supports not (gap: 1px) {
+	.sp-widget.sp-mobile .sp-selectbox .sp-photoloading,
+	.sp-widget.sp-mobile .sp-selectbox .sp-camerasimage {
+		margin-top: 24px;
+	}
+
+	.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-againimg {
+		margin-right: 16px;
+	}
+}

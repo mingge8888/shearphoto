@@ -1,0 +1,1743 @@
+<div align="center">
+
+<img src="shearphoto_common/images/logo.png" alt="ShearPhoto" height="52" />
+
+# ShearPhoto 3.0 正式版
+
+**纯原生 JavaScript 图片裁剪 / 头像截取插件**
+
+支持本地选图 · 相册 · 摄像头拍照 · 拖动缩放 · 旋转 · 图片特效 · HTML5 本地压缩
+
+![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
+![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
+![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+[一键运行](#一键运行演示) · [在线演示](#在线演示) · [快速开始](#快速开始) · [参数总览](#参数总览) · [回调](#回调与事件) · [外部接口](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
+
+</div>
+
+---
+
+## 一键运行演示
+
+想先看效果，只要 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
+
+```bash
+npm install
+npm run dev
+```
+
+打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转、特效和保存截图。
+
+> 保存截图需要的本地演示接口会随 `npm run dev` 自动启动，**macOS / Windows 不需要安装或配置 PHP，也不需要数据库**。Linux 请先安装 PHP 或设置 `PHP_BIN`，否则仍可裁剪，但保存截图不可用。
+> 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
+
+启动成功后终端会显示：
+
+```text
+VITE v8.4.1  ready
+
+➜  Local:   http://127.0.0.1:5173/
+```
+
+`npm run dev` 会自动完成：
+
+1. 启动 Vite 开发服务器
+2. 启动演示用的本地保存接口
+3. 映射 `shearphoto_common` 静态资源
+4. 退出时一起关闭
+
+### 生产构建
+
+```bash
+npm run build             # 构建 npm 包和演示站
+npm run build:lib         # 只构建 npm 包
+npm run build:playground  # 只构建演示站
+npm run preview           # 本地预览构建结果（127.0.0.1:4173）
+npm run stop              # 停止本地服务
+```
+
+构建产物：
+
+- `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩；CSS 中原有 base64 会无损压缩后仍保留为 base64，构建内联产生的图片外置为独立文件
+- `apps/playground/dist/`：演示站，图片不内联 base64
+
+部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
+
+---
+
+## 目录
+
+- [一键运行演示](#一键运行演示)
+- [特性一览](#特性一览)
+- [在线演示](#在线演示)
+- [目录结构](#目录结构)
+- [快速开始](#快速开始)
+- [Vue 3 用法](#vue-3-用法)
+- [参数总览](#参数总览)
+- [参数详解](#参数详解)
+- [回调与事件](#回调与事件)
+- [外部接口调用](#外部接口调用)
+- [PHP 接口教程](#php-接口教程)
+- [多实例用法](#多实例用法)
+- [移动端适配](#移动端适配)
+- [摄像头拍照](#摄像头拍照)
+- [特效说明](#特效说明)
+- [本地示例与排查](#本地示例与排查)
+- [常见问题](#常见问题)
+- [浏览器兼容性](#浏览器兼容性)
+- [版权说明](#版权说明)
+
+---
+
+## 特性一览
+
+| 能力 | 说明 |
+| --- | --- |
+| **本地选图** | 内置“选择照片”和外部 input 均支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；GIF 保留动画 |
+| **GIF 动画** | 导入保留帧、帧间隔和循环次数，裁剪后仍输出动画 GIF |
+| **HTML5 压缩** | 大图在浏览器本地压缩，减少传输体积 |
+| **自由裁剪** | 拖动图片、拖动截框、拉伸截框，实时预览 |
+| **相册选择** | 通过 `album` 传入自己的图片数据，支持多图切换 |
+| **摄像头拍照** | HTTPS / localhost 下使用页面内摄像头；HTTP 手机端自动改用系统相机 |
+| **旋转** | 支持左转 / 右转 |
+| **动态比例** | 支持 1:1、3:4、4:3 或自由比例 |
+| **图片特效** | 美肤、素描、复古等，优先在 Worker 中处理 |
+| **多实例** | 同一页面可放多个裁剪器，互不干扰 |
+| **移动端自适应** | 容器或视口宽度 ≤ 760px 时自动切换移动布局，特效栏固定在左侧，截图区与按钮自动重排 |
+| **完成界面自适应** | 移动端截图结果界面按内容增高，原尺寸图片完整显示、不滚动 |
+| **Vue 3** | 提供插件式组件封装 |
+| **零依赖** | 不依赖 jQuery 或任何前端框架 |
+
+---
+
+## 在线演示
+
+全部示例已部署到 GitHub Pages，按引入方式分类：
+
+| 分类 | 示例 | 说明 | 地址 |
+| --- | --- | --- | --- |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
+| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+
+> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[一键运行演示](#一键运行演示)。
+> 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
+
+---
+
+## 目录结构
+
+```text
+shearphoto/
+├─ index.html                        # 原生 <script> 引入示例
+├─ index-module.html                 # ESM 模块化引入示例
+├─ index-vue.html                    # Vue 3（浏览器 ESM）示例
+├─ index.vue                         # Vue 3 单文件组件示例
+├─ shearphoto_common/
+│  ├─ css/
+│  │  └─ ShearPhoto.css              # 插件样式（含移动端布局）
+│  ├─ js/
+│  │  ├─ ShearPhoto.js               # 核心（ES5 语法，可被旧内核解析）
+│  │  ├─ ShearPhoto.esm.js           # ESM 入口（薄封装，转发到 ShearPhoto.js）
+│  │  ├─ alloyimage.js               # 特效引擎，首次使用特效时按需加载
+│  │  ├─ effects-worker.js           # 特效 Worker，按需加载
+│  │  ├─ heic2any.min.js             # HEIC 解码器，按需加载
+│  │  ├─ modern-gif.min.js           # GIF 动画编解码，按需加载
+│  │  └─ vue/                        # 演示页使用的 Vue 运行文件
+│  ├─ images/                        # 背景图、图标、默认图
+│  ├─ file/
+│  │  ├─ photo/                      # 示例图片 / 相册素材
+│  │  └─ shearphoto_file/            # 截图输出目录（需可写）
+│  └─ php/
+│     ├─ shearphoto.php              # 演示用保存接口（插件不依赖特定后端语言）
+│     ├─ shearphoto.config.php       # 演示配置
+│     └─ zip_img.php                 # 图片缩放、水印与落盘
+├─ apps/playground/                  # Vite + Vue 3 演示应用（运行根目录 index.vue）
+├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件 + dist 构建产物）
+├─ tools/                            # 构建与本地服务脚本
+├─ php-dev/                          # 演示用本地接口环境（自动启动，无需配置）
+├─ package.json                      # npm workspaces 与根目录脚本
+└─ README.md
+```
+
+---
+
+## 快速开始
+
+先选你的接入方式：
+
+| 场景 | 推荐入口 |
+| --- | --- |
+| Vue 3 项目 | [Vue 3 用法](#vue-3-用法) |
+| 原生 HTML / 传统页面 | 下面的 1～5 步（ESM 见第 6 步） |
+| 只想先看效果 | 回到开头[一键运行演示](#一键运行演示) |
+
+### 1. 引入资源
+
+把整个 `shearphoto_common` 目录放到站点可访问的位置，下面以它位于站点根目录为例：
+
+```html
+<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
+<script src="shearphoto_common/js/ShearPhoto.js"></script>
+```
+
+### 2. 准备容器
+
+```html
+<div id="my-photo"></div>
+```
+
+### 3. 初始化
+
+```html
+<script>
+  window.ShearPhoto.MINGGE(function () {
+    var photo = new ShearPhoto;
+    photo.init({
+      container: "my-photo",
+      relativeUrl: "shearphoto_common/",
+      uploadUrl: "/api/crop"
+    });
+  });
+</script>
+```
+
+> `ShearPhoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
+> `alloyimage.js` 和 `effects-worker.js` 不需要首屏引入，首次使用特效时会自动加载。
+> `heic2any.min.js` 同样不需要首屏引入，只有第一次导入 HEIC / HEIF 图片时才会加载。
+
+### 4. 最简写法（可替代第 3 步）
+
+如果不需要等 DOM 就绪，可以直接初始化：
+
+```js
+var photo = new ShearPhoto;
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "/api/crop"
+});
+```
+
+`relativeUrl` 是必填项，指向静态资源目录（不自动推断）；`uploadUrl` 在保存截图时必填，是截图接口地址（不自动拼接），不配置也能初始化和裁剪，但点击保存会提示。`run` / `load` 的图片地址不再拼接 `relativeUrl`。
+
+### 5. 直接载入图片
+
+```js
+photo.run("shearphoto_common/file/photo/1.jpg");
+```
+
+### 6. 模块化 / ESM 引入
+
+原生 `<script src>` 与 ESM 使用同一个核心，参数、回调和方法完全一致。
+
+```html
+<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
+
+<script type="module">
+  import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js";
+
+  ShearPhoto.MINGGE(function () {
+    var photo = new ShearPhoto;
+    photo.init({
+      container: "my-photo",
+      //静态资源目录：必填
+      relativeUrl: "shearphoto_common/",
+      uploadUrl: "/api/crop"
+    });
+  });
+</script>
+```
+
+ESM 入口同时提供命名导出：
+
+```js
+import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/js/ShearPhoto.esm.js";
+```
+
+Vite / Webpack 中可以直接引用，或配置别名：
+
+```js
+import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
+```
+
+注意：
+
+- CSS 仍需单独引入；
+- ESM 入口依赖 `window` 和 DOM，不支持 SSR；
+- 同一页面不要同时加载 `ShearPhoto.js` 和 `ShearPhoto.esm.js`，否则核心会重复执行；
+- 完整示例见 [index-module.html](index-module.html)。
+
+---
+
+## Vue 3 用法
+
+### 安装
+
+```bash
+npm install shearphoto-vue
+```
+
+组件要求 Vue 3，peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`）；项目里已有满足范围的 Vue 3 就不用重复安装。当前演示项目使用 Vue 3.5.47。包内已包含核心 JS、效果引擎、样式和图片，不需要另外下载。
+
+安装后把静态资源复制到项目的 `public` 目录（路径可自定义，保持和 `relativeUrl` 一致即可）：
+
+```bash
+mkdir -p public/shearphoto_common
+cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
+cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+```
+
+对应的参数：
+
+```js
+const options = {
+  //静态资源目录：必填，指向 public/shearphoto_common/
+  relativeUrl: "/shearphoto_common/",
+  //截图接口：保存时必填
+  uploadUrl: "/api/crop"
+};
+```
+
+### 注册插件
+
+```js
+import { createApp } from "vue";
+import ShearPhotoPlugin from "shearphoto-vue";
+import "shearphoto-vue/style.css";
+import App from "./App.vue";
+
+createApp(App).use(ShearPhotoPlugin).mount("#app");
+```
+
+### 使用组件
+
+```vue
+<template>
+  <ShearPhoto
+    ref="photoRef"
+    :options="options"
+    @complete="onComplete"
+    @ready="onReady"
+    @error="onError"
+  />
+</template>
+
+<script setup>
+import { ref } from "vue";
+
+const photoRef = ref(null);
+
+const options = {
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "/api/crop",
+  proportional: [1, 130, 130],
+  preview: [150]
+};
+
+function onComplete(serverdata) {
+  console.log(serverdata);
+}
+
+function onReady(instance) {
+  console.log("ShearPhoto 实例：", instance);
+}
+
+function onError(error) {
+  console.error("初始化失败：", error);
+}
+</script>
+```
+
+> `container` 由组件自动注入，**不要自己传**。
+
+完整可运行示例见根目录 [index.vue](index.vue)，包含全部参数注解、事件和 ref 方法调用。
+
+### 事件
+
+| 事件 | 参数 | 说明 |
+| --- | --- | --- |
+| `complete` | `array`（`ShearPhotoResult[]`） | 截图完成，返回后端数据 |
+| `ready` | `object`（`ShearPhotoInstance`） | 组件初始化完成 |
+| `error` | `object`（`Error`） | 核心加载或初始化失败 |
+
+> 图片载入失败、保存截图失败不走 `@error`，而是走 `options.onError`，详见[事件与钩子总览](#事件与钩子总览)。
+
+### 通过 ref 调用方法
+
+```js
+photoRef.value.save();                  //保存截图
+photoRef.value.load("shearphoto_common/file/photo/3.jpg"); //按地址导入，地址原样加载
+photoRef.value.loadFile(file);           //外部 input 的 File 导入
+photoRef.value.zoom(1.2);                //放大 20%
+photoRef.value.applyEffect("美肤");      //调用截图特效
+photoRef.value.rotate("left");          //左转
+photoRef.value.rotate("right");         //右转
+photoRef.value.again();                 //重新选择
+photoRef.value.setProportional(3 / 4);  //修改比例
+photoRef.value.showTip("图片已保存", { duration: 3000 }); //插件顶部提示
+photoRef.value.hideTip();              //按原动画收起顶部提示
+photoRef.value.instance;                //原始 ShearPhoto 实例
+```
+
+### 注意事项
+
+1. `options` 只在组件挂载时用于初始化，修改 `options` 不会自动重建实例；需要整体生效时请重新挂载组件（例如改变 `key`）。注意 `extraParams` 以对象引用传入，挂载后原地修改其中字段，会被内置保存按钮在下一次提交时读取；
+2. 截图完成可用 `@complete` 事件；若在 `options` 中配置 `complete`，它会接管内置完成界面，要显示内置界面需在钩子里调用 `this.renderComplete(serverdata)`，详见 [`complete`](#complete)；
+3. 包只发布 ESM 入口，推荐用 `import`；项目要求的 Node 22.12+ 可以用 `require()` 加载，但拿到的是模块命名空间，旧版 Node 和部分打包器不保证，因此不把 CommonJS 作为支持用法；
+4. `vue` 不随包内置，项目需要提供 Vue 3；peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`），当前演示项目使用 3.5.47。npm 7+ 通常会自动安装 peer 依赖。
+
+---
+
+## 参数总览
+
+原生通过 `photo.init(options)` 传入参数，Vue 通过组件的 `:options` 传入；未传的参数使用 `window.ShearPhoto.defaults` 中的默认值。同一个实例只能初始化一次；需要重新初始化时请先 `destroy()`，再 `new ShearPhoto`。
+
+> 文中示例为突出当前参数，可能省略 `container`、`relativeUrl`、`uploadUrl`；实际调用时请按[快速开始](#快速开始)补齐：前两个在 `init` 时必填，`uploadUrl` 在保存时必填。
+
+### 基础参数
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
+| `relativeUrl` | `string` | **必填** | 静态资源目录（`images`、`js`），不自动推断，与后端接口无关；详细请看[relativeUrl](#relativeurl) |
+| `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化，但点击保存会提示；详细请看[接口约定](#api-contract) |
+| `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
+| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；直接修改 `postData` 即生效，`UpFile` 可替换为 `Blob` 或 `File`，返回 `false` 取消本次提交；详细请看[beforeSubmit](#beforesubmit) |
+| `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
+| `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
+| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；配置后需调用 `this.renderComplete(serverdata)` 才会显示内置完成界面；详细请看[complete](#complete) |
+
+### 尺寸与比例
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `scopeWidth` | `number \| string` | `500` | 编辑区宽度；数字为像素，`"100%"` 占满可用宽度（自动扣除特效栏、即时预览） |
+| `scopeHeight` | `number \| string` | `500` | 编辑区高度；数字为像素，`"100%"` 表示与 `scopeWidth` 等高 |
+| `proportional` | `number[]` | `[1, 130, 130]` | `[宽高比, 截框初始宽, 截框初始高]`；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
+| `Min` | `number` | `50` | 截框允许的最小尺寸 |
+| `Max` | `number` | `500` | 载入图片时允许的最大宽 / 高 |
+| `preview` | `number[] \| false` | `[150]` | 即时预览图宽度数组，可传多个值，`false` 关闭；详细请看[preview](#preview) |
+| `album` | `array \| false` | `false` | 相册数据，格式 `[{ src, url }]`，默认关闭；详细请看[album](#album) |
+
+### 移动端参数
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `mobile` | `boolean` | `true` | 是否启用移动端自适应布局；详细请看[移动端适配](#移动端适配) |
+| `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口 / 容器宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 表示不额外限制；详细请看[移动端适配](#移动端适配) |
+| `mobileEffectsHeight` | `number` | `500` | 移动端效果栏最大高度，`0` 表示与编辑区等高；详细请看[移动端适配](#移动端适配) |
+| `mobilePreview` | `boolean` | `false` | 移动端是否显示即时预览，默认隐藏；详细请看[移动端适配](#移动端适配) |
+
+> `scopeHeight` 的百分比以 `scopeWidth` 为参照：若 `scopeWidth: "100%"`、`scopeHeight: "100%"`，编辑区就是可用宽度的正方形。百分比会先解析成像素，再参与移动端收缩计算；桌面端扣特效栏和预览，移动端只扣特效栏。
+>
+> 窗口尺寸变化时会自动重算布局并即时切换 PC / 移动端，已载入的图片、旋转和特效都会保留。
+
+### HTML5 与压缩
+
+> 上传方式固定使用 HTML5：图片在浏览器本地压缩、截图后直接提交，不再有旧版 Flash 流程。
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1` |
+| `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
+| `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 input 的 `accept` 会自动跟随；`false` 表示不启用自定义扩展名白名单，但内置选图和 `loadFile` 仍会校验图片类型；详细请看[imageTypes](#imagetypes) |
+| `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
+| `maxOutputSize` | `number \| false` | `600` | 图片截取后的最终宽高上限；数字 600 表示宽高都不超过 600；`false` 表示不限制 |
+| `gifMaxOutputSize` | `number \| false` | `300` | GIF 图片截取后的最终宽高上限；数字 300 表示宽高都不超过 300；`false` 时回退到 `maxOutputSize`；优先级高于 `maxOutputSize` |
+| `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度；详细请看[特效说明](#特效说明) |
+| `HTML5ZIP` | `[number, number] \| false` | `[1500, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩 |
+| `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口，`false` 隐藏本地选图；详细请看[选图与拍照](#selectimage-与-camera) |
+| `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[选图与拍照](#selectimage-与-camera)和[摄像头拍照](#摄像头拍照) |
+
+### 外观与交互
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
+| `backgroundOpacity` | `number` | `0.6` | 遮罩透明度 |
+| `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
+| `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
+| `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
+| `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
+| `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
+
+---
+
+## 参数详解
+
+> 参数总览已列出全部参数和默认值；下面只展开需要额外说明的参数，其余按总览表使用即可。
+
+### `container`
+
+可传 id 字符串，也可直接传 DOM：
+
+```js
+photo.init({ container: "my-photo" });
+photo.init({ container: document.getElementById("my-photo") });
+```
+
+插件不会给容器设置居中、浮动或外边距，也不会修改容器已有的行内样式和类名；插件内容默认从容器左侧开始。需要居中时，请由你的容器负责，例如：
+
+```html
+<div style="display:flex; justify-content:center;">
+  <div id="my-photo"></div>
+</div>
+```
+
+### `relativeUrl`
+
+必填，用于指定**静态资源目录**（`images`、`js` 等按需加载资源），与后端接口 `uploadUrl` 相互独立。
+
+- 插件不再自动推断，必须在 `init` 中显式传入；
+- 支持相对路径、绝对路径和 CDN 地址；
+- `run` / `load` 的图片地址不再拼接 `relativeUrl`，相册 `url` 为相对路径时仍会基于它拼接。
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "/static/shearphoto_common/"
+});
+```
+
+<a id="api-contract"></a>
+
+### `uploadUrl` 与接口约定
+
+`uploadUrl` 是你的上传接口地址，插件只负责前端裁剪和提交，不限定后端语言。Node.js、Java、Python、PHP 等都可以，只要按下面的约定接收请求即可。`uploadUrl` 在保存截图时必填：不配置也能初始化、选图和裁剪，但点击保存会提示。
+
+对接只需 3 步：
+
+| 步骤 | 你要做的事 |
+| --- | --- |
+| 1 | 后端提供一个接收 `POST multipart/form-data` 的接口 |
+| 2 | 按下方字段表读取图片和参数，保存后返回 JSON 数组 |
+| 3 | 把接口地址填入 `uploadUrl`，前端即可保存截图 |
+
+```text
+前端裁剪
+   ↓  POST multipart/form-data
+你的 uploadUrl
+   ↓  返回 JSON 数组
+complete 回调 / 完成界面
+```
+
+#### 请求
+
+- 方法：`POST`
+- 类型：`multipart/form-data`
+- 地址：`uploadUrl` 配置的完整路径
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `UpFile` | Blob | 裁剪后的图片文件 |
+| `ShearPhotoIW` | number | 输出宽度 |
+| `ShearPhotoIH` | number | 输出高度 |
+| `ShearPhotoFW` | number | 截图框宽度 |
+| `ShearPhotoFH` | number | 截图框高度 |
+| `ShearPhotoP` | number | 截图比例 |
+| `extraParams` 中的字段 | 任意 | 原样附加提交 |
+
+#### 成功响应
+
+返回 HTTP 200，响应体是一个 JSON 数组，每项对应一种输出尺寸：
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/xxx_150x150.jpg",
+    "ImgName": "xxx_150x150.jpg",
+    "ImgWidth": 150,
+    "ImgHeight": 150
+  }
+]
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `ImgUrl` | 图片地址，支持相对路径、根路径、完整 URL |
+| `ImgName` | 文件名 |
+| `ImgWidth` / `ImgHeight` | 图片尺寸 |
+
+内置完成界面显示图片时，`ImgUrl` 如果是相对路径，会以 `relativeUrl` 为基准解析；传给 `complete` 回调 / 事件的 `serverdata` 保持后端原样，不会被改写。
+
+```js
+//relativeUrl = "/shearphoto_common/"
+ImgUrl = "file/shearphoto_file/a.jpg"
+//内置完成界面最终地址：/shearphoto_common/file/shearphoto_file/a.jpg
+```
+
+#### 失败响应
+
+返回 HTTP 200，响应体为：
+
+```json
+{ "erro": "错误原因" }
+```
+
+插件会直接把 `erro` 的内容显示在界面上。接口跨域时，服务端需要允许 CORS；相册或 `run` 使用跨域图片时，图片服务器也需要返回 `Access-Control-Allow-Origin`。如果保存时仍提示画布被污染，请把图片改为同源地址或由后端代理。
+
+### `proportional`
+
+格式：`[宽高比, 截框初始宽, 截框初始高]`
+
+> 第一项不为 `0` 时，高度按宽度自动换算，第三项“截框初始高”无效；只有第一项为 `0` 时，第三项高度才生效。
+
+```js
+proportional: [1, 130, 130]      // 1:1
+proportional: [3 / 4, 100, 100]  // 3:4
+proportional: [0, 100, 100]      // 不限制比例
+```
+
+也可以运行时修改：
+
+```js
+photo.SetProportional(3 / 4);
+```
+
+### `selectImage` 与 `camera`
+
+分别控制“选择照片”和“拍摄照片”两个入口：
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  selectImage: true,   // 显示本地选图
+  camera: false        // 隐藏拍照入口
+});
+```
+
+剩余入口会自动重新排布：3 个按原间距排列，2 个在上下方向居中分布，1 个垂直居中；全部关闭时整层选择界面自动隐藏。
+
+`camera: false` 会完全隐藏拍照入口。HTTPS / localhost、HTTP 手机和 HTTP 桌面下的具体表现与排查方法，见[摄像头拍照](#摄像头拍照)。
+
+### `preview`
+
+```js
+preview: [150]        // 一个预览图
+preview: [150, 300]   // 两个不同宽度的预览图
+preview: false        // 关闭预览
+```
+
+### `album`
+
+```js
+album: [
+  { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+  { src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" }
+]
+```
+
+`src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；`url` 为相对路径时会基于 `relativeUrl` 拼接。默认 `false`（关闭相册）。
+
+### `extraParams`
+
+默认 `false`，表示不附加任何业务字段。需要时传对象：
+
+```js
+extraParams: {
+  userId: 1,
+  token: "abc"
+}
+```
+
+`extraParams` 只用于插件内置的保存按钮；如果你用自己的按钮调用 [SendPHP / save](#method-sendphp)，请通过 `postData` 传入业务字段。
+
+### `beforeSubmit`
+
+提交后端前的钩子，签名 `(postData, instance)`。`postData` 就是最终提交内容，字段与[接口约定](#api-contract)一致；直接修改它即可生效，不需要 `return postData`。
+
+```js
+beforeSubmit: function (postData) {
+  postData.userId = 1001;
+  postData.token = "abc";
+
+  if (!postData.token) {
+    return false; //取消本次提交，不会请求后端
+  }
+
+  return true; //继续提交；不写 return 也会继续
+}
+```
+
+- 返回 `false` 会拦截提交，界面提示“已取消提交”，不会发送请求；
+- 直接返回对象会整体替换 `postData`，请确保对象里包含你需要的业务字段；`ShearPhotoIW` 等截图字段仍由插件补齐；
+- `UpFile` 可以替换为新的 `Blob` 或 `File`，用于上传二次处理后的图片；
+- 修改 `ShearPhotoIW` / `ShearPhotoIH` 等尺寸字段，会按新尺寸重新生成截图；如果同时替换了 `UpFile`，则以替换后的图片为准；
+- 钩子内抛异常会中止提交，并通过 `onError` 上报 `SAVE_HOOK_ERROR`。
+
+### `complete`
+
+后端保存成功后触发，签名 `(serverdata)`。`serverdata` 是后端返回的**数组**（不是 `{ serverdata: [...] }`），每项包含 `ImgUrl`、`ImgName`、`ImgWidth`、`ImgHeight`。
+
+```js
+complete: function (serverdata) {
+  console.log(serverdata);
+
+  //显示插件内置的“截图成功”界面；不需要就删掉这一行
+  this.renderComplete(serverdata);
+}
+```
+
+- 配置 `complete` 后会接管内置完成界面；不调用 `this.renderComplete(serverdata)` 就只执行你的逻辑，不显示结果界面，编辑器保持可继续编辑，可以继续用特效或再次保存；
+- `this` 指向当前 ShearPhoto 实例；
+- 初始化后也可以赋值：`photo.complete = function (serverdata) {...}`；
+- `photo.on("complete", fn)` 是事件订阅，不会接管内置完成界面；没有配置 `complete` 时内置界面仍会自动显示；
+- 配置 `complete` 与 `photo.on("complete", fn)` 可以同时使用；
+- 保存失败不会触发，失败走 `onError`。
+
+### `imageTypes`
+
+限制可以导入哪些图片类型。内置“选择照片”、外部 `loadFile` 和按地址 `run` 都会生效；内置选图 input 的 `accept` 也会自动同步。
+
+```js
+imageTypes: ["jpg", "png", "webp"] //只允许这三种
+imageTypes: ["jpg", "heic"]        //允许手机常见照片
+imageTypes: ["image/png"]          //也支持 MIME 写法
+imageTypes: "jpg,png"              //逗号分隔字符串
+imageTypes: false                  //不启用自定义扩展名白名单
+```
+
+`false` 只表示“不使用 `imageTypes` 这份自定义白名单”，**不是任何文件都能上传**：
+
+- 内置选图仍按插件支持的扩展名过滤，`.txt` 选不中；
+- `loadFile` 仍会校验文件 MIME，`text/plain` 等非图片类型会直接拒绝；
+- `run` 不做扩展名预检（方便无后缀或动态地址），但浏览器必须能把内容解码成图片；真正的 `.txt` 会报 `LOAD_ERROR`，不会进入保存流程。
+
+默认值是插件已支持的全部类型：
+
+```js
+["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "avifs", "jxl", "apng", "bmp", "heic", "heif", "hif", "heics", "heifs"]
+```
+
+说明：
+
+- 扩展名不区分大小写，可以带前导点，如 `.jpg`；
+- `jpg` 会自动兼容 `jpeg`、`jpe`、`jfif`；`heic` 自动兼容 `heif`、`hif`；`avif` 自动兼容 `avifs`；
+- 内置选图的 `accept` 会按 `imageTypes` 生成，文件选择器里只能看到允许的类型；
+- 拍照降级用的文件 input 也使用同一份 `accept`；
+- 不在白名单内的本地文件会提示“当前仅允许导入：…”；
+- `run` 只对能识别扩展名的地址做限制，`data:` / `blob:` 地址不做类型限制；
+- 浏览器本身无法解码的格式，即使加入白名单也无法导入。
+
+### `excludeImageTypes`
+
+在 `imageTypes` 的基础上排除不允许的类型。`imageTypes` 里包含、但 `excludeImageTypes` 里也包含的类型，最终不允许导入。
+
+```js
+imageTypes: ["jpg", "png", "gif"],
+excludeImageTypes: ["gif"] //最终只允许 JPG、PNG
+```
+
+```js
+//不限制支持类型，但单独排除 GIF 和 HEIC
+imageTypes: false,
+excludeImageTypes: ["gif", "heic"]
+```
+
+规则：
+
+- 最终允许类型 = `imageTypes` − `excludeImageTypes`；
+- `imageTypes: false` 时，从插件已支持的全部类型中排除；
+- 排除 `jpg` 会同时排除 `jpeg`、`jpe`、`jfif`；排除 `heic` 会同时排除 `heif`、`hif` 等变体；
+- 内置选图 `accept`、拍照降级 input、`loadFile`、`run` 都使用排除后的最终结果；
+- 如果所有类型都被排除，最终白名单为空，任何图片都无法导入，提示“当前仅允许导入：无”；
+- `excludeImageTypes: false`（默认）表示不排除任何类型。
+
+### `HTML5ZIP`
+
+```js
+HTML5ZIP: [1500, 1]  //默认：大图最大边压到 1500，质量 1
+HTML5ZIP: [800, 1]   //更小的压缩尺寸
+HTML5ZIP: false      //不压缩，保留原图分辨率
+```
+
+GIF 动画不走 `HTML5ZIP` 压缩，会保留完整帧和帧间隔；完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
+
+### 完整配置示例
+
+```js
+window.ShearPhoto.MINGGE(function () {
+  var photo = new ShearPhoto;
+
+  photo.init({
+    container: "my-photo",
+    relativeUrl: "shearphoto_common/",
+    uploadUrl: "/api/crop",
+    scopeWidth: 500,
+    scopeHeight: 500,
+    proportional: [1, 130, 130],
+    Min: 50,
+    Max: 500,
+    preview: [150, 300],
+    //maxOutputSize: 600,    //可选：最终宽高都不超过 600；默认 600
+    //gifMaxOutputSize: 300, //可选：GIF 单独限制；默认 300
+    HTML5Quality: 1,
+    HTML5FilesSize: 50,
+    //imageTypes: ["jpg", "png"], //可选：限制导入类型；默认全部已支持类型
+    //excludeImageTypes: ["gif"], //可选：从 imageTypes 中排除 GIF
+    HTML5Effects: true,
+    HTML5ZIP: [1500, 1],
+    selectImage: true,
+    camera: true,
+    album: false,
+    extraParams: { userId: 1 }
+    //beforeSubmit / complete 的写法见本文对应小节
+  });
+});
+```
+
+---
+
+## 回调与事件
+
+ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`complete`）和 1 个 `complete` 事件。`beforeSubmit` 和 `complete` 的完整用法见[参数详解](#参数详解)，下面只列参数结构。
+
+### 事件与钩子总览
+
+| 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
+| --- | --- | --- | --- | --- |
+| `afterLoad` | `init({ afterLoad: fn })` | 图片载入完成，进入裁剪前 | `image` (`object`) | { src: "blob:http://127.0.0.1:5173/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` | 截图已生成，提交后端之前 | `postData` (`object`) | { userId: 1001, token: "demo-token", ShearPhotoIW: 150, ShearPhotoIH: 150, ShearPhotoFW: 360, ShearPhotoFH: 360, ShearPhotoP: 1, UpFile: Blob } |
+| `onError` | `init({ onError: fn })` | 载入图片失败或保存截图失败时 | `error` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
+| `complete` | `init({ complete: fn })` 或 `photo.complete = fn` | 后端返回成功结果后 | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/xxx_big.jpg", ImgName: "xxx_big.jpg", ImgWidth: 150, ImgHeight: 150 }] |
+| `complete` 事件 | `photo.on("complete", fn)` | 同上 | `serverdata` (`array`) | 同上 |
+
+`afterLoad`、`onError`、`complete` 和事件监听器内部抛出的异常会被捕获并输出到 `console.error`，不会中断插件流程，也不会影响其他监听器。`beforeSubmit` 抛出的异常例外：它会中止本次提交，并通过 `onError` 上报 `SAVE_HOOK_ERROR`。
+
+`afterLoad` 内如果再次调用 `run` / `again` / `destroy`，旧的加载流程会自动中止；`beforeSubmit` 内调用 `again` / `destroy` 会取消本次提交。
+
+`onError` 的 `type` 为 `"load"`（载入图片失败）或 `"save"`（保存截图失败）。
+
+---
+
+## 外部接口调用
+
+除了直接点击插件界面，你还可以在自己的按钮、表单或业务逻辑里调用实例方法。下面按“导入图片 → 编辑图片 → 保存截图 → 收尾”的顺序，列出全部外部接口。
+
+### 方法总览
+
+| 用途 | 原生写法 | Vue 组件 ref 写法 | 返回值 | 说明 |
+| --- | --- | --- | :---: | --- |
+| 初始化 | `photo.init(options)` | 组件自动调用 | 无 | 挂载插件；详细请看[参数总览](#参数总览) |
+| 按地址导入图片 | `photo.run(url, callback)` | `photoRef.value.load(url, callback)` | `boolean` | 地址原样加载，不拼 `relativeUrl`；返回 `true` 表示已开始加载，参数或类型不允许时返回 `false`；详细请看[run / load](#method-run) |
+| 从外部 input 导入 | `photo.loadFile(file, callback)` | `photoRef.value.loadFile(file, callback)` | `boolean` | 校验类型和大小，自动压缩；详细请看[loadFile](#method-loadfile) |
+| 放大 / 缩小 | `photo.Zoom(factor)` | `photoRef.value.zoom(factor)` | `boolean` | 相对倍数，如 `1.2`、`0.8`；详细请看[Zoom / zoom](#method-zoom) |
+| 调用特效 | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | 特效 key 或显示名称均可；详细请看[ApplyEffect / applyEffect](#method-applyeffect) |
+| 旋转图片 | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | 无 | `"left"` / `"right"`；详细请看[Rotate / rotate](#method-rotate) |
+| 修改截框比例 | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | 无 | 如 `1`、`3 / 4`、`0`；详细请看[SetProportional / setProportional](#method-setproportional) |
+| 保存截图 | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | 无 | 异步提交，结果走 `complete`；详细请看[SendPHP / save](#method-sendphp) |
+| 重新选择 | `photo.again()` | `photoRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
+| 呼起顶部提示 | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
+| 收起顶部提示 | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | 按原动画收起由 `showTip` 呼起的提示；详细请看[showTip / hideTip](#method-showtip) |
+| 事件订阅 | `photo.on(name, fn)` | `photoRef.value.instance.on(name, fn)` | 实例本身 | 例如 `complete`；详细请看[on / destroy](#method-on) |
+| 销毁实例 | `photo.destroy()` | 组件卸载时自动调用 | 无 | 释放请求、图片和 DOM；详细请看[on / destroy](#method-on) |
+
+> 原生方法名沿用插件历史命名，首字母大写；Vue 封装统一为小驼峰。两套写法功能完全一致，按你的项目选一种即可。
+
+<a id="method-run"></a>
+### `run` / `load`：按地址导入图片
+
+把一个图片地址交给插件，立即进入裁剪界面。地址原样交给浏览器加载，**不再拼接 `relativeUrl`**。
+
+```js
+photo.run("shearphoto_common/file/photo/1.jpg");
+photo.run("https://example.com/photo.jpg");
+
+photo.run("shearphoto_common/file/photo/1.jpg", function (image) {
+  if (image) {
+    console.log(image.naturalWidth, image.naturalHeight);
+  } else {
+    console.log("导入失败");
+  }
+});
+
+//Vue 组件
+photoRef.value.load("shearphoto_common/file/photo/3.jpg");
+photoRef.value.load("https://example.com/photo.jpg", function (image) {
+  console.log(image);
+});
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `url` | `string` | 是 | 图片地址，原样交给浏览器加载 |
+| `callback` | `function` | 否 | 回调形式为 `callback(image)`。载入成功时 `image` 是加载完成的 `Image` 对象；失败时是 `false` |
+
+地址规则：
+
+- 相对地址以**当前页面地址**为基准解析，例如 `"images/a.jpg"` 就是当前页面同级的 `images/a.jpg`；
+- `http://`、`https://`、`//`、`/`、`data:`、`blob:` 开头的地址原样使用；
+- `relativeUrl` 只用于插件静态资源（`images`、`js` 等）和相册 `url` 的相对路径，不再参与 `run` 的图片地址拼接。
+
+说明：
+
+- `callback` 在图片真正加载完成后才触发；配置了 `afterLoad` 时先执行 `afterLoad`，再触发 `callback`；`afterLoad` 替换了图片时，`callback` 收到最终加载成功的图片；
+- `run` 返回 `true` 表示已开始加载；地址为空、不是字符串或扩展名被白名单排除时返回 `false`；浏览器无法解码时会在加载阶段通过 `callback(false)` 和 `onError` 报告；
+- 失败时 `callback(false)`，具体错误通过 `onError` 获取（如 `LOAD_ERROR`）；
+- 导入新图前会自动取消上一次未完成的保存、关闭上一次的截图完成界面；
+- 连续快速调用时只有最后一次生效，旧图片迟到的加载结果会被丢弃；
+- 地址以 `.heic` / `.heif` 结尾时会自动下载并转成 JPEG；跨域地址需要图片服务器允许 CORS，如果保存时仍提示画布被污染，请改用同源地址或由后端代理；
+- 图片无法访问时会提示“无法读取图片…”，请检查图片地址；
+- `run` 只接收字符串地址；本地 `File` / `Blob` 请用 `loadFile` 导入。
+
+<a id="method-loadfile"></a>
+### `loadFile`：从外部 input 导入本地文件
+
+适合把选图入口放在插件外面。传入浏览器 `File` 对象即可，插件负责校验、压缩和载入。
+
+```html
+<input id="picker" type="file" accept="image/*,.heic,.heif" hidden />
+
+<script>
+  var picker = document.getElementById("picker");
+
+  //用自己的按钮触发文件选择
+  document.getElementById("my-btn").onclick = function () {
+    picker.click();
+  };
+
+  picker.onchange = function () {
+    var file = picker.files && picker.files[0];
+    if (file) {
+      photo.loadFile(file, function (image) {
+        console.log(image ? "载入完成" : "导入失败");
+      });
+    }
+    picker.value = ""; //清空后才能重复选择同一个文件
+  };
+</script>
+```
+
+```js
+//Vue 组件
+photoRef.value.loadFile(file, function (image) {
+  console.log(image);
+});
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `file` | `File` | 是 | 来自 `<input type="file">` 或拖拽的图片文件 |
+| `callback` | `function` | 否 | 回调形式为 `callback(image)`。载入成功时 `image` 是加载完成的 `Image` 对象；失败时是 `false` |
+
+返回值：
+
+- `true`：文件通过校验，已开始读取；
+- `false`：文件为空、超过大小限制或类型不支持，插件已直接提示。
+
+说明：
+
+- `callback` 在图片真正加载完成后才触发，不是“开始读取”就触发；
+- 如果配置了 `afterLoad`，会先执行 `afterLoad`，再触发 `callback`；`afterLoad` 替换了图片时，`callback` 收到的是最终加载成功的图片；
+- 连续快速选择文件时，只有最后一次载入会触发 `callback`；
+- 失败详情通过 `onError(error, instance)` 获取，`callback` 只给 `false`。
+
+校验与处理规则：
+
+- 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；
+- 大小上限由 `HTML5FilesSize` 控制，默认 50MB；
+- PNG / WebP / GIF 保持原格式；AVIF、JPEG XL、APNG、BMP、HEIC 会转成 JPEG 后再压缩；
+- 压缩参数由 `HTML5ZIP` 控制，默认 `[1500, 1]`。
+
+> 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
+>
+> **AVIF / JPEG XL / APNG / BMP**：直接使用浏览器原生解码，不需要安装解码插件。浏览器本身不支持该格式时会提示无法读取，换用 JPG / PNG 即可。
+>
+> **HEIC / HEIF**：iPhone 照片（含佳能等相机的 `.hif`）会先转成 JPEG，再进入压缩和裁剪。解码器 `js/heic2any.min.js` 在第一次导入 HEIC 时才加载，普通图片不受影响；转换失败时会提示改用 JPG / PNG。部署时请连同 `shearphoto_common/js/` 一起上传。
+>
+> 转换后的图片按 JPEG 提交给后端，保存接口不需要额外适配 HEIC。
+>
+> **GIF 动画**：导入后保留原始帧、帧间隔和循环次数，编辑器里直接播放动画；保存时逐帧裁剪并重新编码为 GIF。GIF 不使用 `HTML5ZIP` 压缩，也不支持截图特效；保存结果是单个动画 GIF，不再生成多尺寸。首次保存 GIF 时会按需加载 `js/modern-gif.min.js`（约 32KB）。按地址导入时，地址需以 `.gif` 结尾，跨域时需允许 CORS。
+
+<a id="method-zoom"></a>
+### `Zoom` / `zoom`：放大、缩小已载入图片
+
+`factor` 是相对当前大小的倍数，不是绝对尺寸。
+
+```js
+photo.Zoom(1.2); //放大 20%
+photo.Zoom(0.8); //缩小 20%
+
+photoRef.value.zoom(1.2);
+photoRef.value.zoom(1 / 1.2);
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `factor` | `number` | 是 | 大于 0 的倍数，`1.2` 表示放大 20% |
+
+返回值：`true` 表示已缩放；未导入图片、截图完成界面未关闭、特效处理中或 `factor` 无效时返回 `false`。
+
+限制：
+
+- 最小尺寸受 `Min` 参数限制；
+- 最大不超过原图 3 倍，与插件内置缩放条保持一致；
+- 旋转 90° 后仍按正确的宽高比例缩放。
+
+<a id="method-applyeffect"></a>
+### `ApplyEffect` / `applyEffect`：调用截图特效
+
+按名称调用左侧特效栏里的效果，等同于用户手动点击该特效。
+
+```js
+photo.ApplyEffect("美肤");
+photo.ApplyEffect("美肤效果"); //显示名称也可以
+photo.ApplyEffect("原图");     //恢复原图
+```
+
+```js
+//Vue 组件
+photoRef.value.applyEffect("美肤");
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `name` | `string` | 是 | 特效 key 或显示名称，首尾空格会自动去掉 |
+
+可用特效一览：
+
+| 特效 key | 显示名称（也可传入） | 效果说明 | 常见用途 |
+| --- | --- | --- | --- |
+| `原图` | `原图` | 恢复未处理的原图，取消当前特效 | 用户想还原照片时 |
+| `美肤` | `美肤效果` | 柔化皮肤细节、提亮肤色 | 人像、头像 |
+| `素描` | `素描效果` | 铅笔素描线条风格 | 艺术头像、趣味效果 |
+| `自然增强` | `自然增强` | 轻度提升色彩和对比，保持自然 | 日常照片 |
+| `紫调` | `紫调效果` | 添加紫色调滤镜 | 氛围感照片 |
+| `柔焦` | `柔焦效果` | 柔化画面、轻微朦胧 | 人像、唯美风格 |
+| `复古` | `复古效果` | 偏黄、低饱和的胶片复古感 | 怀旧风格 |
+| `黑白` | `黑白效果` | 转为黑白照片 | 简洁头像 |
+| `仿lomo` | `仿lomo` | 高对比、暗角等 Lomo 风格 | 街拍、个性照片 |
+| `亮白增强` | `亮白增强` | 提亮画面、增强白皙感 | 人像、证件照 |
+| `灰白` | `灰白效果` | 低饱和灰白调 | 冷淡风格 |
+| `灰色` | `灰色效果` | 整体灰色调 | 简约风格 |
+| `暖秋` | `暖秋效果` | 偏暖的橙黄色调 | 秋日氛围 |
+| `木雕` | `木雕效果` | 木刻、浮雕质感 | 创意效果 |
+| `粗糙` | `粗糙效果` | 增加颗粒和粗糙质感 | 复古、胶片感 |
+
+使用建议：
+
+- 推荐传“特效 key”，例如 `ApplyEffect("美肤")`；显示名称 `"美肤效果"` 也能识别；
+- 特效名称必须完整匹配，写错会返回 `false` 并提示“未找到特效：xxx”；
+- `init` 中设置 `HTML5Effects: false` 关闭特效栏后，调用会提示“当前未开启截图特效”；
+- 第一次使用某个特效时会加载特效引擎，可能需要稍等；同一张图再次切回已用过的特效会直接复用结果；
+- 不同图片、不同浏览器下的实际效果可能略有差异，以页面预览为准。
+
+返回值：
+
+- `true`：已找到并应用该特效；
+- `false`：未导入图片、截图完成界面未关闭、特效处理中、未开启特效、GIF 动画、名称为空或名称不存在，界面会给出对应提示。
+
+说明：
+
+- 英文部分匹配不区分大小写，例如 `仿LOMO` 和 `仿lomo` 等价；
+- 特效会作用到当前图片，并参与后续预览、裁剪和保存；
+- 同一张图重复调用已经生效的特效不会重复处理；换图或重新选择后特效状态会重置。
+
+<a id="method-rotate"></a>
+### `Rotate` / `rotate`：旋转图片
+
+```js
+photo.Rotate("left");  //向左旋转 90°
+photo.Rotate("right"); //向右旋转 90°
+
+photoRef.value.rotate("left");
+photoRef.value.rotate("right");
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `direction` | `string` | 是 | `"left"` 向左，`"right"` 向右 |
+
+说明：
+
+- 每次旋转 90°，可以连续调用；
+- 旋转会同步更新即时预览和最终截图；
+- 未导入图片、截图完成界面未关闭或特效处理中时只提示，不会旋转。
+
+<a id="method-setproportional"></a>
+### `SetProportional` / `setProportional`：修改截框比例
+
+```js
+photo.SetProportional(1);     //1:1
+photo.SetProportional(3 / 4); //3:4
+photo.SetProportional(4 / 3); //4:3
+photo.SetProportional(0);     //自由比例
+
+photoRef.value.setProportional(1);
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `value` | `number` | 是 | 截框宽高比；`0` 表示不限制比例 |
+
+说明：
+
+- 已导入图片时会原地调整截框尺寸和位置，不会重新载入图片，也不会打断即时预览；
+- 截框会围绕当前中心按新比例调整，并自动限制在图片范围内；
+- 传 `0` 时只取消比例限制，保持当前截框不动，即时预览恢复自由比例；
+- 未导入图片时只记录比例，下次导入生效；
+- 与 `init` 里的 `proportional[0]` 是同一个值，可通过 `photo.arg.proportional[0]` 读取。
+
+<a id="method-sendphp"></a>
+### `SendPHP` / `save`：保存截图
+
+把当前裁剪结果提交到 `uploadUrl`。
+
+```js
+photo.SendPHP({ userId: 1, token: "abc" });
+
+//Vue 组件
+photoRef.value.save({ userId: 1 });
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `postData` | `object` | 否 | 本次提交附带的业务字段，会和截图字段一起发给后端 |
+
+提交字段与[接口约定](#api-contract)一致：`postData` 里的字段，加上 `ShearPhotoIW` / `ShearPhotoIH`（输出宽 / 高）、`ShearPhotoFW` / `ShearPhotoFH`（截图框宽 / 高）、`ShearPhotoP`（截图比例）和 `UpFile`（裁剪后的图片 Blob）。
+
+说明：
+
+- 异步提交，结果通过 [`complete`](#complete) 回调或 `photo.on("complete", fn)` 获取；
+- 未导入图片、截图完成界面未关闭、正在保存、特效处理中或未配置 `uploadUrl` 时会提示并阻止提交；
+- 连续快速点击只会提交一次；
+- `init` 里的 `extraParams` 只用于插件内置的保存按钮；外部调用 `SendPHP` / `save` 时，需要把业务字段通过 `postData` 传入；
+- 需要统一补参数时，可以在 [`beforeSubmit`](#beforesubmit) 里修改，详见[回调与事件](#回调与事件)。
+
+如果 `init` 里已经配置了 `extraParams`，外部调用时想两者一起提交，先合并再传入：
+
+```js
+var postData = Object.assign({}, photo.arg.extraParams || {}, {
+  userId: 1,
+  token: "abc"
+});
+photo.SendPHP(postData);
+```
+
+截图字段 `ShearPhotoIW`、`ShearPhotoIH`、`ShearPhotoFW`、`ShearPhotoFH`、`ShearPhotoP`、`UpFile` 由插件自动附加，不需要也不应该手动传。
+
+<a id="method-again"></a>
+### `again`：重新选择图片
+
+```js
+photo.again();
+photoRef.value.again();
+```
+
+调用后会：
+
+- 取消正在进行的保存请求；
+- 关闭截图完成界面；
+- 关闭即时预览并重置特效栏；
+- 释放旧图片的 Blob 地址；
+- 回到最初的选图界面。
+
+> 用户点击插件内置的“重新选择”按钮，执行的也是同一个方法。Vue 示例如果自己保存了截图结果，记得同步清空。
+
+<a id="method-showtip"></a>
+### `showTip` / `hideTip`：控制插件顶部提示
+
+控制插件**原有的顶部提示**，也就是初始化时显示“请选择本地照片、相册、拍照……”的那一条。提示位置、入场动画、上滑收起动画和样式都沿用插件原版，不是新增的弹层。
+
+```js
+//呼起提示（默认常驻，需要手动关闭）
+photo.showTip("请先选择一张图片");
+
+//显示中再次调用：原地更新文字，不重复完整入场动画，只播放轻量切换动画
+photo.showTip("正在上传，请稍候……");
+
+//3 秒后自动收起
+photo.showTip("截图已保存", { duration: 3000 });
+
+//错误 / 等待 / 成功 / 普通提示样式
+photo.showTip("图片读取失败，请重试", { type: "error", duration: 3000 });
+photo.showTip("正在处理，请稍候……", { type: "wait", duration: 3000 });
+photo.showTip("截图已保存", { type: "success", duration: 3000 });
+photo.showTip("请选择一张图片", { type: "info" });
+
+//自定义背景色和文字色
+photo.showTip("自定义提示", { type: "error", background: "#222", color: "#ffd166" });
+
+//手动关闭：按插件原来的上滑动画收起
+photo.hideTip();
+```
+
+```js
+//Vue 组件
+photoRef.value.showTip("当前为 3:4 比例", { duration: 3000 });
+photoRef.value.hideTip();
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `text` | `string \| number` | 是 | 提示文字，按纯文本显示 |
+| `options` | `object \| number` | 否 | 配置对象；也可以直接传数字表示自动收起毫秒数 |
+| `options.type` | `string` | 否 | `info`（默认）、`success`、`wait`、`error`，对应不同图标和配色 |
+| `options.duration` | `number` | 否 | 自动收起时间（毫秒），默认 `0` 表示常驻，需要调用 `hideTip()` |
+| `options.background` | `string` | 否 | 自定义背景色，覆盖 `type` 的默认背景 |
+| `options.color` | `string` | 否 | 自定义文字色，覆盖 `type` 的默认文字色 |
+
+返回值：
+
+- `showTip`：呼起或更新成功返回 `true`；实例未初始化、已销毁或文字为空时返回 `false`；
+- `hideTip`：开始收起返回 `true`；当前没有由 `showTip` 呼起的提示时返回 `false`。
+
+说明：
+
+- 提示显示中再次调用 `showTip` 会原地更新文字，不重复完整入场动画，只播放轻量切换动画；
+- 显示中只改文字、不传 `type` 时会沿用当前提示样式；传入新的 `type` 会原地切换图标和配色；
+- `type` 的默认样式：`info` 蓝色「i」、`success` 绿色「✓」、`wait` 纯黄色「时钟」、`error` 红色「×」，文字统一为白色并带黑色透明阴影；
+- `duration` 大于 `0` 时自动收起，设为 `0` 或不传则一直显示；
+- 手动收起和自动收起都使用插件原有的上滑动画，不会瞬间消失；
+- 与插件内置的加载、错误提示共用同一个位置，插件内部消息出现时可能会替换你当前的提示；
+- `hideTip()` 只关闭由 `showTip` 呼起的提示；如果当前位置已经变成插件内部消息，会返回 `false`，不会误关内部提示；
+- 提示文字使用 `textContent` 写入，不会解析 HTML；
+- 提示采用编辑区顶部的浮层显示，不改变插件高度，也不修改用户容器或插件以外的 DIV；
+- 多实例各自独立，`destroy()` 会清理提示和未完成的定时器。
+
+### `instance`：获取原始实例（仅 Vue 封装）
+
+```js
+var raw = photoRef.value.instance;
+
+raw.on("complete", function (serverdata) {
+  console.log(serverdata);
+});
+```
+
+`instance` 是原始的 `ShearPhoto` 实例。Vue 封装没有提供的方法（例如 `on`、`destroy`、`renderComplete`），都可以通过它调用。
+
+<a id="method-on"></a>
+### `on` / `destroy`：事件订阅与销毁
+
+```js
+photo.on("complete", function (serverdata) {
+  console.log(serverdata);
+});
+```
+
+`on` 返回实例本身，可以链式调用；详细说明见[回调与事件](#回调与事件)。
+
+`photo.destroy()` 会彻底销毁当前实例：取消未完成的保存和图片加载、关闭预览与摄像头、终止特效任务、解绑窗口和全局事件、释放 Blob 图片地址，并删除插件生成的 `.sp-widget` DOM（你页面里的容器元素会保留，只清空内容）。Vue 组件卸载时会自动调用，通常不需要手动执行；销毁后的实例不可再使用，需要重新 `new ShearPhoto` 并 `init`。重复调用 `destroy()` 是安全的。
+
+### 完整调用示例
+
+```html
+<button id="load">导入图片</button>
+<button id="zoom-in">放大</button>
+<button id="zoom-out">缩小</button>
+<select id="effect" title="选择后立即调用特效">
+  <option value="" selected disabled>调用特效</option>
+  <option value="美肤">美肤</option>
+  <option value="原图">原图</option>
+</select>
+<button id="save">保存截图</button>
+
+<script>
+  document.getElementById("load").onclick = function () {
+    photo.run("shearphoto_common/file/photo/1.jpg");
+  };
+
+  document.getElementById("zoom-in").onclick = function () {
+    photo.Zoom(1.2);
+  };
+
+  document.getElementById("zoom-out").onclick = function () {
+    photo.Zoom(1 / 1.2);
+  };
+
+  document.getElementById("effect").onchange = function () {
+    photo.ApplyEffect(this.value);
+  };
+
+  document.getElementById("save").onclick = function () {
+    photo.SendPHP({ userId: 1 });
+  };
+</script>
+```
+
+> 以上接口在四个示例中都有可运行版本：`index.html`、`index-module.html`、`index-vue.html`、`index.vue`。
+
+---
+
+## PHP 接口教程
+
+> 后端接口只是演示，插件本身不限制后端语言。只要接口能接收 POST 表单并返回约定 JSON，用 Node、Java、Go、Python 都可以。
+
+演示接口位于 `shearphoto_common/php/`：
+
+| 文件 | 作用 | 是否需要改 |
+| --- | --- | --- |
+| `shearphoto.php` | 接口入口：接收数据、校验、保存图片、返回 JSON | 通常只改底部的【业务扩展区】 |
+| `shearphoto.config.php` | 保存目录、上传类型、输出尺寸、质量、水印、跨域等配置 | 按项目修改 |
+| `zip_img.php` | 图片缩放、水印和落盘 | 一般不用改 |
+
+### 1. 对接前端
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+});
+```
+
+使用这个 PHP 接口时，服务器需要安装 PHP 并开启 GD 扩展；业务请求只接受 POST（跨域预检的 OPTIONS 除外），截图保存目录必须有写权限。如需保存 WebP 原格式，GD 需已编译 WebP 支持（可用 `function_exists("imagewebp")` 检测）。
+
+> GIF 动画由前端逐帧生成，PHP 只原样保存上传的动画 GIF，不做 GD 解码、多尺寸处理、压缩、水印或转 JPG；JPG / PNG / WebP 等静态图仍会按配置进行缩放、水印和重新编码。如需对 GIF 做自定义处理，请在 `shearphoto.php` 底部的【业务扩展区】自行实现。
+
+### 2. 修改配置
+
+打开 `shearphoto_common/php/shearphoto.config.php`，一般只需要改下面这几项。下面是节选，请在现有配置上修改对应键，不要整段替换文件：
+
+```php
+$ShearPhoto["config"] = array(
+  //输出尺寸：宽度、是否加水印、文件名后缀
+  "width" => array(
+    array(150, true, "big"),
+    array(100, true, "centre"),
+    array(70, true, "small")
+  ),
+  //截图保存目录（绝对路径）
+  "saveURL" => ShearURL . "file" . DIRECTORY_SEPARATOR . "shearphoto_file" . DIRECTORY_SEPARATOR,
+  //返回给前端的 URL 前缀
+  "saveURLWeb" => "file/shearphoto_file/",
+  //允许接收的图片类型：jpg、jpeg、png、gif、webp
+  "imageTypes" => array("jpg", "jpeg", "png", "gif", "webp"),
+  //允许上传的图片大小（MB）
+  "uploadMaxSize" => 50
+);
+```
+
+`imageTypes` 按上传文件的真实格式判断，与 `force_jpg` 的输出格式无关：
+
+- 只允许 JPG / PNG / GIF：改成 `array("jpg", "jpeg", "png", "gif")`；
+- 前端导入 WebP 时会按 WebP 原格式上传，默认保留 `"webp"`，避免 WebP 截图保存失败；
+- GIF 动画仍会直接原样保存，不按 `width` 生成多尺寸，也不受 `force_jpg` 影响；但 `imageTypes` 决定服务端是否接收 GIF，排除 `gif` 后 GIF 上传会被拒绝。
+
+接入 ThinkPHP / Laravel 时，主要改 `saveURL` 和 `saveURLWeb`，其他配置保持默认即可。
+
+### 3. 在哪里写自己的业务逻辑
+
+打开 `shearphoto_common/php/shearphoto.php`，拉到文件底部，找到【业务扩展区】。此时截图文件已经保存成功，在 `shearphoto_json($result)` 之前写自己的逻辑：
+
+```php
+/* 【业务扩展区】截图已经保存成功，在这里写业务逻辑 */
+//前端通过 extraParams 传过来的业务参数
+$userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
+
+//$result 是所有生成结果，按 width 配置的顺序排列
+$avatar = $result[0]["ImgUrl"];
+
+//示例：写入用户表、同步 OSS、删除旧头像……
+//saveUserAvatar($userId, $avatar);
+
+shearphoto_json($result);
+```
+
+前端传入业务参数：
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  uploadUrl: "/shearphoto_common/php/shearphoto.php",
+  extraParams: { userId: 1001 }
+});
+```
+
+使用外部按钮保存时，直接传给 `SendPHP`：
+
+```js
+photo.SendPHP({ userId: 1001 });
+```
+
+注意：
+
+- 不要修改 `$result` 里的 `ImgUrl`、`ImgName`、`ImgWidth`、`ImgHeight`，前端依赖这些字段；
+- 不要在 `shearphoto_json()` 之前 `echo`、`var_dump` 或输出 HTML，否则会破坏 JSON；
+- 写库、上传 OSS 等逻辑建议自己 `try/catch` 并记录日志，不要影响已经保存成功的截图。
+
+### 4. 接口返回格式
+
+GIF 动画会原样保存为 1 个动画文件，只返回 1 项结果，不按 `width` 生成多尺寸；普通图片按 `width` 配置返回多个尺寸。
+
+成功 / 失败的 JSON 字段与[接口约定](#api-contract)一致，这里不再重复。前端收到成功结果后会触发 `complete`，失败时会显示 `erro` 的内容。
+
+---
+
+## 多实例用法
+
+```html
+<div id="photo-a"></div>
+<div id="photo-b"></div>
+
+<script>
+  window.ShearPhoto.MINGGE(function () {
+    var a = new ShearPhoto;
+    a.init({
+      container: "photo-a",
+      relativeUrl: "shearphoto_common/",
+      uploadUrl: "/api/crop"
+    });
+
+    var b = new ShearPhoto;
+    b.init({
+      container: "photo-b",
+      relativeUrl: "shearphoto_common/",
+      uploadUrl: "/api/crop",
+      proportional: [3 / 4, 100, 100],
+      preview: [120]
+    });
+  });
+</script>
+```
+
+每个实例都有独立的内部状态、随机 `id` 前缀和 `.sp-widget` 根节点，CSS 限定在 `.sp-*` 作用域内，多个实例互不影响。
+
+---
+
+## 移动端适配
+
+满足 `mobileBreakpoint`（默认 760px，取视口与容器宽度中较小值）即进入移动端布局。
+
+### 布局规则
+
+| 区域 | 移动端表现 |
+| --- | --- |
+| 截图特效栏 | 固定在截图区左侧，宽 104px；`HTML5Effects: false` 或特效栏关闭时不占宽度 |
+| 截图区 | 占满剩余宽度，按 `scopeHeight / scopeWidth` 等比缩放，超出不再横向滚动 |
+| 操作工具条 | 占满整行，旋转、缩放、保存按钮自动换行 |
+| 即时预览 | 默认隐藏，设置 `mobilePreview: true` 后显示 |
+| 选择入口 | 三个入口按剩余数量在选图区垂直居中排布；按钮 168×56，间距随屏幕宽度自适应（最大 40px），降低误触 |
+| 完成界面 | 替换编辑区，按内容自适应增高，原尺寸图片完整显示、不滚动、不整屏覆盖 |
+
+### 手势
+
+- 单指拖动图片或截框；
+- 拉伸截框四角 / 四边调整大小；
+- 双指捏合缩放图片；
+- 截图区设置 `touch-action: none`，避免浏览器手势抢占拖动；
+- 屏幕旋转、窗口尺寸变化后自动重新排版，已载入图片和特效保留。
+
+### 常用调整
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  mobile: true,
+  mobileBreakpoint: 760,
+  mobileScopeWidth: 420,   //限制移动端编辑区最大宽度
+  mobilePreview: false,    //移动端隐藏即时预览
+  translate3d: true        //移动端建议开启，拖动更顺滑
+});
+```
+
+---
+
+## 摄像头拍照
+
+### 环境要求
+
+浏览器只在**安全上下文**下允许 `getUserMedia`：
+
+| 地址 | 页面内摄像头 |
+| --- | :---: |
+| `https://` 域名 | 可用 |
+| `http://localhost` / `http://127.0.0.1` | 可用 |
+| `http://192.168.x.x`（局域网） | 不可用 |
+
+### 自动降级策略
+
+插件按环境自动选择方案，不需要额外配置：
+
+| 环境 | 表现 |
+| --- | --- |
+| HTTPS 或 localhost + 支持的浏览器 | 打开页面内摄像头，拍照后直接裁剪 |
+| HTTP 局域网 + 手机 | 自动改用系统相机（`capture="environment"`） |
+| HTTP + 桌面浏览器 | 自动隐藏“拍摄照片”入口 |
+| `camera: false` | 无论什么环境都隐藏拍照入口 |
+
+如果入口没有显示，先确认 `camera` 没有被设为 `false`；如果环境本应支持，再检查浏览器是否支持 `getUserMedia`、相机权限是否被拒绝。
+
+如果只想保留某一种入口：
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  selectImage: false,  //只要拍照 + 相册
+  camera: true
+});
+```
+
+> 上线建议直接配置 HTTPS。这样页面内摄像头和系统相机降级都能正常工作。
+
+---
+
+## 特效说明
+
+插件根据 `HTML5Effects` 决定是否显示特效：
+
+```js
+photo.init({
+  container: "my-photo",
+  relativeUrl: "shearphoto_common/",
+  HTML5Effects: true   //开启
+});
+```
+
+### 处理流程
+
+```text
+点击特效
+  ↓
+检查当前实例缓存
+  ↓ 命中 → 直接使用
+  ↓ 未命中
+优先交给 Web Worker 处理
+  ↓ 成功 → 回传 Blob → 写入缓存
+  ↓ 失败 → 回退主线程处理
+  ↓ 超时（15 秒）→ 终止 Worker，提示重试
+```
+
+> 超时说明计算量已超出预期，此时不会回退主线程，避免界面长时间卡死。
+> 极旧浏览器没有 `Promise` 时，会直接在主线程同步处理，不会报错。
+
+### 相关文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `shearphoto_common/js/alloyimage.js` | 特效引擎，按需加载 |
+| `shearphoto_common/js/effects-worker.js` | Worker 脚本，按需加载 |
+| `shearphoto_common/js/heic2any.min.js` | HEIC / HEIF 解码器，按需加载 |
+| `shearphoto_common/js/modern-gif.min.js` | GIF 动画编解码，保存动画时按需加载 |
+
+> 至少保留 `alloyimage.js` 和 `effects-worker.js`；用到 HEIC / GIF 时再保留对应解码器。所有文件都通过 `relativeUrl` 定位。
+> `effects-worker.js` 未部署时，Worker 创建失败会自动回退主线程，功能仍可用，但切换特效时可能卡顿。
+
+---
+
+## 本地示例与排查
+
+> 一键运行见文档开头的[一键运行演示](#一键运行演示)。这里只列示例地址和排查方法，不涉及后端实现。
+
+### 示例地址
+
+| 文件 | 说明 | 本地地址 |
+| --- | --- | --- |
+| `index.html` | 原生 `<script>` 引入，含完整参数注释和双实例演示 | `http://127.0.0.1:8765/index.html` |
+| `index-module.html` | ESM `import` 引入 | `http://127.0.0.1:8765/index-module.html` |
+| `index-vue.html` | Vue 3 组件（浏览器 ESM 方式） | `http://127.0.0.1:8765/index-vue.html` |
+| `index.vue` | Vue 3 单文件组件示例 | `http://127.0.0.1:5173/` |
+
+`localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
+
+### 运行排查
+
+- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
+- **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
+- **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。
+- **想停止所有服务**：执行 `npm run stop`，会结束本项目的 Vite 和本地演示接口。
+
+---
+
+## 常见问题
+
+<details>
+<summary><b>Q1：初始化后页面没有内容？</b></summary>
+
+1. `container` 对应的元素是否存在；
+2. `relativeUrl` 是否已传入并指向正确的资源目录；
+3. `ShearPhoto.js` 和 `ShearPhoto.css` 路径是否正确；
+4. 是否在 DOM 加载完成后才调用 `init`（可用 `ShearPhoto.MINGGE`）。
+
+</details>
+
+<details>
+<summary><b>Q2：点击保存没有反应？</b></summary>
+
+按顺序检查：
+
+1. `uploadUrl` 是否指向可用接口；
+2. 浏览器 Network 中该请求的状态码和响应体（成功应为 JSON 数组，失败应为 `{ "erro": "..." }`）；
+3. Console 是否有跨域（CORS）或 JavaScript 报错。
+
+</details>
+
+<details>
+<summary><b>Q3：图片路径 404？</b></summary>
+
+检查 `relativeUrl` 是否指向正确的资源目录；CDN 场景下确认 `uploadUrl` 与 `relativeUrl` 分开配置。
+
+</details>
+
+<details>
+<summary><b>Q4：多个实例互相影响？</b></summary>
+
+每个实例使用不同的 `container`，不要对同一个容器重复 `init`。
+
+</details>
+
+<details>
+<summary><b>Q5：特效卡顿或没有效果？</b></summary>
+
+- 确认 `alloyimage.js` 和 `effects-worker.js` 已部署；
+- 确认 `relativeUrl` 路径正确；
+- 打开控制台查看 Worker 是否加载失败；
+- 不需要特效可设置 `HTML5Effects: false`。
+
+</details>
+
+<details>
+<summary><b>Q6：Vue 中修改 options 不生效？</b></summary>
+
+`options` 只在组件挂载时读取，修改后请重新挂载组件；详见 [Vue 3 用法](#vue-3-用法)的注意事项。
+
+</details>
+
+<details>
+<summary><b>Q7：如何关闭相册或预览？</b></summary>
+
+```js
+album: false
+preview: false
+```
+
+</details>
+
+<details>
+<summary><b>Q8：手机上点“拍摄照片”没反应？</b></summary>
+
+先看[摄像头拍照](#摄像头拍照)：HTTPS / localhost 使用页面内摄像头，HTTP 手机会改用系统相机，HTTP 桌面浏览器会隐藏入口；再检查手机是否允许浏览器访问相机。
+
+</details>
+
+<details>
+<summary><b>Q9：移动端截框和按钮偏了？</b></summary>
+
+插件会按截图区实际尺寸重新居中截框，并在移动端使用弹性布局排布入口按钮。若自定义了容器样式（例如改变内边距、宽度或 `overflow`），可能影响计算，请先恢复默认样式再排查。
+
+</details>
+
+<details>
+<summary><b>Q10：保存后看不到全部结果？</b></summary>
+
+移动端完成界面会替换编辑区并按内容自适应增高，结果图保持原始尺寸；如果页面容器自身限制了高度或 `overflow: hidden`，请调整外层样式。
+
+</details>
+
+<details>
+<summary><b>Q11：保存截图报 canvas 被污染？</b></summary>
+
+跨域加载相册或 `run` 图片时，图片服务器需要返回 `Access-Control-Allow-Origin`；如果仍提示画布被污染，请改用同源地址或由后端代理。本地选图和拍照不受影响。
+
+</details>
+
+<details>
+<summary><b>Q12：iPhone 的 HEIC 照片能导入吗？</b></summary>
+
+可以。`loadFile` 能识别 HEIC / HEIF 以及佳能等相机的 `.hif`，并在浏览器里转成 JPEG 后再裁剪、压缩、保存。`run` 只对以 `.heic` / `.heif` 结尾的地址自动转换；`.hif` 地址请改用 `loadFile`，或让服务端返回可识别的扩展名。
+
+第一次导入 HEIC 时会按需加载 `shearphoto_common/js/heic2any.min.js`（约 1.3MB），之后直接复用；普通图片不会加载这个文件。
+
+如果转换失败，请检查：
+
+1. `shearphoto_common/js/heic2any.min.js` 是否已随项目部署，`relativeUrl` 是否指向正确目录；
+2. 页面是否通过 HTTP(S) 打开，直接双击 `file://` 无法按需加载脚本；
+3. 按地址导入时，地址是否以 `.heic` / `.heif` 结尾，跨域时图片服务器是否允许 CORS；
+4. 站点是否启用了严格 CSP；HEIC 解码需要 WebAssembly 和 `blob:` Worker，请按需放行。
+
+转换后的图片按 JPEG 提交给后端，PHP 接口不需要额外适配。
+
+</details>
+
+<details>
+<summary><b>Q13：AVIF、JPEG XL 等新图片格式能导入吗？</b></summary>
+
+可以。AVIF、JPEG XL（JXL）、APNG、BMP 直接使用浏览器原生解码，不需要安装任何插件，也不依赖额外解码文件。
+
+- AVIF：Chrome / Edge / Firefox / Safari 16.4+ 支持；
+- JPEG XL：取决于浏览器版本，Safari 部分版本支持，Chrome 已移除支持；
+- APNG、BMP：主流浏览器支持。
+
+转换与压缩规则见 [loadFile](#method-loadfile) 的“校验与处理规则”。浏览器本身不支持该格式时，插件会提示无法读取，换用 JPG / PNG 即可。
+
+</details>
+
+<details>
+<summary><b>Q14：GIF 截图后还是动画吗？</b></summary>
+
+是。GIF 导入后会保留原始帧、帧间隔和循环次数，编辑器里直接播放动画；保存时逐帧裁剪并重新编码为动画 GIF。
+
+- GIF 不走 `HTML5ZIP` 压缩，也不支持截图特效；
+- 保存结果是 1 个动画 GIF，不再生成多尺寸；
+- PHP 示例会原样保存前端生成的动画文件，不需要 Imagick。
+
+完整处理规则见 [loadFile](#method-loadfile) 的 GIF 说明。
+
+</details>
+
+---
+
+## 浏览器兼容性
+
+| 浏览器 | 支持情况 |
+| --- | :---: |
+| Chrome | 支持 |
+| Edge | 支持 |
+| Firefox | 支持 |
+| Safari（桌面 / iOS） | 支持 |
+| Android 浏览器 / WebView | 支持 |
+| IE 系列 | 不支持 |
+
+实现细节：
+
+- 核心代码保持 ES5 语法（无箭头函数、`let/const`、模板字符串），旧内核不会因语法解析失败导致整插件不可用；
+- 依赖 Canvas、Blob、`URL.createObjectURL`；
+- `Promise` 仅特效回退需要：没有 `Promise` 时直接主线程同步处理；
+- Web Worker、OffscreenCanvas 为可选增强，失败自动回退；
+- HEIC 转换依赖 WebAssembly；不支持 WebAssembly 的旧浏览器仍可正常导入 JPG / PNG / GIF / WebP；
+- AVIF / JXL / APNG / BMP 依赖浏览器原生解码；浏览器不支持时无法导入，插件不额外转码；
+- CSS 对 `display: contents`、Grid、`aspect-ratio`、flex `gap` 等较新特性都有降级兜底，旧内核仍可正常操作。
+
+---
+
+## 版权说明
+
+**Copyright © 2026 明哥（大头仔）**
+
+- 开发：明哥（大头仔），2026 年
+- 联系方式：QQ 399195513
+- 版本：ShearPhoto 3.0.2
+- 许可证：MIT
+
+> shearphoto 是作者心血与汗水开发而成，
+> 你可以对 shearphoto 进行任意二次开发，但请保留源码内的版权注释！
+
+<div align="center">
+
+<table class="author-card">
+	<tr>
+		<td valign="middle" width="72">
+			<img src="shearphoto_common/images/Author.png" width="56" height="56" alt="ShearPhoto 作者肖像" />
+		</td>
+		<td align="left" valign="middle">
+			<strong>ShearPhoto 作者</strong><br />
+			<small>明哥（大头仔）</small>
+		</td>
+		<td align="right" valign="middle">
+			<strong>QQ：399195513</strong><br />
+			<small>版权所有 © 2026 ShearPhoto</small>
+		</td>
+	</tr>
+</table>
+
+</div>

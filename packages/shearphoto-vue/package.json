@@ -1,0 +1,56 @@
+{
+  "name": "shearphoto-vue",
+  "version": "3.0.2",
+  "description": "ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图和上传。",
+  "type": "module",
+  "main": "./dist/shearphoto-vue.js",
+  "module": "./dist/shearphoto-vue.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./dist/shearphoto-vue.js",
+      "default": "./dist/shearphoto-vue.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "images",
+    "js",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "sync": "node scripts/sync-core.cjs",
+    "build": "npm run sync && vite build",
+    "build:only": "vite build && npm run postbuild",
+    "postbuild": "node scripts/extract-css-assets.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "vue": "^3.2.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  },
+  "keywords": [
+    "shearphoto",
+    "vue",
+    "vue3",
+    "avatar",
+    "crop",
+    "image",
+    "upload"
+  ],
+  "author": "明哥（大头仔）",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  }
+}

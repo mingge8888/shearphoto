@@ -1,0 +1,29 @@
+{
+	"name": "shearphoto",
+	"version": "3.0.2",
+	"private": true,
+	"description": "ShearPhoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"engines": {
+		"node": ">=22.12.0"
+	},
+	"scripts": {
+		"dev": "npm run sync && npm run dev -w shearphoto-playground",
+		"build": "node tools/build.mjs",
+		"build:lib": "npm run build -w shearphoto-vue",
+		"build:playground": "npm run sync && npm run build -w shearphoto-playground",
+		"preview": "npm run preview -w shearphoto-playground",
+		"stop": "node tools/stop-servers.mjs",
+		"sync": "npm run sync -w shearphoto-vue",
+		"publish:lib": "npm publish -w shearphoto-vue"
+	},
+	"devDependencies": {
+		"sharp": "^0.35.6",
+		"svgo": "^4.1.0",
+		"terser": "^5.51.4",
+		"vite-plugin-image-optimizer": "^2.0.3"
+	}
+}

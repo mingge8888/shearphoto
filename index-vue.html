@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="renderer" content="webkit" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<title>ShearPhoto Vue 3 插件示例</title>
+	<link rel="icon" href="favicon.ico" sizes="any" />
+	<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+	<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all" />
+	<!--特效引擎在首次点击特效时按需加载-->
+	<!--Vue 3 使用 ESM 模块方式引入-->
+	<script type="importmap">
+		{
+			"imports": {
+				"vue": "./shearphoto_common/js/vue/vue.esm-browser.prod.js"
+			}
+		}
+	</script>
+	<style>
+		body {
+			margin: 0;
+			background: #f3f5f9;
+			color: #303642;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+		}
+
+		.vue-demo {
+			width: 98%;
+			max-width: none;
+			box-sizing: border-box;
+			margin: 0 auto;
+			padding: 24px 16px 40px;
+		}
+
+		.vue-demo-head {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px 24px;
+			margin-bottom: 18px;
+		}
+
+		.vue-demo-head-main {
+			flex: 1 1 560px;
+			min-width: 0;
+		}
+
+		.vue-demo-head h1 {
+			margin: 0 0 6px;
+			font-size: 20px;
+		}
+
+		.vue-demo-head p {
+			margin: 0;
+			color: #6b7280;
+			font-size: 13px;
+		}
+
+		.vue-demo-head p.vue-demo-meta {
+			margin-bottom: 4px;
+			color: #1677ff;
+			font-size: 12px;
+		}
+
+		.vue-demo-head-main a {
+			color: #1677ff;
+			font-size: 13px;
+			text-decoration: none;
+			border-bottom: 1px dotted rgba(22, 119, 255, .45);
+		}
+
+		.vue-demo-head-main a:hover {
+			border-bottom-color: #1677ff;
+		}
+
+		.vue-demo-manual {
+			position: relative;
+			display: inline-flex;
+			flex: 0 0 auto;
+			align-items: center;
+			gap: 12px;
+			box-sizing: border-box;
+			padding: 11px 18px 11px 13px;
+			border: 1px solid rgba(255, 255, 255, .55);
+			border-radius: 999px;
+			background: linear-gradient(135deg, #4FC3F7 0%, #2563EB 100%);
+			box-shadow: 0 12px 28px rgba(37, 99, 235, .3), inset 0 1px 0 rgba(255, 255, 255, .3);
+			color: #fff;
+			text-decoration: none;
+			transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+		}
+
+		.vue-demo-manual:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 16px 34px rgba(37, 99, 235, .4), inset 0 1px 0 rgba(255, 255, 255, .34);
+			filter: brightness(1.04);
+		}
+
+		.vue-demo-manual:focus-visible {
+			outline: 3px solid rgba(22, 119, 255, .35);
+			outline-offset: 3px;
+		}
+
+		.vue-demo-manual-icon {
+			display: flex;
+			flex: none;
+			align-items: center;
+			justify-content: center;
+			width: 34px;
+			height: 34px;
+			border-radius: 50%;
+			background: rgba(255, 255, 255, .18);
+		}
+
+		.vue-demo-manual-text {
+			display: flex;
+			flex-direction: column;
+			line-height: 1.25;
+		}
+
+		.vue-demo-manual-text strong {
+			font-size: 15px;
+			font-weight: 700;
+			letter-spacing: .3px;
+		}
+
+		.vue-demo-manual-text small {
+			margin-top: 2px;
+			color: rgba(255, 255, 255, .85);
+			font-size: 11px;
+			letter-spacing: .3px;
+		}
+
+		.vue-demo-manual-arrow {
+			flex: none;
+			opacity: .9;
+			transition: transform .2s ease;
+		}
+
+		.vue-demo-manual:hover .vue-demo-manual-arrow {
+			transform: translate(2px, -2px);
+		}
+
+
+		.vue-demo-stage {
+			display: flex;
+			justify-content: center;
+		}
+
+		/*挂载容器作为 flex 子项时允许收缩到可用宽度，插件据此做移动端自适应*/
+		.vue-demo-stage > * {
+			min-width: 0;
+			max-width: 100%;
+		}
+
+		.vue-demo-card {
+			background: #fff;
+			border-radius: 10px;
+			padding: 18px;
+			box-shadow: 0 8px 24px rgba(31, 45, 61, .08);
+			overflow: auto;
+		}
+
+		.vue-demo-toolbar {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px;
+			margin-bottom: 14px;
+		}
+
+		.vue-demo-tip {
+			margin: 0 0 8px;
+			color: #8A95A5;
+			font-size: 12px;
+			letter-spacing: .5px;
+		}
+
+		.vue-demo-toolbar button {
+			padding: 7px 13px;
+			border: 1px solid #D5DCE6;
+			border-radius: 8px;
+			background: #FFF;
+			color: #374151;
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+			transition: border-color .2s, color .2s, background-color .2s;
+		}
+
+		.vue-demo-toolbar button:hover {
+			border-color: #1677ff;
+			background: #F0F7FF;
+			color: #1677ff;
+		}
+
+		.vue-demo-toolbar button.primary {
+			border-color: #1677ff;
+			background: #1677ff;
+			color: #FFF;
+		}
+
+		.vue-demo-toolbar button.primary:hover {
+			border-color: #0F5FD6;
+			background: #0F5FD6;
+			color: #FFF;
+		}
+
+		.vue-demo-toolbar select {
+			padding: 7px 10px;
+			border: 1px solid #D5DCE6;
+			border-radius: 8px;
+			background: #FFF;
+			color: #374151;
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.vue-demo-toolbar select:hover {
+			border-color: #1677ff;
+		}
+
+		.vue-demo-toolbar span {
+			color: #6b7280;
+			font-size: 13px;
+		}
+
+		.vue-demo-json {
+			margin: 16px 0 0;
+			padding: 14px;
+			border-radius: 8px;
+			background: #1f2430;
+			color: #d7dae0;
+			font-size: 12px;
+			line-height: 1.6;
+			overflow: auto;
+		}
+
+		@media (max-width: 760px) {
+			html,
+			body {
+				overflow-x: hidden;
+			}
+			.vue-demo {
+				padding: 16px 4px 30px;
+			}
+			.vue-demo-head {
+				flex-wrap: wrap;
+				align-items: flex-start;
+			}
+			.vue-demo-manual {
+				width: 100%;
+				justify-content: flex-start;
+				padding: 10px 16px 10px 12px;
+			}
+			.vue-demo-manual-arrow {
+				margin-left: auto;
+			}
+			.vue-demo-card {
+				padding: 6px;
+			}
+			.vue-demo-toolbar {
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+		}
+	</style>
+</head>
+
+<body>
+	<div id="app"></div>
+
+	<script type="module">
+		import { createApp, computed, ref } from "vue";
+		import ShearPhotoPlugin from "./shearphoto_common/js/vue/shearphoto-vue.js";
+
+		var App = {
+			setup: function () {
+				/*
+				 * 参数说明请参考根目录下：官方开发手册.html
+				 * 作者：明哥（大头仔） · 联系QQ：399195513
+				 * 版权所有 © 2026 ShearPhoto
+				 */
+				var photoRef = ref(null),
+					externalFile = ref(null),
+					selectedEffect = ref(""),
+					completeData = ref(null),
+					options = {
+						relativeUrl: "shearphoto_common/",
+
+						//后端截图接口：必填，插件不做自动拼接
+						uploadUrl: "shearphoto_common/php/shearphoto.php",
+
+						//需要额外提交参数时打开
+						// extraParams: { userId: 1, token: "xxx" },
+
+						//载入图片后的钩子：返回 image 继续；也可返回新地址 / Blob / File 替换
+						//afterLoad: function (image) { return image; },
+
+						//提交前钩子：直接修改 postData 即会提交；返回 false 取消本次提交
+						beforeSubmit: function (postData) {
+							console.log("beforeSubmit:", postData);
+							return true;
+						},
+
+						//截图完成回调：接管内置完成界面，需要手动调用 renderComplete
+						complete: function (serverdata) {
+							console.log("complete:", serverdata);
+							this.renderComplete(serverdata);
+						},
+
+						//编辑器尺寸与截框比例
+						// scopeWidth: 500,
+						// scopeHeight: 500,
+						// proportional: [1, 130, 130],
+
+						//预览与相册
+						// preview: [150],
+						translate3d: true,
+						album: [
+							{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+							{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+							{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+							{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+							{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+							{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+							{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+							{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
+						]
+					};
+
+				var pretty = computed(function () {
+					return completeData.value ? JSON.stringify(completeData.value, null, 2) : "";
+				});
+
+				function onComplete(serverdata) {
+					//serverdata: [{ ImgUrl, ImgName, ImgWidth, ImgHeight }, ...]
+					console.log("Vue @complete:", serverdata);
+					completeData.value = serverdata;
+				}
+
+				function onReady(instance) {
+					//instance 是 ShearPhoto 实例，可调用 instance.Rotate() 等方法
+					console.log("ShearPhoto ready:", instance);
+				}
+
+				function save() {
+					photoRef.value && photoRef.value.save();
+				}
+
+				function load() {
+					//直接按图片地址导入，不经过 input 选图；地址原样加载，不再拼接 relativeUrl
+					photoRef.value && photoRef.value.load("shearphoto_common/file/photo/3.jpg");
+				}
+
+				function chooseExternalFile() {
+					//触发外部 input，选图后交给 loadFile
+					externalFile.value && externalFile.value.click();
+				}
+
+				function onExternalFile(event) {
+					var file = event.target.files && event.target.files[0];
+					if (file) photoRef.value && photoRef.value.loadFile(file);
+					event.target.value = "";
+				}
+
+				function zoom(factor) {
+					//相对当前大小缩放，1.2 放大 20%
+					photoRef.value && photoRef.value.zoom(factor);
+				}
+
+				function applyEffect(event) {
+					//调用截图特效：下拉框选中即调用，选项值可用“美肤”或“美肤效果”
+					var name = event && event.target ? event.target.value : selectedEffect.value;
+					photoRef.value && photoRef.value.applyEffect(name);
+				}
+
+				function rotate(direction) {
+					photoRef.value && photoRef.value.rotate(direction);
+				}
+
+				function setRatio(value) {
+					photoRef.value && photoRef.value.setProportional(value);
+				}
+
+				function again() {
+					completeData.value = null;
+					photoRef.value && photoRef.value.again();
+				}
+
+				function showTip(event) {
+					//选择哪种提示类型就呼起哪种，选完自动回到“呼起提示”
+					var type = event && event.target ? event.target.value : "";
+					if (!type) return;
+					photoRef.value && photoRef.value.showTip("这是一条自定义顶部提示，3 秒后自动收起。", {
+						type: type,
+						duration: 3000
+					});
+					if (event && event.target) event.target.value = "";
+				}
+
+				function hideTip() {
+					photoRef.value && photoRef.value.hideTip();
+				}
+
+				return {
+					photoRef: photoRef,
+					externalFile: externalFile,
+					selectedEffect: selectedEffect,
+					completeData: completeData,
+					options: options,
+					pretty: pretty,
+					onComplete: onComplete,
+					onReady: onReady,
+					save: save,
+					load: load,
+					chooseExternalFile: chooseExternalFile,
+					onExternalFile: onExternalFile,
+					zoom: zoom,
+					applyEffect: applyEffect,
+					rotate: rotate,
+					setRatio: setRatio,
+					again: again,
+					showTip: showTip,
+					hideTip: hideTip
+				};
+			},
+			//组件用法：:options 传参数，@complete 接收截图结果，ref 调用实例方法
+			template: `
+				<div class="vue-demo">
+					<div class="vue-demo-head">
+						<div class="vue-demo-head-main">
+							<h1>ShearPhoto Vue 3 插件示例</h1>
+							<p class="vue-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
+							<p>通过 app.use(ShearPhotoPlugin) 注册组件，原生 index.html 仍然可用。<a href="index.html">返回原生引入示例</a></p>
+						</div>
+						<a class="vue-demo-manual" href="官方开发手册.html" target="_blank"
+							rel="noopener noreferrer" title="在新窗口打开官方开发手册">
+							<span class="vue-demo-manual-icon" aria-hidden="true">
+								<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+									stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+									<path d="M8 7h8M8 10.5h6" />
+								</svg>
+							</span>
+							<span class="vue-demo-manual-text">
+								<strong>官方开发手册</strong>
+								<small>参数 · 回调 · 移动端</small>
+							</span>
+							<svg class="vue-demo-manual-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none"
+								stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+								aria-hidden="true">
+								<path d="M7 17 17 7M8 7h9v9" />
+							</svg>
+						</a>
+					</div>
+					<div class="vue-demo-card">
+						<p class="vue-demo-tip">外部接口调用示例</p>
+						<div class="vue-demo-toolbar">
+							<button type="button" @click="load">导入图片</button>
+							<button type="button" @click="chooseExternalFile">外部选图</button>
+							<input ref="externalFile" class="vue-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
+							<button type="button" @click="zoom(1.2)">放大</button>
+							<button type="button" @click="zoom(1 / 1.2)">缩小</button>
+							<select v-model="selectedEffect" class="vue-demo-effect-select" title="选择后立即调用特效"
+								@change="applyEffect">
+								<option value="" disabled>调用特效</option>
+								<option value="美肤">美肤</option>
+								<option value="素描">素描</option>
+								<option value="黑白">黑白</option>
+								<option value="复古">复古</option>
+								<option value="柔焦">柔焦</option>
+								<option value="原图">原图</option>
+							</select>
+							<button type="button" class="primary" @click="save">保存截图</button>
+							<button type="button" @click="rotate('left')">向左旋转</button>
+							<button type="button" @click="rotate('right')">向右旋转</button>
+							<button type="button" @click="setRatio(1)">1:1</button>
+							<button type="button" @click="setRatio(3 / 4)">3:4</button>
+							<button type="button" @click="again">重新选择</button>
+							<select class="vue-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
+								<option value="" selected disabled>呼起提示</option>
+								<option value="info">普通提示</option>
+								<option value="success">成功提示</option>
+								<option value="wait">等待提示</option>
+								<option value="error">错误提示</option>
+							</select>
+							<button type="button" @click="hideTip">收起提示</button>
+							<span v-if="completeData">已生成 {{ completeData.length }} 种尺寸</span>
+						</div>
+						<div class="vue-demo-stage">
+							<ShearPhoto ref="photoRef" :options="options" @complete="onComplete" @ready="onReady" />
+						</div>
+					</div>
+					<pre v-if="completeData" class="vue-demo-json">{{ pretty }}</pre>
+				</div>
+			`
+		};
+
+		var app = createApp(App);
+		//注册全局组件 <ShearPhoto>
+		app.use(ShearPhotoPlugin);
+		app.mount("#app");
+	</script>
+</body>
+
+</html>
