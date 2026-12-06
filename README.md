@@ -8,16 +8,72 @@
 
 **语言 / Language：** 简体中文（主文档） · [English](README.en.md)
 
-支持本地选图 · 相册 · 摄像头拍照 · 拖动缩放 · 旋转 · 图片特效 · HTML5 本地压缩
+支持 PC / 移动端 · GIF 动画 · HEIC/HEIF · 双指缩放 · 移动端自适应 · 本地选图 · 相册 · 摄像头拍照 · 旋转 · 图片特效 · HTML5 本地压缩
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[一键运行](#一键运行演示) · [在线演示](#在线演示) · [快速开始](#快速开始) · [官方手册](官方开发手册.html) · [参数总览](#参数总览) · [回调](#回调与事件) · [外部接口](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
+[在线演示](#在线演示) · [一键运行](#一键运行演示) · [快速开始](#快速开始) · [官方手册](官方开发手册.html) · [参数总览](#参数总览) · [回调](#回调与事件) · [外部接口](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
 
 </div>
+
+---
+
+## 为什么选择 ShearPhoto
+
+> **ShearPhoto 3.0，不只是一个裁剪框，而是一整套开箱即用的头像处理体验。**
+
+从 iPhone 拍下的 HEIC 原图，到会动的 GIF 表情包；从 4K 大图的本地压缩，到手机上的双指缩放与丝滑拖拽——ShearPhoto 把专业级图片裁剪能力，装进了一个零依赖、几行代码就能接入的原生插件里。
+
+| 核心亮点 | 具体能力 |
+| --- | --- |
+| **GIF 动画是重头戏** | 完整支持 GIF 导入与导出，保留每一帧、帧间隔和循环次数；裁剪、缩放后依然输出会动的 GIF，不会变成静态首帧。表情包、动图头像、产品演示都能直接裁。 |
+| **全格式通吃** | 告别“格式不支持”：JPEG（.jpg / .jpeg / .jpe / .jfif）、PNG、GIF、WebP、AVIF（.avif / .avifs）、JPEG XL（.jxl）、APNG、BMP、iPhone HEIC / HEIF（.heic / .heif / .hif / .heics / .heifs）全部支持，浏览器里直接解码、旋转、裁剪。 |
+| **PC / 移动端全端适配** | 桌面端支持鼠标精准拖动、截框拉伸与缩放条微调；移动端宽度 ≤ 760px 自动切换布局，双指捏合、单指拖动、八向拉伸精准跟手，电脑和手机都好用。 |
+| **快到不像前端** | 大图在浏览器本地完成压缩与裁剪，原图不必上传；图片特效优先交给 Worker，切换效果依然顺滑不卡顿。 |
+| **专业能力，一应俱全** | 旋转、动态比例、实时预览、相册选图、摄像头拍照、多实例并行、Vue 3 组件封装，一个都不少。 |
+| **零依赖，真原生** | 不依赖 jQuery，不绑定任何框架；ES5 语法兼容老内核，现代浏览器与旧设备都能稳定运行。 |
+| **图片不离开设备** | 选图、压缩、裁剪全部在本地完成，隐私与速度兼得。 |
+
+---
+
+## 在线演示
+
+全部示例已部署到 GitHub Pages，按引入方式分类：
+
+| 分类 | 示例 | 说明 | 地址 |
+| --- | --- | --- | --- |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
+| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+
+> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[一键运行演示](#一键运行演示)。
+> 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
+
+---
+
+## 特性一览
+
+| 能力 | 说明 |
+| --- | --- |
+| **GIF 动画** | 完整支持 GIF 导入与导出，导入保留每一帧、帧间隔和循环次数，裁剪后仍输出动画 GIF；后端演示接口也原样保存 GIF，避免动画变成静态首帧 |
+| **本地选图** | 内置“选择照片”和外部 input 均支持 JPEG（`.jpg` / `.jpeg` / `.jpe` / `.jfif`）、PNG、GIF、WebP、AVIF（`.avif` / `.avifs`）、JPEG XL（`.jxl`）、APNG、BMP、HEIC / HEIF（`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`） |
+| **HTML5 压缩** | 大图在浏览器本地压缩，减少传输体积 |
+| **自由裁剪** | 拖动图片、拖动截框、拉伸截框，实时预览 |
+| **双指缩放** | 移动端双指捏合缩放截框，以截框中心为基准，靠近图片边缘时自动向内部扩展 |
+| **相册选择** | 通过 `album` 传入自己的图片数据，支持多图切换 |
+| **摄像头拍照** | HTTPS / localhost 下使用页面内摄像头；HTTP 手机端自动改用系统相机 |
+| **旋转** | 支持左转 / 右转 |
+| **动态比例** | 支持 1:1、3:4、4:3 或自由比例 |
+| **图片特效** | 美肤、素描、复古等，优先在 Worker 中处理 |
+| **多实例** | 同一页面可放多个裁剪器，互不干扰 |
+| **PC / 移动端自适应** | 桌面端支持鼠标拖动、截框拉伸与缩放条微调；容器或视口宽度 ≤ 760px 时自动切换移动布局，特效栏固定在左侧，截图区与按钮自动重排 |
+| **完成界面自适应** | 移动端截图结果界面按内容增高，原尺寸图片完整显示、不滚动 |
+| **Vue 3** | 提供插件式组件封装 |
+| **零依赖** | 不依赖 jQuery 或任何前端框架 |
 
 ---
 
@@ -74,9 +130,10 @@ npm run stop              # 停止本地服务
 
 ## 目录
 
-- [一键运行演示](#一键运行演示)
-- [特性一览](#特性一览)
+- [为什么选择 ShearPhoto](#为什么选择-shearphoto)
 - [在线演示](#在线演示)
+- [特性一览](#特性一览)
+- [一键运行演示](#一键运行演示)
 - [目录结构](#目录结构)
 - [快速开始](#快速开始)
 - [Vue 3 用法](#vue-3-用法)
@@ -93,43 +150,6 @@ npm run stop              # 停止本地服务
 - [常见问题](#常见问题)
 - [浏览器兼容性](#浏览器兼容性)
 - [版权说明](#版权说明)
-
----
-
-## 特性一览
-
-| 能力 | 说明 |
-| --- | --- |
-| **本地选图** | 内置“选择照片”和外部 input 均支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；GIF 保留动画 |
-| **GIF 动画** | 导入保留帧、帧间隔和循环次数，裁剪后仍输出动画 GIF |
-| **HTML5 压缩** | 大图在浏览器本地压缩，减少传输体积 |
-| **自由裁剪** | 拖动图片、拖动截框、拉伸截框，实时预览 |
-| **相册选择** | 通过 `album` 传入自己的图片数据，支持多图切换 |
-| **摄像头拍照** | HTTPS / localhost 下使用页面内摄像头；HTTP 手机端自动改用系统相机 |
-| **旋转** | 支持左转 / 右转 |
-| **动态比例** | 支持 1:1、3:4、4:3 或自由比例 |
-| **图片特效** | 美肤、素描、复古等，优先在 Worker 中处理 |
-| **多实例** | 同一页面可放多个裁剪器，互不干扰 |
-| **移动端自适应** | 容器或视口宽度 ≤ 760px 时自动切换移动布局，特效栏固定在左侧，截图区与按钮自动重排 |
-| **完成界面自适应** | 移动端截图结果界面按内容增高，原尺寸图片完整显示、不滚动 |
-| **Vue 3** | 提供插件式组件封装 |
-| **零依赖** | 不依赖 jQuery 或任何前端框架 |
-
----
-
-## 在线演示
-
-全部示例已部署到 GitHub Pages，按引入方式分类：
-
-| 分类 | 示例 | 说明 | 地址 |
-| --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
-| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
-| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
-| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
-
-> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[一键运行演示](#一键运行演示)。
-> 想在本地运行 `index.vue`，见[一键运行演示](#一键运行演示)。
 
 ---
 

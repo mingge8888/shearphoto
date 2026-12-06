@@ -8,16 +8,72 @@
 
 **Language:** [简体中文](README.md) (primary) · English
 
-Supports local file picking · album · camera capture · drag & zoom · rotation · image effects · HTML5 local compression
+Supports desktop & mobile · GIF animation · HEIC/HEIF · pinch to zoom · mobile responsive · local file picking · album · camera capture · rotation · image effects · HTML5 local compression
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[One-Click Demo](#one-click-demo) · [Live Demos](#live-demos) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [External API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
+[Live Demos](#live-demos) · [One-Click Demo](#one-click-demo) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [External API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
 
 </div>
+
+---
+
+## Why ShearPhoto
+
+> **ShearPhoto 3.0 is more than a crop box — it is a complete, ready-to-use avatar workflow.**
+
+From HEIC photos straight off an iPhone to animated GIF stickers; from local compression of 4K images to two-finger pinch zoom and buttery dragging on mobile — ShearPhoto packs professional-grade cropping into a zero-dependency native plugin that takes just a few lines to integrate.
+
+| Highlight | What you get |
+| --- | --- |
+| **GIF animation takes center stage** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame. Perfect for stickers, animated avatars and product demos. |
+| **Every format welcome** | Say goodbye to “format not supported”: JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
+| **Desktop and mobile, one plugin** | On desktop you get precise mouse dragging, crop-box resizing and a fine-tuning zoom bar; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
+| **Fast enough to feel native** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
+| **Professional features, out of the box** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper — all included. |
+| **Zero dependencies, truly native** | No jQuery, no framework lock-in, ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
+| **Your images stay yours** | Picking, compression and cropping all happen on-device for privacy and speed. |
+
+---
+
+## Live Demos
+
+All examples are deployed to GitHub Pages, grouped by integration style:
+
+| Category | Example | Description | Link |
+| --- | --- | --- | --- |
+| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) |
+| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) |
+| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build; serves as a demo app example | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+
+> The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [One-Click Demo](#one-click-demo).
+> To run `index.vue` locally, see [One-Click Demo](#one-click-demo).
+
+---
+
+## Features
+
+| Capability | Description |
+| --- | --- |
+| **GIF animation** | Full GIF import and export: every frame, frame delay and loop count are preserved, and the cropped output is still an animated GIF; the demo backend also saves GIF files as-is so animation never collapses into a static first frame |
+| **Local file picking** | Both the built-in “选择照片” (Choose Photo) entry and an external input accept JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) |
+| **HTML5 compression** | Large images are compressed locally in the browser to reduce transfer size |
+| **Free-form cropping** | Drag the image, drag the crop box, resize the crop box, with live preview |
+| **Pinch to zoom** | On touch screens, pinch to scale the crop box around its center; near the image edges it expands inward automatically |
+| **Album selection** | Pass your own image data through `album`, with switching between multiple images |
+| **Camera capture** | Uses an in-page camera over HTTPS / localhost; on HTTP mobile devices it automatically falls back to the system camera |
+| **Rotation** | Supports rotating left / right |
+| **Dynamic ratio** | Supports 1:1, 3:4, 4:3 or a free ratio |
+| **Image effects** | Skin smoothing, sketch, vintage and more, processed in a Worker when possible |
+| **Multiple instances** | Several croppers can coexist on one page without interfering |
+| **Desktop & mobile responsive** | On desktop, mouse dragging, crop-box resizing and a zoom bar are supported; when the container or viewport width is ≤ 760px, the layout switches to mobile automatically: the effects bar is pinned to the left, and the crop area and buttons reflow |
+| **Responsive completion screen** | On mobile the result screen grows with its content, showing full-resolution images without scrolling |
+| **Vue 3** | Ships a plugin-style component wrapper |
+| **Zero dependencies** | No jQuery or any frontend framework required |
 
 ---
 
@@ -74,9 +130,10 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 
 ## Table of Contents
 
-- [One-Click Demo](#one-click-demo)
-- [Features](#features)
+- [Why ShearPhoto](#why-shearphoto)
 - [Live Demos](#live-demos)
+- [Features](#features)
+- [One-Click Demo](#one-click-demo)
 - [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
 - [Vue 3 Usage](#vue-3-usage)
@@ -93,43 +150,6 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 - [FAQ](#faq)
 - [Browser Compatibility](#browser-compatibility)
 - [Copyright](#copyright)
-
----
-
-## Features
-
-| Capability | Description |
-| --- | --- |
-| **Local file picking** | Both the built-in “选择照片” (Choose Photo) entry and an external input accept JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`); GIF animations are preserved |
-| **GIF animation** | Import keeps frames, frame delays and loop count; the output stays an animated GIF after cropping |
-| **HTML5 compression** | Large images are compressed locally in the browser to reduce transfer size |
-| **Free-form cropping** | Drag the image, drag the crop box, resize the crop box, with live preview |
-| **Album selection** | Pass your own image data through `album`, with switching between multiple images |
-| **Camera capture** | Uses an in-page camera over HTTPS / localhost; on HTTP mobile devices it automatically falls back to the system camera |
-| **Rotation** | Supports rotating left / right |
-| **Dynamic ratio** | Supports 1:1, 3:4, 4:3 or a free ratio |
-| **Image effects** | Skin smoothing, sketch, vintage and more, processed in a Worker when possible |
-| **Multiple instances** | Several croppers can coexist on one page without interfering |
-| **Mobile responsive** | When the container or viewport width is ≤ 760px, the layout switches to mobile automatically: the effects bar is pinned to the left, and the crop area and buttons reflow |
-| **Responsive completion screen** | On mobile the result screen grows with its content, showing full-resolution images without scrolling |
-| **Vue 3** | Ships a plugin-style component wrapper |
-| **Zero dependencies** | No jQuery or any frontend framework required |
-
----
-
-## Live Demos
-
-All examples are deployed to GitHub Pages, grouped by integration style:
-
-| Category | Example | Description | Link |
-| --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) |
-| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) |
-| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) |
-| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build; serves as a demo app example | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
-
-> The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [One-Click Demo](#one-click-demo).
-> To run `index.vue` locally, see [One-Click Demo](#one-click-demo).
 
 ---
 
