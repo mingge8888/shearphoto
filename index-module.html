@@ -130,18 +130,59 @@
 				justify-content: center;
 			}
 
-			.module-tip {
-				margin: 0 0 8px;
+			/*外部接口示例面板：一个大 box 内按用途分成四个小组*/
+			.module-panel {
+				margin-bottom: 14px;
+				padding: 12px;
+				border: 1px solid #E5EAF1;
+				border-radius: 14px;
+				background: #F8FAFC;
+			}
+			.module-panel-head {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 12px;
+				margin-bottom: 10px;
+			}
+			.module-panel-head strong {
+				color: #374151;
+				font-size: 13px;
+			}
+			.module-panel-head span {
 				color: #8A95A5;
 				font-size: 12px;
-				letter-spacing: .5px;
 			}
 			.module-toolbar {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 10px;
+			}
+			.module-group {
 				display: flex;
 				flex-wrap: wrap;
 				align-items: center;
 				gap: 8px;
-				margin-bottom: 14px;
+				padding: 10px 12px;
+				border: 1px solid #E5EAF1;
+				border-radius: 10px;
+				background: #FFF;
+			}
+			.module-group-label {
+				flex: 0 0 100%;
+				color: #94A3B8;
+				font-size: 12px;
+				letter-spacing: .5px;
+			}
+			@media (max-width: 760px) {
+				.module-panel-head {
+					flex-direction: column;
+					align-items: flex-start;
+					gap: 2px;
+				}
+				.module-toolbar {
+					grid-template-columns: 1fr;
+				}
 			}
 			.module-toolbar button {
 				padding: 7px 13px;
@@ -158,16 +199,6 @@
 				border-color: #2563EB;
 				background: #EFF6FF;
 				color: #1D4ED8;
-			}
-			.module-toolbar button.primary {
-				border-color: #2563EB;
-				background: #2563EB;
-				color: #FFF;
-			}
-			.module-toolbar button.primary:hover {
-				border-color: #1D4ED8;
-				background: #1D4ED8;
-				color: #FFF;
 			}
 			.module-toolbar select {
 				padding: 7px 10px;
@@ -250,37 +281,54 @@
 
 		<div class="module-demo">
 			<h2>模块化实例</h2>
-			<p class="module-tip">外部接口调用示例</p>
-			<!-- 常用方法演示：按钮调用纯 JS API，Vue / React 中也可以照此调用 -->
-			<div class="module-toolbar">
-				<button type="button" data-action="load">导入图片</button>
-				<button type="button" data-action="external-file">外部选图</button>
-				<input type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" class="module-file-input" hidden style="display:none" />
-				<button type="button" data-action="zoom-in">放大</button>
-				<button type="button" data-action="zoom-out">缩小</button>
-				<select class="module-effect-select" data-role="effect" title="选择后立即调用特效">
-					<option value="" selected disabled>调用特效</option>
-					<option value="美肤">美肤</option>
-					<option value="素描">素描</option>
-					<option value="黑白">黑白</option>
-					<option value="复古">复古</option>
-					<option value="柔焦">柔焦</option>
-					<option value="原图">原图</option>
-				</select>
-				<button type="button" class="primary" data-action="save">保存截图</button>
-				<button type="button" data-action="rotate-left">向左旋转</button>
-				<button type="button" data-action="rotate-right">向右旋转</button>
-				<button type="button" data-action="ratio-1">1:1</button>
-				<button type="button" data-action="ratio-34">3:4</button>
-				<button type="button" data-action="again">重新选择</button>
-				<select class="module-tip-type" data-role="tip-type" title="选择提示类型并呼起">
-					<option value="" selected disabled>呼起提示</option>
-					<option value="info">普通提示</option>
-					<option value="success">成功提示</option>
-					<option value="wait">等待提示</option>
-					<option value="error">错误提示</option>
-				</select>
-				<button type="button" data-action="tip-hide">收起提示</button>
+			<!-- 常用方法演示：一个大 box 内按用途分组，按钮直接调用纯 JS API -->
+			<div class="module-panel">
+				<div class="module-panel-head">
+					<strong>外部接口调用示例</strong>
+					<span>按钮直接调用纯 JS API，Vue / React 中也可以照此调用</span>
+				</div>
+				<div class="module-toolbar">
+					<div class="module-group">
+						<span class="module-group-label">图片</span>
+						<button type="button" data-action="load">导入图片</button>
+						<button type="button" data-action="external-file">外部选图</button>
+						<button type="button" data-action="again">重新选择</button>
+						<input type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" class="module-file-input" hidden style="display:none" />
+					</div>
+					<div class="module-group">
+						<span class="module-group-label">编辑</span>
+						<button type="button" data-action="zoom-in">放大</button>
+						<button type="button" data-action="zoom-out">缩小</button>
+						<select class="module-effect-select" data-role="effect" title="选择后立即调用特效">
+							<option value="" selected disabled>调用特效</option>
+							<option value="美肤">美肤</option>
+							<option value="素描">素描</option>
+							<option value="黑白">黑白</option>
+							<option value="复古">复古</option>
+							<option value="柔焦">柔焦</option>
+							<option value="原图">原图</option>
+						</select>
+						<button type="button" data-action="rotate-left">向左旋转</button>
+						<button type="button" data-action="rotate-right">向右旋转</button>
+						<button type="button" data-action="ratio-1">1:1</button>
+						<button type="button" data-action="ratio-34">3:4</button>
+					</div>
+					<div class="module-group">
+						<span class="module-group-label">输出</span>
+						<button type="button" data-action="save">保存截图</button>
+					</div>
+					<div class="module-group">
+						<span class="module-group-label">提示</span>
+						<select class="module-tip-type" data-role="tip-type" title="选择提示类型并呼起">
+							<option value="" selected disabled>呼起提示</option>
+							<option value="info">普通提示</option>
+							<option value="success">成功提示</option>
+							<option value="wait">等待提示</option>
+							<option value="error">错误提示</option>
+						</select>
+						<button type="button" data-action="tip-hide">收起提示</button>
+					</div>
+				</div>
 			</div>
 			<!-- 插件 DOM 会自动生成到这个容器内 -->
 			<div id="shearphoto_module_demo"></div>

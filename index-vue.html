@@ -165,17 +165,57 @@
 			overflow: auto;
 		}
 
+		/*外部接口示例面板：一个大 box 内按用途分成四个小组*/
+		.vue-demo-panel {
+			margin-bottom: 14px;
+			padding: 12px;
+			border: 1px solid #E5EAF1;
+			border-radius: 14px;
+			background: #F8FAFC;
+		}
+
+		.vue-demo-panel-head {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 12px;
+			margin-bottom: 10px;
+		}
+
+		.vue-demo-panel-head strong {
+			color: #374151;
+			font-size: 13px;
+		}
+
+		.vue-demo-panel-head span {
+			color: #8A95A5;
+			font-size: 12px;
+		}
+
+		.vue-demo-panel-head span.vue-demo-status {
+			color: #047857;
+		}
+
 		.vue-demo-toolbar {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 10px;
+		}
+
+		.vue-demo-group {
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
 			gap: 8px;
-			margin-bottom: 14px;
+			padding: 10px 12px;
+			border: 1px solid #E5EAF1;
+			border-radius: 10px;
+			background: #FFF;
 		}
 
-		.vue-demo-tip {
-			margin: 0 0 8px;
-			color: #8A95A5;
+		.vue-demo-group-label {
+			flex: 0 0 100%;
+			color: #94A3B8;
 			font-size: 12px;
 			letter-spacing: .5px;
 		}
@@ -198,17 +238,6 @@
 			color: #1677ff;
 		}
 
-		.vue-demo-toolbar button.primary {
-			border-color: #1677ff;
-			background: #1677ff;
-			color: #FFF;
-		}
-
-		.vue-demo-toolbar button.primary:hover {
-			border-color: #0F5FD6;
-			background: #0F5FD6;
-			color: #FFF;
-		}
 
 		.vue-demo-toolbar select {
 			padding: 7px 10px;
@@ -223,11 +252,6 @@
 
 		.vue-demo-toolbar select:hover {
 			border-color: #1677ff;
-		}
-
-		.vue-demo-toolbar span {
-			color: #6b7280;
-			font-size: 13px;
 		}
 
 		.vue-demo-json {
@@ -264,9 +288,13 @@
 			.vue-demo-card {
 				padding: 6px;
 			}
+			.vue-demo-panel-head {
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 2px;
+			}
 			.vue-demo-toolbar {
-				flex-wrap: wrap;
-				gap: 8px;
+				grid-template-columns: 1fr;
 			}
 		}
 	</style>
@@ -460,38 +488,55 @@
 						</a>
 					</div>
 					<div class="vue-demo-card">
-						<p class="vue-demo-tip">外部接口调用示例</p>
-						<div class="vue-demo-toolbar">
-							<button type="button" @click="load">导入图片</button>
-							<button type="button" @click="chooseExternalFile">外部选图</button>
-							<input ref="externalFile" class="vue-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
-							<button type="button" @click="zoom(1.2)">放大</button>
-							<button type="button" @click="zoom(1 / 1.2)">缩小</button>
-							<select v-model="selectedEffect" class="vue-demo-effect-select" title="选择后立即调用特效"
-								@change="applyEffect">
-								<option value="" disabled>调用特效</option>
-								<option value="美肤">美肤</option>
-								<option value="素描">素描</option>
-								<option value="黑白">黑白</option>
-								<option value="复古">复古</option>
-								<option value="柔焦">柔焦</option>
-								<option value="原图">原图</option>
-							</select>
-							<button type="button" class="primary" @click="save">保存截图</button>
-							<button type="button" @click="rotate('left')">向左旋转</button>
-							<button type="button" @click="rotate('right')">向右旋转</button>
-							<button type="button" @click="setRatio(1)">1:1</button>
-							<button type="button" @click="setRatio(3 / 4)">3:4</button>
-							<button type="button" @click="again">重新选择</button>
-							<select class="vue-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
-								<option value="" selected disabled>呼起提示</option>
-								<option value="info">普通提示</option>
-								<option value="success">成功提示</option>
-								<option value="wait">等待提示</option>
-								<option value="error">错误提示</option>
-							</select>
-							<button type="button" @click="hideTip">收起提示</button>
-							<span v-if="completeData">已生成 {{ completeData.length }} 种尺寸</span>
+						<div class="vue-demo-panel">
+							<div class="vue-demo-panel-head">
+								<strong>外部接口调用示例</strong>
+								<span v-if="completeData" class="vue-demo-status">已生成 {{ completeData.length }} 种尺寸</span>
+								<span v-else>按钮直接调用组件方法，效果与插件内置工具条一致</span>
+							</div>
+							<div class="vue-demo-toolbar">
+								<div class="vue-demo-group">
+									<span class="vue-demo-group-label">图片</span>
+									<button type="button" @click="load">导入图片</button>
+									<button type="button" @click="chooseExternalFile">外部选图</button>
+									<button type="button" @click="again">重新选择</button>
+									<input ref="externalFile" class="vue-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
+								</div>
+								<div class="vue-demo-group">
+									<span class="vue-demo-group-label">编辑</span>
+									<button type="button" @click="zoom(1.2)">放大</button>
+									<button type="button" @click="zoom(1 / 1.2)">缩小</button>
+									<select v-model="selectedEffect" class="vue-demo-effect-select" title="选择后立即调用特效"
+										@change="applyEffect">
+										<option value="" disabled>调用特效</option>
+										<option value="美肤">美肤</option>
+										<option value="素描">素描</option>
+										<option value="黑白">黑白</option>
+										<option value="复古">复古</option>
+										<option value="柔焦">柔焦</option>
+										<option value="原图">原图</option>
+									</select>
+									<button type="button" @click="rotate('left')">向左旋转</button>
+									<button type="button" @click="rotate('right')">向右旋转</button>
+									<button type="button" @click="setRatio(1)">1:1</button>
+									<button type="button" @click="setRatio(3 / 4)">3:4</button>
+								</div>
+								<div class="vue-demo-group">
+									<span class="vue-demo-group-label">输出</span>
+									<button type="button" @click="save">保存截图</button>
+								</div>
+								<div class="vue-demo-group">
+									<span class="vue-demo-group-label">提示</span>
+									<select class="vue-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
+										<option value="" selected disabled>呼起提示</option>
+										<option value="info">普通提示</option>
+										<option value="success">成功提示</option>
+										<option value="wait">等待提示</option>
+										<option value="error">错误提示</option>
+									</select>
+									<button type="button" @click="hideTip">收起提示</button>
+								</div>
+							</div>
 						</div>
 						<div class="vue-demo-stage">
 							<ShearPhoto ref="photoRef" :options="options" @complete="onComplete" @ready="onReady" />

@@ -14,38 +14,55 @@
 		</header>
 
 		<div class="sp-demo-card">
-			<p class="sp-demo-tip">外部接口调用示例</p>
-			<div class="sp-demo-toolbar">
-				<button type="button" @click="load">导入图片</button>
-				<button type="button" @click="chooseExternalFile">外部选图</button>
-				<input ref="externalFile" class="sp-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
-				<button type="button" @click="zoom(1.2)">放大</button>
-				<button type="button" @click="zoom(1 / 1.2)">缩小</button>
-				<select v-model="selectedEffect" class="sp-demo-effect-select" title="选择后立即调用特效"
-					@change="applyEffect">
-					<option value="" disabled>调用特效</option>
-					<option value="美肤">美肤</option>
-					<option value="素描">素描</option>
-					<option value="黑白">黑白</option>
-					<option value="复古">复古</option>
-					<option value="柔焦">柔焦</option>
-					<option value="原图">原图</option>
-				</select>
-				<button type="button" @click="save">保存截图</button>
-				<button type="button" @click="rotate('left')">向左旋转</button>
-				<button type="button" @click="rotate('right')">向右旋转</button>
-				<button type="button" @click="setSquare">1:1</button>
-				<button type="button" @click="setPortrait">3:4</button>
-				<button type="button" @click="again">重新选择</button>
-				<select class="sp-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
-					<option value="" selected disabled>呼起提示</option>
-					<option value="info">普通提示</option>
-					<option value="success">成功提示</option>
-					<option value="wait">等待提示</option>
-					<option value="error">错误提示</option>
-				</select>
-				<button type="button" @click="hideTip">收起提示</button>
-				<span v-if="completeData">已生成 {{ completeData.length }} 种尺寸</span>
+			<div class="sp-demo-panel">
+				<div class="sp-demo-panel-head">
+					<strong>外部接口调用示例</strong>
+					<span v-if="completeData" class="sp-demo-status">已生成 {{ completeData.length }} 种尺寸</span>
+					<span v-else>按钮直接调用组件方法，效果与插件内置工具条一致</span>
+				</div>
+				<div class="sp-demo-toolbar">
+					<div class="sp-demo-group">
+						<span class="sp-demo-group-label">图片</span>
+						<button type="button" @click="load">导入图片</button>
+						<button type="button" @click="chooseExternalFile">外部选图</button>
+						<button type="button" @click="again">重新选择</button>
+						<input ref="externalFile" class="sp-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
+					</div>
+					<div class="sp-demo-group">
+						<span class="sp-demo-group-label">编辑</span>
+						<button type="button" @click="zoom(1.2)">放大</button>
+						<button type="button" @click="zoom(1 / 1.2)">缩小</button>
+						<select v-model="selectedEffect" class="sp-demo-effect-select" title="选择后立即调用特效"
+							@change="applyEffect">
+							<option value="" disabled>调用特效</option>
+							<option value="美肤">美肤</option>
+							<option value="素描">素描</option>
+							<option value="黑白">黑白</option>
+							<option value="复古">复古</option>
+							<option value="柔焦">柔焦</option>
+							<option value="原图">原图</option>
+						</select>
+						<button type="button" @click="rotate('left')">向左旋转</button>
+						<button type="button" @click="rotate('right')">向右旋转</button>
+						<button type="button" @click="setSquare">1:1</button>
+						<button type="button" @click="setPortrait">3:4</button>
+					</div>
+					<div class="sp-demo-group">
+						<span class="sp-demo-group-label">输出</span>
+						<button type="button" @click="save">保存截图</button>
+					</div>
+					<div class="sp-demo-group">
+						<span class="sp-demo-group-label">提示</span>
+						<select class="sp-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
+							<option value="" selected disabled>呼起提示</option>
+							<option value="info">普通提示</option>
+							<option value="success">成功提示</option>
+							<option value="wait">等待提示</option>
+							<option value="error">错误提示</option>
+						</select>
+						<button type="button" @click="hideTip">收起提示</button>
+					</div>
+				</div>
 			</div>
 
 			<div class="sp-demo-stage">
@@ -347,21 +364,72 @@ function setPortrait() {
 	box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
 }
 
-.sp-demo-tip {
-	margin: 0 0 8px;
+.sp-demo-panel {
+	margin-bottom: 14px;
+	padding: 12px;
+	border: 1px solid #e5eaf1;
+	border-radius: 12px;
+	background: #f8fafc;
+}
+
+.sp-demo-panel-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 10px;
+}
+
+.sp-demo-panel-head strong {
+	color: #374151;
+	font-size: 13px;
+}
+
+.sp-demo-panel-head span {
 	color: #8a95a5;
 	font-size: 12px;
-	letter-spacing: .5px;
+}
+
+.sp-demo-panel-head span.sp-demo-status {
+	color: #047857;
 }
 
 .sp-demo-toolbar {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	font-size: 13px;
+	color: #6b7280;
+}
+
+.sp-demo-group {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	margin-bottom: 14px;
-	font-size: 13px;
-	color: #6b7280;
+	padding: 10px 12px;
+	border: 1px solid #e5eaf1;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.sp-demo-group-label {
+	flex: 0 0 100%;
+	color: #94a3b8;
+	font-size: 12px;
+	letter-spacing: .5px;
+}
+
+@media (max-width: 760px) {
+	.sp-demo-panel-head {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+
+	.sp-demo-toolbar {
+		grid-template-columns: 1fr;
+	}
 }
 
 .sp-demo-toolbar button {
