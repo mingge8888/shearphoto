@@ -13,6 +13,7 @@
 	"scripts": {
 		"dev": "npm run sync && npm run dev -w shearphoto-playground",
 		"php": "node tools/php-server.mjs",
+		"test": "node --test tests/touch.test.mjs",
 		"build": "node tools/build.mjs",
 		"build:lib": "npm run build -w shearphoto-vue",
 		"build:playground": "npm run sync && npm run build -w shearphoto-playground",

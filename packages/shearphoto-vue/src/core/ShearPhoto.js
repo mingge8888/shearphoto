@@ -43,6 +43,19 @@ function unlockPageGesture() {
 	}
 }
 
+/*判断是否为触摸事件：部分安卓 WebView 的 touchstart 也会带 button=0，不能只看 button*/
+function isTouchEvent(event) {
+	return !!(event && event.touches && typeof event.touches.length === "number");
+}
+
+/*安全读取第一个触点：touches 为空时退回 changedTouches，避免个别安卓 WebView 抛异常*/
+function firstTouchPoint(event, clientXY) {
+	var touch = event && event.touches && event.touches[0];
+	if (!touch && event && event.changedTouches) touch = event.changedTouches[0];
+	if (!touch) return event && typeof event[clientXY] === "number" ? event[clientXY] : 0;
+	return touch[clientXY];
+}
+
 function shearClone(source) {
 	var target = {},
 		key;
@@ -4351,6 +4364,10 @@ window.ShearPhoto.prototype = {
 		arg.scope.ondragstart = function() {
 			return false;
 		};
+		/*安卓长按图片会弹出“保存图片”菜单并打断拖动，这里统一屏蔽截图区右键/长按菜单*/
+		arg.scope.oncontextmenu = function() {
+			return false;
+		};
 
 		if (this.preview.EffTrue = arg.HTML5Effects !== false && this.HTML5.canvas && arg.Effects) {
 			var EffectsA = arg.Effects.getElementsByTagName("a"),
@@ -4711,7 +4728,9 @@ window.ShearPhoto.prototype = {
 		this._zoomBisect = bisect;
 		/*进度条支持点击 / 拖动跳转；触摸事件使用 passive:false，并由 track 接管整段拖动*/
 		var trackDrag = null,
-			trackLast = 0;
+			trackLast = 0,
+			/*缓存轨道位置：拖动过程中页面不会移动，避免每个 touchmove 都强制重排*/
+			trackRect = null;
 
 		/*滑块纵向位置：移动端轨道 40px、滑块 20px，居中后上下各留 10px 热区*/
 		function zoomBarTop() {
@@ -4722,7 +4741,7 @@ window.ShearPhoto.prototype = {
 			return event || null;
 		}
 		function applyTrackPoint(point) {
-			var rect = track.getBoundingClientRect(),
+			var rect = trackRect || track.getBoundingClientRect(),
 				barW = Draggable.offsetWidth,
 				maxL = Math.max(0, zoom.ReckonWH.W - barW),
 				L = point.clientX - rect.left - barW / 2,
@@ -4741,6 +4760,7 @@ window.ShearPhoto.prototype = {
 				this_.delEvent(window, trackDrag.ends[i], endTrackDrag);
 			}
 			this_.delEvent(window, "blur", stopTrackDrag);
+			trackRect = null;
 			trackDrag = null;
 		}
 		function endTrackDrag(event) {
@@ -4764,10 +4784,13 @@ window.ShearPhoto.prototype = {
 			var target = event.target || event.srcElement,
 				point = zoomPoint(event), i;
 			if (!point || target === Draggable || this_.pinchActive) return;
+			/*正在拖动截框或手柄时，第二根手指不要再来抢滑块*/
+			if (this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve)) return;
 			if (event.touches && event.touches.length > 1) return;
 			event.cancelable && event.preventDefault && event.preventDefault();
-			applyTrackPoint(point);
 			stopTrackDrag();
+			trackRect = track.getBoundingClientRect();
+			applyTrackPoint(point);
 			trackLast = Date.now();
 			trackDrag = event.touches
 				? { moves: ["touchmove"], ends: ["touchend", "touchcancel"] }
@@ -4818,7 +4841,8 @@ window.ShearPhoto.prototype = {
 	},
 	/*触摸屏双指缩放截框：以截框中心为基准缩放，靠近图片边缘时自动向图片内部扩展*/
 	cancelPinch: function() {
-		var state = this.pinchState;
+		var state = this.pinchState,
+			wasActive = !!(state && state.active);
 		if (state) {
 			state.active = false;
 			if (state.raf && window.cancelAnimationFrame) {
@@ -4831,6 +4855,8 @@ window.ShearPhoto.prototype = {
 		if (this.MoveDiv) {
 			this.MoveDiv.pinchActive = false;
 		}
+		/*手势被外部中断（旋转、重置、销毁）时也要解除页面手势锁，避免页面永久不能滚动*/
+		if (wasActive) unlockPageGesture();
 	},
 	bindPinch: function() {
 		var this_ = this,
@@ -4857,6 +4883,9 @@ window.ShearPhoto.prototype = {
 			if (!this_.formAllW || !e.touches || e.touches.length !== 2) return;
 			e.cancelable && e.preventDefault();
 			e.stopPropagation && e.stopPropagation();
+			/*双指开始前先结算上一路拖动还没执行的最后一帧，避免尺寸回跳*/
+			if (this_.DomMoveEve && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
+			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve && typeof this_.MoveDiv.DomMoveEve.flush === "function") this_.MoveDiv.DomMoveEve.flush();
 			/*取消上一轮尚未执行的帧，避免旧坐标覆盖本轮手势*/
 			if (state.raf && window.cancelAnimationFrame) {
 				window.cancelAnimationFrame(state.raf);
@@ -4984,21 +5013,24 @@ window.ShearPhoto.prototype = {
 			this_.pinchActive = false;
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = false;
 			unlockPageGesture();
+			/*DomUp 内部已经触发过 UpFun，这里只补没有拖动时的结束回调，避免重复触发*/
+			var hadDrag = !!this_.DomMoveEve;
 			if (this_.DomMoveEve) this_.DomUp(this_)();
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv)();
-			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
+			if (!hadDrag && typeof this_.arg.UpFun === "function") this_.arg.UpFun();
 		}
-		scope.addEventListener("touchstart", start, true);
+		/*触摸开始必须捕获且非被动，双指才能抢在页面缩放前拦截*/
+		scope.addEventListener("touchstart", start, { capture: true, passive: false });
 		/*必须用 passive:false，否则 iOS 会忽略 preventDefault 导致页面跟着缩放*/
 		scope.addEventListener("touchmove", move, { passive: false });
 		scope.addEventListener("touchend", end, false);
 		scope.addEventListener("touchcancel", end, false);
 		scope.addEventListener("gesturestart", function(e) {
 			if (this_.formAllW && e.cancelable) e.preventDefault();
-		}, false);
+		}, { passive: false });
 		scope.addEventListener("gesturechange", function(e) {
 			if (this_.formAllW && e.cancelable) e.preventDefault();
-		}, false);
+		}, { passive: false });
 	},
 	addEvent: function(obj, evetype, fun) {
 		/*触摸事件必须显式 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动*/
@@ -5014,17 +5046,28 @@ window.ShearPhoto.prototype = {
 		obj.removeEventListener(evetype, fun, false);
 	},
 	DomUp: function(dom) {
-		var this_ = this;
+		var this_ = this,
+			done = false;
 		return function() {
+			/*document / window 同时绑定时可能被调用两次，结束逻辑只能执行一次*/
+			if (done) return false;
+			done = true;
+			/*先把合并到下一帧、还没执行的最后一次移动补上，避免松手停在上一帧*/
+			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
 			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
 			this_.DelPointerShape();
-			typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-			if (typeof this_.DomUpEve === "function") {
-				this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-				this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-				this_.delEvent(window, "blur", this_.DomUpEve);
-				this_.delEvent(document, "touchcancel", this_.DomUpEve);
+			if (this_.eveMold) {
+				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+				if (typeof this_.DomUpEve === "function") {
+					this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
+					this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
+					this_.delEvent(window, "blur", this_.DomUpEve);
+					this_.delEvent(document, "touchcancel", this_.DomUpEve);
+				}
 			}
+			/*清空引用，双指结束等后续逻辑不会再对已结束的拖动重复触发 UpFun*/
+			this_.DomMoveEve = false;
+			this_.DomUpEve = false;
 			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
 			return false;
 		};
@@ -5145,15 +5188,16 @@ window.ShearPhoto.prototype = {
 		fun[strLL](), fun[strTT]();
 	},
 	DomMove: function(this_, dom, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT) {
-		var eveclientX, eveclientY, drawWH, iW, iH, argform, iHH, iWW, maxLeft, maxTop, ImgMain = this_.arg.ImgMain,
-			ImgDom = this_.arg.ImgDom,
-			/*触摸移动限制到约 60fps，避免高刷屏每个 touchmove 都重排重绘*/
-			lastMove = 0,
-			now;
+		var eveclientX, eveclientY, drawWH, iW, iH, argform, maxLeft, maxTop,
+			/*触摸移动合并到下一帧：一帧只算一次，高刷屏不重复重排，松手前补最后一帧*/
+			pendingEve = null,
+			rafId = 0;
 		if (typeof this_.DomUpEve === "function") {
 			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, "blur", this_.DomUpEve);
+			/*上一轮触摸可能遗留 touchcancel，避免多次触发 UpFun */
+			this_.delEvent(document, "touchcancel", this_.DomUpEve);
 		}
 		this_.DomUpEve = this_.DomUp(dom);
 		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
@@ -5163,21 +5207,9 @@ window.ShearPhoto.prototype = {
 			lockPageGesture();
 			this_.addEvent(document, "touchcancel", this_.DomUpEve);
 		}
-		return function(eve) {
+		function apply(eve) {
 			if (this_.pinchActive) return false;
-			if (eve.button > 1) {
-				this_.DomUp(this)();
-				return false;
-			}
 			eveclientX = this_.eveMold[3](eve, "clientX"), eveclientY = this_.eveMold[3](eve, "clientY");
-			if (eve.touches) {
-				eve.cancelable && eve.preventDefault && eve.preventDefault();
-				now = Date.now();
-				if (now - lastMove < 15) return false;
-				lastMove = now;
-			} else {
-				this_.selectionempty();
-			}
 			argform = this_.arg.form;
 			iW = PNW * (eveclientX - disX);
 			iH = PNH * (eveclientY - disY);
@@ -5217,7 +5249,49 @@ window.ShearPhoto.prototype = {
 
 			this_.MovePhoto(true, 0, 0);
 			return false;
+		}
+		function flush() {
+			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+			rafId = 0;
+			var eve = pendingEve;
+			pendingEve = null;
+			if (eve) apply(eve);
+		}
+		var handler = function(eve) {
+			if (this_.pinchActive) return false;
+			if (eve.button > 1) {
+				this_.DomUp(this)();
+				return false;
+			}
+			if (eve.touches) {
+				/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
+				if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
+				eve.cancelable && eve.preventDefault && eve.preventDefault();
+				pendingEve = eve;
+				if (rafId) return false;
+				if (typeof window.requestAnimationFrame === "function") {
+					rafId = window.requestAnimationFrame(function() {
+						rafId = 0;
+						var latest = pendingEve;
+						pendingEve = null;
+						if (latest) apply(latest);
+					});
+				} else {
+					flush();
+				}
+				return false;
+			}
+			this_.selectionempty();
+			apply(eve);
+			return false;
 		};
+		handler.flush = flush;
+		handler.cancel = function() {
+			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+			rafId = 0;
+			pendingEve = null;
+		};
+		return handler;
 	},
 	defaultShear: function() {
 		this.cancelPinch();
@@ -5498,10 +5572,37 @@ window.ShearPhoto.prototype = {
 		}
 		if (typeof this.MoveDivEve === "function") this.MoveDivEve();
 		if (typeof this.zoomEve === "function") this.zoomEve();
-		if (this.eveMold && typeof this.DomUpEve === "function") {
-			this.delEvent(document, this.eveMold[2], this.DomUpEve);
-			this.delEvent(window, this.eveMold[2], this.DomUpEve);
-			this.delEvent(window, "blur", this.DomUpEve);
+		/*组件在拖动/拖动途中被卸载时，移除文档级监听并取消待执行帧，避免销毁后仍在改 DOM*/
+		if (this.eveMold) {
+			if (typeof this.DomMoveEve === "function") {
+				typeof this.DomMoveEve.cancel === "function" && this.DomMoveEve.cancel();
+				this.delEvent(document, this.eveMold[1], this.DomMoveEve);
+				this.DomMoveEve = false;
+			}
+			if (typeof this.DomUpEve === "function") {
+				this.delEvent(document, this.eveMold[2], this.DomUpEve);
+				this.delEvent(window, this.eveMold[2], this.DomUpEve);
+				this.delEvent(window, "blur", this.DomUpEve);
+				this.delEvent(document, "touchcancel", this.DomUpEve);
+				this.DomUpEve = false;
+			}
+			if (this.eveMold[0] === "touchstart") unlockPageGesture();
+		}
+		if (this.MoveDiv) {
+			var moveDiv = this.MoveDiv;
+			if (moveDiv.eveMold && typeof moveDiv.DomMoveEve === "function") {
+				typeof moveDiv.DomMoveEve.cancel === "function" && moveDiv.DomMoveEve.cancel();
+				moveDiv.delEvent(document, moveDiv.eveMold[1], moveDiv.DomMoveEve);
+				moveDiv.DomMoveEve = false;
+			}
+			if (moveDiv.eveMold && typeof moveDiv.DomUpEve === "function") {
+				moveDiv.delEvent(document, moveDiv.eveMold[2], moveDiv.DomUpEve);
+				moveDiv.delEvent(window, moveDiv.eveMold[2], moveDiv.DomUpEve);
+				moveDiv.delEvent(window, "blur", moveDiv.DomUpEve);
+				moveDiv.delEvent(document, "touchcancel", moveDiv.DomUpEve);
+				moveDiv.DomUpEve = false;
+			}
+			if (moveDiv.eveMold && moveDiv.eveMold[0] === "touchstart") unlockPageGesture();
 		}
 		if (this.HTML5 && this.HTML5.BOLBID && this.HTML5.URL) {
 			this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
@@ -5976,15 +6077,18 @@ window.ShearPhoto.prototype = {
 			MaxW, MaxH, W, H, formParentoffsetLeft, formParent, formParentoffsetTop;
 		return function(event) {
 			var eventbutton = event.button,
-				typebutton = typeof eventbutton,
+				touchMode = isTouchEvent(event),
 				clientX, clientY;
 			event.preventDefault && event.preventDefault();
-			if (typebutton !== "number") {
+			if (touchMode) {
+				/*双指手势交给 bindPinch，异常空触点直接忽略*/
+				if (!event.touches.length) return false;
+				if (event.touches.length > 1) return false;
 				this_.eveMold = ["touchstart", "touchmove", "touchend", function(events, clientXY) {
-					return events.touches[0][clientXY];
+					return firstTouchPoint(events, clientXY);
 				}];
-				clientX = event.touches[0].clientX;
-				clientY = event.touches[0].clientY;
+				clientX = firstTouchPoint(event, "clientX");
+				clientY = firstTouchPoint(event, "clientY");
 			} else {
 				this_.eveMold = ["mousedown", "mousemove", "mouseup", function(events, clientXY) {
 					return events[clientXY];
@@ -5992,7 +6096,7 @@ window.ShearPhoto.prototype = {
 				clientX = event.clientX;
 				clientY = event.clientY;
 			}
-			if (eventbutton < 2 || typebutton !== "number") {
+			if (eventbutton < 2 || touchMode) {
 				W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, formParentoffsetLeft = this_.formLeft,
 					formParentoffsetTop = this_.formTop;
 				switch (a) {
@@ -6141,15 +6245,25 @@ window.ShearPhoto.MoveDiv.prototype = {
 		this.ReckonWH = ReckonWH;
 	},
 	DomUp: function(dom) {
-		var this_ = this;
+		var this_ = this,
+			done = false;
 		return function() {
-			typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-			if (typeof this_.DomUpEve === "function") {
-				this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-				this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-				this_.delEvent(window, "blur", this_.DomUpEve);
-				this_.delEvent(document, "touchcancel", this_.DomUpEve);
+			/*document / window 同时绑定时可能被调用两次，结束逻辑只能执行一次*/
+			if (done) return false;
+			done = true;
+			/*补上合并到下一帧的最后一次拖动，避免松手位置回跳*/
+			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
+			if (this_.eveMold) {
+				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+				if (typeof this_.DomUpEve === "function") {
+					this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
+					this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
+					this_.delEvent(window, "blur", this_.DomUpEve);
+					this_.delEvent(document, "touchcancel", this_.DomUpEve);
+				}
 			}
+			this_.DomMoveEve = false;
+			this_.DomUpEve = false;
 			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
 			return false;
 		};
@@ -6170,6 +6284,8 @@ window.ShearPhoto.MoveDiv.prototype = {
 			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, "blur", this_.DomUpEve);
+			/*上一轮触摸可能遗留 touchcancel，避免多次触发结束回调 */
+			this_.delEvent(document, "touchcancel", this_.DomUpEve);
 		}
 		this_.DomUpEve = this_.DomUp(dom);
 		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
@@ -6182,28 +6298,17 @@ window.ShearPhoto.MoveDiv.prototype = {
 		var maxL = argMoveWidth - DivW,
 			maxT = argMoveHeight - DivH,
 			iL, iT, eveclientX, eveclientY,
-			lastMove = 0,
-			now;
+			/*触摸拖动合并到下一帧，避免高刷屏每个 touchmove 都写一次样式*/
+			pendingEve = null,
+			rafId = 0;
 		/*截框比可移动区域还大时，不允许出现负坐标，避免整框被拖出图片*/
 		maxL < 0 && (maxL = 0);
 		maxT < 0 && (maxT = 0);
 		typeof this_.arg.MoveFun === "function" && (MoveFun = this_.arg.MoveFun);
 		MoveScale = [maxL, maxT];
-		return function(eve) {
+		function apply(eve) {
 			if (this_.pinchActive) return false;
-			if (eve.button > 1) {
-				this_.DomUp(this)();
-				return false;
-			}
 			eveclientX = this_.eveMold[3](eve, "clientX"), eveclientY = this_.eveMold[3](eve, "clientY");
-			if (eve.touches) {
-				eve.cancelable && eve.preventDefault && eve.preventDefault();
-				now = Date.now();
-				if (now - lastMove < 15) return false;
-				lastMove = now;
-			} else {
-				this_.selectionempty();
-			}
 			iL = eveclientX - disX;
 			iT = eveclientY - disY;
 			iL = iL < -shifting[0] ? -shifting[0] : iL;
@@ -6213,21 +6318,66 @@ window.ShearPhoto.MoveDiv.prototype = {
 			this_.HTML5.setLT(argform, iL + "px", iT + "px");
 			MoveFun(iL, iT, MoveScale);
 			return false;
+		}
+		function flush() {
+			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+			rafId = 0;
+			var eve = pendingEve;
+			pendingEve = null;
+			if (eve) apply(eve);
+		}
+		var handler = function(eve) {
+			if (this_.pinchActive) return false;
+			if (eve.button > 1) {
+				this_.DomUp(this)();
+				return false;
+			}
+			if (eve.touches) {
+				/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
+				if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
+				eve.cancelable && eve.preventDefault && eve.preventDefault();
+				pendingEve = eve;
+				if (rafId) return false;
+				if (typeof window.requestAnimationFrame === "function") {
+					rafId = window.requestAnimationFrame(function() {
+						rafId = 0;
+						var latest = pendingEve;
+						pendingEve = null;
+						if (latest) apply(latest);
+					});
+				} else {
+					flush();
+				}
+				return false;
+			}
+			this_.selectionempty();
+			apply(eve);
+			return false;
 		};
+		handler.flush = flush;
+		handler.cancel = function() {
+			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+			rafId = 0;
+			pendingEve = null;
+		};
+		return handler;
 	},
 	DivDown: function() {
 		var this_ = this;
 		return function(event) {
 			var eventbutton = event.button,
-				typebutton = typeof eventbutton,
+				touchMode = isTouchEvent(event),
 				clientX, clientY;
 			event.preventDefault && event.preventDefault();
-			if (typebutton !== "number") {
+			if (touchMode) {
+				/*双指手势交给 bindPinch，异常空触点直接忽略*/
+				if (!event.touches.length) return false;
+				if (event.touches.length > 1) return false;
 				this_.eveMold = ["touchstart", "touchmove", "touchend", function(events, clientXY) {
-					return events.touches[0][clientXY];
+					return firstTouchPoint(events, clientXY);
 				}];
-				clientX = event.touches[0].clientX;
-				clientY = event.touches[0].clientY;
+				clientX = firstTouchPoint(event, "clientX");
+				clientY = firstTouchPoint(event, "clientY");
 			} else {
 				this_.eveMold = ["mousedown", "mousemove", "mouseup", function(events, clientXY) {
 					return events[clientXY];
@@ -6235,7 +6385,7 @@ window.ShearPhoto.MoveDiv.prototype = {
 				clientX = event.clientX;
 				clientY = event.clientY;
 			}
-			if (eventbutton < 2 || typebutton !== "number") {
+			if (eventbutton < 2 || touchMode) {
 				var getLT = this_.HTML5.getLT(this_.arg.form),
 					formLeft = safeParseFloat(getLT[0]),
 					formTop = safeParseFloat(getLT[1]),

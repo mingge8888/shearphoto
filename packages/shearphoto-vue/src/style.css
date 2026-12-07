@@ -1640,10 +1640,10 @@
 	}
 }
 
-/*触摸手势期间禁用页面下拉刷新，避免 iOS / 微信把拖动识别成刷新手势后取消触摸*/
+/*触摸手势期间禁用页面下拉刷新与左右边缘滑动，避免 iOS / 微信 / 安卓把拖动识别成系统手势后取消触摸*/
 html.sp-touch-gesture,
 html.sp-touch-gesture body {
-	overscroll-behavior-y: none;
+	overscroll-behavior: none;
 }
 
 /*插件内部统一禁掉长按菜单和图片拖拽，避免长按手柄/图片时触发系统手势*/
