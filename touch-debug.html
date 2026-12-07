@@ -523,9 +523,9 @@ window.ShearPhoto.MINGGE(function () {
 		}
 		#sp-debug-panel.collapsed {
 			left: auto;
-			right: 0;
-			top: 50%;
-			bottom: auto;
+			right: 8px;
+			top: auto;
+			bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
 			width: auto;
 			padding: 0;
 			max-height: none;
@@ -533,18 +533,18 @@ window.ShearPhoto.MINGGE(function () {
 			background: transparent;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
-			transform: translateY(-50%);
+			transform: none;
 		}
 		#sp-debug-panel.collapsed .sp-debug-body,
 		#sp-debug-panel.collapsed .sp-debug-title {
 			display: none;
 		}
 		#sp-debug-panel.collapsed #sp-debug-toggle {
-			padding: 10px 12px;
-			border-radius: 999px 0 0 999px;
-			background: rgba(0, 0, 0, 0.5);
+			padding: 10px 14px;
+			border-radius: 999px;
+			background: rgba(0, 0, 0, 0.55);
 			font-size: 12px;
-			opacity: 0.875;
+			opacity: 0.9;
 		}
 		#sp-debug-panel .sp-debug-head {
 			display: flex;
