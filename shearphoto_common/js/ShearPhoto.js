@@ -4919,7 +4919,15 @@ window.ShearPhoto.prototype = {
 			this_.arg.traverse = traverse;
 		}
 		function move(e) {
-			if (!state.active || !e.touches || e.touches.length !== 2) return;
+			if (!state.active || !e.touches || e.touches.length !== 2) {
+				/*单指拖动/拉伸时，部分 WebView 会把 document 级 touchmove 当 passive，
+				  这里在 scope 上再兜底阻止一次页面滚动*/
+				if (e.touches && e.touches.length === 1 && e.cancelable &&
+					(this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve))) {
+					e.preventDefault();
+				}
+				return;
+			}
 			e.cancelable && e.preventDefault();
 			/*只记录最新坐标，每帧最多更新一次 DOM，降低高刷屏上的重排次数*/
 			state.last = [
