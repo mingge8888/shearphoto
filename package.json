@@ -1,6 +1,6 @@
 {
 	"name": "shearphoto",
-	"version": "3.0.2",
+	"version": "3.0.3",
 	"private": true,
 	"description": "ShearPhoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
 	"workspaces": [
