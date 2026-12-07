@@ -5,14 +5,18 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 	<meta name="renderer" content="webkit" />
 	<title>ShearPhoto 真机触控诊断</title>
-	<link href="shearphoto_common/css/ShearPhoto.css?v=20261207touch1" rel="stylesheet" type="text/css" media="all" />
-	<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261207touch1"></script>
+	<link href="shearphoto_common/css/ShearPhoto.css?v=20261207touch2" rel="stylesheet" type="text/css" media="all" />
+	<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261207touch2"></script>
 	<style>
 		html, body {
 			margin: 0;
 			padding: 0;
 			background: #f3f5f9;
 			font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+			/*诊断页禁用下拉刷新，避免 Chrome iOS 的刷新手势抢走触摸*/
+			overscroll-behavior-y: none;
+			-webkit-touch-callout: none;
+			-webkit-user-drag: none;
 		}
 		body {
 			padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 24px);
@@ -260,7 +264,7 @@
 			["passive", passiveSupported ? "支持" : "不支持（可能导致 preventDefault 失效）"],
 			["touch-action", state.scopeTouchAction || "-"],
 			["事件", "start " + state.start + " / move " + state.move + " / end " + state.end + " / cancel " + state.cancel],
-			["最近 move", state.last ? (state.last.type + "  dt=" + fmt(state.lastDt) + "ms  坐标 " + fmt(state.last.x) + "," + fmt(state.last.y) + "  touches=" + state.last.touches + "  cancelable=" + state.last.cancelable + "  prevented=" + state.last.prevented + "  button=" + state.last.button) : "-"],
+			["最近 move", state.last ? (state.last.type + "  dt=" + fmt(state.lastDt) + "ms  坐标 " + fmt(state.last.x) + "," + fmt(state.last.y) + "  touches=" + state.last.touches + "  cancelable=" + state.last.cancelable + "  prevented=" + state.last.prevented + "  button=" + state.last.button + "  scrollY=" + fmt(state.last.scrollY)) : "-"],
 			["目标", state.last ? state.last.target : "-"],
 			["内部分支", state.branch],
 			["mover", moverText],
@@ -315,6 +319,7 @@
 			button: typeof e.button === "number" ? e.button : String(e.button),
 			target: (target.tagName || "") + "." + String(target.className || "").replace(/\s+/g, ".") + (target.id ? "#" + target.id : "")
 		};
+		item.scrollY = window.scrollY || 0;
 		/*捕获阶段读到的 defaultPrevented 一定还是 false，等事件分发结束再取最终值*/
 		setTimeout(function() {
 			item.prevented = !!e.defaultPrevented;
@@ -331,6 +336,7 @@
 		} else if (type === "touchstart") {
 			state.start++;
 			item.dt = 0;
+			state.lastMoveAt = 0;
 			state.branch = "等待插件处理...";
 			readBranch(3);
 			refreshScopeInfo();
@@ -375,6 +381,7 @@
 	}
 
 	window.ShearPhoto.MINGGE(function() {
+		var useT3d = !(window.URLSearchParams && new window.URLSearchParams(location.search).get("t3d") === "0");
 		photo = new window.ShearPhoto();
 		photo.init({
 			container: "shearphoto_debug",
@@ -382,7 +389,7 @@
 			localSave: true,
 			outputSizes: [250, 100, 50],
 			proportional: [1, 130, 130],
-			translate3d: true,
+			translate3d: useT3d,
 			uploadUrl: "shearphoto_common/php/shearphoto.php",
 			album: [
 				{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
@@ -419,7 +426,7 @@
 		lines.push("--- 事件日志 ---");
 		for (var i = 0; i < state.events.length; i++) {
 			var ev = state.events[i];
-			lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "cancelable=" + ev.cancelable, "prevented=" + ev.prevented, "button=" + ev.button, ev.target].join(" | "));
+			lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "cancelable=" + ev.cancelable, "prevented=" + ev.prevented, "button=" + ev.button, "scrollY=" + fmt(ev.scrollY), ev.target].join(" | "));
 		}
 		copyText(lines.join("\n"));
 	});

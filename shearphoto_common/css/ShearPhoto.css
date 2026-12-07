@@ -347,6 +347,7 @@
 	-ms-user-select: none;
 	-webkit-user-select: none;
 	user-select: none;
+	-webkit-touch-callout: none;
 	background: url(../images/bg.png);
 	overflow: hidden;
 	position: relative;
@@ -1637,4 +1638,17 @@
 	.sp-widget.sp-mobile .sp-shearbar .sp-psava .sp-againimg {
 		margin-right: 16px;
 	}
+}
+
+/*触摸手势期间禁用页面下拉刷新，避免 iOS / 微信把拖动识别成刷新手势后取消触摸*/
+html.sp-touch-gesture,
+html.sp-touch-gesture body {
+	overscroll-behavior-y: none;
+}
+
+/*插件内部统一禁掉长按菜单和图片拖拽，避免长按手柄/图片时触发系统手势*/
+.sp-widget,
+.sp-widget * {
+	-webkit-touch-callout: none;
+	-webkit-user-drag: none;
 }

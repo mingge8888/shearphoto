@@ -23,6 +23,26 @@ var MOBILE_EFFECTS_WIDTH = 104;
 var DEFAULT_UP_TYPES = ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "avifs", "jxl", "apng", "bmp", "heic", "heif", "hif", "heics", "heifs"];
 var IMAGE_ACCEPT = "image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp";
 
+/*触摸手势期间禁用页面下拉刷新，避免 iOS/微信把拖动识别成刷新手势后取消触摸*/
+var gestureLockCount = 0;
+function lockPageGesture() {
+	gestureLockCount++;
+	var root = document.documentElement;
+	if (gestureLockCount === 1 && root) {
+		if (root.classList) root.classList.add("sp-touch-gesture");
+		else root.className += (root.className ? " " : "") + "sp-touch-gesture";
+	}
+}
+function unlockPageGesture() {
+	if (gestureLockCount < 1) return;
+	gestureLockCount--;
+	var root = document.documentElement;
+	if (gestureLockCount === 0 && root) {
+		if (root.classList) root.classList.remove("sp-touch-gesture");
+		else root.className = String(root.className || "").replace(/(^|\s)sp-touch-gesture(?=\s|$)/g, "").replace(/^\s+|\s+$/g, "");
+	}
+}
+
 function shearClone(source) {
 	var target = {},
 		key;
@@ -4846,6 +4866,7 @@ window.ShearPhoto.prototype = {
 			this_.pinchActive = true;
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = true;
 			state.active = true;
+			lockPageGesture();
 			state.dist = distance(e.touches);
 			state.w = this_.formAllW;
 			state.h = this_.formAllH;
@@ -4962,6 +4983,7 @@ window.ShearPhoto.prototype = {
 			state.active = false;
 			this_.pinchActive = false;
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = false;
+			unlockPageGesture();
 			if (this_.DomMoveEve) this_.DomUp(this_)();
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv)();
 			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
@@ -5001,7 +5023,9 @@ window.ShearPhoto.prototype = {
 				this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 				this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 				this_.delEvent(window, "blur", this_.DomUpEve);
+				this_.delEvent(document, "touchcancel", this_.DomUpEve);
 			}
+			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
 			return false;
 		};
 	},
@@ -5135,6 +5159,10 @@ window.ShearPhoto.prototype = {
 		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
 		this_.addEvent(window, this_.eveMold[2], this_.DomUpEve);
 		this_.addEvent(window, "blur", this_.DomUpEve);
+		if (this_.eveMold[0] === "touchstart") {
+			lockPageGesture();
+			this_.addEvent(document, "touchcancel", this_.DomUpEve);
+		}
 		return function(eve) {
 			if (this_.pinchActive) return false;
 			if (eve.button > 1) {
@@ -6120,7 +6148,9 @@ window.ShearPhoto.MoveDiv.prototype = {
 				this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 				this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 				this_.delEvent(window, "blur", this_.DomUpEve);
+				this_.delEvent(document, "touchcancel", this_.DomUpEve);
 			}
+			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
 			return false;
 		};
 	},
@@ -6145,6 +6175,10 @@ window.ShearPhoto.MoveDiv.prototype = {
 		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
 		this_.addEvent(window, this_.eveMold[2], this_.DomUpEve);
 		this_.addEvent(window, "blur", this_.DomUpEve);
+		if (this_.eveMold[0] === "touchstart") {
+			lockPageGesture();
+			this_.addEvent(document, "touchcancel", this_.DomUpEve);
+		}
 		var maxL = argMoveWidth - DivW,
 			maxT = argMoveHeight - DivH,
 			iL, iT, eveclientX, eveclientY,
