@@ -50,10 +50,10 @@
 			position: fixed;
 			left: 8px;
 			right: 8px;
-			top: calc(env(safe-area-inset-top, 0px) + 8px);
+			bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
 			z-index: 2147483647;
 			box-sizing: border-box;
-			max-height: 48vh;
+			max-height: 42vh;
 			overflow: auto;
 			padding: 10px 12px 12px;
 			border-radius: 12px;
@@ -67,6 +67,34 @@
 		}
 		#panel.collapsed .body {
 			display: none;
+		}
+		/*收起时只保留右侧中部一个小按钮，尽量不挡住截框和底部工具栏*/
+		#panel.collapsed {
+			left: auto;
+			right: 0;
+			top: 50%;
+			bottom: auto;
+			width: auto;
+			padding: 0;
+			max-height: none;
+			overflow: visible;
+			background: transparent;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+			transform: translateY(-50%);
+		}
+		#panel.collapsed .head {
+			margin: 0;
+		}
+		#panel.collapsed .head .title {
+			display: none;
+		}
+		#panel.collapsed #toggle {
+			padding: 10px 12px;
+			border-radius: 999px 0 0 999px;
+			background: rgba(0, 0, 0, 0.5);
+			font-size: 12px;
+			opacity: 0.875;
 		}
 		#panel .head {
 			display: flex;
@@ -146,10 +174,10 @@
 	<div id="shearphoto_debug" class="demo-mount"></div>
 </div>
 
-<div id="panel">
+<div id="panel" class="collapsed">
 	<div class="head">
 		<span class="title">ShearPhoto 真机触控诊断</span>
-		<button id="toggle" style="flex:0 0 auto;min-width:52px;padding:4px 8px">收起</button>
+		<button id="toggle" style="flex:0 0 auto;min-width:52px;padding:4px 8px">诊断</button>
 	</div>
 	<div class="body">
 		<div class="rows" id="rows"></div>
@@ -445,8 +473,15 @@
 	});
 	toggleBtn.addEventListener("click", function() {
 		panel.classList.toggle("collapsed");
-		toggleBtn.textContent = panel.classList.contains("collapsed") ? "展开" : "收起";
+		toggleBtn.textContent = panel.classList.contains("collapsed") ? "诊断" : "收起";
 	});
+	/*在页面其他区域开始触摸时自动收起面板，不干扰拖动和拉伸*/
+	document.addEventListener("touchstart", function(e) {
+		if (!panel.classList.contains("collapsed") && !panel.contains(e.target)) {
+			panel.classList.add("collapsed");
+			toggleBtn.textContent = "诊断";
+		}
+	}, { capture: true, passive: true });
 
 	requestAnimationFrame(poll);
 })();
