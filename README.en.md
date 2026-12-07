@@ -1814,7 +1814,7 @@ Implementation details:
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: ShearPhoto 3.0.3
+- Version: ShearPhoto 3.0.4
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

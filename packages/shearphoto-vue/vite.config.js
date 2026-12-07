@@ -33,7 +33,8 @@ export default defineConfig({
 			}
 		},
 		cssCodeSplit: false,
-		sourcemap: true,
+		/*发布包不带 source map，减少体积；需要调试时本地临时打开即可*/
+		sourcemap: false,
 		emptyOutDir: true,
 		rollupOptions: {
 			external: ["vue"],

@@ -1814,7 +1814,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：ShearPhoto 3.0.3
+- 版本：ShearPhoto 3.0.4
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，

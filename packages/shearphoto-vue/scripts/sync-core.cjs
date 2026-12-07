@@ -33,11 +33,20 @@ function copyDir(from, to) {
 	});
 }
 
+/*复制前先清空目标目录，避免主项目删除的文件在 npm 包里残留*/
+function emptyDir(dir) {
+	fs.mkdirSync(dir, { recursive: true });
+	fs.readdirSync(dir).forEach(function(name) {
+		fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+	});
+}
+
 if (!fs.existsSync(coreRoot)) {
 	console.error("找不到 shearphoto_common，请确认包目录位于主项目内。");
 	process.exit(1);
 }
 
+emptyDir(targetCore);
 copyFile(path.join(coreRoot, "js/ShearPhoto.js"), path.join(targetCore, "ShearPhoto.js"));
 copyFile(path.join(coreRoot, "js/alloyimage.js"), path.join(targetCore, "alloyimage.js"));
 
@@ -45,7 +54,9 @@ var css = fs.readFileSync(path.join(coreRoot, "css/ShearPhoto.css"), "utf8");
 css = css.replace(/\n\s*background:\s*url\(\);\s*\n/g, "\n");
 fs.writeFileSync(targetCss, css);
 
+emptyDir(targetImages);
 copyDir(path.join(coreRoot, "images"), targetImages);
+emptyDir(targetJs);
 copyFile(path.join(coreRoot, "js/effects-worker.js"), path.join(targetJs, "effects-worker.js"));
 copyFile(path.join(coreRoot, "js/alloyimage.js"), path.join(targetJs, "alloyimage.js"));
 /*HEIC 解码器按需加载，同时保留其 MIT 许可证*/

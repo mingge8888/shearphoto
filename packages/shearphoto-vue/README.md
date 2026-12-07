@@ -329,6 +329,6 @@ MIT License，Copyright (c) 2026 明哥（大头仔）。
 
 - 开发：明哥（大头仔）
 - 联系方式：QQ 399195513
-- 版本：shearphoto-vue 3.0.3
+- 版本：shearphoto-vue 3.0.4
 
 二次开发请保留源码内的版权注释。
