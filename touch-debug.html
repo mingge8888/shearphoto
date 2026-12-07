@@ -1,67 +1,519 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
-	<meta charset="UTF-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-	<meta name="renderer" content="webkit" />
-	<title>ShearPhoto 真机触控诊断</title>
-	<link href="shearphoto_common/css/ShearPhoto.css?v=20261207touch2" rel="stylesheet" type="text/css" media="all" />
-	<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261207touch2"></script>
+
+	<head>
+		<meta charset=utf-8 />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="renderer" content="webkit" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<title>ShearPhoto 触控诊断（完整演示页）</title>
+		<link rel="icon" href="favicon.ico" sizes="any" />
+		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+		<link href="shearphoto_common/css/ShearPhoto.css?v=20261207touch2" rel="stylesheet" type="text/css" media="all">
+		<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261207touch2"></script>
+		<!--
+		  ShearPhoto 3.0 原生引入示例
+		  作者：明哥（大头仔） · 联系QQ：399195513
+		  版权所有 © 2026 ShearPhoto
+		  参数说明请参考根目录下：官方开发手册.html
+		-->
+		<script type="text/javascript">
+/*
+ * 使用说明
+ * 1. 引入 ShearPhoto.css 与 ShearPhoto.js；alloyimage.js、effects-worker.js 由插件按需加载
+ * 2. 页面准备容器：<div id="my-photo"></div>
+ * 3. 创建并挂载实例：
+ *      var photo = new ShearPhoto;
+ *      photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
+ * 4. 图片在浏览器本地压缩、截图后提交，强制使用 HTML5，没有旧版上传流程
+ * 5. 插件节点全部位于 .sp-widget 内，同一页面可创建多个实例，互不影响
+ *
+ * 参数说明请参考根目录下：官方开发手册.html
+ */
+
+window.ShearPhoto.MINGGE(function () {
+	/*
+	 * 实例 1：脱离服务端工作
+	 * localSave: true 时截图不发送后端，直接生成本地 Blob 地址并显示；
+	 * uploadUrl 仅为保留完整配置，不会被请求。
+	 * 实例 2、3 没有开启 localSave，仍提交 PHP 后端。
+	 */
+	//完整写法：容器 + 脱机保存
+	var photo1 = new ShearPhoto;
+	photo1.init({
+		container: "shearphoto_demo1",
+		//静态资源目录：必填
+		relativeUrl: "shearphoto_common/",
+		//脱机模式：true 时优先本地保存，不请求后端
+		localSave: true,
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
+		outputSizes: [250, 100, 50],
+		proportional:[1,130,130],
+		//启用 translate3d 移动（本 demo 开启）
+		translate3d: true,
+		//后端截图提交地址：必填，插件不做自动拼接；localSave: true 时不会请求
+		uploadUrl: "shearphoto_common/php/shearphoto.php",
+		//TP / Laravel 等后端可分开配置，例如：
+		//relativeUrl: "/static/shearphoto_common/",
+		//uploadUrl: "/index.php/api/crop",
+		//相册数据，默认不显示；不需要可以删掉
+		album: [
+			{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+			{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+			{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+			{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+			{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+			{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+			{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+			{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
+		],
+		//需要额外参数时才传，默认不传
+		extraParams: {
+			shearphoto: "我要传参数到服端",
+			mingge: "我要传第二个参数到服务器"
+		},
+		//载入图片后的钩子：返回 image 继续；也可返回新地址 / Blob / File 替换
+		//afterLoad: function (image) { return image; },
+		//提交前钩子：postData 就是最终保存内容；脱机时不会上传后端
+		beforeSubmit: function (postData) {
+			console.log("即将保存的内容：", postData);
+			//直接修改 postData 就会提交，不需要 return 它
+			return true;
+			//return false; //需要拦截提交时返回 false
+		},
+		//截图完成回调：把保存返回的数据输出到控制台，方便调试
+		complete: function (serverdata) {
+			console.log("ShearPhoto 截图完成，返回：", serverdata);
+			for (var i = 0; i < serverdata.length; i++) {
+				var item = serverdata[i],
+					url = /^blob:/i.test(item.ImgUrl) ? item.ImgUrl : this.arg.relativeUrl + item.ImgUrl;
+				console.log(
+					"尺寸：" + item.ImgWidth + "×" + item.ImgHeight,
+					"文件名：" + item.ImgName,
+					"完整地址：" + url
+				);
+			}
+			//调用插件内置的结果界面；如果只想自己处理，可以删掉这一行
+			this.renderComplete(serverdata);
+		}
+	});
+
+	//常用方法演示：实例 1 的按钮和插件内置工具条调用同一套 API
+	var demoActions = {
+		load: function () {
+			//直接按图片地址导入，不经过 input 选图；地址原样加载，不再拼接 relativeUrl
+			photo1.run("shearphoto_common/file/photo/3.jpg");
+		},
+		"external-file": function () {
+			//触发外部 input，选图后交给 loadFile
+			document.querySelector(".demo-file-input").click();
+		},
+		"zoom-in": function () {
+			//相对当前大小放大 20%
+			photo1.Zoom(1.2);
+		},
+		"zoom-out": function () {
+			//相对当前大小缩小 20%
+			photo1.Zoom(1 / 1.2);
+		},
+		save: function () {
+			//extraParams 要显式传入，和插件内置“保存截图”保持一致
+			photo1.SendPHP(photo1.arg.extraParams);
+		},
+		"rotate-left": function () {
+			photo1.Rotate("left");
+		},
+		"rotate-right": function () {
+			photo1.Rotate("right");
+		},
+		"ratio-1": function () {
+			photo1.SetProportional(1);
+		},
+		"ratio-34": function () {
+			photo1.SetProportional(3 / 4);
+		},
+		again: function () {
+			photo1.again();
+		},
+		"tip-hide": function () {
+			photo1.hideTip();
+		}
+	};
+
+	document.querySelector(".demo-toolbar").addEventListener("click", function (event) {
+		var action = event.target.getAttribute("data-action");
+		if (action && demoActions[action]) demoActions[action]();
+	});
+
+	//调用特效：下拉框选中即调用，选项值可用“美肤”或“美肤效果”
+	document.querySelector(".demo-effect-select").addEventListener("change", function () {
+		photo1.ApplyEffect(this.value);
+	});
+
+	//顶部提示：选哪种类型就呼起哪种，选完自动回到“呼起提示”
+	document.querySelector(".demo-tip-type").addEventListener("change", function () {
+		if (!this.value) return;
+		photo1.showTip("这是一条自定义顶部提示，3 秒后自动收起。", {
+			type: this.value,
+			duration: 3000
+		});
+		this.value = "";
+	});
+
+	//外部 input 选图：调用 loadFile 导入，选完清空 value，方便重复选择同一张图
+	var externalFile = document.querySelector(".demo-file-input");
+	externalFile.addEventListener("change", function () {
+		if (this.files && this.files[0]) photo1.loadFile(this.files[0]);
+		this.value = "";
+	});
+
+	//简洁写法：只传常用配置，其余参数全部使用 ShearPhoto.defaults 中的默认值
+	var photo2 = new ShearPhoto;
+	photo2.init({
+		container: "shearphoto_demo2",
+		//静态资源目录：必填
+		relativeUrl: "shearphoto_common/",
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
+		outputSizes: [250, 100, 50],
+		//后端截图提交地址：必填，插件不做自动拼接
+		uploadUrl: "shearphoto_common/php/shearphoto.php",
+		//截框比例：3:4
+		proportional: [3 / 4, 100, 100],
+		translate3d: true
+		// scopeWidth: 420,
+		// scopeHeight: 420,
+		// preview: [120],
+		// HTML5Effects: false,
+		// album: false
+	});
+
+	//实例 3：自由比例，初始截框 133×133
+	var photo3 = new ShearPhoto;
+	photo3.init({
+		container: "shearphoto_demo3",
+		relativeUrl: "shearphoto_common/",
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
+		outputSizes: [250, 100, 50],
+		uploadUrl: "shearphoto_common/php/shearphoto.php",
+		proportional: [0, 133, 133],
+		translate3d: true
+	});
+	/*供触控诊断脚本读取，不影响页面本身*/
+	window.__spDebugInstances = [
+		{ name: "实例1 1:1", photo: photo1 },
+		{ name: "实例2 3:4", photo: photo2 },
+		{ name: "实例3 自由比例", photo: photo3 }
+	];
+});
+		</script>
+		<style>
+			/*以下只是本示例页面的样式，不属于插件，用户页面无需引入*/
+			.demo-header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 14px 20px;
+				min-height: 84px;
+				width: 100%;
+				margin-bottom: 10px;
+				padding: 12px 20px;
+				box-sizing: border-box;
+				background: url(shearphoto_common/images/bg_headLine1.png) no-repeat 290px center #505153;
+			}
+			.demo-header img {
+				float: none;
+				flex: 0 0 auto;
+				margin-left: 0;
+			}
+			.demo-brand {
+				flex: 1 1 320px;
+				min-width: 0;
+				margin-left: auto;
+				text-align: right;
+				line-height: 1.5;
+			}
+			.demo-brand strong {
+				display: block;
+				color: #FFF;
+				font-size: 15px;
+				font-weight: 600;
+			}
+			.demo-brand span {
+				display: block;
+				margin-top: 2px;
+				color: #D6DAE1;
+				font-size: 12px;
+			}
+			.demo-manual {
+				position: relative;
+				display: inline-flex;
+				flex: 0 0 auto;
+				align-items: center;
+				gap: 12px;
+				box-sizing: border-box;
+				padding: 11px 18px 11px 13px;
+				border: 1px solid rgba(255, 255, 255, .4);
+				border-radius: 999px;
+				background: linear-gradient(135deg, #4FC3F7 0%, #2563EB 100%);
+				box-shadow: 0 12px 28px rgba(21, 78, 190, .38), inset 0 1px 0 rgba(255, 255, 255, .28);
+				color: #FFF;
+				text-decoration: none;
+				transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+			}
+			.demo-manual:hover {
+				transform: translateY(-2px);
+				box-shadow: 0 16px 34px rgba(21, 78, 190, .48), inset 0 1px 0 rgba(255, 255, 255, .32);
+				filter: brightness(1.06);
+			}
+			.demo-manual:focus-visible {
+				outline: 3px solid rgba(255, 255, 255, .7);
+				outline-offset: 3px;
+			}
+			.demo-manual-icon {
+				display: flex;
+				flex: none;
+				align-items: center;
+				justify-content: center;
+				width: 34px;
+				height: 34px;
+				border-radius: 50%;
+				background: rgba(255, 255, 255, .18);
+			}
+			.demo-manual-text {
+				display: flex;
+				flex-direction: column;
+				line-height: 1.25;
+			}
+			.demo-manual-text strong {
+				font-size: 15px;
+				font-weight: 700;
+				letter-spacing: .3px;
+			}
+			.demo-manual-text small {
+				margin-top: 2px;
+				color: rgba(255, 255, 255, .82);
+				font-size: 11px;
+				letter-spacing: .3px;
+			}
+			.demo-manual-arrow {
+				flex: none;
+				opacity: .9;
+				transition: transform .2s ease;
+			}
+			.demo-manual:hover .demo-manual-arrow {
+				transform: translate(2px, -2px);
+			}
+			.demo {
+				width: 1000px;
+				max-width: 100%;
+				margin: 0 auto 30px;
+				clear: both;
+			}
+			.demo h2 {
+				font-size: 16px;
+				line-height: 32px;
+				color: #333;
+			}
+			/*外部接口示例面板：一个大 box 内按用途分成四个小组*/
+			.demo-panel {
+				margin-bottom: 14px;
+				padding: 12px;
+				border: 1px solid #E5EAF1;
+				border-radius: 14px;
+				background: #F8FAFC;
+			}
+			.demo-panel-head {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				gap: 12px;
+				margin-bottom: 10px;
+			}
+			.demo-panel-head strong {
+				color: #374151;
+				font-size: 13px;
+			}
+			.demo-panel-head span {
+				color: #8A95A5;
+				font-size: 12px;
+			}
+			.demo-toolbar {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 10px;
+			}
+			.demo-group {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				padding: 10px 12px;
+				border: 1px solid #E5EAF1;
+				border-radius: 10px;
+				background: #FFF;
+			}
+			.demo-group-label {
+				flex: 0 0 100%;
+				color: #94A3B8;
+				font-size: 12px;
+				letter-spacing: .5px;
+			}
+			@media (max-width: 760px) {
+				.demo-panel-head {
+					flex-direction: column;
+					align-items: flex-start;
+					gap: 2px;
+				}
+				.demo-toolbar {
+					grid-template-columns: 1fr;
+				}
+			}
+			.demo-toolbar button {
+				padding: 7px 13px;
+				border: 1px solid #D5DCE6;
+				border-radius: 8px;
+				background: #FFF;
+				color: #374151;
+				font-size: 13px;
+				line-height: 1;
+				cursor: pointer;
+				transition: border-color .2s, color .2s, background-color .2s;
+			}
+			.demo-toolbar button:hover {
+				border-color: #2563EB;
+				background: #EFF6FF;
+				color: #1D4ED8;
+			}
+			.demo-toolbar select {
+				padding: 7px 10px;
+				border: 1px solid #D5DCE6;
+				border-radius: 8px;
+				background: #FFF;
+				color: #374151;
+				font-size: 13px;
+				line-height: 1;
+				cursor: pointer;
+			}
+			.demo-toolbar select:hover {
+				border-color: #2563EB;
+			}
+			.demo .demo-mount {
+				position: relative;
+				display: flex;
+				justify-content: center;
+			}
+			.demo-bottom {
+				width: 1000px;
+				max-width: 100%;
+				box-sizing: border-box;
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				clear: both;
+				margin: 0 auto 30px;
+				padding: 18px 24px;
+				text-align: left;
+				color: #555;
+				background: linear-gradient(180deg, #FFF 0%, #F4F6F9 100%);
+				border: 1px solid #E2E7EE;
+				border-radius: 12px;
+				box-shadow: 0 6px 18px rgba(27, 41, 61, .06);
+			}
+			.demo-bottom .author-avatar {
+				width: 48px;
+				height: 48px;
+				flex: 0 0 48px;
+				border-radius: 50%;
+				border: 2px solid #FFF;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+				object-fit: cover;
+			}
+			.demo-bottom .author-info {
+				flex: 1 1 auto;
+				min-width: 0;
+				line-height: 1.7;
+			}
+			.demo-bottom .author-info strong {
+				display: block;
+				color: #2B3442;
+				font-size: 14px;
+			}
+			.demo-bottom .author-info span {
+				display: block;
+				color: #7A8595;
+				font-size: 12px;
+			}
+			.demo-bottom .copyright {
+				flex: 0 0 auto;
+				color: #9AA4B2;
+				font-size: 12px;
+				white-space: nowrap;
+			}
+			@media (max-width: 760px) {
+				html,
+				body {
+					overflow-x: hidden;
+				}
+				.demo {
+					width: auto;
+					max-width: 1000px;
+					padding: 0 12px;
+					box-sizing: border-box;
+				}
+				.demo-header {
+					min-height: 0;
+					padding: 12px;
+					background-position: 0 0;
+					box-sizing: border-box;
+				}
+				.demo-header img {
+					margin-left: 0;
+				}
+				.demo-brand {
+					flex: 1 1 100%;
+					margin: 8px 0 0;
+					text-align: left;
+				}
+				.demo-manual {
+					width: 100%;
+					justify-content: flex-start;
+					padding: 10px 16px 10px 12px;
+				}
+				.demo-manual-arrow {
+					margin-left: auto;
+				}
+				.demo-bottom {
+					width: auto;
+					max-width: 100%;
+					padding: 16px;
+					box-sizing: border-box;
+					flex-wrap: wrap;
+					gap: 10px 12px;
+				}
+				.demo-bottom .copyright {
+					flex: 1 1 100%;
+					white-space: normal;
+					padding-top: 10px;
+					border-top: 1px dashed #E3E8EF;
+				}
+			}
+		</style>
+	</head>
+
+	<body>
 	<style>
-		html, body {
-			margin: 0;
-			padding: 0;
-			background: #f3f5f9;
-			font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
-			/*诊断页禁用下拉刷新，避免 Chrome iOS 的刷新手势抢走触摸*/
-			overscroll-behavior-y: none;
-			-webkit-touch-callout: none;
-			-webkit-user-drag: none;
-		}
-		body {
-			padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 24px);
-			box-sizing: border-box;
-		}
-		#tp {
-			width: 100%;
-			max-width: 520px;
-			margin: 0 auto;
-			background: #fff;
-			border-radius: 12px;
-			padding: 10px;
-			box-sizing: border-box;
-			box-shadow: 0 2px 14px rgba(0, 0, 0, 0.08);
-		}
-		.tp-bar {
-			display: flex;
-			gap: 8px;
-			margin-bottom: 8px;
-		}
-		.tp-bar button {
-			flex: 1;
-			padding: 9px 8px;
-			border: 0;
-			border-radius: 8px;
-			background: #2563eb;
-			color: #fff;
-			font-size: 13px;
-		}
-		.tp-bar button.ghost {
-			background: #eef2ff;
-			color: #1e40af;
-		}
-		#panel {
+		#sp-debug-panel {
 			position: fixed;
 			left: 8px;
 			right: 8px;
 			bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
 			z-index: 2147483647;
 			box-sizing: border-box;
-			max-height: 42vh;
+			max-height: 40vh;
 			overflow: auto;
 			padding: 10px 12px 12px;
 			border-radius: 12px;
-			background: rgba(0, 0, 0, 0.84);
+			background: rgba(0, 0, 0, 0.86);
 			color: #e9e9e9;
 			font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 			-webkit-backdrop-filter: blur(8px);
@@ -69,11 +521,7 @@
 			-webkit-user-select: text;
 			user-select: text;
 		}
-		#panel.collapsed .body {
-			display: none;
-		}
-		/*收起时只保留右侧中部一个小按钮，尽量不挡住截框和底部工具栏*/
-		#panel.collapsed {
+		#sp-debug-panel.collapsed {
 			left: auto;
 			right: 0;
 			top: 50%;
@@ -87,20 +535,18 @@
 			backdrop-filter: none;
 			transform: translateY(-50%);
 		}
-		#panel.collapsed .head {
-			margin: 0;
-		}
-		#panel.collapsed .head .title {
+		#sp-debug-panel.collapsed .sp-debug-body,
+		#sp-debug-panel.collapsed .sp-debug-title {
 			display: none;
 		}
-		#panel.collapsed #toggle {
+		#sp-debug-panel.collapsed #sp-debug-toggle {
 			padding: 10px 12px;
 			border-radius: 999px 0 0 999px;
 			background: rgba(0, 0, 0, 0.5);
 			font-size: 12px;
 			opacity: 0.875;
 		}
-		#panel .head {
+		#sp-debug-panel .sp-debug-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
@@ -108,19 +554,19 @@
 			margin-bottom: 6px;
 			font-weight: 600;
 		}
-		#panel .rows {
+		#sp-debug-rows {
 			display: grid;
 			grid-template-columns: auto 1fr;
 			gap: 2px 10px;
 		}
-		#panel .rows span:nth-child(odd) {
+		#sp-debug-rows span:nth-child(odd) {
 			color: #8ab4ff;
 			white-space: nowrap;
 		}
-		#panel .rows span:nth-child(even) {
+		#sp-debug-rows span:nth-child(even) {
 			word-break: break-all;
 		}
-		#warn {
+		#sp-debug-warn {
 			margin-top: 8px;
 			padding: 6px 8px;
 			border-radius: 8px;
@@ -128,16 +574,16 @@
 			color: #ff6b60;
 			display: none;
 		}
-		#warn.show {
+		#sp-debug-warn.show {
 			display: block;
 		}
-		#panel .actions {
+		#sp-debug-panel .sp-debug-actions {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 6px;
 			margin-top: 8px;
 		}
-		#panel button {
+		#sp-debug-panel button {
 			flex: 1 1 auto;
 			min-width: 72px;
 			padding: 8px 10px;
@@ -148,10 +594,7 @@
 			font-size: 12px;
 			font-family: inherit;
 		}
-		#panel button:active {
-			background: rgba(255, 255, 255, 0.2);
-		}
-		#log {
+		#sp-debug-log {
 			margin-top: 8px;
 			max-height: 16vh;
 			overflow: auto;
@@ -164,334 +607,367 @@
 			font-size: 11px;
 			display: none;
 		}
-		#log.show {
+		#sp-debug-log.show {
 			display: block;
 		}
 	</style>
-</head>
-<body>
-<div id="tp">
-	<div class="tp-bar">
-		<button id="loadDemo">载入示例图</button>
-		<button id="againBtn" class="ghost">重新选择</button>
-	</div>
-	<div id="shearphoto_debug" class="demo-mount"></div>
-</div>
-
-<div id="panel" class="collapsed">
-	<div class="head">
-		<span class="title">ShearPhoto 真机触控诊断</span>
-		<button id="toggle" style="flex:0 0 auto;min-width:52px;padding:4px 8px">诊断</button>
-	</div>
-	<div class="body">
-		<div class="rows" id="rows"></div>
-		<div id="warn"></div>
-		<div class="actions">
-			<button id="record">开始记录</button>
-			<button id="copy">复制日志</button>
-			<button id="clear">清空</button>
-			<button id="showLog">显示日志</button>
+	<div id="sp-debug-panel" class="collapsed">
+		<div class="sp-debug-head">
+			<span class="sp-debug-title">ShearPhoto 触控诊断（完整演示页）</span>
+			<button id="sp-debug-toggle" style="flex:0 0 auto;min-width:52px;padding:4px 8px">诊断</button>
 		</div>
-		<div id="log"></div>
+		<div class="sp-debug-body">
+			<div id="sp-debug-rows"></div>
+			<div id="sp-debug-warn"></div>
+			<div class="sp-debug-actions">
+				<button id="sp-debug-record">开始记录</button>
+				<button id="sp-debug-copy">复制日志</button>
+				<button id="sp-debug-clear">清空</button>
+				<button id="sp-debug-showlog">显示日志</button>
+			</div>
+			<div id="sp-debug-log"></div>
+		</div>
 	</div>
-</div>
+		<!--头部-->
+			<div class="demo-header">
+				<img src="shearphoto_common/images/logo-dark.png" width="208" height="56" alt="ShearPhoto" title="ShearPhoto 图片裁剪插件">
+				<div class="demo-brand">
+					<strong>ShearPhoto 3.0 · HTML5 图片截取插件</strong>
+					<span>作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</span>
+				</div>
+				<a class="demo-manual" href="官方开发手册.html" target="_blank" rel="noopener noreferrer"
+					title="在新窗口打开官方开发手册">
+					<span class="demo-manual-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+							stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+							<path d="M8 7h8M8 10.5h6" />
+						</svg>
+					</span>
+					<span class="demo-manual-text">
+						<strong>官方开发手册</strong>
+						<small>参数 · 回调 · 移动端</small>
+					</span>
+					<svg class="demo-manual-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none"
+						stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+						aria-hidden="true">
+						<path d="M7 17 17 7M8 7h9v9" />
+					</svg>
+				</a>
+			</div>
+		<!--头部结束-->
+		<!--多实例演示：每个容器对应一个独立实例，DOM 由插件自动生成-->
+		<div class="demo">
+			<h2>实例 1（1:1，脱离服务端）</h2>
+			<p style="margin:8px 0 0;color:#595959;">本实例开启 <code>localSave: true</code>：保存截图不请求后端，直接本地生成并显示；实例 2、3 未开启，仍使用后端保存。</p>
+			<!-- 常用方法演示：一个大 box 内按用途分组，按钮直接调用实例 API -->
+			<div class="demo-panel">
+				<div class="demo-panel-head">
+					<strong>外部接口调用示例</strong>
+					<span>按钮直接调用实例 API，效果与插件内置工具条一致</span>
+				</div>
+				<div class="demo-toolbar">
+					<div class="demo-group">
+						<span class="demo-group-label">图片</span>
+						<button type="button" data-action="load">导入图片</button>
+						<button type="button" data-action="external-file">外部选图</button>
+						<button type="button" data-action="again">重新选择</button>
+						<input type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" class="demo-file-input" hidden style="display:none" />
+					</div>
+					<div class="demo-group">
+						<span class="demo-group-label">编辑</span>
+						<button type="button" data-action="zoom-in">放大</button>
+						<button type="button" data-action="zoom-out">缩小</button>
+						<select class="demo-effect-select" data-role="effect" title="选择后立即调用特效">
+							<option value="" selected disabled>调用特效</option>
+							<option value="美肤">美肤</option>
+							<option value="素描">素描</option>
+							<option value="黑白">黑白</option>
+							<option value="复古">复古</option>
+							<option value="柔焦">柔焦</option>
+							<option value="原图">原图</option>
+						</select>
+						<button type="button" data-action="rotate-left">向左旋转</button>
+						<button type="button" data-action="rotate-right">向右旋转</button>
+						<button type="button" data-action="ratio-1">1:1</button>
+						<button type="button" data-action="ratio-34">3:4</button>
+					</div>
+					<div class="demo-group">
+						<span class="demo-group-label">输出</span>
+						<button type="button" data-action="save">保存截图</button>
+					</div>
+					<div class="demo-group">
+						<span class="demo-group-label">提示</span>
+						<select class="demo-tip-type" data-role="tip-type" title="选择提示类型并呼起">
+							<option value="" selected disabled>呼起提示</option>
+							<option value="info">普通提示</option>
+							<option value="success">成功提示</option>
+							<option value="wait">等待提示</option>
+							<option value="error">错误提示</option>
+						</select>
+						<button type="button" data-action="tip-hide">收起提示</button>
+					</div>
+				</div>
+			</div>
+			<div class="demo-mount" id="shearphoto_demo1"></div>
+		</div>
+		<div class="demo">
+			<h2>实例 2（3:4）</h2>
+			<div class="demo-mount" id="shearphoto_demo2"></div>
+		</div>
+		<div class="demo">
+			<h2>实例 3（自由比例，初始 133×133）</h2>
+			<div class="demo-mount" id="shearphoto_demo3"></div>
+		</div>
+		<!--底部：保留作者肖像与版权信息-->
+		<div class="demo-bottom">
+			<img class="author-avatar" src="shearphoto_common/images/Author.png" alt="作者：明哥（大头仔）" title="ShearPhoto 作者：明哥（大头仔）" />
+			<div class="author-info">
+				<strong>ShearPhoto 作者：明哥（大头仔）</strong>
+				<span>QQ：399195513 · 官方QQ群：461550716</span>
+			</div>
+			<div class="copyright">Copyright &copy; 2026 明哥（大头仔） All Rights Reserved</div>
+		</div>
 
-<script>
-(function() {
-	"use strict";
-	var photo = null;
-	var panel = document.getElementById("panel");
-	var rows = document.getElementById("rows");
-	var warn = document.getElementById("warn");
-	var logBox = document.getElementById("log");
-	var recordBtn = document.getElementById("record");
-	var copyBtn = document.getElementById("copy");
-	var clearBtn = document.getElementById("clear");
-	var showLogBtn = document.getElementById("showLog");
-	var toggleBtn = document.getElementById("toggle");
-
-	var passiveSupported = false;
-	try {
-		var probe = Object.defineProperty({}, "passive", {
-			get: function() {
-				passiveSupported = true;
-				return true;
+		<!--这里可以删走，纯粹给文盲看的-->
+		<script>
+			if (window.location.host === "") //没有域名，肯定是SB直接点开index.html
+			{
+				document.body.innerHTML = ""; //清除那些SB的页面，不让他看
+				alert("有病是吧！\n\n你直接点开index.html，程序是不可用的。我已经说过无数遍。\n\n必须要后端环境，后端环境！什么叫后端环境，PHP，JAVA等等后端环境！清楚了吗？");
+				//给SB弹出提示，让他改过自身！摆脱文盲
+				window.close(); //关了SB的页面
 			}
-		});
-		window.addEventListener("shear-probe", null, probe);
-		window.removeEventListener("shear-probe", null, probe);
-	} catch (e) {}
-
-	var state = {
-		start: 0,
-		move: 0,
-		end: 0,
-		cancel: 0,
-		lastMoveAt: 0,
-		lastDt: 0,
-		last: null,
-		branch: "-",
-		stateChanges: 0,
-		changeWindowAt: 0,
-		changeWindowCount: 0,
-		lastCrop: null,
-		warnText: "",
-		recording: false,
-		events: [],
-		scopeTouchAction: "-"
-	};
-
-	function fmt(n) {
-		return typeof n === "number" && isFinite(n) ? (Math.round(n * 100) / 100) : String(n);
-	}
-
-	function refreshScopeInfo() {
-		if (!photo || !photo.arg || !photo.arg.scope) return;
-		var cs = window.getComputedStyle(photo.arg.scope);
-		state.scopeTouchAction = cs.touchAction || cs.webkitTouchAction || "(空)";
-	}
-
-	function render() {
-		var cropText = "-";
-		var moverText = "-";
-		if (photo) {
-			cropText = [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH].map(fmt).join(", ");
-			moverText = "拖框=" + (typeof photo.DomMoveEve) + "  手柄=" + (photo.MoveDiv && typeof photo.MoveDiv.DomMoveEve);
-		}
-		var rowsData = [
-			["UA", navigator.userAgent],
-			["屏幕", window.innerWidth + "×" + window.innerHeight + "  DPR " + (window.devicePixelRatio || 1)],
-			["passive", passiveSupported ? "支持" : "不支持（可能导致 preventDefault 失效）"],
-			["touch-action", state.scopeTouchAction || "-"],
-			["事件", "start " + state.start + " / move " + state.move + " / end " + state.end + " / cancel " + state.cancel],
-			["最近 move", state.last ? (state.last.type + "  dt=" + fmt(state.lastDt) + "ms  坐标 " + fmt(state.last.x) + "," + fmt(state.last.y) + "  touches=" + state.last.touches + "  cancelable=" + state.last.cancelable + "  prevented=" + state.last.prevented + "  button=" + state.last.button + "  scrollY=" + fmt(state.last.scrollY)) : "-"],
-			["目标", state.last ? state.last.target : "-"],
-			["内部分支", state.branch],
-			["mover", moverText],
-			["双指", photo ? String(!!photo.pinchActive) : "-"],
-			["截框", cropText],
-			["状态变化", state.stateChanges + " 次 / 1 秒内 " + state.changeWindowCount + " 次"],
-			["记录", state.recording ? "进行中（" + state.events.length + " 条）" : "未开始"]
-		];
-		var html = "";
-		for (var i = 0; i < rowsData.length; i++) {
-			html += "<span>" + rowsData[i][0] + "</span><span>" + rowsData[i][1] + "</span>";
-		}
-		rows.innerHTML = html;
-		if (state.warnText) {
-			warn.textContent = state.warnText;
-			warn.classList.add("show");
-		} else {
-			warn.classList.remove("show");
-		}
-	}
-
-	function pushWarning(text) {
-		if (state.warnText.indexOf(text) === -1) {
-			state.warnText = state.warnText ? state.warnText + "；" + text : text;
-		}
-	}
-
-	function readBranch(attempts) {
-		if (photo && photo.eveMold && photo.eveMold[0]) {
-			state.branch = photo.eveMold[0] === "touchstart" ? "touch（正常）" : (photo.eveMold[0] + "（异常：被当成了鼠标）");
-			if (photo.eveMold[0] !== "touchstart") pushWarning("触摸被识别成鼠标事件，button 判断有误");
-			return;
-		}
-		if (attempts > 0) {
-			setTimeout(function() { readBranch(attempts - 1); }, 60);
-		} else {
-			state.branch = "未触发插件处理器";
-			pushWarning("触摸事件到了，但插件没有处理（内部分支未设置）");
-		}
-	}
-
-	function recordEvent(type, e) {
-		var t = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches[0] || null);
-		var target = e.target || {};
-		var item = {
-			type: type,
-			x: t ? t.clientX : (e.clientX || 0),
-			y: t ? t.clientY : (e.clientY || 0),
-			touches: e.touches ? e.touches.length : 0,
-			cancelable: !!e.cancelable,
-			prevented: false,
-			button: typeof e.button === "number" ? e.button : String(e.button),
-			target: (target.tagName || "") + "." + String(target.className || "").replace(/\s+/g, ".") + (target.id ? "#" + target.id : "")
-		};
-		item.scrollY = window.scrollY || 0;
-		/*捕获阶段读到的 defaultPrevented 一定还是 false，等事件分发结束再取最终值*/
-		setTimeout(function() {
-			item.prevented = !!e.defaultPrevented;
-			if (!item.prevented && (type === "touchstart" || type === "touchmove")) {
-				pushWarning(type + " 的 preventDefault 未生效");
-			}
-		}, 0);
-		if (type === "touchmove") {
-			var now = Date.now();
-			item.dt = state.lastMoveAt ? now - state.lastMoveAt : 0;
-			state.lastDt = item.dt;
-			state.lastMoveAt = now;
-			state.move++;
-		} else if (type === "touchstart") {
-			state.start++;
-			item.dt = 0;
-			state.lastMoveAt = 0;
-			state.branch = "等待插件处理...";
-			readBranch(3);
-			refreshScopeInfo();
-		} else if (type === "touchend") {
-			state.end++;
-		} else if (type === "touchcancel") {
-			state.cancel++;
-			pushWarning("出现了 touchcancel，手势被系统中断");
-		}
-		state.last = item;
-		if (state.recording) {
-			item.time = Date.now();
-			state.events.push(item);
-			if (state.events.length > 600) state.events.shift();
-			logBox.textContent = state.events.slice(-30).map(function(ev) {
-				return [ev.time % 100000, ev.type, fmt(ev.x), fmt(ev.y), ev.touches, ev.prevented ? "P" : "-", ev.button].join(" ");
-			}).join("\n");
-		}
-	}
-
-	["touchstart", "touchmove", "touchend", "touchcancel"].forEach(function(type) {
-		document.addEventListener(type, function(e) { recordEvent(type, e); }, { capture: true, passive: true });
-	});
-
-	function poll() {
-		if (photo) {
-			var crop = [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH];
-			var last = state.lastCrop;
-			if (last && (Math.abs(last[0] - crop[0]) > 0.01 || Math.abs(last[1] - crop[1]) > 0.01 || Math.abs(last[2] - crop[2]) > 0.01 || Math.abs(last[3] - crop[3]) > 0.01)) {
-				state.stateChanges++;
-				state.changeWindowCount++;
-			}
-			state.lastCrop = crop;
-		}
-		var now = Date.now();
-		if (!state.changeWindowAt || now - state.changeWindowAt >= 1000) {
-			state.changeWindowAt = now;
-			state.changeWindowCount = 0;
-		}
-		render();
-		requestAnimationFrame(poll);
-	}
-
-	window.ShearPhoto.MINGGE(function() {
-		var useT3d = !(window.URLSearchParams && new window.URLSearchParams(location.search).get("t3d") === "0");
-		photo = new window.ShearPhoto();
-		photo.init({
-			container: "shearphoto_debug",
-			relativeUrl: "shearphoto_common/",
-			localSave: true,
-			outputSizes: [250, 100, 50],
-			proportional: [1, 130, 130],
-			translate3d: useT3d,
-			uploadUrl: "shearphoto_common/php/shearphoto.php",
-			album: [
-				{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
-				{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
-				{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
-			]
-		});
-		refreshScopeInfo();
-	});
-
-	document.getElementById("loadDemo").addEventListener("click", function() {
-		if (photo) photo.run("shearphoto_common/file/photo/3.jpg");
-	});
-	document.getElementById("againBtn").addEventListener("click", function() {
-		if (photo) photo.again();
-	});
-
-	recordBtn.addEventListener("click", function() {
-		state.recording = !state.recording;
-		recordBtn.textContent = state.recording ? "停止记录" : "开始记录";
-	});
-	copyBtn.addEventListener("click", function() {
-		var lines = [];
-		lines.push("=== ShearPhoto 触控诊断 ===");
-		lines.push("UA: " + navigator.userAgent);
-		lines.push("视口: " + window.innerWidth + "x" + window.innerHeight + " DPR " + (window.devicePixelRatio || 1));
-		lines.push("passive: " + passiveSupported + "  touch-action: " + (state.scopeTouchAction || "-"));
-		lines.push("事件: start " + state.start + " move " + state.move + " end " + state.end + " cancel " + state.cancel);
-		lines.push("内部分支: " + state.branch);
-		lines.push("mover: " + (photo ? ("拖框=" + typeof photo.DomMoveEve + " 手柄=" + (photo.MoveDiv && typeof photo.MoveDiv.DomMoveEve)) : "-"));
-		lines.push("截框: " + (photo ? [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH].map(fmt).join(", ") : "-"));
-		lines.push("状态变化: " + state.stateChanges + " 次");
-		lines.push("警告: " + (state.warnText || "无"));
-		lines.push("--- 事件日志 ---");
-		for (var i = 0; i < state.events.length; i++) {
-			var ev = state.events[i];
-			lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "cancelable=" + ev.cancelable, "prevented=" + ev.prevented, "button=" + ev.button, "scrollY=" + fmt(ev.scrollY), ev.target].join(" | "));
-		}
-		copyText(lines.join("\n"));
-	});
-
-	function copyText(text) {
-		if (navigator.clipboard && navigator.clipboard.writeText) {
-			navigator.clipboard.writeText(text).then(function() {
-				copyBtn.textContent = "已复制";
-				setTimeout(function() { copyBtn.textContent = "复制日志"; }, 1500);
-			}, function() {
-				fallbackCopy(text);
+		</script>
+		<!--这里可以删走，纯粹给文盲看的-->
+	<script>
+	(function() {
+		"use strict";
+		var panel = document.getElementById("sp-debug-panel");
+		var rows = document.getElementById("sp-debug-rows");
+		var warn = document.getElementById("sp-debug-warn");
+		var logBox = document.getElementById("sp-debug-log");
+		var toggleBtn = document.getElementById("sp-debug-toggle");
+		var recordBtn = document.getElementById("sp-debug-record");
+		var passiveSupported = false;
+		try {
+			var probe = Object.defineProperty({}, "passive", {
+				get: function() { passiveSupported = true; return true; }
 			});
-		} else {
-			fallbackCopy(text);
-		}
-	}
+			window.addEventListener("sp-probe", null, probe);
+			window.removeEventListener("sp-probe", null, probe);
+		} catch (e) {}
 
-	function fallbackCopy(text) {
-		var ta = document.createElement("textarea");
-		ta.value = text;
-		ta.style.position = "fixed";
-		ta.style.opacity = "0";
-		document.body.appendChild(ta);
-		ta.select();
-		try { document.execCommand("copy"); } catch (e) {}
-		document.body.removeChild(ta);
-		logBox.classList.add("show");
-		logBox.textContent = text;
-		copyBtn.textContent = "已展开日志";
-		setTimeout(function() { copyBtn.textContent = "复制日志"; }, 1500);
-	}
+		var state = {
+			active: null,
+			start: 0, move: 0, end: 0, cancel: 0,
+			lastMoveAt: 0, lastDt: 0, last: null,
+			branch: "-", touchAction: "-",
+			stateChanges: 0, changeWindowAt: 0, changeWindowCount: 0,
+			lastCrop: null, warnText: "", recording: false, events: []
+		};
 
-	clearBtn.addEventListener("click", function() {
-		state.events = [];
-		state.start = state.move = state.end = state.cancel = 0;
-		state.stateChanges = state.changeWindowCount = 0;
-		state.warnText = "";
-		logBox.textContent = "";
-	});
-	showLogBtn.addEventListener("click", function() {
-		if (logBox.classList.contains("show")) {
-			logBox.classList.remove("show");
-			showLogBtn.textContent = "显示日志";
-		} else {
-			logBox.classList.add("show");
-			showLogBtn.textContent = "隐藏日志";
-			logBox.textContent = state.events.slice(-30).map(function(ev) {
-				return [ev.time % 100000, ev.type, fmt(ev.x), fmt(ev.y), ev.touches, ev.prevented ? "P" : "-", ev.button].join(" ");
-			}).join("\n");
+		function fmt(n) {
+			return typeof n === "number" && isFinite(n) ? (Math.round(n * 100) / 100) : String(n);
 		}
-	});
-	toggleBtn.addEventListener("click", function() {
-		panel.classList.toggle("collapsed");
-		toggleBtn.textContent = panel.classList.contains("collapsed") ? "诊断" : "收起";
-	});
-	/*在页面其他区域开始触摸时自动收起面板，不干扰拖动和拉伸*/
-	document.addEventListener("touchstart", function(e) {
-		if (!panel.classList.contains("collapsed") && !panel.contains(e.target)) {
-			panel.classList.add("collapsed");
-			toggleBtn.textContent = "诊断";
+		function listInstances() {
+			return window.__spDebugInstances || [];
 		}
-	}, { capture: true, passive: true });
+		function pickInstance(target) {
+			var list = listInstances();
+			for (var i = 0; i < list.length; i++) {
+				var scope = list[i].photo && list[i].photo.arg && list[i].photo.arg.scope;
+				if (scope && (scope === target || (scope.contains && scope.contains(target)))) return list[i];
+			}
+			return null;
+		}
+		function refreshTouchAction() {
+			if (!state.active) return;
+			var scope = state.active.photo.arg && state.active.photo.arg.scope;
+			if (!scope) return;
+			var cs = window.getComputedStyle(scope);
+			state.touchAction = cs.touchAction || cs.webkitTouchAction || "(空)";
+		}
+		function pushWarning(text) {
+			if (state.warnText.indexOf(text) === -1) {
+				state.warnText = state.warnText ? state.warnText + "；" + text : text;
+			}
+		}
+		function readBranch(attempts) {
+			var p = state.active && state.active.photo;
+			if (p && p.eveMold && p.eveMold[0]) {
+				state.branch = p.eveMold[0] === "touchstart" ? "touch（正常）" : (p.eveMold[0] + "（异常：被当成了鼠标）");
+				if (p.eveMold[0] !== "touchstart") pushWarning("触摸被识别成鼠标事件");
+				return;
+			}
+			if (attempts > 0) {
+				setTimeout(function() { readBranch(attempts - 1); }, 60);
+			} else {
+				state.branch = "未触发插件处理器";
+				pushWarning("触摸事件到了，但插件没有处理");
+			}
+		}
+		function recordEvent(type, e) {
+			var t = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches[0] || null);
+			var target = e.target || {};
+			var hit = pickInstance(target);
+			if (hit) state.active = hit;
+			var inPlugin = !!hit;
+			var item = {
+				type: type,
+				x: t ? t.clientX : (e.clientX || 0),
+				y: t ? t.clientY : (e.clientY || 0),
+				touches: e.touches ? e.touches.length : 0,
+				cancelable: !!e.cancelable,
+				prevented: false,
+				button: typeof e.button === "number" ? e.button : String(e.button),
+				scrollY: window.scrollY || 0,
+				inPlugin: inPlugin,
+				target: (target.tagName || "") + "." + String(target.className || "").replace(/\s+/g, ".") + (target.id ? "#" + target.id : "")
+			};
+			setTimeout(function() {
+				item.prevented = !!e.defaultPrevented;
+				if (inPlugin && !item.prevented && (type === "touchstart" || type === "touchmove")) {
+					pushWarning(type + " 的 preventDefault 未生效");
+				}
+			}, 0);
+			if (type === "touchmove") {
+				var now = Date.now();
+				item.dt = state.lastMoveAt ? now - state.lastMoveAt : 0;
+				state.lastDt = item.dt;
+				state.lastMoveAt = now;
+				state.move++;
+			} else if (type === "touchstart") {
+				state.start++;
+				item.dt = 0;
+				state.lastMoveAt = 0;
+				if (inPlugin) {
+					state.branch = "等待插件处理...";
+					readBranch(3);
+					refreshTouchAction();
+				}
+			} else if (type === "touchend") {
+				state.end++;
+			} else if (type === "touchcancel") {
+				state.cancel++;
+				if (inPlugin) pushWarning("出现了 touchcancel，手势被系统中断");
+			}
+			state.last = item;
+			if (state.recording) {
+				item.time = Date.now();
+				state.events.push(item);
+				if (state.events.length > 600) state.events.shift();
+				logBox.textContent = state.events.slice(-30).map(function(ev) {
+					return [ev.time % 100000, ev.type, fmt(ev.x), fmt(ev.y), ev.touches, ev.prevented ? "P" : "-", ev.button].join(" ");
+				}).join("\n");
+			}
+		}
+		["touchstart", "touchmove", "touchend", "touchcancel"].forEach(function(type) {
+			document.addEventListener(type, function(e) { recordEvent(type, e); }, { capture: true, passive: true });
+		});
 
-	requestAnimationFrame(poll);
-})();
-</script>
-</body>
+		function render() {
+			var p = state.active && state.active.photo;
+			var crop = p ? [p.formLeft, p.formTop, p.formAllW, p.formAllH].map(fmt).join(", ") : "-";
+			var mover = p ? ("拖框=" + typeof p.DomMoveEve + "  手柄=" + (p.MoveDiv && typeof p.MoveDiv.DomMoveEve)) : "-";
+			var data = [
+				["UA", navigator.userAgent],
+				["屏幕", window.innerWidth + "×" + window.innerHeight + "  DPR " + (window.devicePixelRatio || 1)],
+				["实例", state.active ? state.active.name : "未命中"],
+				["passive", passiveSupported ? "支持" : "不支持"],
+				["touch-action", state.touchAction],
+				["事件", "start " + state.start + " / move " + state.move + " / end " + state.end + " / cancel " + state.cancel],
+				["最近 move", state.last ? (state.last.type + " dt=" + fmt(state.lastDt) + "ms " + fmt(state.last.x) + "," + fmt(state.last.y) + " touches=" + state.last.touches + " prevented=" + state.last.prevented + " scrollY=" + fmt(state.last.scrollY)) : "-"],
+				["目标", state.last ? state.last.target : "-"],
+				["内部分支", state.branch],
+				["mover", mover],
+				["双指", p ? String(!!p.pinchActive) : "-"],
+				["截框", crop],
+				["状态变化", state.stateChanges + " 次 / 1 秒内 " + state.changeWindowCount + " 次"],
+				["记录", state.recording ? "进行中（" + state.events.length + " 条）" : "未开始"]
+			];
+			var html = "";
+			for (var i = 0; i < data.length; i++) html += "<span>" + data[i][0] + "</span><span>" + data[i][1] + "</span>";
+			rows.innerHTML = html;
+			warn.textContent = state.warnText;
+			warn.className = state.warnText ? "show" : "";
+		}
+		function poll() {
+			var p = state.active && state.active.photo;
+			if (p) {
+				var crop = [p.formLeft, p.formTop, p.formAllW, p.formAllH];
+				var last = state.lastCrop;
+				if (last && (Math.abs(last[0] - crop[0]) > 0.01 || Math.abs(last[1] - crop[1]) > 0.01 || Math.abs(last[2] - crop[2]) > 0.01 || Math.abs(last[3] - crop[3]) > 0.01)) {
+					state.stateChanges++;
+					state.changeWindowCount++;
+				}
+				state.lastCrop = crop;
+			}
+			var now = Date.now();
+			if (!state.changeWindowAt || now - state.changeWindowAt >= 1000) {
+				state.changeWindowAt = now;
+				state.changeWindowCount = 0;
+			}
+			render();
+			requestAnimationFrame(poll);
+		}
+		toggleBtn.addEventListener("click", function() {
+			panel.classList.toggle("collapsed");
+			toggleBtn.textContent = panel.classList.contains("collapsed") ? "诊断" : "收起";
+		});
+		document.addEventListener("touchstart", function(e) {
+			if (!panel.classList.contains("collapsed") && !panel.contains(e.target)) {
+				panel.classList.add("collapsed");
+				toggleBtn.textContent = "诊断";
+			}
+		}, { capture: true, passive: true });
+		recordBtn.addEventListener("click", function() {
+			state.recording = !state.recording;
+			recordBtn.textContent = state.recording ? "停止记录" : "开始记录";
+		});
+		document.getElementById("sp-debug-clear").addEventListener("click", function() {
+			state.events = [];
+			state.start = state.move = state.end = state.cancel = 0;
+			state.stateChanges = state.changeWindowCount = 0;
+			state.warnText = "";
+			logBox.textContent = "";
+		});
+		document.getElementById("sp-debug-showlog").addEventListener("click", function() {
+			logBox.classList.toggle("show");
+		});
+		document.getElementById("sp-debug-copy").addEventListener("click", function() {
+			var lines = [];
+			lines.push("=== ShearPhoto 触控诊断（完整演示页） ===");
+			lines.push("UA: " + navigator.userAgent);
+			lines.push("视口: " + window.innerWidth + "x" + window.innerHeight + " DPR " + (window.devicePixelRatio || 1));
+			lines.push("实例: " + (state.active ? state.active.name : "未命中"));
+			lines.push("passive: " + passiveSupported + "  touch-action: " + state.touchAction);
+			lines.push("事件: start " + state.start + " move " + state.move + " end " + state.end + " cancel " + state.cancel);
+			lines.push("内部分支: " + state.branch);
+			lines.push("警告: " + (state.warnText || "无"));
+			lines.push("--- 事件日志 ---");
+			for (var i = 0; i < state.events.length; i++) {
+				var ev = state.events[i];
+				lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "prevented=" + ev.prevented, "scrollY=" + fmt(ev.scrollY), ev.target].join(" | "));
+			}
+			var text = lines.join("\n");
+			var done = function(ok) {
+				if (!ok) {
+					logBox.classList.add("show");
+					logBox.textContent = text;
+				}
+				document.getElementById("sp-debug-copy").textContent = ok ? "已复制" : "已展开日志";
+				setTimeout(function() { document.getElementById("sp-debug-copy").textContent = "复制日志"; }, 1500);
+			};
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(function() { done(true); }, function() { done(false); });
+			} else {
+				done(false);
+			}
+		});
+		requestAnimationFrame(poll);
+	})();
+	</script>
+	</body>
+
 </html>
