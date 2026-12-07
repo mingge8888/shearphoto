@@ -195,7 +195,7 @@ function subtractImageTypes(allowed, exclude) {
 	return result;
 }
 
-/*输出尺寸上限数组：每项表示一张图的宽和高上限，0 表示该张不限制；最多 3 张*/
+/*输出尺寸上限数组：每项表示一张图的宽和高上限，0 表示该张不限制；数组长度就是输出数量*/
 function normalizeOutputSizes(value) {
 	var list, result = [], i, item;
 	if (typeof value === "number") {
@@ -210,7 +210,7 @@ function normalizeOutputSizes(value) {
 	} else {
 		return [250, 100, 50];
 	}
-	for (i = 0; i < list.length && result.length < 3; i++) {
+	for (i = 0; i < list.length; i++) {
 		item = safeParseFloat(list[i]);
 		if (!isFinite(item) || item < 0) item = 0;
 		result.push(item > 0 ? Math.round(item) : 0);

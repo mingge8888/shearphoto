@@ -8,35 +8,54 @@
 
 **Language:** [简体中文](README.md) (primary) · English
 
-Supports desktop & mobile · GIF animation · HEIC/HEIF · pinch to zoom · mobile responsive · 14 image effects · local file picking · album · camera capture · rotation · HTML5 local compression
+A zero-dependency, browser-side image cropping component with desktop and mobile support, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects, plus a Vue 3 wrapper and TypeScript type definitions.
 
+![npm](https://img.shields.io/npm/v/shearphoto-vue?logo=npm&label=npm)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
 ![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
+![GitHub stars](https://img.shields.io/github/stars/mingge8888/shearphoto?logo=github&label=stars)
 
-[Live Demos](#live-demos) · [One-Click Demo](#one-click-demo) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [External API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
+[Highlights](#highlights) · [Installation](#installation) · [Live Demos](#live-demos) · [Local Development](#local-development) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
 
 </div>
 
 ---
 
-## Why ShearPhoto
+## Highlights
 
-> **ShearPhoto 3.0 is not just about cropping avatars — it is a high-performance image cropping plugin for every kind of image, and we dare say it is the most powerful and the number-one tool on the entire internet.**
+ShearPhoto 3.0 is a zero-dependency, browser-side image cropping component: HEIC photos straight from an iPhone, animated GIFs, local compression of 4K images and pinch-to-zoom on mobile all work in the browser without uploading the original.
 
-From HEIC photos straight off an iPhone to animated GIF stickers; from local compression of 4K images to two-finger pinch zoom and buttery dragging on mobile — ShearPhoto packs professional-grade cropping into a zero-dependency native plugin that takes just a few lines to integrate.
-
-| Highlight | What you get |
+| Feature | Details |
 | --- | --- |
-| **GIF animation takes center stage** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame; effects are applied frame by frame and the result stays animated. Perfect for stickers, animated avatars and product demos. |
-| **Every format welcome** | Say goodbye to “format not supported”: JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
-| **Desktop and mobile, one plugin** | On desktop you get precise mouse dragging, crop-box resizing and a fine-tuning zoom bar; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
-| **14 built-in image effects** | Beauty, sketch, natural boost, purple tone, soft focus, vintage, black & white, lomo, bright white, grey-white, grey, warm autumn, woodcut and rough grain — one-tap switching, processed in a Worker whenever possible so the UI stays smooth. |
-| **Fast enough to feel native** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
-| **Professional features, out of the box** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper — all included. |
-| **Zero dependencies, truly native** | No jQuery, no framework lock-in, ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
-| **Your images stay yours** | Picking, compression, cropping and effects all happen on-device for privacy and speed; `localSave` can generate and display screenshots without uploading to a backend. |
+| **GIF animation** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame; effects are applied frame by frame and the result stays animated. Suitable for stickers, animated avatars and product demos. |
+| **Broad format support** | JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
+| **Desktop and mobile** | Use precise mouse dragging, crop-box resizing and a fine-tuning zoom bar on desktop; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
+| **14 built-in effects** | Beauty, sketch, natural boost, purple tone, soft focus, vintage, black & white, lomo, bright white, grey-white, grey, warm autumn, woodcut and rough grain — switchable in one tap and processed in a Worker whenever possible. |
+| **Local processing, predictable performance** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
+| **Complete feature set** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper are all included. |
+| **Zero dependencies** | No jQuery and no framework lock-in; ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
+| **Images stay on-device** | Picking, compression, cropping and effects all happen locally; `localSave` can generate and display screenshots without uploading to a backend. |
+
+---
+
+## Installation
+
+No runtime dependencies. Pick the integration that fits your project:
+
+| Method | Use case | Install |
+| --- | --- | --- |
+| npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto-vue`, see [Vue 3 Usage](#vue-3-usage) |
+| Static files | Plain HTML / traditional pages | Copy `shearphoto_common/`, include the CSS and JS, see [Quick Start](#quick-start) |
+| Source | Local preview and development | `npm ci && npm run dev`, see [Local Development](#local-development) |
+
+```bash
+npm install shearphoto-vue
+```
+
+> The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
 
 ---
 
@@ -51,12 +70,12 @@ All examples are deployed to GitHub Pages, grouped by integration style:
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) |
 | Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build; serves as a demo app example | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
-> The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [One-Click Demo](#one-click-demo).
-> To run `index.vue` locally, see [One-Click Demo](#one-click-demo).
+> The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
+> To run `index.vue` locally, see [Local Development](#local-development).
 
 ---
 
-## One-Click Demo
+## Local Development
 
 Just want to see it working? Three steps. Requirements: Node.js >= 22.12 (check with `node -v`).
 
@@ -107,11 +126,12 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 
 ---
 
-## Table of Contents
+## Contents
 
-- [Why ShearPhoto](#why-shearphoto)
+- [Highlights](#highlights)
+- [Installation](#installation)
 - [Live Demos](#live-demos)
-- [One-Click Demo](#one-click-demo)
+- [Local Development](#local-development)
 - [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
 - [Vue 3 Usage](#vue-3-usage)
@@ -127,7 +147,8 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 - [Local Examples and Troubleshooting](#local-examples-and-troubleshooting)
 - [FAQ](#faq)
 - [Browser Compatibility](#browser-compatibility)
-- [Copyright](#copyright)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -216,7 +237,7 @@ First pick your integration style:
 | --- | --- |
 | Vue 3 project | [Vue 3 Usage](#vue-3-usage) |
 | Plain HTML / traditional pages | Steps 1–5 below (see step 6 for ESM) |
-| Just want to see it working | Go back to [One-Click Demo](#one-click-demo) |
+| Just want to see it working | Go back to [Local Development](#local-development) |
 
 ### 1. Include the assets
 
@@ -330,7 +351,7 @@ Notes:
 npm install shearphoto-vue
 ```
 
-The component requires Vue 3, with a peer dependency range of `^3.2.0` (that is, `>=3.2.0 <4.0.0`); if your project already has a matching Vue 3, you do not need to install it again. The current demo project uses Vue 3.5.47. The package already bundles the core JS, effects engine, styles and images, so nothing else needs to be downloaded.
+The component requires Vue 3, with a peer dependency range of `^3.2.0` (that is, `>=3.2.0 <4.0.0`); if your project already has a matching Vue 3, you do not need to install it again. The current demo project uses Vue 3.5.47. The package already bundles the core JS, effects engine, styles, images and TypeScript definitions (`index.d.ts`), so nothing else needs to be downloaded or installed.
 
 After installation, copy the static assets into your project's `public` directory (the path is customizable; just keep it consistent with `relativeUrl`):
 
@@ -500,7 +521,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import, such as `["jpg","png","heic"]`; the default is every type the plugin supports, and the `accept` of the built-in picker input follows automatically; `false` disables the custom extension allowlist, but the built-in picker and `loadFile` still validate image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (up to 3); for example, `[250, 100]` generates and uploads only 2 images; when the previous output already fits the current limit it is reused without redrawing or re-encoding; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (no limit; e.g. `[250, 100, 50, 40]` generates 4 images); for example, `[250, 100]` generates and uploads only 2 images; when the previous output already fits the current limit it is reused without redrawing or re-encoding; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width; see [Effects](#effects) |
 | `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
 | `selectImage` | `boolean` | `true` | Whether to show the “选择照片” (Choose Photo) entry; `false` hides local picking; see [selectImage and camera](#selectimage-and-camera) |
@@ -573,14 +594,6 @@ Integration takes three steps:
 
 > When no backend is needed, set `localSave: true` and skip the three steps above; screenshots are generated locally and `complete` still receives an array with the same shape.
 
-```text
-Frontend crop
-   ↓  POST multipart/form-data
-Your uploadUrl
-   ↓  returns a JSON array
-complete callback / completion screen
-```
-
 #### Request
 
 - Method: `POST`
@@ -590,14 +603,14 @@ complete callback / completion screen
 | Field | Type | Description |
 | --- | --- | --- |
 | `upImg` | Blob | Used when there is only 1 output; the cropped image file |
-| `upImg[]` | Blob[] | Used for 2–3 outputs; repeated in `outputSizes` order, up to 3 images |
+| `upImg[]` | Blob[] | Used for multiple outputs; repeated in `outputSizes` order, with no count limit |
 | Fields in `extraParams` | Any | Attached and submitted as-is |
 
 > The demo PHP endpoint validates every image first; if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved.
 
 #### Success response
 
-Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (1–3 items, in `outputSizes` order):
+Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (the count matches `outputSizes`, with no limit, in the same order):
 
 ```json
 [
@@ -819,11 +832,12 @@ Rules:
 <a id="outputsizes"></a>
 ### `outputSizes`
 
-**Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (up to 3); each number caps both width and height for that image, and `0` means unlimited.
+**Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (no limit; add as many entries as you need); each number caps both width and height for that image, and `0` means unlimited.
 
 ```js
-outputSizes: [250, 100, 50] //generate and upload 3 images
-outputSizes: [250, 100]      //generate and upload only 2 images
+outputSizes: [250, 100, 50]      //generate and upload 3 images
+outputSizes: [250, 100, 50, 40]  //generate and upload 4 images; keep adding as needed
+outputSizes: [250, 100]          //generate and upload only 2 images
 outputSizes: 200             //same as [200]: one image with a 200 width/height limit
 outputSizes: [0]             //1 image, no size limit
 ```
@@ -1040,13 +1054,7 @@ Validation and processing rules:
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
 >
-> **AVIF / JPEG XL / APNG / BMP**: decoded natively by the browser, no decoder plugin required. If the browser does not support the format, the plugin reports that the image cannot be read; switch to JPG / PNG.
->
-> **HEIC / HEIF**: iPhone photos (including `.hif` from Canon and other cameras) are converted losslessly to PNG first, then compressed and cropped, avoiding a second JPEG loss. The decoder `js/heic2any.min.js` loads only on the first HEIC import and does not affect regular images; if conversion fails, the plugin suggests JPG / PNG. When deploying, upload `shearphoto_common/js/` as well.
->
-> Screenshots are still submitted to the backend as JPEG, so the save endpoint needs no extra HEIC support.
->
-> **GIF animation**: after import, the original frames, frame delays and loop count are preserved, and the animation plays directly in the editor; when saving, every frame is cropped and 1–3 animated GIFs are produced according to `outputSizes`, reusing the previous output when it already fits. GIF does not use `HTML5ZIP` compression; screenshot effects are applied frame by frame and an animated preview is encoded, while saving still preserves frame delays and looping. When the frame count or total pixels are too large, a clear tip is shown: effects support up to 300 frames and about 20 million pixels, while saving supports up to 500 frames and about 40 million pixels. `js/modern-gif.min.js` (about 32KB) is loaded on demand the first time a GIF effect is used or a GIF is saved. If the end of a GIF file is incomplete, the plugin keeps the complete leading frames and continues, but re-exporting a complete file is recommended. When importing by URL, the URL must end with `.gif`, and cross-origin URLs need CORS.
+> **Format notes**: AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported; HEIC / HEIF (including `.hif`) is converted losslessly to PNG first, `js/heic2any.min.js` loads only on the first import, deploy `shearphoto_common/js/` with the project, and screenshots are still submitted as JPEG; GIF keeps frames, delays and looping, is cropped frame by frame on save into the corresponding number of animated GIFs per `outputSizes`, effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept.
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`: Enlarge or shrink the loaded image
@@ -1095,31 +1103,23 @@ photoRef.value.applyEffect("美肤");
 
 Available effects:
 
-| Effect key | Display name (also accepted) | Description | Typical use |
-| --- | --- | --- | --- |
-| `原图` | `原图` | Restores the unprocessed original and clears the current effect | When the user wants the original photo back |
-| `美肤` | `美肤效果` | Softens skin detail and brightens skin tone | Portraits, avatars |
-| `素描` | `素描效果` | Pencil-sketch line style | Artistic avatars, fun effects |
-| `自然增强` | `自然增强` | Slightly boosts color and contrast while staying natural | Everyday photos |
-| `紫调` | `紫调效果` | Adds a purple filter | Atmospheric photos |
-| `柔焦` | `柔焦效果` | Softens the image with a slight haze | Portraits, dreamy styles |
-| `复古` | `复古效果` | Yellowish, low-saturation film look | Nostalgic styles |
-| `黑白` | `黑白效果` | Converts to black and white | Clean avatars |
-| `仿lomo` | `仿lomo` | High contrast, vignetting and other Lomo traits | Street shots, edgy photos |
-| `亮白增强` | `亮白增强` | Brightens the image and boosts a fair look | Portraits, ID photos |
-| `灰白` | `灰白效果` | Low-saturation gray-white tone | Cool, muted styles |
-| `灰色` | `灰色效果` | Overall gray tone | Minimal styles |
-| `暖秋` | `暖秋效果` | Warm orange-yellow tone | Autumn moods |
-| `木雕` | `木雕效果` | Woodcut / relief texture | Creative effects |
-| `粗糙` | `粗糙效果` | Adds grain and a coarse texture | Vintage, film looks |
-
-Usage tips:
-
-- Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized;
-- Effect names must match exactly; a typo returns `false` and shows “未找到特效：xxx” (effect not found: xxx);
-- If the effects bar was disabled with `HTML5Effects: false` in `init`, the call shows “当前未开启截图特效” (screenshot effects are disabled);
-- The first use of an effect loads the effects engine, which may take a moment; switching back to an already-used effect on the same image reuses the cached result;
-- Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
+| Effect key | Display name (also accepted) | Description |
+| --- | --- | --- |
+| `原图` | `原图` | Restores the unprocessed original and clears the current effect |
+| `美肤` | `美肤效果` | Softens skin detail and brightens skin tone |
+| `素描` | `素描效果` | Pencil-sketch line style |
+| `自然增强` | `自然增强` | Slightly boosts color and contrast while staying natural |
+| `紫调` | `紫调效果` | Adds a purple filter |
+| `柔焦` | `柔焦效果` | Softens the image with a slight haze |
+| `复古` | `复古效果` | Yellowish, low-saturation film look |
+| `黑白` | `黑白效果` | Converts to black and white |
+| `仿lomo` | `仿lomo` | High contrast, vignetting and other Lomo traits |
+| `亮白增强` | `亮白增强` | Brightens the image and boosts a fair look |
+| `灰白` | `灰白效果` | Low-saturation gray-white tone |
+| `灰色` | `灰色效果` | Overall gray tone |
+| `暖秋` | `暖秋效果` | Warm orange-yellow tone |
+| `木雕` | `木雕效果` | Woodcut / relief texture |
+| `粗糙` | `粗糙效果` | Adds grain and a coarse texture |
 
 Returns:
 
@@ -1128,9 +1128,11 @@ Returns:
 
 Notes:
 
-- Matching of the English part is case-insensitive, for example `仿LOMO` and `仿lomo` are equivalent;
-- The effect applies to the current image and is used by subsequent previews, cropping and saving;
-- Calling an already-applied effect again on the same image does not reprocess it; switching images or choosing again resets the effect state.
+- Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”, and `HTML5Effects: false` shows “当前未开启截图特效”;
+- The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
+- Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
+- Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
 
 <a id="method-rotate"></a>
 ### `Rotate` / `rotate`: Rotate the image
@@ -1240,25 +1242,19 @@ After calling it:
 Controls the plugin's **existing top tip**, the one shown at initialization saying “请选择本地照片、相册、拍照……” (choose a local photo, album, or take a photo…). Its position, entrance animation, slide-up dismissal and styles all come from the original plugin — this is not an extra popup layer.
 
 ```js
-//Show a tip (persistent by default; close it manually)
+//Shown persistently; close it manually
 photo.showTip("请先选择一张图片");
 
-//Called again while visible: updates the text in place, with a light transition instead of the full entrance animation
+//Called again while visible: updates the text in place with a light transition
 photo.showTip("正在上传，请稍候……");
 
 //Auto-hide after 3 seconds
-photo.showTip("截图已保存", { duration: 3000 });
-
-//Error / wait / success / info styles
-photo.showTip("图片读取失败，请重试", { type: "error", duration: 3000 });
-photo.showTip("正在处理，请稍候……", { type: "wait", duration: 3000 });
 photo.showTip("截图已保存", { type: "success", duration: 3000 });
-photo.showTip("请选择一张图片", { type: "info" });
 
 //Custom background and text color
 photo.showTip("自定义提示", { type: "error", background: "#222", color: "#ffd166" });
 
-//Hide manually: dismisses with the plugin's original slide-up animation
+//Dismiss with the plugin's original slide-up animation
 photo.hideTip();
 ```
 
@@ -1284,15 +1280,11 @@ Returns:
 
 Notes:
 
-- Calling `showTip` again while a tip is visible updates the text in place, with a light transition instead of the full entrance animation;
-- If only the text changes and no `type` is passed, the current style is kept; passing a new `type` switches the icon and colors in place;
-- Default styles for `type`: `info` is a blue “i”, `success` a green “✓”, `wait` a plain yellow “clock”, `error` a red “×”; text is white with a translucent black shadow;
-- When `duration` is greater than `0` the tip auto-hides; set it to `0` or omit it to keep the tip visible;
-- Both manual and automatic dismissal use the plugin's original slide-up animation, so the tip never disappears instantly;
-- It shares the same position as the plugin's built-in loading and error tips, so built-in messages may replace your current tip;
-- `hideTip()` only closes tips shown by `showTip`; if the current message has already become an internal plugin message, it returns `false` and does not close it by mistake;
-- Tip text is written via `textContent`, so HTML is not parsed;
-- The tip is an overlay at the top of the editor; it does not change the plugin height and does not modify your container or any DIV outside the plugin;
+- Calling `showTip` again while a tip is visible updates the text in place with a light transition; without `type` the current style is kept, while a new `type` switches the icon and colors in place;
+- Default `type` styles: `info` is a blue “i”, `success` a green “✓”, `wait` a yellow “clock”, `error` a red “×”, all with white text;
+- When `duration` is greater than `0` the tip auto-hides; `0` or omitted keeps it visible; both manual and automatic dismissal use the original slide-up animation;
+- It shares the same position as the plugin's built-in loading and error tips, so built-in messages may replace the current tip; `hideTip()` only closes tips shown by `showTip` and returns `false` when the current message is an internal one;
+- Text is written via `textContent`, so HTML is not parsed; the tip is an overlay at the top of the editor and does not change the plugin height;
 - Multiple instances are independent, and `destroy()` cleans up tips and pending timers.
 
 ### `instance`: Access the raw instance (Vue wrapper only)
@@ -1384,7 +1376,7 @@ photo.init({
 
 The server needs PHP and a writable screenshot directory; GD is not required. The endpoint accepts POST only (except OPTIONS for CORS preflight). The save directory is fixed to `shearphoto_common/file/shearphoto_file/` and is created automatically when missing.
 
-> The frontend generates 1–3 images according to `outputSizes`: a single image is sent as `upImg`, while 2–3 images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / `upImg3`. Each image maps to the corresponding `upMaxWH` item by index.
+> The frontend generates any number of images according to `outputSizes` (one per array entry): a single image is sent as `upImg`, while multiple images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / … / `upImgN`. Each image maps to the corresponding `upMaxWH` item by index.
 >
 > PHP only validates the real image format, file size, dimensions and ratio, then saves the uploaded bytes as-is: no compression, resizing, watermarking or format conversion. GIF frames, frame delays and loop count are preserved exactly.
 >
@@ -1397,7 +1389,8 @@ Open `shearphoto_common/php/shearphoto.config.php`; it contains only these 6 ite
 ```php
 $ShearPhoto["config"] = array(
   //Crop ratio: supports 1 / 1, 0.75, "3/4", etc.; false / 0 disables the check
-  "proportional" => 1 / 1,
+  //An array such as array(1 / 1, 3 / 4) accepts several ratios; any one match passes
+  "proportional" => array(1 / 1, 3 / 4),
   //Ratio tolerance: "auto" for automatic, 0 for strict, a number for fixed pixel tolerance
   "proportionalTolerance" => "auto",
   //Allowed real image formats
@@ -1413,7 +1406,7 @@ $ShearPhoto["config"] = array(
 
 Notes:
 
-- `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; keep it consistent with the frontend `proportional`;
+- `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; you can also pass an array, such as the default `array(1 / 1, 3 / 4)`, in which case each image only needs to match any one of them; keep it consistent with the frontend `proportional`;
 - `proportionalTolerance` controls the ratio tolerance: `"auto"` (recommended) uses pixel-rounding rules (at least 0.5px, 1px when width or height is ≥50px, 1% for large images); `0` means strict, so even 100x99 is rejected (best for 1:1 and other ratios that can be exact in integer pixels; ratios such as 3:4 may be rejected by integer rounding); a number such as `1` or `2` means a fixed pixel tolerance;
 - `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
 - `upMaxWH` **array length is the maximum number of uploads**; each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
@@ -1478,7 +1471,7 @@ Notes:
 
 ### 4. Response format
 
-Return 1–3 items according to the number of images generated by the frontend; each item corresponds to one output image, and each GIF size is a separate animated GIF file.
+Return the corresponding number of items according to the count generated by the frontend; each item corresponds to one output image, and each GIF size is a separate animated GIF file.
 
 The success / failure JSON fields match the [API contract](#api-contract) and are not repeated here. On success the frontend triggers `complete`; on failure it displays the content of `erro`.
 
@@ -1644,7 +1637,7 @@ Hand off to a Web Worker first
 
 ## Local Examples and Troubleshooting
 
-> For one-click running, see [One-Click Demo](#one-click-demo) at the beginning of this document. This section only lists example URLs and troubleshooting steps, with no backend implementation details.
+> For local development, see [Local Development](#local-development) at the beginning of this document. This section only lists example URLs and troubleshooting steps, with no backend implementation details.
 
 ### Example URLs
 
@@ -1763,44 +1756,23 @@ When loading cross-origin album or `run` images, the image server must return `A
 <details>
 <summary><b>Q12: Can iPhone HEIC photos be imported?</b></summary>
 
-Yes. `loadFile` recognizes HEIC / HEIF and `.hif` from Canon and other cameras, converting them losslessly to PNG in the browser before cropping, compressing and saving. `run` only converts URLs ending in `.heic` / `.heif` automatically; for `.hif` URLs use `loadFile`, or have the server return a recognizable extension.
+Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs.
 
-The first HEIC import loads `shearphoto_common/js/heic2any.min.js` (about 1.3MB) on demand and reuses it afterwards; regular images never load this file.
-
-If conversion fails, check:
-
-1. Whether `shearphoto_common/js/heic2any.min.js` is deployed with the project and `relativeUrl` points to the correct directory;
-2. Whether the page is opened over HTTP(S); double-clicking a `file://` page cannot load scripts on demand;
-3. For URL imports, whether the URL ends in `.heic` / `.heif`, and whether the image server allows CORS for cross-origin requests;
-4. Whether the site enforces a strict CSP; HEIC decoding needs WebAssembly and a `blob:` Worker, so allow them as needed.
-
-Converted images are submitted to the backend as JPEG, so the PHP endpoint needs no extra adaptation.
+The decoder `shearphoto_common/js/heic2any.min.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `relativeUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and a `blob:` Worker. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
 
 </details>
 
 <details>
 <summary><b>Q13: Can newer formats such as AVIF and JPEG XL be imported?</b></summary>
 
-Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser; no plugins or extra decoder files are required.
-
-- AVIF: supported by Chrome / Edge / Firefox / Safari 16.4+;
-- JPEG XL: depends on the browser version; some Safari versions support it, and Chrome has removed support;
-- APNG, BMP: supported by mainstream browsers.
-
-For conversion and compression rules, see “Validation and processing rules” under [loadFile](#method-loadfile). If the browser does not support the format, the plugin reports that the image cannot be read; switch to JPG / PNG.
+Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with no plugin or extra decoder files. AVIF is supported by Chrome / Edge / Firefox / Safari 16.4+; JXL depends on the browser version and Chrome has removed support. When unsupported, the plugin reports that the image cannot be read; switch to JPG / PNG. For conversion and compression rules, see [loadFile](#method-loadfile).
 
 </details>
 
 <details>
 <summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
 
-Yes. After import, the original frames, frame delays and loop count are preserved, and the animation plays directly in the editor; when saving, every frame is cropped and re-encoded as an animated GIF.
-
-- GIF does not use `HTML5ZIP` compression; screenshot effects are applied frame by frame while preserving the animation, frame delays and looping;
-- The output is 1–3 animated GIFs according to `outputSizes`; the previous output is reused when it already fits;
-- The PHP example saves the animation generated by the frontend as-is; Imagick is not required.
-
-For the full processing rules, see the GIF notes under [loadFile](#method-loadfile).
+Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing the previous output when it already fits. GIF does not use `HTML5ZIP`, effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
 
 </details>
 
@@ -1829,13 +1801,20 @@ Implementation details:
 
 ---
 
-## Copyright
+## Contributing
+
+- Report issues via [GitHub Issues](https://github.com/mingge8888/shearphoto/issues); please include your environment, reproduction steps and screenshots;
+- Pull requests are welcome; keep the existing code style and add the necessary tests;
+- Repository mirrors: [GitHub](https://github.com/mingge8888/shearphoto) · [Gitee](https://gitee.com/mingge8888/shearphoto);
+- For derivative work, please keep the copyright and contact notices in the source code.
+
+---
+
+## License
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Developed by: 明哥（大头仔 / Mingge "Datouzi"), 2026
-- Contact: QQ 399195513
-- Version: ShearPhoto 3.0.2
+- Version: ShearPhoto 3.0.3
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

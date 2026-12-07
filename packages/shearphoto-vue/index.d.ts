@@ -73,7 +73,7 @@ export interface ShearPhotoOptions {
 	imageTypes?: string[] | string | false;
 	/** 从 imageTypes 中排除的类型，如 ["gif"]；排除后内置选图、loadFile、run 都不允许该类型 */
 	excludeImageTypes?: string[] | string | false;
-	/** 输出尺寸上限数组，必填；每项对应一张图的宽和高上限，0 表示该张不限制；数组长度即输出数量（最多 3 张），例如 [250, 100, 50]；传数字时等同只输出一张，如 200 等同 [200] */
+	/** 输出尺寸上限数组，必填；每项对应一张图的宽和高上限，0 表示该张不限制；数组写几项就输出几张（不限数量），例如 [250, 100, 50, 40] 输出 4 张；传数字时等同只输出一张，如 200 等同 [200] */
 	outputSizes: number[] | number | string;
 	HTML5Effects?: boolean;
 	HTML5ZIP?: [number, number] | false;

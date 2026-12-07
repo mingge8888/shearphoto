@@ -89,7 +89,7 @@ class ShearPhoto {
 		}
 
 		/*第一轮只校验，不写文件；任意一张失败会直接返回错误，此时磁盘上没有任何本批文件*/
-		$proportion = $this->getProportion();
+		$proportions = $this->getProportions();
 		$checked = array();
 		foreach ($files as $file) {
 			$index = isset($file["index"]) ? (int) $file["index"] : 0;
@@ -99,7 +99,7 @@ class ShearPhoto {
 			$checked[] = array(
 				"file" => $file,
 				"index" => $index,
-				"info" => $this->validateFile($file, $index, $limits[$index], $proportion)
+				"info" => $this->validateFile($file, $index, $limits[$index], $proportions)
 			);
 		}
 
@@ -145,7 +145,7 @@ class ShearPhoto {
 	}
 
 	/**
-	 * 收集上传文件：支持 upImg、upImg[]、upImg1~3
+	 * 收集上传文件：支持 upImg、upImg[]、upImg1~N
 	 * 每个文件保留原始序号，用于匹配 upMaxWH 对应项
 	 */
 	private function collectUploads() {
@@ -173,16 +173,20 @@ class ShearPhoto {
 					"size" => isset($raw["size"]) ? $raw["size"] : 0
 				);
 			}
-		} elseif (isset($_FILES["upImg1"]) || isset($_FILES["upImg2"]) || isset($_FILES["upImg3"])) {
-			for ($i = 1; $i <= 3; $i++) {
-				$key = "upImg" . $i;
-				if (!isset($_FILES[$key]) || !is_array($_FILES[$key])) {
+		} else {
+			/*兼容 upImg1、upImg2……upImgN 的分开字段写法*/
+			$legacy = array();
+			foreach ($_FILES as $key => $file) {
+				if (!is_array($file) || !preg_match('/^upImg([1-9][0-9]*)$/', $key, $matched)) {
 					continue;
 				}
-				$file = $_FILES[$key];
-				$file["index"] = $i - 1;
-				$list[] = $file;
+				$file["index"] = (int) $matched[1] - 1;
+				$legacy[] = $file;
 			}
+			usort($legacy, function($a, $b) {
+				return $a["index"] - $b["index"];
+			});
+			$list = $legacy;
 		}
 		$files = array();
 		foreach ($list as $file) {
@@ -218,13 +222,9 @@ class ShearPhoto {
 	}
 
 	/**
-	 * 截图比例：数字或分数字符串（如 "1/1"、"3/4"），false / 0 表示不校验
+	 * 单个比例值：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 false
 	 */
-	private function getProportion() {
-		$value = isset($this->config["proportional"]) ? $this->config["proportional"] : false;
-		if ($value === false || $value === null || $value === "") {
-			return false;
-		}
+	private function parseProportion($value) {
 		if (is_string($value)) {
 			$value = trim($value);
 			if ($value === "") {
@@ -253,6 +253,24 @@ class ShearPhoto {
 	}
 
 	/**
+	 * 截图比例列表：支持单个值或数组；数组时每张图片符合任意一项即可
+	 * 返回空数组表示不校验比例
+	 */
+	private function getProportions() {
+		$value = isset($this->config["proportional"]) ? $this->config["proportional"] : false;
+		$items = is_array($value) ? $value : array($value);
+		$proportions = array();
+		foreach ($items as $item) {
+			$number = $this->parseProportion($item);
+			/*跳过非法项并去重，避免报错信息里出现重复比例*/
+			if ($number !== false && !in_array($number, $proportions, true)) {
+				$proportions[] = $number;
+			}
+		}
+		return $proportions;
+	}
+
+	/**
 	 * 比例容差："auto" 自动计算；0 严格比例；数字表示固定像素容差
 	 */
 	private function getProportionalTolerance() {
@@ -272,7 +290,7 @@ class ShearPhoto {
 	/**
 	 * 校验单张图片：上传状态、大小、真实格式、宽高、比例
 	 */
-	private function validateFile($file, $index, $limit, $proportion) {
+	private function validateFile($file, $index, $limit, $proportions) {
 		$errorMap = array(
 			1 => "上传文件超过 php.ini 的 upload_max_filesize 限制",
 			2 => "上传文件超过表单 MAX_FILE_SIZE 限制",
@@ -331,9 +349,7 @@ class ShearPhoto {
 		if ($limit > 0 && ($width > $limit || $height > $limit)) {
 			$this->fileError($index, "宽和高都不能超过 " . $limit . "px，当前为 " . $width . "x" . $height);
 		}
-		if ($proportion !== false) {
-			/*在像素空间比较比例，浮点误差远小于 0.5px 容差，无需高精度扩展*/
-			$pixelError = abs($width - $height * $proportion);
+		if (!empty($proportions)) {
 			$tolerance = $this->getProportionalTolerance();
 			if ($tolerance === "auto") {
 				/*auto 分三档：
@@ -345,8 +361,20 @@ class ShearPhoto {
 					$tolerance = max(1, $tolerance);
 				}
 			}
-			if ($pixelError > $tolerance + 1e-9) {
-				$this->fileError($index, "比例不符合要求，需要 " . $this->proportionText($proportion) . "，当前为 " . $width . "x" . $height);
+			/*多个比例时，任意一项匹配即通过；在像素空间比较，浮点误差远小于 0.5px 容差*/
+			$matched = false;
+			foreach ($proportions as $proportion) {
+				if (abs($width - $height * $proportion) <= $tolerance + 1e-9) {
+					$matched = true;
+					break;
+				}
+			}
+			if (!$matched) {
+				$labels = array();
+				foreach ($proportions as $proportion) {
+					$labels[] = $this->proportionText($proportion);
+				}
+				$this->fileError($index, "比例不符合要求，需要 " . implode(" 或 ", $labels) . "，当前为 " . $width . "x" . $height);
 			}
 		}
 		return array(
@@ -476,7 +504,7 @@ $shearPhoto = new ShearPhoto($shearConfig);
  *   upImg        单张图片：$_FILES["upImg"]
  *   upImg[]      多张图片：前端字段名为 upImg[]，PHP 中仍是 $_FILES["upImg"]，
  *                其中 name / tmp_name / error / size 是数组
- *   upImg1/2/3   可选写法：分成多个字段提交，依次对应 upMaxWH 的第 1/2/3 项
+ *   upImg1~N     可选写法：分成多个字段提交，依次对应 upMaxWH 的第 1~N 项，N 不限
  *
  * $_POST（业务参数，来自前端 extraParams 或 SendPHP(postData)）
  *   userId       示例业务字段，字段名和数量由你自己决定
@@ -486,7 +514,7 @@ $shearPhoto = new ShearPhoto($shearConfig);
  * 二、后端返回前端什么数据（成功）
  * ----------------------------------------------------------------------------
  * Content-Type: application/json; charset=utf-8
- * HTTP 200，返回 JSON 数组，共 1～3 项；每项对应一张输出图，顺序与上传顺序一致：
+ * HTTP 200，返回 JSON 数组，共 1～N 项；每项对应一张输出图，顺序与上传顺序一致：
  *
  * [
  *   {
@@ -511,7 +539,7 @@ $shearPhoto = new ShearPhoto($shearConfig);
  *
  * 其他错误示例：
  *   {"erro":"没有接收到上传文件，请至少上传 1 张图片"}
- *   {"erro":"最多只能上传 3 张图片，本次上传了 4 张"}
+ *   {"erro":"最多只能上传 3 张图片，本次上传了 4 张"}（数量由 upMaxWH 数组长度决定）
  *   {"erro":"第2张图片：单张大小不能超过 5MB"}
  *   {"erro":"第2张图片：宽和高都不能超过 100px，当前为 300x300"}
  *
@@ -544,7 +572,8 @@ $shearPhoto = new ShearPhoto($shearConfig);
  *   不合格都会整批拒绝，不会保存部分文件，并返回是第几张图片、具体什么错误。
  *   不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留。
  *   比例容差由 config 的 proportionalTolerance 控制："auto" 自动像素容差，
- *   0 表示严格比例，数字表示固定像素容差。
+ *   0 表示严格比例，数字表示固定像素容差。proportional 可以是单个比例，
+ *   也可以是比例数组，数组时每张图片符合其中任意一项即可。
  * ========================================================================== */
 $result = $shearPhoto->handle();
 
