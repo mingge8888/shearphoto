@@ -621,6 +621,7 @@ window.ShearPhoto.MINGGE(function () {
 			<div id="sp-debug-warn"></div>
 			<div class="sp-debug-actions">
 				<button id="sp-debug-record">开始记录</button>
+				<button id="sp-debug-upload">上传日志</button>
 				<button id="sp-debug-copy">复制日志</button>
 				<button id="sp-debug-clear">清空</button>
 				<button id="sp-debug-showlog">显示日志</button>
@@ -935,7 +936,7 @@ window.ShearPhoto.MINGGE(function () {
 		document.getElementById("sp-debug-showlog").addEventListener("click", function() {
 			logBox.classList.toggle("show");
 		});
-		document.getElementById("sp-debug-copy").addEventListener("click", function() {
+		function buildLogText() {
 			var lines = [];
 			lines.push("=== ShearPhoto 触控诊断（完整演示页） ===");
 			lines.push("UA: " + navigator.userAgent);
@@ -950,7 +951,29 @@ window.ShearPhoto.MINGGE(function () {
 				var ev = state.events[i];
 				lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "prevented=" + ev.prevented, "scrollY=" + fmt(ev.scrollY), ev.target].join(" | "));
 			}
-			var text = lines.join("\n");
+			return lines.join("\n");
+		}
+		document.getElementById("sp-debug-upload").addEventListener("click", function() {
+			var btn = document.getElementById("sp-debug-upload");
+			var text = buildLogText();
+			if (!window.fetch) {
+				btn.textContent = "浏览器不支持";
+				return;
+			}
+			btn.textContent = "上传中...";
+			window.fetch("/__log", { method: "POST", body: text }).then(function(resp) {
+				if (!resp.ok) throw new Error("HTTP " + resp.status);
+				btn.textContent = "已上传";
+			}).catch(function() {
+				btn.textContent = "上传失败";
+				logBox.classList.add("show");
+				logBox.textContent = text;
+			}).then(function() {
+				setTimeout(function() { btn.textContent = "上传日志"; }, 2000);
+			});
+		});
+		document.getElementById("sp-debug-copy").addEventListener("click", function() {
+			var text = buildLogText();
 			var done = function(ok) {
 				if (!ok) {
 					logBox.classList.add("show");
