@@ -22,6 +22,24 @@ var MOBILE_EFFECTS_WIDTH = 104;
 /*内置选图入口支持的图片扩展名与文件选择器过滤*/
 var DEFAULT_UP_TYPES = ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "avifs", "jxl", "apng", "bmp", "heic", "heif", "hif", "heics", "heifs"];
 var IMAGE_ACCEPT = "image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp";
+/*内置特效列表：[StrEvent, 显示文案]；关闭特效面板后外部接口仍可用这份列表解析名称*/
+var EFFECT_LIST = [
+	["原图", "原图"],
+	["美肤", "美肤效果"],
+	["素描", "素描效果"],
+	["自然增强", "自然增强"],
+	["紫调", "紫调效果"],
+	["柔焦", "柔焦效果"],
+	["复古", "复古效果"],
+	["黑白", "黑白效果"],
+	["仿lomo", "仿lomo"],
+	["亮白增强", "亮白增强"],
+	["灰白", "灰白效果"],
+	["灰色", "灰色效果"],
+	["暖秋", "暖秋效果"],
+	["木雕", "木雕效果"],
+	["粗糙", "粗糙效果"]
+];
 
 /*触摸手势期间禁用页面下拉刷新，避免 iOS/微信把拖动识别成刷新手势后取消触摸*/
 var gestureLockCount = 0;
@@ -1922,10 +1940,79 @@ window.ShearPhoto.prototype = {
 		originalPending: false,
 		Aclick: false,
 		artwork: false,
+		/*当前特效名；不依赖 DOM，关闭特效面板后外部接口也能驱动保存时重新应用*/
+		_effectName: "",
 		EffectsReturn: function() {
 			this.Aclick && (this.Aclick.className = "");
 			this.Aclick = this.artwork;
+			this._effectName = "";
 			this.artwork && (this.artwork.className = "Aclick");
+		},
+		/*把特效应用到指定图片/画布；优先 Worker，失败回退主线程*/
+		runImageEffect: function(name, source, type, quality, relativeUrl, success, fail) {
+			var finished = false,
+				worker = window.ShearPhoto.effectWorker,
+				task = null;
+
+			function ok(result) {
+				if (finished) return;
+				finished = true;
+				success(result);
+			}
+
+			function bad(error) {
+				if (finished) return;
+				finished = true;
+				fail(error || new Error("特效处理失败"));
+			}
+
+			function main() {
+				try {
+					var psLib = window.ShearPhoto.psLib,
+						AP, result;
+					if (typeof psLib !== "function") throw new Error("特效引擎加载失败");
+					AP = psLib(source);
+					result = name === "原图" ? AP : AP.ps(name);
+					ok(result.save(false, type));
+				} catch (error) {
+					bad(error);
+				}
+			}
+
+			function fallback() {
+				var loader = window.ShearPhoto.loadEffects,
+					ready = loader ? loader(relativeUrl) : null;
+				if (typeof Promise !== "function" || !ready || typeof ready.then !== "function") {
+					setTimeout(main, 0);
+					return;
+				}
+				ready.then(function() {
+					return new Promise(function(resolve) {
+						setTimeout(resolve, 0);
+					});
+				}).then(main, bad);
+			}
+
+			if (typeof Promise === "function" && worker && worker.supported()) {
+				try {
+					task = worker.apply(source, name, type, quality, relativeUrl);
+				} catch (error) {
+					task = null;
+				}
+			}
+			if (task && typeof task.then === "function") {
+				task.then(function(blob) {
+					ok(blob);
+				}, function(error) {
+					if (error && error.code === "EFFECT_TIMEOUT") {
+						bad(error);
+						return;
+					}
+					fallback();
+				}).then(null, bad);
+			} else {
+				fallback();
+			}
 		},
 		Effects: function(StrEvent, HTML5) {
 			var ImgMain = this.arg.ImgMain,
@@ -1947,17 +2034,21 @@ window.ShearPhoto.prototype = {
 					cached = cache[StrEvent],
 					effectToken = HTML5.effectToken,
 					relativeUrl = this_.arg && this_.arg.relativeUrl,
-					previousAclick = HTML5.Aclick;
+					previousAclick = HTML5.Aclick,
+					previousEffectName = HTML5._effectName || "";
 				HTML5.lock = true;
 				HTML5.Aclick && (HTML5.Aclick.className = "");
 				HTML5.Aclick = effectNode;
 				effectNode.className = "Aclick";
+				/*记录当前特效名，保存时据此在原图裁剪结果上重新应用*/
+				HTML5._effectName = StrEvent === "原图" ? "" : StrEvent;
 
 				/*特效失败时恢复上一个高亮项，保证同一个效果可以再次点击重试*/
 				function restoreActive() {
 					if (HTML5.Aclick !== effectNode) return;
 					effectNode.className = "";
 					HTML5.Aclick = previousAclick || HTML5.artwork || false;
+					HTML5._effectName = previousEffectName;
 					HTML5.Aclick && (HTML5.Aclick.className = "Aclick");
 				}
 
@@ -2313,11 +2404,92 @@ window.ShearPhoto.prototype = {
 		/*按 outputSizes 顺序生成静态图；后续上限能装下前一张时直接复用，不重复绘制和编码*/
 		buildStatic: function(SendArry, this_, limits, success, fail) {
 			var html5 = this,
-				/*有原图且当前没有应用特效时，从原图输出；特效已经作用在预览图上，只能继续用预览图*/
-				useOriginal = html5.originalSource && html5.originalWidth > 0 && html5.originalHeight > 0 &&
-					!(html5.Aclick && html5.Aclick !== html5.artwork);
+				/*有 HTML5ZIP 原图时，画布始终以原图为基准；效果只作用在裁剪后的输出上*/
+				hasOriginal = !!(html5.originalSource && html5.originalWidth > 0 && html5.originalHeight > 0),
+				effectName = hasOriginal ? (html5._effectName || "") : "";
 
-			function draw(drawSend, sourceNode, sourceW, sourceH) {
+			/*把效果应用到已经裁剪好的输出画布，避免最终图片受 HTML5ZIP 压缩图限制*/
+			function applyEffectToCanvas(target, name, type, quality, done, error) {
+				var finished = false,
+					relativeUrl = this_.arg && this_.arg.relativeUrl;
+
+				function finish(result) {
+					if (finished) return;
+					finished = true;
+					if (!result) {
+						error(new Error("特效处理失败"));
+						return;
+					}
+					done(result instanceof Blob ? result : html5.FormBlob(result));
+				}
+
+				function failOnce(err) {
+					if (finished) return;
+					finished = true;
+					error(err || new Error("特效处理失败"));
+				}
+
+				/*Worker 不可用时回退主线程，用尺寸构造避免读取 detached canvas 的默认样式尺寸*/
+				function runMain() {
+					var psLib = window.ShearPhoto && window.ShearPhoto.psLib,
+						AP, result, data;
+					if (typeof psLib !== "function") {
+						failOnce(new Error("特效引擎加载失败"));
+						return;
+					}
+					try {
+						AP = psLib(target.width, target.height, "#fff");
+						AP.ctx(function(ctx) {
+							ctx.drawImage(target, 0, 0);
+						});
+						result = name === "原图" ? AP : AP.ps(name);
+						data = result.save(false, type);
+						result.canvas.width = result.canvas.height = 0;
+						finish(data);
+					} catch (mainError) {
+						failOnce(mainError);
+					}
+				}
+
+				function fallback() {
+					var loader = window.ShearPhoto && window.ShearPhoto.loadEffects,
+						ready = loader ? loader(relativeUrl) : null;
+					if (typeof Promise !== "function" || !ready || typeof ready.then !== "function") {
+						runMain();
+						return;
+					}
+					ready.then(function() {
+						return new Promise(function(resolve) {
+							setTimeout(resolve, 0);
+						});
+					}).then(runMain, failOnce);
+				}
+
+				var worker = window.ShearPhoto && window.ShearPhoto.effectWorker,
+					task = null;
+				if (typeof Promise === "function" && worker && worker.supported()) {
+					try {
+						task = worker.apply(target, name, type, quality, relativeUrl);
+					} catch (workerError) {
+						task = null;
+					}
+				}
+				if (task && typeof task.then === "function") {
+					task.then(function(blob) {
+						finish(blob);
+					}, function(workerError) {
+						if (workerError && workerError.code === "EFFECT_TIMEOUT") {
+							failOnce(workerError);
+							return;
+						}
+						fallback();
+					}).then(null, failOnce);
+				} else {
+					fallback();
+				}
+			}
+
+			function draw(drawSend, sourceNode, sourceW, sourceH, applyEffectAtSave) {
 				var outputs = [],
 					index = 0,
 					plan = planOutputSizes(drawSend.IW, drawSend.IH, limits),
@@ -2397,29 +2569,40 @@ window.ShearPhoto.prototype = {
 						}
 					}
 
-					if (canvas.toBlob) {
-						try {
-							canvas.toBlob(function(blob) {
-								if (blob) {
-									finish(blob);
-								} else {
-									fallback();
-								}
-							}, type, quality);
-						} catch (error) {
+					function encode() {
+						if (canvas.toBlob) {
+							try {
+								canvas.toBlob(function(blob) {
+									if (blob) {
+										finish(blob);
+									} else {
+										fallback();
+									}
+								}, type, quality);
+							} catch (error) {
+								release();
+								fail(error);
+							}
+						} else {
+							fallback();
+						}
+					}
+
+					if (applyEffectAtSave && effectName && sourceNode) {
+						applyEffectToCanvas(canvas, effectName, type, quality, finish, function(error) {
 							release();
 							fail(error);
-						}
+						});
 					} else {
-						fallback();
+						encode();
 					}
 				}
 
 				next();
 			}
 
-			if (!useOriginal) {
-				draw(SendArry, null, 0, 0);
+			if (!hasOriginal) {
+				draw(SendArry, null, 0, 0, false);
 				return;
 			}
 			/*把裁剪坐标从压缩预览图映射到原图像素空间，再从原图绘制 outputSizes*/
@@ -2429,7 +2612,7 @@ window.ShearPhoto.prototype = {
 					height = image.naturalHeight || image.height,
 					scale, drawSend;
 				if (!(width > 0 && height > 0)) {
-					draw(SendArry, null, 0, 0);
+					draw(SendArry, null, 0, 0, false);
 					return;
 				}
 				/*压缩只等比缩小，按预览图宽度换算一个统一比例即可，避免旋转时横纵轴错位*/
@@ -2439,11 +2622,11 @@ window.ShearPhoto.prototype = {
 				drawSend.Y = Math.round(SendArry.Y * scale);
 				drawSend.IW = Math.max(1, Math.round(SendArry.IW * scale));
 				drawSend.IH = Math.max(1, Math.round(SendArry.IH * scale));
-				draw(drawSend, image, width, height);
+				draw(drawSend, image, width, height, !!effectName);
 			};
 			image.onerror = function() {
-				/*原图解码失败时回退预览图，避免保存直接失败*/
-				draw(SendArry, null, 0, 0);
+				/*原图解码失败时回退预览图；预览图可能已经带效果，不能再次应用特效*/
+				draw(SendArry, null, 0, 0, false);
 			};
 			image.src = html5.originalSource;
 		},
@@ -3290,36 +3473,170 @@ window.ShearPhoto.prototype = {
 		});
 	},
 	/*放大/缩小已载入的图片：factor 是相对倍数，1.2 放大 20%，0.8 缩小 20%*/
-	/*调用截图特效：name 支持“美肤”或“美肤效果”*/
+	/*调用截图特效：name 支持“美肤”或“美肤效果”；关闭特效面板后也能直接调用*/
 	ApplyEffect: function(name) {
 		if (!this.canEdit()) return false;
-		var effects = this.arg.Effects,
-			target = String(name == null ? "" : name).replace(/^\s+|\s+$/g, ""),
-			links, link, eventName, label, i;
-		if (!effects || typeof effects.getElementsByTagName !== "function") {
-			this.SendUserMsg("当前未开启截图特效", 2000, 0, "#f4102b", "#fff", false);
-			return false;
-		}
+		var target = String(name == null ? "" : name).replace(/^\s+|\s+$/g, ""),
+			resolved = "",
+			effects = this.arg.Effects,
+			links, link, eventName, label, item, i;
 		if (!target) {
 			this.SendUserMsg("请指定要调用的特效名称", 2000, 0, "#f4102b", "#fff", false);
 			return false;
 		}
-		links = effects.getElementsByTagName("a");
-		for (i = 0; i < links.length; i++) {
-			link = links[i];
-			eventName = link.getAttribute("StrEvent") || "";
-			label = String(link.textContent || "").replace(/^\s+|\s+$/g, "");
+		/*先用内置列表解析，不依赖特效 DOM*/
+		for (i = 0; i < EFFECT_LIST.length; i++) {
+			item = EFFECT_LIST[i];
+			eventName = item[0];
+			label = item[1];
 			if (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase()) {
-				if (typeof link.click === "function") {
-					link.click();
-				} else if (typeof link.onclick === "function") {
-					link.onclick.call(link);
-				}
-				return true;
+				resolved = eventName;
+				break;
 			}
 		}
+		if (effects && typeof effects.getElementsByTagName === "function") {
+			links = effects.getElementsByTagName("a");
+			for (i = 0; i < links.length; i++) {
+				link = links[i];
+				eventName = link.getAttribute("StrEvent") || "";
+				label = String(link.textContent || "").replace(/^\s+|\s+$/g, "");
+				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase())) {
+					if (typeof link.click === "function") {
+						link.click();
+					} else if (typeof link.onclick === "function") {
+						link.onclick.call(link);
+					}
+					return true;
+				}
+			}
+		}
+		if (resolved) return this.applyEffectExternal(resolved);
 		this.SendUserMsg("未找到特效：" + target, 2000, 0, "#f4102b", "#fff", false);
 		return false;
+	},
+	/*关闭特效面板时的外部特效入口：预览照常更新，保存时按原图裁剪后重新应用*/
+	applyEffectExternal: function(name) {
+		if (!this.arg || this._destroyed) return false;
+		if (this._gifSource || this._gifRemoteUrl) return this.applyGifEffectExternal(name);
+		var this_ = this,
+			HTML5 = this.HTML5,
+			arg = this.arg,
+			preview = this.preview,
+			source = HTML5.Images,
+			previousName = HTML5._effectName || "",
+			cache, cached, effectToken;
+		if (HTML5.lock) {
+			this.pointhandle(1500, 1, "特效处理中，请稍等...", 1, "#fbeb61", "#fff");
+			return false;
+		}
+		if (!source) {
+			this.pointhandle(2000, 0, "图片尚未载入", 0, "#f4102b", "#fff");
+			return false;
+		}
+		cache = HTML5.effectCache || (HTML5.effectCache = {});
+		cached = cache[name];
+		effectToken = HTML5.effectToken;
+		HTML5.lock = true;
+		HTML5._effectName = name === "原图" ? "" : name;
+
+		function restore() {
+			HTML5._effectName = previousName;
+			HTML5.lock = false;
+		}
+
+		function apply(result) {
+			if (this_._destroyed || effectToken !== HTML5.effectToken) return;
+			var url = result,
+				isBlob = result && typeof result !== "string";
+			if (HTML5.URL) {
+				HTML5.BOLBID && HTML5.URL.revokeObjectURL(HTML5.BOLBID);
+				HTML5.BOLBID = HTML5.URL.createObjectURL(isBlob ? result : HTML5.FormBlob(result));
+				url = HTML5.BOLBID;
+			} else if (isBlob) {
+				restore();
+				this_.pointhandle(3000, 0, "当前浏览器不支持该特效", 0, "#f4102b", "#fff");
+				return;
+			}
+			HTML5.SetSrc(url, arg.ImgMain, arg.ImgDom, preview.domimg);
+			this_.runImgUrl = [url, null, true];
+			this_.pointhandle(1500, 1, name === "原图" ? "已恢复原图" : name + "效果已应用", 3, "#16a34a", "#fff");
+			HTML5.lock = false;
+		}
+
+		if (cached) {
+			apply(cached);
+			return true;
+		}
+		this.pointhandle(0, 1, "正在应用" + name + "效果…", 1, "#fbeb61", "#fff");
+		HTML5.runImageEffect(name, source, HTML5.ImagesType, arg.HTML5Quality, arg.relativeUrl, function(result) {
+			cache[name] = result;
+			apply(result);
+		}, function(error) {
+			restore();
+			this_.pointhandle(3000, 0, error && error.code === "EFFECT_TIMEOUT" ? "特效处理超时，请重试" : "特效加载失败", 0, "#f4102b", "#fff");
+		});
+		return true;
+	},
+	applyGifEffectExternal: function(name) {
+		var this_ = this,
+			HTML5 = this.HTML5,
+			arg = this.arg,
+			preview = this.preview,
+			previousName = HTML5._effectName || "",
+			originalUrl, gifToken;
+		if (HTML5.lock) {
+			this.pointhandle(1500, 1, "特效处理中，请稍等...", 1, "#fbeb61", "#fff");
+			return false;
+		}
+		if (name === "原图") {
+			releaseGifEffect(this);
+			originalUrl = ensureGifUrl(this);
+			if (!originalUrl) {
+				this.pointhandle(3000, 0, "GIF 原图已释放，请重新选择", 0, "#f4102b", "#fff");
+				return false;
+			}
+			HTML5.SetSrc(originalUrl, arg.ImgMain, arg.ImgDom, preview.domimg);
+			HTML5.BOLBID = originalUrl;
+			this.runImgUrl = [originalUrl, null, true];
+			HTML5._effectName = "";
+			this.pointhandle(1500, 1, "已恢复原图", 3, "#16a34a", "#fff");
+			return true;
+		}
+		if (this._gifEffectName === name && this._gifEffectUrl) {
+			HTML5.SetSrc(this._gifEffectUrl, arg.ImgMain, arg.ImgDom, preview.domimg);
+			this.runImgUrl = [this._gifEffectUrl, null, true];
+			HTML5._effectName = name;
+			this.pointhandle(1500, 1, name + "效果已应用", 3, "#16a34a", "#fff");
+			return true;
+		}
+		gifToken = this._gifEffectToken = (this._gifEffectToken || 0) + 1;
+		HTML5.lock = true;
+		HTML5._effectName = name;
+		this.pointhandle(0, 1, "正在应用" + name + "效果…", 1, "#fbeb61", "#fff");
+		createGifEffectPreview(this, name, gifToken, function(result) {
+			if (this_._destroyed || gifToken !== this_._gifEffectToken) {
+				releaseGifFrameList(result.frames);
+				if (result.url) window.URL.revokeObjectURL(result.url);
+				return;
+			}
+			if (this_._gifEffectUrl) window.URL.revokeObjectURL(this_._gifEffectUrl);
+			releaseGifFrameList(this_._gifEffectFrames);
+			this_._gifEffectUrl = result.url;
+			this_._gifEffectFrames = result.frames;
+			this_._gifEffectMeta = result.meta;
+			this_._gifEffectName = name;
+			HTML5.SetSrc(result.url, arg.ImgMain, arg.ImgDom, preview.domimg);
+			this_.runImgUrl = [result.url, null, true];
+			HTML5._effectName = name;
+			HTML5.lock = false;
+			this_.pointhandle(1500, 1, name + "效果已应用", 3, "#16a34a", "#fff");
+		}, function(error) {
+			if (this_._destroyed || gifToken !== this_._gifEffectToken) return;
+			HTML5._effectName = previousName;
+			HTML5.lock = false;
+			this_.pointhandle(3000, 0, error && error.message ? error.message : "GIF 特效处理失败", 0, "#f4102b", "#fff");
+		});
+		return true;
 	},
 	Zoom: function(factor) {
 		factor = safeParseFloat(factor);
@@ -3857,23 +4174,7 @@ window.ShearPhoto.prototype = {
 			html, wrap, q, dom, i, album = arg.album,
 			effectsOn = arg.HTML5Effects !== false,
 			imageAccept = getImageAccept(arg.imageTypes),
-			effectList = [
-				["原图", "原图"],
-				["美肤", "美肤效果"],
-				["素描", "素描效果"],
-				["自然增强", "自然增强"],
-				["紫调", "紫调效果"],
-				["柔焦", "柔焦效果"],
-				["复古", "复古效果"],
-				["黑白", "黑白效果"],
-				["仿lomo", "仿lomo"],
-				["亮白增强", "亮白增强"],
-				["灰白", "灰白效果"],
-				["灰色", "灰色效果"],
-				["暖秋", "暖秋效果"],
-				["木雕", "木雕效果"],
-				["粗糙", "粗糙效果"]
-			],
+			effectList = EFFECT_LIST,
 			effectsHTML = "",
 			albumHTML = "",
 			item, albumSrc, albumUrl;
@@ -5953,8 +6254,6 @@ window.ShearPhoto.prototype = {
 				if (this_.arg && this_.arg.Shearbar) this_.arg.Shearbar.style.display = "none";
 				/*成功时先收起“正在处理”提示；自定义 complete 不调用 renderComplete 时也能清理*/
 				this_.pointhandle(-1, 0, "");
-				/*截图已成功生成并提交，释放原图；保存失败时保留，方便重试*/
-				releaseOriginalSource(this_.HTML5);
 				/*记录旧图片和地址引用：complete 钩子或事件里可能已经导入新图，不能误删或覆盖*/
 				var completedImages = this_.HTML5.Images,
 					completedRunImgUrl = this_.runImgUrl;
@@ -5969,8 +6268,9 @@ window.ShearPhoto.prototype = {
 				}
 				this_.emit("complete", serverdata);
 				/*只有内置完成界面接管时才释放原图、清空地址；自定义 complete 钩子不显示界面时，
-				  编辑器仍可继续使用，必须保留图片和地址供特效、比例调整和再次保存*/
+				  编辑器仍可继续使用，必须保留原图供后续保存继续按原图输出*/
 				if (this_._completed) {
+					releaseOriginalSource(this_.HTML5);
 					if (this_.HTML5.Images === completedImages) delete this_.HTML5.Images;
 					if (this_.runImgUrl === completedRunImgUrl) this_.runImgUrl = false;
 				}

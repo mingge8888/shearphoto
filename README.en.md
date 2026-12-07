@@ -1124,12 +1124,12 @@ Available effects:
 Returns:
 
 - `true`: the effect was found and applied;
-- `false`: no image is loaded, the completion screen is still open, an effect is being processed, effects are disabled, the name is empty or does not exist; the UI shows the corresponding tip.
+- `false`: no image is loaded, the completion screen is still open, an effect is being processed, the name is empty or does not exist; the UI shows the corresponding tip.
 
 Notes:
 
 - Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
-- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”, and `HTML5Effects: false` shows “当前未开启截图特效”;
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `HTML5Effects: false` hides the effects bar, `ApplyEffect` still works; saving crops from the original image first and then applies the effect;
 - The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
 - Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
 - Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
