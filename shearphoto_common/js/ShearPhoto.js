@@ -4817,30 +4817,46 @@ window.ShearPhoto.prototype = {
 		}
 		function apply(touches) {
 			if (this_._destroyed) return;
-			var scale = distance(touches) / state.dist,
+			var ratio = this_.arg.proportional[0],
+				maxW = this_.relatW,
+				maxH = this_.relatH,
+				minW = this_.Min < maxW ? this_.Min : maxW,
+				minH = this_.Min < maxH ? this_.Min : maxH,
+				loH, hiH,
+				scale = distance(touches) / state.dist,
 				iW, iH, L, T;
 			scale < state.min && (scale = state.min);
 			scale > state.max && (scale = state.max);
 			iW = Math.round(state.w * scale);
 			iH = Math.round(state.h * scale);
-			if (this_.arg.proportional[0]) iH = Math.round(iW / this_.arg.proportional[0]);
-			iW < this_.Min && (iW = this_.Min);
-			iH < this_.Min && (iH = this_.Min);
-			/*截框最大不超过图片本身，超出时向图片内部收缩*/
-			if (iW > this_.relatW) {
-				iW = this_.relatW;
-				if (this_.arg.proportional[0]) iH = Math.round(iW / this_.arg.proportional[0]);
+			if (ratio) {
+				/*按比例计算可用高度区间，避免最小/最大尺寸把宽高比拉坏*/
+				loH = minW / ratio > minH ? minW / ratio : minH;
+				hiH = maxW / ratio < maxH ? maxW / ratio : maxH;
+				if (loH > hiH) {
+					loH = minH;
+					hiH = maxH;
+				}
+				iH = Math.min(Math.max(iH, loH), hiH);
+				iW = Math.round(iH * ratio);
+				if (iW > maxW) {
+					iW = maxW;
+					iH = Math.round(iW / ratio);
+				} else if (iW < minW) {
+					iW = minW;
+					iH = Math.round(iW / ratio);
+				}
+			} else {
+				iW = Math.min(Math.max(iW, minW), maxW);
+				iH = Math.min(Math.max(iH, minH), maxH);
 			}
-			if (iH > this_.relatH) {
-				iH = this_.relatH;
-				if (this_.arg.proportional[0]) iW = Math.round(iH * this_.arg.proportional[0]);
-			}
+			/*兜底：四舍五入后仍不能超出图片*/
+			iW > maxW && (iW = maxW);
+			iH > maxH && (iH = maxH);
 			L = Math.round(state.cx - iW / 2);
 			T = Math.round(state.cy - iH / 2);
-			L < 0 && (L = 0);
-			T < 0 && (T = 0);
-			L > this_.relatW - iW && (L = this_.relatW - iW);
-			T > this_.relatH - iH && (T = this_.relatH - iH);
+			L = Math.min(Math.max(L, 0), maxW - iW);
+			T = Math.min(Math.max(T, 0), maxH - iH);
 			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
@@ -4938,43 +4954,56 @@ window.ShearPhoto.prototype = {
 		};
 	},
 	setWHfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
+		/*最小尺寸不能突破当前方向可用空间，否则截框会被顶出图片*/
+		var minW = this.Min < MaxW ? this.Min : MaxW,
+			minH = this.Min < MaxH ? this.Min : MaxH;
 		iW > MaxW && (iW = MaxW);
 		iH > MaxH && (iH = MaxH);
-		iW < this.Min && (iW = this.Min);
-		iH < this.Min && (iH = this.Min);
+		iW < minW && (iW = minW);
+		iH < minH && (iH = minH);
 		return [iW, iH];
 	},
 	setWfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
+		var minW = this.Min < MaxW ? this.Min : MaxW;
 		iW > MaxW && (iW = MaxW);
-		iW < this.Min && (iW = this.Min);
+		iW < minW && (iW = minW);
 		return [iW, this.formAllH];
 	},
 	setHfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
+		var minH = this.Min < MaxH ? this.Min : MaxH;
 		iH > MaxH && (iH = MaxH);
-		iH < this.Min && (iH = this.Min);
+		iH < minH && (iH = minH);
 		return [this.formAllW, iH];
 	},
 	CycleCalculation: function(iW, iH, proportional, MaxW, MaxH) {
+		/*最大边界取整，避免半像素位置把截框尺寸带成小数*/
+		MaxW = Math.floor(MaxW);
+		MaxH = Math.floor(MaxH);
+		var minW = this.Min < MaxW ? this.Min : MaxW,
+			minH = this.Min < MaxH ? this.Min : MaxH,
+			guard;
 		if (!proportional) {
 			iW > MaxW && (iW = MaxW);
 			iH > MaxH && (iH = MaxH);
-			iW < this.Min && (iW = this.Min);
-			iH < this.Min && (iH = this.Min);
+			iW < minW && (iW = minW);
+			iH < minH && (iH = minH);
 			return [iW, iH];
 		}
 		/*循环修正，避免原递归一直使用初始参数导致栈溢出*/
-		for (var guard = 0; guard < 20; guard++) {
+		for (guard = 0; guard < 20; guard++) {
 			if (iH > MaxH) {
 				iH = MaxH;
 				iW = Math.round(iH * proportional);
 			} else if (iW > MaxW) {
 				iW = MaxW;
 				iH = Math.round(iW / proportional);
-			} else if (iH < this.Min) {
-				iH = this.Min;
 				iW = Math.round(iH * proportional);
-			} else if (iW < this.Min) {
-				iW = this.Min;
+				iW > MaxW && (iW = MaxW);
+			} else if (iH < minH) {
+				iH = minH;
+				iW = Math.round(iH * proportional);
+			} else if (iW < minW) {
+				iW = minW;
 				iH = Math.round(iW / proportional);
 			} else {
 				return [iW, iH];
@@ -4983,16 +5012,21 @@ window.ShearPhoto.prototype = {
 		/*比例和最小/最大尺寸互相冲突时，最后再做一次独立边界限制*/
 		iW > MaxW && (iW = MaxW);
 		iH > MaxH && (iH = MaxH);
-		iW < this.Min && (iW = this.Min);
-		iH < this.Min && (iH = this.Min);
+		iW < minW && (iW = minW);
+		iH < minH && (iH = minH);
 		return [iW, iH];
 	},
 	setHtrue: function(argform, iW, iH, proportional, MaxW, MaxH) {
+		/*先取整，再用另一条边回算，避免 99×50 这类像素取整造成的比例漂移*/
+		iH = Math.round(iH);
 		iW = Math.round(iH * proportional);
+		iH = Math.round(iW / proportional);
 		return this.CycleCalculation(iW, iH, proportional, MaxW, MaxH);
 	},
 	setWtrue: function(argform, iW, iH, proportional, MaxW, MaxH) {
+		iW = Math.round(iW);
 		iH = Math.round(iW / proportional);
+		iW = Math.round(iH * proportional);
 		return this.CycleCalculation(iW, iH, proportional, MaxW, MaxH);
 	},
 	amend: function(iW, iH, formParent, strLL, strTT) {
@@ -5013,13 +5047,13 @@ window.ShearPhoto.prototype = {
 				},
 				ML: function() {
 					L *= .5;
-					Left = this_.formLeft - L;
+					Left = Math.round(this_.formLeft - L);
 					this_.formLeft = Left;
 					HTML5.setL(formParent, Left + "px");
 				},
 				MT: function() {
 					T *= .5;
-					Top = this_.formTop - T;
+					Top = Math.round(this_.formTop - T);
 					this_.formTop = Top;
 					HTML5.setT(formParent, Top + "px");
 				},
@@ -5028,7 +5062,7 @@ window.ShearPhoto.prototype = {
 		fun[strLL](), fun[strTT]();
 	},
 	DomMove: function(this_, dom, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT) {
-		var eveclientX, eveclientY, drawWH, iW, iH, argform, iHH, iWW, ImgMain = this_.arg.ImgMain,
+		var eveclientX, eveclientY, drawWH, iW, iH, argform, iHH, iWW, maxLeft, maxTop, ImgMain = this_.arg.ImgMain,
 			ImgDom = this_.arg.ImgDom,
 			/*触摸移动限制到约 60fps，避免高刷屏每个 touchmove 都重排重绘*/
 			lastMove = 0,
@@ -5063,7 +5097,27 @@ window.ShearPhoto.prototype = {
 			drawWH = this_.drawfun(argform, iW, iH, this_.arg.proportional[0], MaxW, MaxH);
 			iW = drawWH[0];
 			iH = drawWH[1];
+			/*兜底：比例循环或半像素修正后，截框尺寸仍不能超过图片*/
+			iW > this_.relatW && (iW = this_.relatW);
+			iH > this_.relatH && (iH = this_.relatH);
 			this_.amend(iW, iH, formParent, strLL, strTT);
+			/*拉伸过程中位置可能被顶出图片，最后统一夹回图片范围*/
+			maxLeft = this_.relatW - iW;
+			maxTop = this_.relatH - iH;
+			if (this_.formLeft > maxLeft) {
+				this_.formLeft = maxLeft;
+				this_.HTML5.setL(formParent, maxLeft + "px");
+			} else if (this_.formLeft < 0) {
+				this_.formLeft = 0;
+				this_.HTML5.setL(formParent, 0 + "px");
+			}
+			if (this_.formTop > maxTop) {
+				this_.formTop = maxTop;
+				this_.HTML5.setT(formParent, maxTop + "px");
+			} else if (this_.formTop < 0) {
+				this_.formTop = 0;
+				this_.HTML5.setT(formParent, 0 + "px");
+			}
 			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
@@ -6034,6 +6088,9 @@ window.ShearPhoto.MoveDiv.prototype = {
 			iL, iT, eveclientX, eveclientY,
 			lastMove = 0,
 			now;
+		/*截框比可移动区域还大时，不允许出现负坐标，避免整框被拖出图片*/
+		maxL < 0 && (maxL = 0);
+		maxT < 0 && (maxT = 0);
 		typeof this_.arg.MoveFun === "function" && (MoveFun = this_.arg.MoveFun);
 		MoveScale = [maxL, maxT];
 		return function(eve) {
