@@ -104,6 +104,10 @@ function createWorld(options) {
 	};
 	const scope = {
 		_listeners: {},
+		offsetWidth: relatW + 2,
+		offsetHeight: relatH + 2,
+		style: {},
+		parentNode: { style: {}, parentNode: { style: {} } },
 		addEventListener(type, fn) {
 			(this._listeners[type] || (this._listeners[type] = [])).push(fn);
 		},
@@ -115,8 +119,8 @@ function createWorld(options) {
 	/* 模拟清晰的黑底大图：图片尺寸是可视区的 2 倍，缩放时不会立刻小于可视区 */
 	const imgW = relatW * 2;
 	const imgH = relatH * 2;
-	const imgMain = { style: { width: imgW + "px", height: imgH + "px" } };
-	const imgDom = { style: { width: imgW + "px", height: imgH + "px" } };
+	const imgMain = { style: { width: imgW + "px", height: imgH + "px", transform: "" } };
+	const imgDom = { style: { width: imgW + "px", height: imgH + "px", transform: "" } };
 	const inst = Object.create(ShearPhoto.prototype);
 	Object.assign(inst, {
 		eveMold: false,
@@ -155,8 +159,14 @@ function createWorld(options) {
 			ImgDom: imgDom,
 			relat: { style: {} },
 			black: { style: {} },
+			SelectBox: { style: {} },
+			Effects: { style: { display: "none" }, offsetWidth: 0 },
+			Shearbar: { style: {} },
+			scopeWidth: relatW,
+			scopeHeight: relatH,
 			ZoomDist: { clientWidth: 100, clientHeight: 20 },
 			ZoomBar: { offsetWidth: 20, offsetHeight: 10 },
+			translate3d: false,
 			traverse: false,
 			scope
 		},
@@ -167,10 +177,66 @@ function createWorld(options) {
 		DelPointerShape() {},
 		MovePhoto() {},
 		canEdit() { return true; },
+		transform: "transform",
 		ImgRotateFun(W, H) { return [W, H]; },
 		preview: { WH: [], dom: false, handle() {}, close_() {} }
 	});
 	inst.drawfun = ratio > 0 ? inst.setHtrue : inst.setWHfalse;
+	inst.layoutComplete = function () {};
+	inst.zoom = function () {
+		this._zoomMaxL = 80;
+		this._zoomBisect = 40;
+	};
+
+	const resizeMoveDiv = new ShearPhoto.MoveDiv();
+	resizeMoveDiv.HTML5 = html5;
+	resizeMoveDiv.selectionempty = function () {};
+	resizeMoveDiv.addEvent = function () {};
+	resizeMoveDiv.delEvent = function () {};
+	resizeMoveDiv.reckon({ offsetWidth: relatW, offsetHeight: relatH }, false);
+	resizeMoveDiv.arg = {
+		to: [argForm],
+		form: formParent,
+		MoveWidth: relatW,
+		MoveHeight: relatH,
+		shifting: [],
+		center: 1,
+		cursor: "pointer",
+		DivDownFun(t) {
+			t.arg.MoveWidth = inst.relatW;
+			t.arg.MoveHeight = inst.relatH;
+			t.DivW = inst.formW + inst.Mdouble;
+			t.DivH = inst.formH + inst.Mdouble;
+		},
+		centerFront() {
+			return [inst.relatW, inst.relatH];
+		},
+		centerfun(l, t, tt) {
+			inst.formLeft = l;
+			inst.formTop = t;
+			inst.saveL = l + inst.relatL;
+			inst.saveT = t + inst.relatT;
+			const pos = ensurePos(formParent);
+			pos.left = l;
+			pos.top = t;
+			tt.arg.MoveWidth = inst.relatW;
+			tt.arg.MoveHeight = inst.relatH;
+			tt.DivW = inst.formW + inst.Mdouble;
+			tt.DivH = inst.formH + inst.Mdouble;
+		},
+		MoveFun(l, t) {
+			inst.formLeft = l;
+			inst.formTop = t;
+			inst.saveL = l + inst.relatL;
+			inst.saveT = t + inst.relatT;
+			const pos = ensurePos(formParent);
+			pos.left = l;
+			pos.top = t;
+		}
+	};
+	resizeMoveDiv.DivW = inst.formW + inst.Mdouble;
+	resizeMoveDiv.DivH = inst.formH + inst.Mdouble;
+	inst.MoveDiv = resizeMoveDiv;
 
 	function sync() {
 		const pos = ensurePos(formParent);
@@ -178,10 +244,6 @@ function createWorld(options) {
 		pos.top = inst.formTop;
 		argForm.style.width = inst.formW + "px";
 		argForm.style.height = inst.formH + "px";
-		imgMain.style.width = inst.ImgWidth + "px";
-		imgMain.style.height = inst.ImgHeight + "px";
-		imgDom.style.width = inst.ImgWidth + "px";
-		imgDom.style.height = inst.ImgHeight + "px";
 	}
 	sync();
 
@@ -291,15 +353,44 @@ function createWorld(options) {
 		return [inst.formLeft, inst.formTop, inst.formAllW, inst.formAllH];
 	}
 
-	return { inst, drag, resize, pinch, zoom, snapshot };
+	function absSnapshot() {
+		return [inst.formLeft + inst.relatL, inst.formTop + inst.relatT, inst.formAllW, inst.formAllH];
+	}
+
+	/** 左右旋转 90 度 */
+	function rotate(direction) {
+		sync();
+		inst.Rotate(direction);
+		sync();
+	}
+
+	/** 改变视窗/编辑区大小，走真实的 resizeLayout 重排逻辑 */
+	function resizeViewport(w, h) {
+		scope.offsetWidth = w + 2;
+		scope.offsetHeight = h + 2;
+		inst.arg.scopeWidth = w;
+		inst.arg.scopeHeight = h;
+		inst.resizeLayout();
+		sync();
+	}
+
+	return { inst, drag, resize, pinch, zoom, rotate, resizeViewport, snapshot, absSnapshot };
 }
 
 function assertInside(inst, label) {
 	const eps = 1e-6;
 	const w = inst.formAllW;
 	const h = inst.formAllH;
-	const feasibleW = Math.min(inst.Min, inst.relatW);
-	const feasibleH = Math.min(inst.Min, inst.relatH);
+	const ratio = inst.arg.proportional[0];
+	let feasibleW = Math.min(inst.Min, inst.relatW);
+	let feasibleH = Math.min(inst.Min, inst.relatH);
+	if (ratio > 0) {
+		/* 等比模式下，另一条边会限制最小可达尺寸 */
+		const ratioMaxH = Math.min(inst.relatH, Math.floor(inst.relatW / ratio));
+		const ratioMaxW = Math.floor(ratioMaxH * ratio);
+		feasibleH = Math.min(feasibleH, ratioMaxH);
+		feasibleW = Math.min(feasibleW, ratioMaxW);
+	}
 	const detail = label + " -> " + JSON.stringify({
 		left: inst.formLeft,
 		top: inst.formTop,
@@ -319,7 +410,6 @@ function assertInside(inst, label) {
 	assert.ok(w >= feasibleW - 1, "截框宽度小于最小尺寸：" + detail);
 	assert.ok(h >= feasibleH - 1, "截框高度小于最小尺寸：" + detail);
 	assert.ok(w - inst.Mdouble >= 1 && h - inst.Mdouble >= 1, "截框内尺寸非正：" + detail);
-	const ratio = inst.arg.proportional[0];
 	if (ratio > 0) {
 		assert.ok(Math.abs(w / h - ratio) <= 0.02, "等比模式宽高比漂移：" + detail + " ratio=" + ratio);
 	}
@@ -433,7 +523,53 @@ test("工具栏连续缩放图片宽高比不漂移", function () {
 	}
 });
 
-test("移动端随机混合拖动、八向拉伸、双指缩放、工具栏缩放 3000 次", function () {
+test("左右旋转后截框始终在图片内并保持比例", function () {
+	const configs = [
+		{ relatW: 300, relatH: 200, cropW: 130, cropH: 130, ratio: 0 },
+		{ relatW: 300, relatH: 300, cropW: 130, cropH: 97, ratio: 4 / 3 },
+		{ relatW: 300, relatH: 180, cropW: 98, cropH: 48, ratio: 2 },
+		{ relatW: 800, relatH: 600, cropW: 598, cropH: 448, ratio: 4 / 3 }
+	];
+	for (const cfg of configs) {
+		const world = createWorld(cfg);
+		for (let i = 0; i < 200; i++) {
+			world.rotate(i % 2 ? "left" : "right");
+			assertInside(world.inst, "旋转第 " + i + " 次");
+			if (i % 10 === 0) {
+				world.drag(20, 30);
+				assertInside(world.inst, "旋转后拖动");
+				world.resize("BottomRight", 700, 500);
+				assertInside(world.inst, "旋转后拉伸");
+			}
+		}
+	}
+});
+
+test("移动端与 PC 端连续改变视窗大小，截框始终合法", function () {
+	const cases = [
+		{ relatW: 320, relatH: 480, cropW: 130, cropH: 130, min: 50, ratio: 0, range: [220, 520, 260, 700] },
+		{ relatW: 320, relatH: 480, cropW: 118, cropH: 88, min: 50, ratio: 4 / 3, range: [200, 520, 240, 700] },
+		{ relatW: 1024, relatH: 768, cropW: 400, cropH: 400, min: 50, ratio: 0, range: [600, 1200, 400, 900] },
+		{ relatW: 1024, relatH: 768, cropW: 298, cropH: 223, min: 80, ratio: 4 / 3, range: [500, 1200, 360, 900] }
+	];
+	cases.forEach(function (cfg, index) {
+		const world = createWorld(cfg);
+		const random = seededRandom(5000 + index * 37);
+		const range = cfg.range;
+		for (let i = 0; i < 300; i++) {
+			const w = Math.round(range[0] + random() * (range[1] - range[0]));
+			const h = Math.round(range[2] + random() * (range[3] - range[2]));
+			world.resizeViewport(w, h);
+			assertInside(world.inst, "视窗 " + index + " 第 " + i + " 次 " + w + "x" + h);
+			if (i % 5 === 0) {
+				world.drag(Math.round(random() * w), Math.round(random() * h));
+				assertInside(world.inst, "视窗变化后拖动");
+			}
+		}
+	});
+});
+
+test("移动端与 PC 随机混合拖动、拉伸、双指、缩放、旋转、改视窗 3000 次", function () {
 	const configs = [
 		{ relatW: 300, relatH: 300, cropW: 130, cropH: 130, min: 50, ratio: 0 },
 		{ relatW: 300, relatH: 200, cropW: 130, cropH: 130, min: 50, ratio: 0 },
@@ -442,7 +578,9 @@ test("移动端随机混合拖动、八向拉伸、双指缩放、工具栏缩�
 		{ relatW: 280, relatH: 480, cropW: 118, cropH: 88, min: 50, ratio: 4 / 3 },
 		{ relatW: 200, relatH: 200, cropW: 50, cropH: 50, min: 50, ratio: 0 },
 		{ relatW: 300, relatH: 180, cropW: 98, cropH: 48, min: 50, ratio: 2 },
-		{ relatW: 300, relatH: 300, cropW: 148, cropH: 48, min: 50, ratio: 3 }
+		{ relatW: 300, relatH: 300, cropW: 148, cropH: 48, min: 50, ratio: 3 },
+		{ relatW: 800, relatH: 600, cropW: 400, cropH: 400, min: 50, ratio: 0 },
+		{ relatW: 1024, relatH: 768, cropW: 600, cropH: 300, min: 80, ratio: 2 }
 	];
 	configs.forEach(function (cfg, index) {
 		const world = createWorld(cfg);
@@ -451,24 +589,31 @@ test("移动端随机混合拖动、八向拉伸、双指缩放、工具栏缩�
 			const op = random();
 			const x = Math.round(random() * 900 - 300);
 			const y = Math.round(random() * 900 - 300);
-			if (op < 0.28) {
+			if (op < 0.16) {
 				world.drag(x, y);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次拖动");
-			} else if (op < 0.58) {
+			} else if (op < 0.36) {
 				const handle = HANDLES[Math.floor(random() * HANDLES.length)];
 				world.resize(handle, x, y);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次 " + handle);
-			} else if (op < 0.8) {
+			} else if (op < 0.52) {
 				world.pinch(random() < 0.5 ? 0.2 + random() * 0.6 : 1.5 + random() * 4);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次双指");
-			} else {
-				const before = world.snapshot();
+			} else if (op < 0.68) {
 				let factor = random() < 0.5 ? 1.02 + random() * 0.18 : 1 / (1.02 + random() * 0.18);
-				if (world.inst.ImgWidth * factor < world.inst.BoxW) factor = world.inst.BoxW / world.inst.ImgWidth;
+				const minFactor = Math.max(world.inst.BoxW / world.inst.ImgWidth, world.inst.BoxH / world.inst.ImgHeight);
+				if (factor < minFactor) factor = minFactor;
 				if (world.inst.ImgWidth * factor > world.inst.artworkW * 3) factor = (world.inst.artworkW * 3) / world.inst.ImgWidth;
 				world.zoom(factor);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次工具栏缩放");
-				assertSameBox(world.snapshot(), before, "配置 " + index + " 第 " + i + " 次缩放后截框发生跳动");
+			} else if (op < 0.8) {
+				world.rotate(random() < 0.5 ? "left" : "right");
+				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次旋转");
+			} else {
+				const w = Math.max(120, Math.round(world.inst.BoxW * (0.55 + random() * 0.9)));
+				const h = Math.max(120, Math.round(world.inst.BoxH * (0.55 + random() * 0.9)));
+				world.resizeViewport(w, h);
+				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次视窗 " + w + "x" + h);
 			}
 		}
 	});

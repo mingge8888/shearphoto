@@ -3088,16 +3088,54 @@ window.ShearPhoto.prototype = {
 		}
 		HTML53D.setLT(this.formParent, this.formLeft + "px", this.formTop + "px");
 		if (this.arg.proportional[0]) {
-			var H = Math.round(this.formAllW / this.arg.proportional[0]);
-			if (H > this.formAllH) {
-				this.formAllW = Math.round(this.formAllH * this.arg.proportional[0]);
-				this.formW = this.formAllW - this.Mdouble;
-			} else {
-				this.formAllH = H;
-				this.formH = H - this.Mdouble;
+			var ratio = this.arg.proportional[0],
+				/*旋转/缩放改变可视区后，按比例取能完整放进图片的最大整数尺寸*/
+				maxH = Math.min(Math.floor(this.relatH), Math.floor(this.relatW / ratio)),
+				maxW = Math.floor(maxH * ratio),
+				W = Math.min(Math.round(this.formAllW), maxW),
+				H = Math.min(maxH, Math.round(W / ratio));
+			W = Math.round(H * ratio);
+			if (W > maxW) {
+				W = maxW;
+				H = Math.floor(W / ratio);
+				W = Math.round(H * ratio);
 			}
+			H = Math.max(1, H);
+			W = Math.max(1, W);
+			/*空间足够时恢复到最小尺寸，避免视口变大后截框仍然偏小*/
+			if (H < this.Min && maxH >= this.Min) {
+				H = this.Min;
+				W = Math.round(H * ratio);
+				if (W > maxW) {
+					W = maxW;
+					H = Math.floor(W / ratio);
+					W = Math.round(H * ratio);
+				}
+			}
+			if (W < this.Min && maxW >= this.Min) {
+				W = this.Min;
+				H = Math.round(W / ratio);
+			}
+			/*连最小尺寸都放不下时直接用满可用空间，避免截框停在半大不小的状态*/
+			if (H < this.Min && maxH < this.Min) {
+				H = maxH;
+				W = maxW;
+			}
+			this.formAllW = W;
+			this.formAllH = H;
+			this.formW = W - this.Mdouble;
+			this.formH = H - this.Mdouble;
+			/*尺寸恢复后重新夹紧位置，避免右下角被顶出图片*/
+			this.formLeft = Math.max(0, Math.min(this.formLeft, this.relatW - W));
+			this.formTop = Math.max(0, Math.min(this.formTop, this.relatH - H));
+			this.saveL = this.formLeft + this.relatL;
+			this.saveT = this.formTop + this.relatT;
+			HTML53D.setLT(this.formParent, this.formLeft + "px", this.formTop + "px");
 		}
 		this.arg.form.style.width = this.formW + "px", this.arg.form.style.height = this.formH + "px";
+		/*布局修正结束后记录最终位置，后续缩放图片时不会恢复到旧坐标*/
+		this.saveL = this.formLeft + this.relatL;
+		this.saveT = this.formTop + this.relatT;
 
 	},
 	MaxMinLimit: function(this_) {
@@ -4492,7 +4530,7 @@ window.ShearPhoto.prototype = {
 			maxW, maxH, restoreSize = null, restoreMin;
 		/*缩小时记住当前截框尺寸，恢复大视口时还原，避免被临时压小后回不来*/
 		if (shrink && oldFrameW > this.Mdouble && oldFrameH > this.Mdouble) {
-			this._cropRestore = [oldFrameW - this.Mdouble, oldFrameH - this.Mdouble];
+			this._cropRestore = [oldFrameW, oldFrameH];
 		}
 		if (grow && this._cropRestore) {
 			maxW = Math.min(this.BoxW, this.ImgWidth);
@@ -4509,10 +4547,10 @@ window.ShearPhoto.prototype = {
 			restoreSize = getCropRestoreSize(arg, this.formAllW, this.formAllH, this.BoxW, this.BoxH, this.ImgWidth, this.ImgHeight, restoreMin);
 		}
 		if (restoreSize) {
-			this.formAllW = restoreSize[0] + this.Mdouble;
-			this.formAllH = restoreSize[1] + this.Mdouble;
-			this.formW = restoreSize[0];
-			this.formH = restoreSize[1];
+			this.formAllW = restoreSize[0];
+			this.formAllH = restoreSize[1];
+			this.formW = restoreSize[0] - this.Mdouble;
+			this.formH = restoreSize[1] - this.Mdouble;
 		}
 		this.setinitial(arg, true);
 		if (this.MoveDiv) {
@@ -4833,21 +4871,22 @@ window.ShearPhoto.prototype = {
 			iW = Math.round(state.w * scale);
 			iH = Math.round(state.h * scale);
 			if (ratio) {
-				/*按比例计算可用高度区间，避免最小/最大尺寸把宽高比拉坏*/
-				loH = minW / ratio > minH ? minW / ratio : minH;
-				hiH = maxW / ratio < maxH ? maxW / ratio : maxH;
+				/*按比例计算可用的整数高度区间，避免最小/最大尺寸把宽高比拉坏*/
+				loH = Math.max(minH, Math.ceil(minW / ratio));
+				hiH = Math.min(maxH, Math.floor(maxW / ratio));
 				if (loH > hiH) {
-					loH = minH;
-					hiH = maxH;
+					hiH = Math.min(maxH, Math.floor(maxW / ratio));
+					loH = Math.min(hiH, minH);
 				}
-				iH = Math.min(Math.max(iH, loH), hiH);
+				iH = Math.min(Math.max(Math.round(iH), loH), hiH);
 				iW = Math.round(iH * ratio);
 				if (iW > maxW) {
-					iW = maxW;
-					iH = Math.round(iW / ratio);
+					iH = Math.max(1, Math.floor(maxW / ratio));
+					iW = Math.round(iH * ratio);
 				} else if (iW < minW) {
 					iW = minW;
-					iH = Math.round(iW / ratio);
+					iH = Math.max(1, Math.floor(iW / ratio));
+					iW = Math.round(iH * ratio);
 				}
 			} else {
 				iW = Math.min(Math.max(iW, minW), maxW);
@@ -4994,16 +5033,23 @@ window.ShearPhoto.prototype = {
 			iH < minH && (iH = minH);
 			return [iW, iH];
 		}
+		/*最小尺寸也要受另一条边的可用空间限制，否则比例与边界会来回拉扯*/
+		minH = Math.min(minH, Math.max(1, Math.floor(MaxW / proportional)));
+		minW = Math.min(minW, Math.max(1, Math.floor(MaxH * proportional)));
 		/*循环修正，避免原递归一直使用初始参数导致栈溢出*/
 		for (guard = 0; guard < 20; guard++) {
 			if (iH > MaxH) {
 				iH = MaxH;
 				iW = Math.round(iH * proportional);
+				if (iW > MaxW) {
+					iH = Math.max(1, Math.floor(MaxW / proportional));
+					iW = Math.round(iH * proportional);
+				}
 			} else if (iW > MaxW) {
 				iW = MaxW;
-				iH = Math.round(iW / proportional);
+				/*用 floor 保证回算后的宽度不会又超过 MaxW，同时保持整数比例*/
+				iH = Math.max(1, Math.floor(iW / proportional));
 				iW = Math.round(iH * proportional);
-				iW > MaxW && (iW = MaxW);
 			} else if (iH < minH) {
 				iH = minH;
 				iW = Math.round(iH * proportional);
