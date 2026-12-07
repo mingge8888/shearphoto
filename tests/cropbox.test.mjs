@@ -79,16 +79,29 @@ function createWorld(options) {
 	const left = options.left === undefined ? Math.round((relatW - (cropW + border)) / 2) : options.left;
 	const top = options.top === undefined ? Math.round((relatH - (cropH + border)) / 2) : options.top;
 
-	const view = { left, top };
-	const html5 = {
-		lock: false,
-		getLT() { return [view.left + "px", view.top + "px"]; },
-		setLT(el, l, t) { view.left = parseFloat(l); view.top = parseFloat(t); },
-		setL(el, l) { view.left = parseFloat(l); },
-		setT(el, t) { view.top = parseFloat(t); }
-	};
 	const argForm = { style: { width: cropW + "px", height: cropH + "px" } };
 	const formParent = { style: {} };
+	const positions = new Map();
+	function ensurePos(el) {
+		if (!positions.has(el)) positions.set(el, { left: 0, top: 0 });
+		return positions.get(el);
+	}
+	ensurePos(formParent).left = left;
+	ensurePos(formParent).top = top;
+	const html5 = {
+		lock: false,
+		getLT(el) {
+			const pos = ensurePos(el);
+			return [pos.left + "px", pos.top + "px"];
+		},
+		setLT(el, l, t) {
+			const pos = ensurePos(el);
+			pos.left = parseFloat(l);
+			pos.top = parseFloat(t);
+		},
+		setL(el, l) { ensurePos(el).left = parseFloat(l); },
+		setT(el, t) { ensurePos(el).top = parseFloat(t); }
+	};
 	const scope = {
 		_listeners: {},
 		addEventListener(type, fn) {
@@ -99,6 +112,11 @@ function createWorld(options) {
 			for (const fn of list) fn(event);
 		}
 	};
+	/* 模拟清晰的黑底大图：图片尺寸是可视区的 2 倍，缩放时不会立刻小于可视区 */
+	const imgW = relatW * 2;
+	const imgH = relatH * 2;
+	const imgMain = { style: { width: imgW + "px", height: imgH + "px" } };
+	const imgDom = { style: { width: imgW + "px", height: imgH + "px" } };
 	const inst = Object.create(ShearPhoto.prototype);
 	Object.assign(inst, {
 		eveMold: false,
@@ -116,13 +134,29 @@ function createWorld(options) {
 		Min: min,
 		relatW,
 		relatH,
+		relatL: 0,
+		relatT: 0,
+		saveL: false,
+		saveT: false,
+		BoxW: relatW,
+		BoxH: relatH,
+		artworkW: imgW,
+		artworkH: imgH,
+		ImgWidth: imgW,
+		ImgHeight: imgH,
+		ImgScales: imgW / imgH,
+		rotate: 0,
 		formParent,
 		HTML5: html5,
 		arg: {
 			proportional: ratio > 0 ? [ratio, cropW + border, cropH + border] : [0, cropW + border, cropH + border],
 			form: argForm,
-			ImgMain: {},
-			ImgDom: {},
+			ImgMain: imgMain,
+			ImgDom: imgDom,
+			relat: { style: {} },
+			black: { style: {} },
+			ZoomDist: { clientWidth: 100, clientHeight: 20 },
+			ZoomBar: { offsetWidth: 20, offsetHeight: 10 },
 			traverse: false,
 			scope
 		},
@@ -131,15 +165,23 @@ function createWorld(options) {
 		selectionempty() {},
 		PointerShape() {},
 		DelPointerShape() {},
-		MovePhoto() {}
+		MovePhoto() {},
+		canEdit() { return true; },
+		ImgRotateFun(W, H) { return [W, H]; },
+		preview: { WH: [], dom: false, handle() {}, close_() {} }
 	});
 	inst.drawfun = ratio > 0 ? inst.setHtrue : inst.setWHfalse;
 
 	function sync() {
-		view.left = inst.formLeft;
-		view.top = inst.formTop;
+		const pos = ensurePos(formParent);
+		pos.left = inst.formLeft;
+		pos.top = inst.formTop;
 		argForm.style.width = inst.formW + "px";
 		argForm.style.height = inst.formH + "px";
+		imgMain.style.width = inst.ImgWidth + "px";
+		imgMain.style.height = inst.ImgHeight + "px";
+		imgDom.style.width = inst.ImgWidth + "px";
+		imgDom.style.height = inst.ImgHeight + "px";
 	}
 	sync();
 
@@ -178,8 +220,11 @@ function createWorld(options) {
 			MoveFun(l, t) {
 				inst.formLeft = l;
 				inst.formTop = t;
-				view.left = l;
-				view.top = t;
+				inst.saveL = l + inst.relatL;
+				inst.saveT = t + inst.relatT;
+				const pos = ensurePos(formParent);
+				pos.left = l;
+				pos.top = t;
 			}
 		};
 		moveDiv.DivW = inst.formW + inst.Mdouble;
@@ -236,7 +281,17 @@ function createWorld(options) {
 		scope.dispatch("touchend", { touches: [], preventDefault() {} });
 	}
 
-	return { inst, drag, resize, pinch };
+	/** 工具栏放大/缩小：factor 为相对倍数 */
+	function zoom(factor) {
+		sync();
+		return inst.Zoom(factor);
+	}
+
+	function snapshot() {
+		return [inst.formLeft, inst.formTop, inst.formAllW, inst.formAllH];
+	}
+
+	return { inst, drag, resize, pinch, zoom, snapshot };
 }
 
 function assertInside(inst, label) {
@@ -349,7 +404,36 @@ test("双指缩放反复放大缩小不会越界并保持比例", function () {
 	}
 });
 
-test("移动端随机混合拖动、八向拉伸、双指缩放 3000 次", function () {
+function assertSameBox(actual, expected, label) {
+	for (let i = 0; i < expected.length; i++) {
+		assert.ok(Math.abs(actual[i] - expected[i]) <= 1e-9, label + "：[" + actual.join(", ") + "] != [" + expected.join(", ") + "]");
+	}
+}
+
+test("工具栏放大缩小不会移动或改变截框", function () {
+	const world = createWorld({ relatW: 300, relatH: 300, cropW: 130, cropH: 130, ratio: 0 });
+	world.drag(60, 80);
+	world.resize("BottomRight", 260, 240);
+	const before = world.snapshot();
+	for (const factor of [1.2, 1 / 1.2, 1.4, 1 / 1.4, 1]) {
+		world.zoom(factor);
+		assertInside(world.inst, "工具栏缩放 " + factor);
+		const after = world.snapshot();
+		assertSameBox(after, before, "缩放 " + factor + " 后截框位置/尺寸发生变化");
+	}
+});
+
+test("工具栏连续缩放图片宽高比不漂移", function () {
+	const world = createWorld({ relatW: 300, relatH: 200, cropW: 120, cropH: 90, ratio: 0 });
+	for (let i = 0; i < 500; i++) {
+		world.zoom(i % 2 ? 1.05 : 1 / 1.05);
+		assertInside(world.inst, "连续缩放第 " + i + " 次");
+		const expectedH = Math.round(world.inst.ImgWidth / world.inst.ImgScales);
+		assert.ok(Math.abs(world.inst.ImgHeight - expectedH) <= 0, "图片比例漂移：" + world.inst.ImgWidth + "x" + world.inst.ImgHeight);
+	}
+});
+
+test("移动端随机混合拖动、八向拉伸、双指缩放、工具栏缩放 3000 次", function () {
 	const configs = [
 		{ relatW: 300, relatH: 300, cropW: 130, cropH: 130, min: 50, ratio: 0 },
 		{ relatW: 300, relatH: 200, cropW: 130, cropH: 130, min: 50, ratio: 0 },
@@ -367,16 +451,24 @@ test("移动端随机混合拖动、八向拉伸、双指缩放 3000 次", funct
 			const op = random();
 			const x = Math.round(random() * 900 - 300);
 			const y = Math.round(random() * 900 - 300);
-			if (op < 0.34) {
+			if (op < 0.28) {
 				world.drag(x, y);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次拖动");
-			} else if (op < 0.72) {
+			} else if (op < 0.58) {
 				const handle = HANDLES[Math.floor(random() * HANDLES.length)];
 				world.resize(handle, x, y);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次 " + handle);
-			} else {
+			} else if (op < 0.8) {
 				world.pinch(random() < 0.5 ? 0.2 + random() * 0.6 : 1.5 + random() * 4);
 				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次双指");
+			} else {
+				const before = world.snapshot();
+				let factor = random() < 0.5 ? 1.02 + random() * 0.18 : 1 / (1.02 + random() * 0.18);
+				if (world.inst.ImgWidth * factor < world.inst.BoxW) factor = world.inst.BoxW / world.inst.ImgWidth;
+				if (world.inst.ImgWidth * factor > world.inst.artworkW * 3) factor = (world.inst.artworkW * 3) / world.inst.ImgWidth;
+				world.zoom(factor);
+				assertInside(world.inst, "配置 " + index + " 第 " + i + " 次工具栏缩放");
+				assertSameBox(world.snapshot(), before, "配置 " + index + " 第 " + i + " 次缩放后截框发生跳动");
 			}
 		}
 	});

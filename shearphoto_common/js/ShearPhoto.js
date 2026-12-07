@@ -3254,10 +3254,10 @@ window.ShearPhoto.prototype = {
 			ImgMain = arg.ImgMain,
 			ImgDom = arg.ImgDom,
 			W = safeParseFloat(ImgMain.style.width) || this.artworkW,
-			H = safeParseFloat(ImgDom.style.height) || this.artworkH,
 			MW, MH, IMGWH, scale;
 		W *= factor;
-		H *= factor;
+		/*高度由宽度按原图比例推导，避免连续缩放时宽高分别取整造成图片比例漂移*/
+		var H = Math.round(W / this.ImgScales);
 		/*不能小于 Min 对应尺寸，也不能超过原图 3 倍，与缩放条保持一致*/
 		if (arg.proportional[0]) {
 			MH = this.Min;
@@ -3498,6 +3498,9 @@ window.ShearPhoto.prototype = {
 				MoveFun: function(iL, iT, MoveScale) {
 					this_.formLeft = iL;
 					this_.formTop = iT;
+					/*同步记录当前位置，缩放图片时才能原样保持，而不是跳回上一次的位置*/
+					this_.saveL = iL + this_.relatL;
+					this_.saveT = iT + this_.relatT;
 					this_.MovePhoto(true, 0, 0);
 				}
 			});
@@ -4864,6 +4867,8 @@ window.ShearPhoto.prototype = {
 			this_.formH = iH - this_.Mdouble;
 			this_.formLeft = L;
 			this_.formTop = T;
+			this_.saveL = L + this_.relatL;
+			this_.saveT = T + this_.relatT;
 			/*尺寸加在小图上，位置移动外层的截框容器，和拉伸手柄的布局方式保持一致*/
 			this_.HTML5.setLT(this_.formParent, L + "px", T + "px");
 			this_.arg.form.style.width = this_.formW + "px";
@@ -5118,6 +5123,9 @@ window.ShearPhoto.prototype = {
 				this_.formTop = 0;
 				this_.HTML5.setT(formParent, 0 + "px");
 			}
+			/*位置已被拉伸修改，同步记录，避免下次缩放跳回旧位置*/
+			this_.saveL = this_.formLeft + this_.relatL;
+			this_.saveT = this_.formTop + this_.relatT;
 			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
