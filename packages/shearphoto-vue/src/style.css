@@ -1423,6 +1423,8 @@
 .sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .sp-zoombar {
 	z-index: 3;
 	touch-action: none;
+	/*移动端轻微上移蓝色滑块，给下方中心三角留出空间*/
+	margin-top: -2px;
 }
 
 /*移动端放大滑块触摸热区：纵向 44px 解决手指点不中 20px 高的小图，
@@ -1452,6 +1454,8 @@
 
 .sp-widget.sp-mobile .sp-shearbar .sp-zoomdist .sp-zoomcentre {
 	z-index: 2;
+	/*滑块上移 2px 后占 8~28px，中心三角再下移一点，二者不再重叠*/
+	top: 29px;
 }
 
 .sp-widget.sp-mobile .sp-shearbar .sp-psava {
@@ -1651,4 +1655,10 @@ html.sp-touch-gesture body {
 .sp-widget * {
 	-webkit-touch-callout: none;
 	-webkit-user-drag: none;
+}
+
+/*保存中：工具栏保持原样，只通过捕获事件拦截操作，避免 hover 样式闪烁*/
+.sp-widget.sp-saving .sp-shearbar,
+.sp-widget.sp-saving .sp-shearbar * {
+	cursor: not-allowed;
 }

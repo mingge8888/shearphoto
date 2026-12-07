@@ -45,7 +45,7 @@ $ShearPhoto["config"] = array(
 	 * 前端 WebP 截图会按 WebP 上传，不需要 WebP 时可删掉 "webp"
 	 * 按上传文件的真实格式判断
 	 */
-	"imageTypes" => array("jpg", "png", "gif", "webp"),
+	"imageTypes" => array("jpg", "png", "gif"),
 
 	/*上传图片宽高限制：数组第 1 项对应第 1 张图，第 2 项对应第 2 张图，以此类推
 	 * 例如 array(250, 100, 50, 40) 表示最多上传 4 张，宽高分别不能超过 250、100、50、40

@@ -2725,6 +2725,12 @@ window.ShearPhoto.prototype = {
 	canEdit: function(context) {
 		var message;
 		if (!this.arg) return false;
+		if (this._saving) {
+			message = "正在保存，请稍等...";
+			this.SendUserMsg(message, 1500, 1, "#fbeb61", "#fff", false);
+			context === "save" && this.emitError("save", "SAVE_BUSY", message);
+			return false;
+		}
 		if (!this.artworkW || !this.artworkH) {
 			message = "请先导入图片";
 			this.SendUserMsg(message, 2000, 1, "#fbeb61", "#fff", false);
@@ -4460,6 +4466,8 @@ window.ShearPhoto.prototype = {
 			/*尺寸没变但特效栏可能刚显示/隐藏，工具条宽度仍需同步*/
 			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
 			syncMobileSelectSize(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+			/*截图区尺寸没变，但工具栏可能随视口变宽/变窄，滑块要重新对齐*/
+			this.refreshZoomBar();
 			/*完成界面显示时同步一次归属，避免跨断点后留在错误的父节点*/
 			if (this._completed) this.layoutComplete();
 			this.positionPoint();
@@ -4605,6 +4613,22 @@ window.ShearPhoto.prototype = {
 		this.zoom();
 		this.restoreZoom(scale);
 		this.layoutComplete();
+	},
+	/*视口变化但截图区尺寸没变时，工具栏宽度也可能变化；重新对齐缩放滑块，避免蓝点偏移*/
+	refreshZoomBar: function() {
+		var arg = this.arg,
+			track = arg && arg.ZoomDist,
+			bar = arg && arg.ZoomBar,
+			maxL, scale;
+		if (!this.ImgWidth || !track || !bar || !track.offsetWidth || !bar.offsetWidth) return;
+		maxL = Math.max(0, track.offsetWidth - bar.offsetWidth);
+		/*宽度没变时保留当前位置，避免每次 resize 都把滑块重置*/
+		if (Math.abs(maxL - (this._zoomMaxL || 0)) <= 1) return;
+		scale = this.rotate && this.rotate % 180 ? this.ImgHeight / this.artworkH : this.ImgWidth / this.artworkW;
+		if (!(scale > 0) || !isFinite(scale)) scale = 1;
+		if (typeof this.zoomEve === "function") this.zoomEve();
+		this.zoom();
+		this.restoreZoom(scale);
 	},
 	/*视口切换后重新挂载截图完成层，避免移动端被截图区裁剪或留白*/
 	layoutComplete: function() {
@@ -4771,7 +4795,7 @@ window.ShearPhoto.prototype = {
 			stopTrackDrag();
 		}
 		function trackMove(event) {
-			if (!trackDrag || this_.pinchActive) return;
+			if (!trackDrag || this_.pinchActive || this_._saving) return;
 			var point = zoomPoint(event), now;
 			if (!point) return;
 			event.cancelable && event.preventDefault && event.preventDefault();
@@ -4783,7 +4807,7 @@ window.ShearPhoto.prototype = {
 		function trackStart(event) {
 			var target = event.target || event.srcElement,
 				point = zoomPoint(event), i;
-			if (!point || target === Draggable || this_.pinchActive) return;
+			if (!point || target === Draggable || this_.pinchActive || this_._saving) return;
 			/*正在拖动截框或手柄时，第二根手指不要再来抢滑块*/
 			if (this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve)) return;
 			if (event.touches && event.touches.length > 1) return;
@@ -5339,9 +5363,88 @@ window.ShearPhoto.prototype = {
 	/*取消正在进行的保存请求，导入新图/重选/销毁时调用*/
 	cancelSave: function() {
 		this._saveToken = (this._saveToken || 0) + 1;
-		this._saving = false;
+		this.endSaving();
 		if (this.MyAjax && typeof this.MyAjax.abort === "function") {
 			this.MyAjax.abort();
+		}
+	},
+	/*保存开始：保留工具栏和画面，只拦截交互，避免 pointer-events 变化导致 hover 样式闪烁*/
+	beginSaving: function() {
+		this._saving = true;
+		var widget = this.dom && this.dom.root && this.dom.root.parentNode,
+			active = document.activeElement;
+		if (widget) {
+			addClass(widget, "sp-saving");
+			/*把焦点移出插件，避免键盘 Enter 继续触发已禁用的按钮*/
+			if (active && widget.contains && widget.contains(active) && typeof active.blur === "function") active.blur();
+			if (!this._savingBlock) {
+				this._savingBlock = function(event) {
+					event.cancelable && event.preventDefault && event.preventDefault();
+					event.stopPropagation && event.stopPropagation();
+					event.stopImmediatePropagation && event.stopImmediatePropagation();
+					return false;
+				};
+			}
+			if (typeof widget.addEventListener === "function") {
+				widget.addEventListener("mousedown", this._savingBlock, true);
+				widget.addEventListener("click", this._savingBlock, true);
+				widget.addEventListener("keydown", this._savingBlock, true);
+				widget.addEventListener("pointerdown", this._savingBlock, true);
+				widget.addEventListener("wheel", this._savingBlock, true);
+				widget.addEventListener("contextmenu", this._savingBlock, true);
+				try {
+					widget.addEventListener("touchstart", this._savingBlock, { capture: true, passive: false });
+					widget.addEventListener("touchmove", this._savingBlock, { capture: true, passive: false });
+				} catch (e) {
+					widget.addEventListener("touchstart", this._savingBlock, true);
+					widget.addEventListener("touchmove", this._savingBlock, true);
+				}
+			}
+		}
+		this.setToolbarDisabled(true);
+	},
+	/*保存结束：恢复交互；工具栏是否隐藏由成功分支单独处理*/
+	endSaving: function() {
+		this._saving = false;
+		var widget = this.dom && this.dom.root && this.dom.root.parentNode;
+		if (widget) {
+			removeClass(widget, "sp-saving");
+			if (typeof widget.removeEventListener === "function" && this._savingBlock) {
+				widget.removeEventListener("mousedown", this._savingBlock, true);
+				widget.removeEventListener("click", this._savingBlock, true);
+				widget.removeEventListener("keydown", this._savingBlock, true);
+				widget.removeEventListener("pointerdown", this._savingBlock, true);
+				widget.removeEventListener("wheel", this._savingBlock, true);
+				widget.removeEventListener("contextmenu", this._savingBlock, true);
+				widget.removeEventListener("touchstart", this._savingBlock, true);
+				widget.removeEventListener("touchmove", this._savingBlock, true);
+			}
+		}
+		this.setToolbarDisabled(false);
+	},
+	/*保存中禁用缩放条和四个按钮；结束后恢复原有 tabindex*/
+	setToolbarDisabled: function(disabled) {
+		var dom = this.dom,
+			arg = this.arg;
+		if (!dom) return;
+		var nodes = [arg && arg.ZoomDist || dom.ZoomDist, arg && arg.ZoomBar || dom.ZoomBar, dom.LeftRotate, dom.RightRotate, dom.againIMG, dom.saveShear],
+			i, node, oldTab;
+		for (i = 0; i < nodes.length; i++) {
+			node = nodes[i];
+			if (!node || typeof node.setAttribute !== "function") continue;
+			if (disabled) {
+				if (node.getAttribute("aria-disabled") === "true") continue;
+				oldTab = node.getAttribute("tabindex");
+				node.setAttribute("data-sp-tab", oldTab === null ? "" : oldTab);
+				node.setAttribute("tabindex", "-1");
+				node.setAttribute("aria-disabled", "true");
+			} else if (node.getAttribute("aria-disabled") === "true") {
+				node.removeAttribute("aria-disabled");
+				oldTab = node.getAttribute("data-sp-tab");
+				if (oldTab === null || oldTab === "") node.removeAttribute("tabindex");
+				else node.setAttribute("tabindex", oldTab);
+				node.removeAttribute("data-sp-tab");
+			}
 		}
 	},
 	/*移除截图完成界面，避免导入新图或重新选择时被旧遮罩挡住*/
@@ -5812,18 +5915,19 @@ window.ShearPhoto.prototype = {
 			this.emitError("save", "SAVE_NO_UPLOAD_URL", "请先在 init 的 uploadUrl 中配置截图接口地址");
 			return;
 		}
-		this._saving = true;
 		this._saveToken = (this._saveToken || 0) + 1;
 		var saveToken = this._saveToken;
 		var this_ = this,
 			SendArry, HTML5 = this.HTML5,
 			ResultData, submitData;
-		this.SendUserMsg("正在为你处理截图，稍等...", 0, 1, "#fbeb61", "#fff", true, true);
+		this.beginSaving();
+		/*保存中工具栏保持可见，只禁用全部交互；成功后由 finishSuccess 隐藏*/
+		this.SendUserMsg("正在为你处理截图，稍等...", 0, 1, "#fbeb61", "#fff", false, false);
 		var startSave = function() {
 			if (saveToken !== this_._saveToken) return;
 			/*等待提示期间用户可能已经点了特效，避免带着锁继续裁剪*/
 			if (this_.HTML5.lock) {
-				this_._saving = false;
+				this_.endSaving();
 				this_.SendUserMsg("特效处理中，请稍等...", 1500, 1, "#fbeb61", "#fff", false);
 				this_.emitError("save", "SAVE_LOCKED", "特效处理中，请稍等...");
 				return;
@@ -5831,7 +5935,7 @@ window.ShearPhoto.prototype = {
 			try {
 				SendArry = this_.CoordinateData();
 			} catch (e) {
-				this_._saving = false;
+				this_.endSaving();
 				this_.SendUserMsg("错误：切割图片时严重报错,请更换浏览器试试，或者换张图片", 5e3, 0, "#f4102b", "#fff", false);
 				this_.emitError("save", "SAVE_PROCESS_ERROR", "切割图片时严重报错，请更换浏览器试试，或者换张图片", e);
 				return;
@@ -5844,6 +5948,9 @@ window.ShearPhoto.prototype = {
 			/*后端或本地保存成功后统一走这里，保证 complete / 事件 / 内置界面行为一致*/
 			function finishSuccess(serverdata) {
 				if (saveToken !== this_._saveToken) return;
+				/*保存成功：恢复交互并隐藏工具栏；失败时工具栏保持可见*/
+				this_.endSaving();
+				if (this_.arg && this_.arg.Shearbar) this_.arg.Shearbar.style.display = "none";
 				/*成功时先收起“正在处理”提示；自定义 complete 不调用 renderComplete 时也能清理*/
 				this_.pointhandle(-1, 0, "");
 				/*截图已成功生成并提交，释放原图；保存失败时保留，方便重试*/
@@ -5882,7 +5989,7 @@ window.ShearPhoto.prototype = {
 						saveStage = "hook";
 						var hookResult = this_.arg.beforeSubmit(submitData, this_);
 						if (hookResult === false) {
-							this_._saving = false;
+							this_.endSaving();
 							this_.SendUserMsg("已取消提交", 1500, 2, "#307ff6", "#fff", false);
 							return;
 						}
@@ -5923,7 +6030,7 @@ window.ShearPhoto.prototype = {
 						ResultData = HTML5.CanvasImg(SendArry, submitData, this_, finalBlobs);
 					}
 				} catch (e) {
-					this_._saving = false;
+					this_.endSaving();
 					this_.SendUserMsg("错误：切割图片时严重报错,请更换浏览器试试，或者换张图片", 5e3, 0, "#f4102b", "#fff", false);
 					this_.emitError("save", saveStage === "hook" ? "SAVE_HOOK_ERROR" : "SAVE_PROCESS_ERROR", "切割图片时严重报错，请更换浏览器试试，或者换张图片", e);
 					return;
@@ -5938,7 +6045,7 @@ window.ShearPhoto.prototype = {
 							return;
 						}
 						settled = true;
-						this_._saving = false;
+						this_.endSaving();
 						/*GIF 的 BOLBID 是原图预览地址，保存后仍要继续编辑，不在这里释放*/
 						if (this_.HTML5.BOLBID && !(this_._gifSource || this_._gifRemoteUrl)) {
 							this_.HTML5.URL.revokeObjectURL(this_.HTML5.BOLBID);
@@ -5951,7 +6058,7 @@ window.ShearPhoto.prototype = {
 						if (saveToken !== this_._saveToken) return;
 						if (settled) return;
 						settled = true;
-						this_._saving = false;
+						this_.endSaving();
 						this_.SendUserMsg("错误：" + (error && error.message ? error.message : "本地保存失败"), 5e3, 0, "#f4102b", "#fff", false);
 						this_.emitError("save", "SAVE_LOCAL_ERROR", "本地保存失败", error);
 					});
@@ -5972,7 +6079,7 @@ window.ShearPhoto.prototype = {
 							/*同一次保存只结算一次，避免底层重复回调导致 complete 重复执行*/
 							if (settled) return;
 							settled = true;
-							this_._saving = false;
+							this_.endSaving();
 							/*GIF 的 BOLBID 是原图预览地址，保存后仍要继续编辑，不在这里释放*/
 							if (this_.HTML5.BOLBID && !(this_._gifSource || this_._gifRemoteUrl)) {
 								this_.HTML5.URL.revokeObjectURL(this_.HTML5.BOLBID);
@@ -5980,17 +6087,17 @@ window.ShearPhoto.prototype = {
 							}
 							serverdata = window.ShearPhoto.JsonString.StringToJson(serverdata);
 							if (serverdata === false) {
-								this_.SendUserMsg("错误：请保证后端环境运行正常", 5e3, 0, "#f4102b", "#fff", false);
+								this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 								this_.emitError("save", "SAVE_BAD_RESPONSE", "后端返回内容无法解析", null);
 								return;
 							}
 							if (serverdata && serverdata["erro"]) {
-								this_.SendUserMsg("错误：" + serverdata["erro"], 5e3, 0, "#f4102b", "#fff", false);
+								this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 								this_.emitError("save", "SAVE_BACKEND_ERROR", serverdata["erro"], serverdata);
 								return;
 							}
 							if (Object.prototype.toString.call(serverdata) !== "[object Array]") {
-								this_.SendUserMsg("错误：后端返回格式不正确，应为 JSON 数组", 5e3, 0, "#f4102b", "#fff", false);
+								this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 								this_.emitError("save", "SAVE_BAD_RESPONSE", "后端返回内容不是 JSON 数组", serverdata);
 								return;
 							}
@@ -6005,7 +6112,7 @@ window.ShearPhoto.prototype = {
 								}
 							}
 							if (!responseValid) {
-								this_.SendUserMsg("错误：后端返回的图片数据格式不正确", 5e3, 0, "#f4102b", "#fff", false);
+								this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 								this_.emitError("save", "SAVE_BAD_RESPONSE", "后端返回的数组项不是对象", serverdata);
 								return;
 							}
@@ -6016,33 +6123,34 @@ window.ShearPhoto.prototype = {
 							/*同一次保存只结算一次，避免 success 之后又收到 error 等重复上报*/
 							if (settled) return;
 							settled = true;
-							this_._saving = false;
-							this_.SendUserMsg("错误：连接后端失败，可能原因，超时！或者后端环境无法运行", 5e3, 0, "#f4102b", "#fff", false);
+							this_.endSaving();
+							/*前端只提示统一文案，具体网络/后端原因由开发者从 onError 钩子获取*/
+							this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 							this_.emitError("save", "SAVE_NETWORK_ERROR", "连接后端失败，可能超时或后端环境无法运行", ErroMsg);
 						},
 						cache: false
 					});
 				} catch (sendError) {
-					this_._saving = false;
-					this_.SendUserMsg("错误：保存请求发送失败", 5e3, 0, "#f4102b", "#fff", false);
+					this_.endSaving();
+					this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 					this_.emitError("save", "SAVE_SEND_ERROR", "保存请求发送失败", sendError);
 					return;
 				}
 				if (carryState === false && saveToken === this_._saveToken) {
-					this_._saving = false;
-					this_.SendUserMsg("错误：保存请求发送失败", 5e3, 0, "#f4102b", "#fff", false);
+					this_.endSaving();
+					this_.SendUserMsg("截图保存失败", 5e3, 0, "#f4102b", "#fff", false);
 					this_.emitError("save", "SAVE_SEND_ERROR", "保存请求发送失败", null);
 				}
 			}
 
 			if (this_._gifSource || this_._gifRemoteUrl) {
-				this_.SendUserMsg("正在生成 GIF 动画，请稍等...", 0, 1, "#fbeb61", "#fff", true, true);
+				this_.SendUserMsg("正在生成 GIF 动画，请稍等...", 0, 1, "#fbeb61", "#fff", false, false);
 				HTML5.buildGif(SendArry, this_, this_.arg.outputSizes, function(outputs) {
 					if (saveToken !== this_._saveToken) return;
 					submit(outputs);
 				}, function(error) {
 					if (saveToken !== this_._saveToken) return;
-					this_._saving = false;
+					this_.endSaving();
 					var gifErrorText = error && error.message && /^GIF (帧数|尺寸)/.test(error.message) ? error.message : "GIF 动画生成失败，请重试";
 					this_.SendUserMsg("错误：" + gifErrorText, 5e3, 0, "#f4102b", "#fff", false);
 					this_.emitError("save", "GIF_ENCODE_ERROR", gifErrorText, error);
@@ -6054,7 +6162,7 @@ window.ShearPhoto.prototype = {
 				submit(outputs);
 			}, function(error) {
 				if (saveToken !== this_._saveToken) return;
-				this_._saving = false;
+				this_.endSaving();
 				this_.SendUserMsg("错误：切割图片时严重报错,请更换浏览器试试，或者换张图片", 5e3, 0, "#f4102b", "#fff", false);
 				this_.emitError("save", "SAVE_PROCESS_ERROR", "切割图片时严重报错，请更换浏览器试试，或者换张图片", error);
 			});
