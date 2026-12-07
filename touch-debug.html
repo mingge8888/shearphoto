@@ -3,21 +3,48 @@
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<meta name="renderer" content="webkit" />
 	<title>ShearPhoto 真机触控诊断</title>
+	<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all" />
+	<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js"></script>
 	<style>
 		html, body {
 			margin: 0;
-			height: 100%;
-			overflow: hidden;
-			background: #111;
+			padding: 0;
+			background: #f3f5f9;
 			font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
 		}
-		#demo {
+		body {
+			padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 24px);
+			box-sizing: border-box;
+		}
+		#tp {
 			width: 100%;
-			height: 100%;
+			max-width: 520px;
+			margin: 0 auto;
+			background: #fff;
+			border-radius: 12px;
+			padding: 10px;
+			box-sizing: border-box;
+			box-shadow: 0 2px 14px rgba(0, 0, 0, 0.08);
+		}
+		.tp-bar {
+			display: flex;
+			gap: 8px;
+			margin-bottom: 8px;
+		}
+		.tp-bar button {
+			flex: 1;
+			padding: 9px 8px;
 			border: 0;
-			display: block;
-			background: #111;
+			border-radius: 8px;
+			background: #2563eb;
+			color: #fff;
+			font-size: 13px;
+		}
+		.tp-bar button.ghost {
+			background: #eef2ff;
+			color: #1e40af;
 		}
 		#panel {
 			position: fixed;
@@ -26,7 +53,7 @@
 			top: calc(env(safe-area-inset-top, 0px) + 8px);
 			z-index: 2147483647;
 			box-sizing: border-box;
-			max-height: 52vh;
+			max-height: 48vh;
 			overflow: auto;
 			padding: 10px 12px 12px;
 			border-radius: 12px;
@@ -49,9 +76,6 @@
 			margin-bottom: 6px;
 			font-weight: 600;
 		}
-		#panel .title {
-			font-size: 13px;
-		}
 		#panel .rows {
 			display: grid;
 			grid-template-columns: auto 1fr;
@@ -68,7 +92,7 @@
 			margin-top: 8px;
 			padding: 6px 8px;
 			border-radius: 8px;
-			background: rgba(255, 59, 48, 0.14);
+			background: rgba(255, 59, 48, 0.16);
 			color: #ff6b60;
 			display: none;
 		}
@@ -83,7 +107,7 @@
 		}
 		#panel button {
 			flex: 1 1 auto;
-			min-width: 76px;
+			min-width: 72px;
 			padding: 8px 10px;
 			border: 1px solid rgba(255, 255, 255, 0.22);
 			border-radius: 8px;
@@ -97,7 +121,7 @@
 		}
 		#log {
 			margin-top: 8px;
-			max-height: 18vh;
+			max-height: 16vh;
 			overflow: auto;
 			padding: 6px 8px;
 			border-radius: 8px;
@@ -114,7 +138,13 @@
 	</style>
 </head>
 <body>
-<iframe id="demo" src="index.html" allow="camera; microphone"></iframe>
+<div id="tp">
+	<div class="tp-bar">
+		<button id="loadDemo">载入示例图</button>
+		<button id="againBtn" class="ghost">重新选择</button>
+	</div>
+	<div id="shearphoto_debug" class="demo-mount"></div>
+</div>
 
 <div id="panel">
 	<div class="head">
@@ -137,7 +167,7 @@
 <script>
 (function() {
 	"use strict";
-	var frame = document.getElementById("demo");
+	var photo = null;
 	var panel = document.getElementById("panel");
 	var rows = document.getElementById("rows");
 	var warn = document.getElementById("warn");
@@ -161,9 +191,6 @@
 	} catch (e) {}
 
 	var state = {
-		win: null,
-		doc: null,
-		photo: null,
 		start: 0,
 		move: 0,
 		end: 0,
@@ -172,29 +199,33 @@
 		lastDt: 0,
 		last: null,
 		branch: "-",
-		rawMoves: 0,
 		stateChanges: 0,
 		changeWindowAt: 0,
 		changeWindowCount: 0,
-		lastChangeAt: 0,
 		lastCrop: null,
 		warnText: "",
 		recording: false,
-		events: []
+		events: [],
+		scopeTouchAction: "-"
 	};
-
-	function $(id) {
-		return document.getElementById(id);
-	}
 
 	function fmt(n) {
 		return typeof n === "number" && isFinite(n) ? (Math.round(n * 100) / 100) : String(n);
 	}
 
+	function refreshScopeInfo() {
+		if (!photo || !photo.arg || !photo.arg.scope) return;
+		var cs = window.getComputedStyle(photo.arg.scope);
+		state.scopeTouchAction = cs.touchAction || cs.webkitTouchAction || "(空)";
+	}
+
 	function render() {
-		var p = state.photo;
-		var crop = p ? [p.formLeft, p.formTop, p.formAllW, p.formAllH] : null;
-		var cropText = crop ? crop.map(fmt).join(", ") : "-";
+		var cropText = "-";
+		var moverText = "-";
+		if (photo) {
+			cropText = [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH].map(fmt).join(", ");
+			moverText = "拖框=" + (typeof photo.DomMoveEve) + "  手柄=" + (photo.MoveDiv && typeof photo.MoveDiv.DomMoveEve);
+		}
 		var rowsData = [
 			["UA", navigator.userAgent],
 			["屏幕", window.innerWidth + "×" + window.innerHeight + "  DPR " + (window.devicePixelRatio || 1)],
@@ -204,8 +235,8 @@
 			["最近 move", state.last ? (state.last.type + "  dt=" + fmt(state.lastDt) + "ms  坐标 " + fmt(state.last.x) + "," + fmt(state.last.y) + "  touches=" + state.last.touches + "  cancelable=" + state.last.cancelable + "  prevented=" + state.last.prevented + "  button=" + state.last.button) : "-"],
 			["目标", state.last ? state.last.target : "-"],
 			["内部分支", state.branch],
-			["mover", p ? ("拖框=" + (typeof p.DomMoveEve) + "  手柄=" + (p.MoveDiv && typeof p.MoveDiv.DomMoveEve)) : "-"],
-			["双指", p ? String(!!p.pinchActive) : "-"],
+			["mover", moverText],
+			["双指", photo ? String(!!photo.pinchActive) : "-"],
 			["截框", cropText],
 			["状态变化", state.stateChanges + " 次 / 1 秒内 " + state.changeWindowCount + " 次"],
 			["记录", state.recording ? "进行中（" + state.events.length + " 条）" : "未开始"]
@@ -229,6 +260,20 @@
 		}
 	}
 
+	function readBranch(attempts) {
+		if (photo && photo.eveMold && photo.eveMold[0]) {
+			state.branch = photo.eveMold[0] === "touchstart" ? "touch（正常）" : (photo.eveMold[0] + "（异常：被当成了鼠标）");
+			if (photo.eveMold[0] !== "touchstart") pushWarning("触摸被识别成鼠标事件，button 判断有误");
+			return;
+		}
+		if (attempts > 0) {
+			setTimeout(function() { readBranch(attempts - 1); }, 60);
+		} else {
+			state.branch = "未触发插件处理器";
+			pushWarning("触摸事件到了，但插件没有处理（内部分支未设置）");
+		}
+	}
+
 	function recordEvent(type, e) {
 		var t = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches[0] || null);
 		var target = e.target || {};
@@ -238,29 +283,29 @@
 			y: t ? t.clientY : (e.clientY || 0),
 			touches: e.touches ? e.touches.length : 0,
 			cancelable: !!e.cancelable,
-			prevented: !!e.defaultPrevented,
+			prevented: false,
 			button: typeof e.button === "number" ? e.button : String(e.button),
 			target: (target.tagName || "") + "." + String(target.className || "").replace(/\s+/g, ".") + (target.id ? "#" + target.id : "")
 		};
+		/*捕获阶段读到的 defaultPrevented 一定还是 false，等事件分发结束再取最终值*/
+		setTimeout(function() {
+			item.prevented = !!e.defaultPrevented;
+			if (!item.prevented && (type === "touchstart" || type === "touchmove")) {
+				pushWarning(type + " 的 preventDefault 未生效");
+			}
+		}, 0);
 		if (type === "touchmove") {
 			var now = Date.now();
 			item.dt = state.lastMoveAt ? now - state.lastMoveAt : 0;
 			state.lastDt = item.dt;
 			state.lastMoveAt = now;
 			state.move++;
-			if (item.prevented === false) pushWarning("touchmove 的 preventDefault 未生效");
 		} else if (type === "touchstart") {
 			state.start++;
 			item.dt = 0;
-			state.branch = "读取中...";
-			setTimeout(function() {
-				var p = state.photo;
-				if (p && p.eveMold && p.eveMold[0]) {
-					state.branch = p.eveMold[0] === "touchstart" ? "touch（正常）" : (p.eveMold[0] + "（异常：被当成了鼠标）");
-					if (p.eveMold[0] !== "touchstart") pushWarning("触摸被识别成鼠标事件，button 判断有误");
-				}
-			}, 0);
-			if (!item.prevented) pushWarning("touchstart 的 preventDefault 未生效");
+			state.branch = "等待插件处理...";
+			readBranch(3);
+			refreshScopeInfo();
 		} else if (type === "touchend") {
 			state.end++;
 		} else if (type === "touchcancel") {
@@ -272,54 +317,25 @@
 			item.time = Date.now();
 			state.events.push(item);
 			if (state.events.length > 600) state.events.shift();
-			if (state.recording) logBox.textContent = state.events.slice(-30).map(function(ev) {
+			logBox.textContent = state.events.slice(-30).map(function(ev) {
 				return [ev.time % 100000, ev.type, fmt(ev.x), fmt(ev.y), ev.touches, ev.prevented ? "P" : "-", ev.button].join(" ");
 			}).join("\n");
 		}
 	}
 
-	function bind() {
-		var win = frame.contentWindow;
-		var doc = frame.contentDocument;
-		if (!win || !doc) return;
-		state.win = win;
-		state.doc = doc;
-		var opts = { capture: true, passive: true };
-		doc.addEventListener("touchstart", function(e) { recordEvent("touchstart", e); }, opts);
-		doc.addEventListener("touchmove", function(e) { recordEvent("touchmove", e); }, opts);
-		doc.addEventListener("touchend", function(e) { recordEvent("touchend", e); }, opts);
-		doc.addEventListener("touchcancel", function(e) { recordEvent("touchcancel", e); }, opts);
-
-		var timer = setInterval(function() {
-			var p = win.photo1;
-			if (p && p.arg) {
-				state.photo = p;
-				var scope = p.arg.scope;
-				if (scope && win.getComputedStyle) {
-					var cs = win.getComputedStyle(scope);
-					state.scopeTouchAction = cs.touchAction || cs.webkitTouchAction || "-";
-					if (state.scopeTouchAction !== "none") pushWarning("触控区 touch-action 不是 none：" + state.scopeTouchAction);
-				}
-				clearInterval(timer);
-				if (!passiveSupported) pushWarning("浏览器不支持 passive 选项");
-			}
-		}, 300);
-	}
-
-	frame.addEventListener("load", bind);
+	["touchstart", "touchmove", "touchend", "touchcancel"].forEach(function(type) {
+		document.addEventListener(type, function(e) { recordEvent(type, e); }, { capture: true, passive: true });
+	});
 
 	function poll() {
-		var p = state.photo;
-		if (p) {
-			var crop = [p.formLeft, p.formTop, p.formAllW, p.formAllH];
+		if (photo) {
+			var crop = [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH];
 			var last = state.lastCrop;
 			if (last && (Math.abs(last[0] - crop[0]) > 0.01 || Math.abs(last[1] - crop[1]) > 0.01 || Math.abs(last[2] - crop[2]) > 0.01 || Math.abs(last[3] - crop[3]) > 0.01)) {
 				state.stateChanges++;
 				state.changeWindowCount++;
-				state.lastChangeAt = Date.now();
 			}
 			state.lastCrop = crop;
-			if (p.pinchActive) state.pinchActive = true;
 		}
 		var now = Date.now();
 		if (!state.changeWindowAt || now - state.changeWindowAt >= 1000) {
@@ -329,6 +345,32 @@
 		render();
 		requestAnimationFrame(poll);
 	}
+
+	window.ShearPhoto.MINGGE(function() {
+		photo = new window.ShearPhoto();
+		photo.init({
+			container: "shearphoto_debug",
+			relativeUrl: "shearphoto_common/",
+			localSave: true,
+			outputSizes: [250, 100, 50],
+			proportional: [1, 130, 130],
+			translate3d: true,
+			uploadUrl: "shearphoto_common/php/shearphoto.php",
+			album: [
+				{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+				{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+				{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
+			]
+		});
+		refreshScopeInfo();
+	});
+
+	document.getElementById("loadDemo").addEventListener("click", function() {
+		if (photo) photo.run("shearphoto_common/file/photo/3.jpg");
+	});
+	document.getElementById("againBtn").addEventListener("click", function() {
+		if (photo) photo.again();
+	});
 
 	recordBtn.addEventListener("click", function() {
 		state.recording = !state.recording;
@@ -342,13 +384,19 @@
 		lines.push("passive: " + passiveSupported + "  touch-action: " + (state.scopeTouchAction || "-"));
 		lines.push("事件: start " + state.start + " move " + state.move + " end " + state.end + " cancel " + state.cancel);
 		lines.push("内部分支: " + state.branch);
+		lines.push("mover: " + (photo ? ("拖框=" + typeof photo.DomMoveEve + " 手柄=" + (photo.MoveDiv && typeof photo.MoveDiv.DomMoveEve)) : "-"));
+		lines.push("截框: " + (photo ? [photo.formLeft, photo.formTop, photo.formAllW, photo.formAllH].map(fmt).join(", ") : "-"));
+		lines.push("状态变化: " + state.stateChanges + " 次");
 		lines.push("警告: " + (state.warnText || "无"));
 		lines.push("--- 事件日志 ---");
 		for (var i = 0; i < state.events.length; i++) {
 			var ev = state.events[i];
 			lines.push([ev.time, ev.type, fmt(ev.x), fmt(ev.y), "touches=" + ev.touches, "dt=" + fmt(ev.dt), "cancelable=" + ev.cancelable, "prevented=" + ev.prevented, "button=" + ev.button, ev.target].join(" | "));
 		}
-		var text = lines.join("\n");
+		copyText(lines.join("\n"));
+	});
+
+	function copyText(text) {
 		if (navigator.clipboard && navigator.clipboard.writeText) {
 			navigator.clipboard.writeText(text).then(function() {
 				copyBtn.textContent = "已复制";
@@ -359,7 +407,8 @@
 		} else {
 			fallbackCopy(text);
 		}
-	});
+	}
+
 	function fallbackCopy(text) {
 		var ta = document.createElement("textarea");
 		ta.value = text;
@@ -369,13 +418,12 @@
 		ta.select();
 		try { document.execCommand("copy"); } catch (e) {}
 		document.body.removeChild(ta);
-		copyBtn.textContent = "复制失败";
+		logBox.classList.add("show");
+		logBox.textContent = text;
+		copyBtn.textContent = "已展开日志";
 		setTimeout(function() { copyBtn.textContent = "复制日志"; }, 1500);
-		if (logBox) {
-			logBox.classList.add("show");
-			logBox.textContent = text;
-		}
 	}
+
 	clearBtn.addEventListener("click", function() {
 		state.events = [];
 		state.start = state.move = state.end = state.cancel = 0;
