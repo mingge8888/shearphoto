@@ -143,7 +143,6 @@ shearphoto/
 ├─ developer-manual.en.html          # English developer handbook (renders README.en.md)
 ├─ favicon.ico                       # Site icon
 ├─ apple-touch-icon.png              # iOS home screen icon
-├─ logo-design/                      # Brand logo, app icons and social preview images
 ├─ shearphoto_common/
 │  ├─ css/
 │  │  └─ ShearPhoto.css              # Plugin styles (including mobile layout)

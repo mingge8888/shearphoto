@@ -143,7 +143,6 @@ shearphoto/
 ├─ developer-manual.en.html          # 英文版官方开发手册（读取 README.en.md 渲染）
 ├─ favicon.ico                       # 站点图标
 ├─ apple-touch-icon.png              # iOS 主屏图标
-├─ logo-design/                      # 品牌 Logo、应用图标与社交预览图
 ├─ shearphoto_common/
 │  ├─ css/
 │  │  └─ ShearPhoto.css              # 插件样式（含移动端布局）
