@@ -29,14 +29,14 @@
 
 | 核心亮点 | 具体能力 |
 | --- | --- |
-| **GIF 动画是重头戏** | 完整支持 GIF 导入与导出，保留每一帧、帧间隔和循环次数；裁剪、缩放后依然输出会动的 GIF，不会变成静态首帧。表情包、动图头像、产品演示都能直接裁。 |
+| **GIF 动画是重头戏** | 完整支持 GIF 导入与导出，保留每一帧、帧间隔和循环次数；裁剪、缩放后依然输出会动的 GIF，不会变成静态首帧；支持逐帧应用特效，应用后仍是动图。表情包、动图头像、产品演示都能直接裁。 |
 | **全格式通吃** | 告别“格式不支持”：JPEG（.jpg / .jpeg / .jpe / .jfif）、PNG、GIF、WebP、AVIF（.avif / .avifs）、JPEG XL（.jxl）、APNG、BMP、iPhone HEIC / HEIF（.heic / .heif / .hif / .heics / .heifs）全部支持，浏览器里直接解码、旋转、裁剪。 |
 | **PC / 移动端全端适配** | 桌面端支持鼠标精准拖动、截框拉伸与缩放条微调；移动端宽度 ≤ 760px 自动切换布局，双指捏合、单指拖动、八向拉伸精准跟手，电脑和手机都好用。 |
 | **内置 14 种图片特效** | 美肤、素描、自然增强、紫调、柔焦、复古、黑白、仿 lomo、亮白增强、灰白、灰色、暖秋、木雕、粗糙，一键切换；优先在 Worker 中处理，界面不卡顿。 |
 | **快到不像前端** | 大图在浏览器本地完成压缩与裁剪，原图不必上传；图片特效优先交给 Worker，切换效果依然顺滑不卡顿。 |
 | **专业能力，一应俱全** | 旋转、动态比例、实时预览、相册选图、摄像头拍照、多实例并行、Vue 3 组件封装，一个都不少。 |
 | **零依赖，真原生** | 不依赖 jQuery，不绑定任何框架；ES5 语法兼容老内核，现代浏览器与旧设备都能稳定运行。 |
-| **图片不离开设备** | 选图、压缩、裁剪全部在本地完成，隐私与速度兼得。 |
+| **图片不离开设备** | 选图、压缩、裁剪、特效全部在本地完成，隐私与速度兼得；支持 `localSave` 脱机保存，截图不上传后端也能直接生成并显示。 |
 
 ---
 
@@ -163,8 +163,7 @@ shearphoto/
 │  │  └─ shearphoto_file/            # 截图输出目录（需可写，产物默认忽略）
 │  └─ php/
 │     ├─ shearphoto.php              # 演示用保存接口（插件不依赖特定后端语言）
-│     ├─ shearphoto.config.php       # 演示配置
-│     └─ zip_img.php                 # 图片缩放、水印与落盘
+│     └─ shearphoto.config.php       # 演示配置
 ├─ apps/playground/                  # Vite + Vue 3 演示应用
 │  ├─ index.html                     # 演示页入口
 │  ├─ src/
@@ -244,6 +243,8 @@ shearphoto/
     photo.init({
       container: "my-photo",
       relativeUrl: "shearphoto_common/",
+      //输出尺寸上限：必填
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -263,6 +264,8 @@ var photo = new ShearPhoto;
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  //输出尺寸上限：必填
+  outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop"
 });
 ```
@@ -291,6 +294,8 @@ photo.run("shearphoto_common/file/photo/1.jpg");
       container: "my-photo",
       //静态资源目录：必填
       relativeUrl: "shearphoto_common/",
+      //输出尺寸上限：必填
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -342,6 +347,8 @@ cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
 const options = {
   //静态资源目录：必填，指向 public/shearphoto_common/
   relativeUrl: "/shearphoto_common/",
+  //输出尺寸上限：必填，数组长度就是生成并上传的数量
+  outputSizes: [250, 100, 50],
   //截图接口：保存时必填
   uploadUrl: "/api/crop"
 };
@@ -378,6 +385,7 @@ const photoRef = ref(null);
 
 const options = {
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, 130, 130],
   preview: [150]
@@ -441,7 +449,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 原生通过 `photo.init(options)` 传入参数，Vue 通过组件的 `:options` 传入；未传的参数使用 `window.ShearPhoto.defaults` 中的默认值。同一个实例只能初始化一次；需要重新初始化时请先 `destroy()`，再 `new ShearPhoto`。
 
-> 文中示例为突出当前参数，可能省略 `container`、`relativeUrl`、`uploadUrl`；实际调用时请按[快速开始](#快速开始)补齐：前两个在 `init` 时必填，`uploadUrl` 在保存时必填。
+> 文中示例为突出当前参数，可能省略 `container`、`relativeUrl`、`uploadUrl`；实际调用时请按[快速开始](#快速开始)补齐：前两个在 `init` 时必填，`uploadUrl` 在保存时必填（`localSave: true` 时不需要）。
 
 ### 基础参数
 
@@ -449,9 +457,10 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
 | `relativeUrl` | `string` | **必填** | 静态资源目录（`images`、`js`），不自动推断，与后端接口无关；详细请看[relativeUrl](#relativeurl) |
-| `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化，但点击保存会提示；详细请看[接口约定](#api-contract) |
+| `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化，但点击保存会提示；`localSave: true` 时不需要；详细请看[接口约定](#api-contract) |
+| `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址并触发 `complete`；详细请看[localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
-| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；直接修改 `postData` 即生效，`UpFile` 可替换为 `Blob` 或 `File`，返回 `false` 取消本次提交；详细请看[beforeSubmit](#beforesubmit) |
+| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；直接修改 `postData` 即生效，`upImg` 可替换为 `Blob`、`File` 或 Blob 数组，返回 `false` 取消本次提交；详细请看[beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；配置后需调用 `this.renderComplete(serverdata)` 才会显示内置完成界面；详细请看[complete](#complete) |
@@ -484,7 +493,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 ### HTML5 与压缩
 
-> 上传方式固定使用 HTML5：图片在浏览器本地压缩、截图后直接提交，不再有旧版 Flash 流程。
+> 上传方式固定使用 HTML5：图片在浏览器本地压缩、截图后直接提交。
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
@@ -492,10 +501,9 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 input 的 `accept` 会自动跟随；`false` 表示不启用自定义扩展名白名单，但内置选图和 `loadFile` 仍会校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
-| `maxOutputSize` | `number \| false` | `600` | 图片截取后的最终宽高上限；数字 600 表示宽高都不超过 600；`false` 表示不限制 |
-| `gifMaxOutputSize` | `number \| false` | `300` | GIF 图片截取后的最终宽高上限；数字 300 表示宽高都不超过 300；`false` 时回退到 `maxOutputSize`；优先级高于 `maxOutputSize` |
+| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组长度就是输出数量（最多 3 张），例如 `[250, 100]` 只生成并上传 2 张；上一张实际尺寸能装进当前上限时直接复用，不重复绘制和编码；GIF 也按此数组生成对应数量的动画 GIF；详细请看[outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度；详细请看[特效说明](#特效说明) |
-| `HTML5ZIP` | `[number, number] \| false` | `[1500, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩 |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩 |
 | `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口，`false` 隐藏本地选图；详细请看[选图与拍照](#selectimage-与-camera) |
 | `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[选图与拍照](#selectimage-与-camera)和[摄像头拍照](#摄像头拍照) |
 
@@ -522,8 +530,8 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 可传 id 字符串，也可直接传 DOM：
 
 ```js
-photo.init({ container: "my-photo" });
-photo.init({ container: document.getElementById("my-photo") });
+photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
 ```
 
 插件不会给容器设置居中、浮动或外边距，也不会修改容器已有的行内样式和类名；插件内容默认从容器左侧开始。需要居中时，请由你的容器负责，例如：
@@ -545,7 +553,8 @@ photo.init({ container: document.getElementById("my-photo") });
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "/static/shearphoto_common/"
+  relativeUrl: "/static/shearphoto_common/",
+  outputSizes: [250, 100, 50]
 });
 ```
 
@@ -553,7 +562,7 @@ photo.init({
 
 ### `uploadUrl` 与接口约定
 
-`uploadUrl` 是你的上传接口地址，插件只负责前端裁剪和提交，不限定后端语言。Node.js、Java、Python、PHP 等都可以，只要按下面的约定接收请求即可。`uploadUrl` 在保存截图时必填：不配置也能初始化、选图和裁剪，但点击保存会提示。
+`uploadUrl` 是你的上传接口地址，插件只负责前端裁剪和提交，不限定后端语言。Node.js、Java、Python、PHP 等都可以，只要按下面的约定接收请求即可。`uploadUrl` 在保存截图时必填：不配置也能初始化、选图和裁剪，但点击保存会提示；设置 `localSave: true` 时不需要后端，也不要求 `uploadUrl`。
 
 对接只需 3 步：
 
@@ -562,6 +571,8 @@ photo.init({
 | 1 | 后端提供一个接收 `POST multipart/form-data` 的接口 |
 | 2 | 按下方字段表读取图片和参数，保存后返回 JSON 数组 |
 | 3 | 把接口地址填入 `uploadUrl`，前端即可保存截图 |
+
+> 不需要后端时，设置 `localSave: true` 跳过以上 3 步；截图直接本地生成，`complete` 仍会收到同样结构的模拟数据。
 
 ```text
 前端裁剪
@@ -579,25 +590,23 @@ complete 回调 / 完成界面
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `UpFile` | Blob | 裁剪后的图片文件 |
-| `ShearPhotoIW` | number | 输出宽度 |
-| `ShearPhotoIH` | number | 输出高度 |
-| `ShearPhotoFW` | number | 截图框宽度 |
-| `ShearPhotoFH` | number | 截图框高度 |
-| `ShearPhotoP` | number | 截图比例 |
+| `upImg` | Blob | 只有 1 张输出时使用；裁剪后的图片文件 |
+| `upImg[]` | Blob[] | 2～3 张输出时使用；按 `outputSizes` 顺序重复提交，最多 3 张 |
 | `extraParams` 中的字段 | 任意 | 原样附加提交 |
+
+> 示例 PHP 接口会先校验全部图片；任意一张类型、大小、宽高或比例不符合要求时整批拒绝，并返回是第几张图片、具体什么错误，不会保存部分文件。
 
 #### 成功响应
 
-返回 HTTP 200，响应体是一个 JSON 数组，每项对应一种输出尺寸：
+返回 HTTP 200，响应体是一个 JSON 数组，每项对应一张输出图（1～3 项，顺序与 `outputSizes` 一致）：
 
 ```json
 [
   {
-    "ImgUrl": "file/shearphoto_file/xxx_150x150.jpg",
-    "ImgName": "xxx_150x150.jpg",
-    "ImgWidth": 150,
-    "ImgHeight": 150
+    "ImgUrl": "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg",
+    "ImgName": "shearphoto_6b16365d9fe72271821228_310_1.jpg",
+    "ImgWidth": 250,
+    "ImgHeight": 250
   }
 ]
 ```
@@ -652,6 +661,7 @@ photo.SetProportional(3 / 4);
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   selectImage: true,   // 显示本地选图
   camera: false        // 隐藏拍照入口
 });
@@ -679,6 +689,19 @@ album: [
 ```
 
 `src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；`url` 为相对路径时会基于 `relativeUrl` 拼接。默认 `false`（关闭相册）。
+
+### `localSave`
+
+默认 `false`。设为 `true` 后完全不走后端：截图生成后直接生成本地 Blob 地址，不发送 `uploadUrl`，也不需要配置 `uploadUrl`；即使同时配置了 `uploadUrl`，也以 `localSave: true` 优先。
+
+```js
+localSave: true
+```
+
+- `beforeSubmit` 照常触发，可修改 `postData.upImg`，返回 `false` 取消保存；
+- `complete` 照常触发，参数是模拟后端返回的数组：`[{ ImgUrl, ImgName, ImgWidth, ImgHeight }]`，其中 `ImgUrl` 是本地 `blob:` 地址；
+- 内置完成界面照常显示本地图片，`complete` 事件也会触发；
+- 本地结果 URL 会在再次保存、重新选图、`again()` 或 `destroy()` 时释放；需要长期保存时请及时下载或转存到自己的存储。
 
 ### `extraParams`
 
@@ -711,14 +734,14 @@ beforeSubmit: function (postData) {
 ```
 
 - 返回 `false` 会拦截提交，界面提示“已取消提交”，不会发送请求；
-- 直接返回对象会整体替换 `postData`，请确保对象里包含你需要的业务字段；`ShearPhotoIW` 等截图字段仍由插件补齐；
-- `UpFile` 可以替换为新的 `Blob` 或 `File`，用于上传二次处理后的图片；
-- 修改 `ShearPhotoIW` / `ShearPhotoIH` 等尺寸字段，会按新尺寸重新生成截图；如果同时替换了 `UpFile`，则以替换后的图片为准；
+- `postData` 只包含 `extraParams` 中的字段和 `upImg`；
+- 直接返回对象会整体替换 `postData`，请确保对象里包含你需要的业务字段；
+- `upImg` 可以是单个 `Blob` / `File`，也可以是 Blob / File 数组；数组顺序与 `outputSizes` 一致；
 - 钩子内抛异常会中止提交，并通过 `onError` 上报 `SAVE_HOOK_ERROR`。
 
 ### `complete`
 
-后端保存成功后触发，签名 `(serverdata)`。`serverdata` 是后端返回的**数组**（不是 `{ serverdata: [...] }`），每项包含 `ImgUrl`、`ImgName`、`ImgWidth`、`ImgHeight`。
+后端保存成功，或 `localSave: true` 本地保存成功后触发，签名 `(serverdata)`。`serverdata` 是**数组**（不是 `{ serverdata: [...] }`），每项包含 `ImgUrl`、`ImgName`、`ImgWidth`、`ImgHeight`；本地模式下 `ImgUrl` 是 `blob:` 地址。
 
 ```js
 complete: function (serverdata) {
@@ -794,15 +817,40 @@ excludeImageTypes: ["gif", "heic"]
 - 如果所有类型都被排除，最终白名单为空，任何图片都无法导入，提示“当前仅允许导入：无”；
 - `excludeImageTypes: false`（默认）表示不排除任何类型。
 
+<a id="outputsizes"></a>
+### `outputSizes`
+
+**必填。** 控制生成并上传几张图，以及每张图的宽高上限。数组长度就是输出数量，最多 3 张；每项数字同时限制该张图的宽和高，`0` 表示该张不限制。
+
+```js
+outputSizes: [250, 100, 50] //生成并上传 3 张
+outputSizes: [250, 100]      //只生成并上传 2 张
+outputSizes: 200             //等同 [200]：只生成并上传 1 张，宽高上限 200
+outputSizes: [0]             //1 张，不限制宽高
+```
+
+规则：
+
+- 必填，不传、传空数组或无效类型会初始化失败；
+- 可以直接传数字，此时等同只输出一张，例如 `outputSizes: 200` 等同 `[200]`；
+- 最多 3 项，超出部分忽略；
+- 等比缩放，不放大；只有需要变小时才重绘；
+- 配置了 `proportional` 时会按比例对齐输出宽高，1:1 始终输出正方形（例如 `100×100`），不会出现 `100×99`；
+- 上一张实际尺寸已经能装进当前上限时，直接复用上一张 Blob，不重复绘制和编码；
+- GIF 同样按数组生成对应数量的动画 GIF；
+- 开启 `HTML5ZIP` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为画布基准，不会把压缩图放大；
+- 建议与 PHP 的 `upMaxWH` 保持一致。非正方形比例时，每项上限同时限制宽和高，高度可能先达到上限；例如 3:4 图片想输出 250 宽，高度约 333，`upMaxWH` 也要允许约 333 的高度。
+
 ### `HTML5ZIP`
 
 ```js
-HTML5ZIP: [1500, 1]  //默认：大图最大边压到 1500，质量 1
+HTML5ZIP: [1200, 1]  //默认：大图最大边压到 1200，质量 1
 HTML5ZIP: [800, 1]   //更小的压缩尺寸
 HTML5ZIP: false      //不压缩，保留原图分辨率
 ```
 
 GIF 动画不走 `HTML5ZIP` 压缩，会保留完整帧和帧间隔；完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
+`HTML5ZIP` 只影响编辑区预览；保存时 `outputSizes` 仍以压缩前的原图为画布基准，保存成功后才会释放原图。
 
 ### 完整配置示例
 
@@ -814,20 +862,20 @@ window.ShearPhoto.MINGGE(function () {
     container: "my-photo",
     relativeUrl: "shearphoto_common/",
     uploadUrl: "/api/crop",
+    localSave: false, //可选：true 时脱离后端，截图直接本地生成并显示
     scopeWidth: 500,
     scopeHeight: 500,
     proportional: [1, 130, 130],
     Min: 50,
     Max: 500,
     preview: [150, 300],
-    //maxOutputSize: 600,    //可选：最终宽高都不超过 600；默认 600
-    //gifMaxOutputSize: 300, //可选：GIF 单独限制；默认 300
+    outputSizes: [250, 100, 50], //必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制
     HTML5Quality: 1,
     HTML5FilesSize: 50,
     //imageTypes: ["jpg", "png"], //可选：限制导入类型；默认全部已支持类型
     //excludeImageTypes: ["gif"], //可选：从 imageTypes 中排除 GIF
     HTML5Effects: true,
-    HTML5ZIP: [1500, 1],
+    HTML5ZIP: [1200, 1],
     selectImage: true,
     camera: true,
     album: false,
@@ -848,9 +896,9 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
 | `afterLoad` | `init({ afterLoad: fn })` | 图片载入完成，进入裁剪前 | `image` (`object`) | { src: "blob:http://127.0.0.1:5173/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` | 截图已生成，提交后端之前 | `postData` (`object`) | { userId: 1001, token: "demo-token", ShearPhotoIW: 150, ShearPhotoIH: 150, ShearPhotoFW: 360, ShearPhotoFH: 360, ShearPhotoP: 1, UpFile: Blob } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` | 截图已生成，提交后端之前 | `postData` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `onError` | `init({ onError: fn })` | 载入图片失败或保存截图失败时 | `error` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })` 或 `photo.complete = fn` | 后端返回成功结果后 | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/xxx_big.jpg", ImgName: "xxx_big.jpg", ImgWidth: 150, ImgHeight: 150 }] |
+| `complete` | `init({ complete: fn })` 或 `photo.complete = fn` | 后端返回成功结果后 | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 | `complete` 事件 | `photo.on("complete", fn)` | 同上 | `serverdata` (`array`) | 同上 |
 
 `afterLoad`、`onError`、`complete` 和事件监听器内部抛出的异常会被捕获并输出到 `console.error`，不会中断插件流程，也不会影响其他监听器。`beforeSubmit` 抛出的异常例外：它会中止本次提交，并通过 `onError` 上报 `SAVE_HOOK_ERROR`。
@@ -876,7 +924,7 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 | 调用特效 | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | 特效 key 或显示名称均可；详细请看[ApplyEffect / applyEffect](#method-applyeffect) |
 | 旋转图片 | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | 无 | `"left"` / `"right"`；详细请看[Rotate / rotate](#method-rotate) |
 | 修改截框比例 | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | 无 | 如 `1`、`3 / 4`、`0`；详细请看[SetProportional / setProportional](#method-setproportional) |
-| 保存截图 | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | 无 | 异步提交，结果走 `complete`；详细请看[SendPHP / save](#method-sendphp) |
+| 保存截图 | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | 无 | 异步保存，结果走 `complete`；后端或 `localSave` 本地模式通用；详细请看[SendPHP / save](#method-sendphp) |
 | 重新选择 | `photo.again()` | `photoRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
 | 呼起顶部提示 | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
 | 收起顶部提示 | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | 按原动画收起由 `showTip` 呼起的提示；详细请看[showTip / hideTip](#method-showtip) |
@@ -927,7 +975,7 @@ photoRef.value.load("https://example.com/photo.jpg", function (image) {
 - 失败时 `callback(false)`，具体错误通过 `onError` 获取（如 `LOAD_ERROR`）；
 - 导入新图前会自动取消上一次未完成的保存、关闭上一次的截图完成界面；
 - 连续快速调用时只有最后一次生效，旧图片迟到的加载结果会被丢弃；
-- 地址以 `.heic` / `.heif` 结尾时会自动下载并转成 JPEG；跨域地址需要图片服务器允许 CORS，如果保存时仍提示画布被污染，请改用同源地址或由后端代理；
+- 地址以 `.heic` / `.heif` 结尾时会自动下载并转成 PNG 后裁剪；跨域地址需要图片服务器允许 CORS，如果保存时仍提示画布被污染，请改用同源地址或由后端代理；
 - 图片无法访问时会提示“无法读取图片…”，请检查图片地址；
 - `run` 只接收字符串地址；本地 `File` / `Blob` 请用 `loadFile` 导入。
 
@@ -987,18 +1035,19 @@ photoRef.value.loadFile(file, function (image) {
 
 - 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；
 - 大小上限由 `HTML5FilesSize` 控制，默认 50MB；
-- PNG / WebP / GIF 保持原格式；AVIF、JPEG XL、APNG、BMP、HEIC 会转成 JPEG 后再压缩；
-- 压缩参数由 `HTML5ZIP` 控制，默认 `[1500, 1]`。
+- PNG / WebP / GIF 保持原格式；AVIF、JPEG XL、APNG、BMP 会转成 JPEG 后再压缩；
+- HEIC / HEIF 先无损转成 PNG，再按 `HTML5ZIP` 生成预览；截图输出仍以这张 PNG 原图为基准，避免二次 JPEG 损失；
+- 压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
 >
 > **AVIF / JPEG XL / APNG / BMP**：直接使用浏览器原生解码，不需要安装解码插件。浏览器本身不支持该格式时会提示无法读取，换用 JPG / PNG 即可。
 >
-> **HEIC / HEIF**：iPhone 照片（含佳能等相机的 `.hif`）会先转成 JPEG，再进入压缩和裁剪。解码器 `js/heic2any.min.js` 在第一次导入 HEIC 时才加载，普通图片不受影响；转换失败时会提示改用 JPG / PNG。部署时请连同 `shearphoto_common/js/` 一起上传。
+> **HEIC / HEIF**：iPhone 照片（含佳能等相机的 `.hif`）会先无损转成 PNG，再进入压缩和裁剪，避免转 JPEG 后的二次损失。解码器 `js/heic2any.min.js` 在第一次导入 HEIC 时才加载，普通图片不受影响；转换失败时会提示改用 JPG / PNG。部署时请连同 `shearphoto_common/js/` 一起上传。
 >
-> 转换后的图片按 JPEG 提交给后端，保存接口不需要额外适配 HEIC。
+> 截图输出仍按 JPEG 提交给后端，保存接口不需要额外适配 HEIC。
 >
-> **GIF 动画**：导入后保留原始帧、帧间隔和循环次数，编辑器里直接播放动画；保存时逐帧裁剪并重新编码为 GIF。GIF 不使用 `HTML5ZIP` 压缩，也不支持截图特效；保存结果是单个动画 GIF，不再生成多尺寸。首次保存 GIF 时会按需加载 `js/modern-gif.min.js`（约 32KB）。按地址导入时，地址需以 `.gif` 结尾，跨域时需允许 CORS。
+> **GIF 动画**：导入后保留原始帧、帧间隔和循环次数，编辑器里直接播放动画；保存时逐帧裁剪，并按 `outputSizes` 生成 1～3 个动画 GIF，上限能装下上一张时直接复用。GIF 不使用 `HTML5ZIP` 压缩；截图特效会逐帧处理并重新编码预览动图，保存时继续保留帧间隔和循环。帧数或总像素过大时会给出明确提示：特效最多支持 300 帧、约 2000 万像素，保存最多支持 500 帧、约 4000 万像素。首次使用 GIF 特效或首次保存 GIF 时会按需加载 `js/modern-gif.min.js`（约 32KB）。GIF 文件末尾不完整时会保留前面完整帧继续处理，但建议重新导出完整文件。按地址导入时，地址需以 `.gif` 结尾，跨域时需允许 CORS。
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`：放大、缩小已载入图片
@@ -1076,7 +1125,7 @@ photoRef.value.applyEffect("美肤");
 返回值：
 
 - `true`：已找到并应用该特效；
-- `false`：未导入图片、截图完成界面未关闭、特效处理中、未开启特效、GIF 动画、名称为空或名称不存在，界面会给出对应提示。
+- `false`：未导入图片、截图完成界面未关闭、特效处理中、未开启特效、名称为空或名称不存在，界面会给出对应提示。
 
 说明：
 
@@ -1132,7 +1181,7 @@ photoRef.value.setProportional(1);
 <a id="method-sendphp"></a>
 ### `SendPHP` / `save`：保存截图
 
-把当前裁剪结果提交到 `uploadUrl`。
+把当前裁剪结果提交到 `uploadUrl`；开启 `localSave: true` 时不提交后端，直接生成本地结果并走 `complete`。
 
 ```js
 photo.SendPHP({ userId: 1, token: "abc" });
@@ -1143,14 +1192,15 @@ photoRef.value.save({ userId: 1 });
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | :---: | --- |
-| `postData` | `object` | 否 | 本次提交附带的业务字段，会和截图字段一起发给后端 |
+| `postData` | `object` | 否 | 本次提交附带的业务字段，会和 `upImg` 一起发给后端 |
 
-提交字段与[接口约定](#api-contract)一致：`postData` 里的字段，加上 `ShearPhotoIW` / `ShearPhotoIH`（输出宽 / 高）、`ShearPhotoFW` / `ShearPhotoFH`（截图框宽 / 高）、`ShearPhotoP`（截图比例）和 `UpFile`（裁剪后的图片 Blob）。
+提交字段与[接口约定](#api-contract)一致：`postData` 里的字段，加上 `upImg` / `upImg[]`（裁剪后的图片；1 张时为 Blob，多张时为 Blob 数组）。
 
 说明：
 
 - 异步提交，结果通过 [`complete`](#complete) 回调或 `photo.on("complete", fn)` 获取；
-- 未导入图片、截图完成界面未关闭、正在保存、特效处理中或未配置 `uploadUrl` 时会提示并阻止提交；
+- 未导入图片、截图完成界面未关闭、正在保存、特效处理中，或未配置 `uploadUrl` 且未开启 `localSave` 时会提示并阻止提交；
+- `localSave: true` 时结果仍是 `complete` 数组，只是 `ImgUrl` 变成本地 `blob:` 地址；
 - 连续快速点击只会提交一次；
 - `init` 里的 `extraParams` 只用于插件内置的保存按钮；外部调用 `SendPHP` / `save` 时，需要把业务字段通过 `postData` 传入；
 - 需要统一补参数时，可以在 [`beforeSubmit`](#beforesubmit) 里修改，详见[回调与事件](#回调与事件)。
@@ -1165,7 +1215,7 @@ var postData = Object.assign({}, photo.arg.extraParams || {}, {
 photo.SendPHP(postData);
 ```
 
-截图字段 `ShearPhotoIW`、`ShearPhotoIH`、`ShearPhotoFW`、`ShearPhotoFH`、`ShearPhotoP`、`UpFile` 由插件自动附加，不需要也不应该手动传。
+`upImg` 由插件自动附加，不需要也不应该手动传。
 
 <a id="method-again"></a>
 ### `again`：重新选择图片
@@ -1319,9 +1369,8 @@ photo.on("complete", function (serverdata) {
 
 | 文件 | 作用 | 是否需要改 |
 | --- | --- | --- |
-| `shearphoto.php` | 接口入口：接收数据、校验、保存图片、返回 JSON | 通常只改底部的【业务扩展区】 |
-| `shearphoto.config.php` | 保存目录、上传类型、输出尺寸、质量、水印、跨域等配置 | 按项目修改 |
-| `zip_img.php` | 图片缩放、水印和落盘 | 一般不用改 |
+| `shearphoto.php` | 接口入口：接收数据、校验、原样保存图片、返回 JSON | 通常只改底部的【业务扩展区】 |
+| `shearphoto.config.php` | 上传类型、宽高限制、大小、比例、跨域等配置 | 按项目修改 |
 
 ### 1. 对接前端
 
@@ -1329,62 +1378,80 @@ photo.on("complete", function (serverdata) {
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/shearphoto_common/php/shearphoto.php"
 });
 ```
 
-使用这个 PHP 接口时，服务器需要安装 PHP 并开启 GD 扩展；业务请求只接受 POST（跨域预检的 OPTIONS 除外），截图保存目录必须有写权限。如需保存 WebP 原格式，GD 需已编译 WebP 支持（可用 `function_exists("imagewebp")` 检测）。
+服务器需要 PHP 和截图目录写权限，不依赖 GD；接口只接受 POST（跨域预检的 OPTIONS 除外）。保存目录固定为 `shearphoto_common/file/shearphoto_file/`，不存在时会自动创建。
 
-> GIF 动画由前端逐帧生成，PHP 只原样保存上传的动画 GIF，不做 GD 解码、多尺寸处理、压缩、水印或转 JPG；JPG / PNG / WebP 等静态图仍会按配置进行缩放、水印和重新编码。如需对 GIF 做自定义处理，请在 `shearphoto.php` 底部的【业务扩展区】自行实现。
+> 前端按 `outputSizes` 生成 1～3 张图：只有 1 张时发送 `upImg`，2～3 张时发送 `upImg[]`，顺序与 `outputSizes` 一致；PHP 也兼容 `upImg1` / `upImg2` / `upImg3`。每张图按序号对应 `upMaxWH` 的对应项。
+>
+> PHP 只校验图片真实格式、大小、宽高和比例，然后原样保存，不压缩、不缩放、不加水印、不转格式；GIF 动画的帧、帧间隔和循环次数都会原样保留。
+>
+> PHP 会先校验全部图片：任意一张类型、大小、宽高或比例不符合要求，整批拒绝并返回是第几张图片、具体什么错误，不会保存部分文件；保存过程中失败也会回滚已保存文件。
 
 ### 2. 修改配置
 
-打开 `shearphoto_common/php/shearphoto.config.php`，一般只需要改下面这几项。下面是节选，请在现有配置上修改对应键，不要整段替换文件：
+打开 `shearphoto_common/php/shearphoto.config.php`，只有下面 6 项：
 
 ```php
 $ShearPhoto["config"] = array(
-  //输出尺寸：宽度、是否加水印、文件名后缀
-  "width" => array(
-    array(150, true, "big"),
-    array(100, true, "centre"),
-    array(70, true, "small")
-  ),
-  //截图保存目录（绝对路径）
-  "saveURL" => ShearURL . "file" . DIRECTORY_SEPARATOR . "shearphoto_file" . DIRECTORY_SEPARATOR,
-  //返回给前端的 URL 前缀
-  "saveURLWeb" => "file/shearphoto_file/",
-  //允许接收的图片类型：jpg、jpeg、png、gif、webp
-  "imageTypes" => array("jpg", "jpeg", "png", "gif", "webp"),
-  //允许上传的图片大小（MB）
-  "uploadMaxSize" => 50
+  //截图比例：支持 1 / 1、0.75、"3/4" 等写法；false / 0 表示不校验
+  "proportional" => 1 / 1,
+  //比例容差："auto" 自动；0 严格；数字为固定像素容差
+  "proportionalTolerance" => "auto",
+  //允许接收的图片真实格式
+  "imageTypes" => array("jpg", "png", "gif", "webp"),
+  //每张图的宽高上限：数组长度就是单次最多上传数量，0 表示该张不限制
+  "upMaxWH" => array(250, 100, 50),
+  //单张图片大小上限（MB）
+  "uploadMaxSize" => 5,
+  //跨域部署时填写前端域名；留空不输出 CORS 头
+  "cors" => ""
 );
 ```
 
-`imageTypes` 按上传文件的真实格式判断，与 `force_jpg` 的输出格式无关：
+说明：
 
-- 只允许 JPG / PNG / GIF：改成 `array("jpg", "jpeg", "png", "gif")`；
-- 前端导入 WebP 时会按 WebP 原格式上传，默认保留 `"webp"`，避免 WebP 截图保存失败；
-- GIF 动画仍会直接原样保存，不按 `width` 生成多尺寸，也不受 `force_jpg` 影响；但 `imageTypes` 决定服务端是否接收 GIF，排除 `gif` 后 GIF 上传会被拒绝。
+- `proportional` 是强制比例，支持 `1 / 1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验；建议与前端 `proportional` 保持一致；
+- `proportionalTolerance` 控制比例容差：`"auto"`（推荐）按像素取整自动计算，规则是“至少 0.5px，宽高 ≥50px 时 1px，大图 1%”；设为 `0` 表示严格比例，`100x99` 也会拒绝（适合 1:1 等能保证整数比例的场景，3:4 等比例可能因整数取整被拒）；设为数字（如 `1`、`2`）表示固定像素容差；
+- `imageTypes` 按文件真实内容判断：`getimagesize` 读文件头，再用 `finfo` 交叉校验 MIME；把 txt 改成 `.jpg` 会被拒绝，PNG 改成 `.jpg` 会被识别为 PNG 并按 `.png` 保存；
+- `upMaxWH` **数组长度就是单次最多接收数量**，每一项只限制对应序号那张图的宽和高；某一项为 `0` 表示该张不限制；上传 1 到该数量都可以，少于上限不报错，**一张都没有或超过上限会直接返回错误**；建议与前端 `outputSizes` 保持一致，否则超过对应上限的图片会被拒绝；
+- `uploadMaxSize` 按单张输出图计算（原图不会上传），演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制的是选择原图的大小，两者作用对象不同，前端通过后仍会再经过后端校验；
+- `cors` 填具体域名或 `*`；填具体域名时会输出 `Vary: Origin`，并缓存 OPTIONS 预检结果。
 
-接入 ThinkPHP / Laravel 时，主要改 `saveURL` 和 `saveURLWeb`，其他配置保持默认即可。
+> 校验是全有或全无：先检查所有图片的类型、大小、宽高和比例，全部通过后才开始保存；任意一张不合格都会返回类似 `第2张图片：比例不符合要求，需要 1:1，当前为 80x60` 的错误，整批文件都不会落盘。
+
+保存目录和返回 URL 前缀已固定，不需要再配置 `saveURL` / `saveURLWeb`。
 
 ### 3. 在哪里写自己的业务逻辑
 
-打开 `shearphoto_common/php/shearphoto.php`，拉到文件底部，找到【业务扩展区】。此时截图文件已经保存成功，在 `shearphoto_json($result)` 之前写自己的逻辑：
+打开 `shearphoto_common/php/shearphoto.php`，拉到文件底部。`$result` 就是最终发送给前端的 JSON 数据，业务逻辑写在成功分支里：
 
 ```php
-/* 【业务扩展区】截图已经保存成功，在这里写业务逻辑 */
-//前端通过 extraParams 传过来的业务参数
-$userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
+/* $result 就是最终发送给前端的 JSON 数据 */
+$result = $shearPhoto->handle();
 
-//$result 是所有生成结果，按 width 配置的顺序排列
-$avatar = $result[0]["ImgUrl"];
+if (is_array($result) && empty($result["erro"])) {
+    /* 【业务扩展区】成功：图片已经保存，在这里写业务逻辑 */
+    //前端通过 extraParams 传过来的业务参数
+    $userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
 
-//示例：写入用户表、同步 OSS、删除旧头像……
-//saveUserAvatar($userId, $avatar);
+    //$result 按上传顺序排列，第一项就是第一张输出图
+    $avatar = $result[0]["ImgUrl"];
 
+    //示例：写入用户表、同步 OSS、删除旧头像……
+    //saveUserAvatar($userId, $avatar);
+} else {
+    /* 失败时：记录日志、告警等 */
+}
+
+/* 把 $result 原样发送给前端 */
 shearphoto_json($result);
 ```
+
+> 当前 `handle()` 遇到校验或保存失败时，会在内部直接输出 `{"erro":"..."}` 并结束请求，因此失败不会进入 `else`；如果希望失败也走统一分支，请让 `handle()` 返回 `array("erro" => $message)`，不要直接调用 `shearphoto_error()`。
 
 前端传入业务参数：
 
@@ -1392,6 +1459,7 @@ shearphoto_json($result);
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/shearphoto_common/php/shearphoto.php",
   extraParams: { userId: 1001 }
 });
@@ -1411,7 +1479,7 @@ photo.SendPHP({ userId: 1001 });
 
 ### 4. 接口返回格式
 
-GIF 动画会原样保存为 1 个动画文件，只返回 1 项结果，不按 `width` 生成多尺寸；普通图片按 `width` 配置返回多个尺寸。
+按前端生成的数量返回 1～3 项，每项对应一张输出图；GIF 的每个尺寸都是一个独立的动画 GIF 文件。
 
 成功 / 失败的 JSON 字段与[接口约定](#api-contract)一致，这里不再重复。前端收到成功结果后会触发 `complete`，失败时会显示 `erro` 的内容。
 
@@ -1429,6 +1497,7 @@ GIF 动画会原样保存为 1 个动画文件，只返回 1 项结果，不按 
     a.init({
       container: "photo-a",
       relativeUrl: "shearphoto_common/",
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
@@ -1436,6 +1505,7 @@ GIF 动画会原样保存为 1 个动画文件，只返回 1 项结果，不按 
     b.init({
       container: "photo-b",
       relativeUrl: "shearphoto_common/",
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
       preview: [120]
@@ -1477,6 +1547,7 @@ GIF 动画会原样保存为 1 个动画文件，只返回 1 项结果，不按 
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
   mobileScopeWidth: 420,   //限制移动端编辑区最大宽度
@@ -1518,6 +1589,7 @@ photo.init({
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   selectImage: false,  //只要拍照 + 相册
   camera: true
 });
@@ -1535,6 +1607,7 @@ photo.init({
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   HTML5Effects: true   //开启
 });
 ```
@@ -1563,7 +1636,7 @@ photo.init({
 | `shearphoto_common/js/alloyimage.js` | 特效引擎，按需加载 |
 | `shearphoto_common/js/effects-worker.js` | Worker 脚本，按需加载 |
 | `shearphoto_common/js/heic2any.min.js` | HEIC / HEIF 解码器，按需加载 |
-| `shearphoto_common/js/modern-gif.min.js` | GIF 动画编解码，保存动画时按需加载 |
+| `shearphoto_common/js/modern-gif.min.js` | GIF 动画编解码，使用 GIF 特效或保存动画时按需加载 |
 
 > 至少保留 `alloyimage.js` 和 `effects-worker.js`；用到 HEIC / GIF 时再保留对应解码器。所有文件都通过 `relativeUrl` 定位。
 > `effects-worker.js` 未部署时，Worker 创建失败会自动回退主线程，功能仍可用，但切换特效时可能卡顿。
@@ -1691,7 +1764,7 @@ preview: false
 <details>
 <summary><b>Q12：iPhone 的 HEIC 照片能导入吗？</b></summary>
 
-可以。`loadFile` 能识别 HEIC / HEIF 以及佳能等相机的 `.hif`，并在浏览器里转成 JPEG 后再裁剪、压缩、保存。`run` 只对以 `.heic` / `.heif` 结尾的地址自动转换；`.hif` 地址请改用 `loadFile`，或让服务端返回可识别的扩展名。
+可以。`loadFile` 能识别 HEIC / HEIF 以及佳能等相机的 `.hif`，并在浏览器里无损转成 PNG 后再裁剪、压缩、保存。`run` 只对以 `.heic` / `.heif` 结尾的地址自动转换；`.hif` 地址请改用 `loadFile`，或让服务端返回可识别的扩展名。
 
 第一次导入 HEIC 时会按需加载 `shearphoto_common/js/heic2any.min.js`（约 1.3MB），之后直接复用；普通图片不会加载这个文件。
 
@@ -1724,9 +1797,9 @@ preview: false
 
 是。GIF 导入后会保留原始帧、帧间隔和循环次数，编辑器里直接播放动画；保存时逐帧裁剪并重新编码为动画 GIF。
 
-- GIF 不走 `HTML5ZIP` 压缩，也不支持截图特效；
-- 保存结果是 1 个动画 GIF，不再生成多尺寸；
-- PHP 示例会原样保存前端生成的动画文件，不需要 Imagick。
+- GIF 不走 `HTML5ZIP` 压缩；截图特效支持逐帧处理，并保持动画、帧间隔和循环；
+- 按 `outputSizes` 生成 1～3 个动画 GIF，能复用上一张时不会重复编码；
+- PHP 示例会原样保存前端生成的动画文件，不需要 Imagick 或 GD。
 
 完整处理规则见 [loadFile](#method-loadfile) 的 GIF 说明。
 

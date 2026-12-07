@@ -24,7 +24,7 @@
  * 2. 页面准备容器：<div id="my-photo"></div>
  * 3. 创建并挂载实例：
  *      var photo = new ShearPhoto;
- *      photo.init({ container: "my-photo" });
+ *      photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
  * 4. 图片在浏览器本地压缩、截图后提交，强制使用 HTML5，没有旧版上传流程
  * 5. 插件节点全部位于 .sp-widget 内，同一页面可创建多个实例，互不影响
  *
@@ -32,16 +32,26 @@
  */
 
 window.ShearPhoto.MINGGE(function () {
-	//完整写法：容器 + 后端地址
+	/*
+	 * 实例 1：脱离服务端工作
+	 * localSave: true 时截图不发送后端，直接生成本地 Blob 地址并显示；
+	 * uploadUrl 仅为保留完整配置，不会被请求。
+	 * 实例 2、3 没有开启 localSave，仍提交 PHP 后端。
+	 */
+	//完整写法：容器 + 脱机保存
 	var photo1 = new ShearPhoto;
 	photo1.init({
 		container: "shearphoto_demo1",
 		//静态资源目录：必填
 		relativeUrl: "shearphoto_common/",
+		//脱机模式：true 时优先本地保存，不请求后端
+		localSave: true,
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
+		outputSizes: [250, 100, 50],
 		proportional:[1,130,130],
 		//启用 translate3d 移动（本 demo 开启）
 		translate3d: true,
-		//后端截图提交地址：必填，插件不做自动拼接
+		//后端截图提交地址：必填，插件不做自动拼接；localSave: true 时不会请求
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
 		//TP / Laravel 等后端可分开配置，例如：
 		//relativeUrl: "/static/shearphoto_common/",
@@ -64,22 +74,23 @@ window.ShearPhoto.MINGGE(function () {
 		},
 		//载入图片后的钩子：返回 image 继续；也可返回新地址 / Blob / File 替换
 		//afterLoad: function (image) { return image; },
-		//提交后端前的钩子：postData 就是最终提交内容，字段与 PHP 接收的一致
+		//提交前钩子：postData 就是最终保存内容；脱机时不会上传后端
 		beforeSubmit: function (postData) {
-			console.log("提交给后端的内容：", postData);
+			console.log("即将保存的内容：", postData);
 			//直接修改 postData 就会提交，不需要 return 它
 			return true;
 			//return false; //需要拦截提交时返回 false
 		},
-		//截图完成回调：把后端返回的数据输出到控制台，方便调试
+		//截图完成回调：把保存返回的数据输出到控制台，方便调试
 		complete: function (serverdata) {
-			console.log("ShearPhoto 截图完成，后端返回：", serverdata);
+			console.log("ShearPhoto 截图完成，返回：", serverdata);
 			for (var i = 0; i < serverdata.length; i++) {
-				var item = serverdata[i];
+				var item = serverdata[i],
+					url = /^blob:/i.test(item.ImgUrl) ? item.ImgUrl : this.arg.relativeUrl + item.ImgUrl;
 				console.log(
 					"尺寸：" + item.ImgWidth + "×" + item.ImgHeight,
 					"文件名：" + item.ImgName,
-					"完整地址：" + this.arg.relativeUrl + item.ImgUrl
+					"完整地址：" + url
 				);
 			}
 			//调用插件内置的结果界面；如果只想自己处理，可以删掉这一行
@@ -162,6 +173,8 @@ window.ShearPhoto.MINGGE(function () {
 		container: "shearphoto_demo2",
 		//静态资源目录：必填
 		relativeUrl: "shearphoto_common/",
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
+		outputSizes: [250, 100, 50],
 		//后端截图提交地址：必填，插件不做自动拼接
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
 		//截框比例：3:4
@@ -179,6 +192,8 @@ window.ShearPhoto.MINGGE(function () {
 	photo3.init({
 		container: "shearphoto_demo3",
 		relativeUrl: "shearphoto_common/",
+		//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
+		outputSizes: [250, 100, 50],
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
 		proportional: [0, 133, 133],
 		translate3d: true
@@ -510,7 +525,8 @@ window.ShearPhoto.MINGGE(function () {
 		<!--头部结束-->
 		<!--多实例演示：每个容器对应一个独立实例，DOM 由插件自动生成-->
 		<div class="demo">
-			<h2>实例 1（1:1）</h2>
+			<h2>实例 1（1:1，脱离服务端）</h2>
+			<p style="margin:8px 0 0;color:#595959;">本实例开启 <code>localSave: true</code>：保存截图不请求后端，直接本地生成并显示；实例 2、3 未开启，仍使用后端保存。</p>
 			<!-- 常用方法演示：一个大 box 内按用途分组，按钮直接调用实例 API -->
 			<div class="demo-panel">
 				<div class="demo-panel-head">

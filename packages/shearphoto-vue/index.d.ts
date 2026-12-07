@@ -9,16 +9,8 @@ export interface ShearPhotoResult {
 
 /** 最终提交内容，beforeSubmit 的参数，和后端收到的字段一一对应 */
 export interface ShearPhotoSubmitData extends Record<string, unknown> {
-	/** 输出宽 / 高，修改会影响实际输出 */
-	ShearPhotoIW?: number;
-	ShearPhotoIH?: number;
-	/** 截图框宽 / 高 */
-	ShearPhotoFW?: number;
-	ShearPhotoFH?: number;
-	/** 截图比例 */
-	ShearPhotoP?: number;
-	/** 裁剪后的图片 Blob，可替换成自己处理过的图片再上传 */
-	UpFile?: Blob;
+	/** 裁剪后的图片 Blob；多尺寸时为按 outputSizes 顺序排列的 Blob 数组，可替换成自己处理过的图片再上传 */
+	upImg?: Blob | Blob[];
 }
 
 /** 插件顶部提示的原有样式类型 */
@@ -51,6 +43,8 @@ export interface ShearPhotoError {
 export interface ShearPhotoOptions {
 	relativeUrl: string;
 	uploadUrl?: string;
+	/** 脱离后端：true 时截图不发送后端，直接生成本地 Blob 地址并触发 complete；默认 false */
+	localSave?: boolean;
 	extraParams?: ShearPhotoSubmitData | false;
 	beforeSubmit?: (postData: ShearPhotoSubmitData, instance: ShearPhotoInstance) => boolean | ShearPhotoSubmitData | void;
 	afterLoad?: (image: HTMLImageElement, instance: ShearPhotoInstance) => HTMLImageElement | Blob | File | string | false | void;
@@ -79,10 +73,8 @@ export interface ShearPhotoOptions {
 	imageTypes?: string[] | string | false;
 	/** 从 imageTypes 中排除的类型，如 ["gif"]；排除后内置选图、loadFile、run 都不允许该类型 */
 	excludeImageTypes?: string[] | string | false;
-	/** 最终宽高上限，默认 600；数字 600 表示宽高都不超过 600；false 表示不限制 */
-	maxOutputSize?: number | false;
-	/** GIF 单独使用的最终宽高上限，默认 300，优先级高于 maxOutputSize；false 时回退到 maxOutputSize */
-	gifMaxOutputSize?: number | false;
+	/** 输出尺寸上限数组，必填；每项对应一张图的宽和高上限，0 表示该张不限制；数组长度即输出数量（最多 3 张），例如 [250, 100, 50]；传数字时等同只输出一张，如 200 等同 [200] */
+	outputSizes: number[] | number | string;
 	HTML5Effects?: boolean;
 	HTML5ZIP?: [number, number] | false;
 	camera?: boolean;

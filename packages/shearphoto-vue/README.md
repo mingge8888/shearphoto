@@ -49,8 +49,11 @@ cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
 
 ```js
 const options = {
-  //静态资源目录必填；截图接口保存时必填
+  //静态资源目录必填
   relativeUrl: "/shearphoto_common/",
+  //输出尺寸上限：必填，数组长度就是生成并上传的数量
+  outputSizes: [250, 100, 50],
+  //截图接口保存时必填
   uploadUrl: "/shearphoto_common/php/shearphoto.php"
 };
 ```
@@ -100,6 +103,8 @@ const photoRef = ref(null);
 
 const options = {
   relativeUrl: "shearphoto_common/",
+  //输出尺寸上限：必填，数组长度就是生成并上传的数量
+  outputSizes: [250, 100, 50],
   uploadUrl: "shearphoto_common/php/shearphoto.php"
 };
 
@@ -127,9 +132,10 @@ function onError(error) {
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `relativeUrl` | `string` | **必填** | 静态资源目录（`images`、`js`），不自动推断，与接口 `uploadUrl` 相互独立 |
-| `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化和裁剪，但点击保存会提示；TP/Laravel 可直接写路由 |
+| `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化和裁剪，但点击保存会提示；TP/Laravel 可直接写路由；`localSave: true` 时不需要 |
+| `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址，并照常触发 `beforeSubmit`、`complete` 和完成界面 |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传 |
-| `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，字段与后端接收的一致，包含你的 `extraParams` 字段以及 `ShearPhotoIW`、`ShearPhotoIH`、`ShearPhotoFW`、`ShearPhotoFH`、`ShearPhotoP`、`UpFile`（裁剪后的图片 Blob）；返回 `false` 取消提交 |
+| `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，只包含你的 `extraParams` 字段和 `upImg`（单张为 Blob，多张为 Blob 数组，按 `outputSizes` 顺序）；返回 `false` 取消提交 |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续 |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；Vue 中通常直接用 `@complete` 事件 |
 | `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时触发 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`，错误码与示例见主项目 README 的“onError”章节 |
@@ -152,10 +158,9 @@ function onError(error) {
 | `HTML5FilesSize` | `number` | `50` | 选择图片最大多少 M |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 `accept` 自动跟随；`false` 表示不启用自定义扩展名白名单，但仍会校验图片类型 |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
-| `maxOutputSize` | `number \| false` | `600` | 最终宽高上限；数字 600 表示宽高都不超过 600；`false` 表示不限制 |
-| `gifMaxOutputSize` | `number \| false` | `300` | GIF 单独使用的最终宽高上限，优先级高于 `maxOutputSize`；`false` 时回退到 `maxOutputSize` |
+| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组长度就是输出数量（最多 3 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；上一张能装进当前上限时直接复用；GIF 也按此数组生成对应数量的动画 GIF |
 | `HTML5Effects` | `boolean` | `true` | 是否开启特效 |
-| `HTML5ZIP` | `[number, number] \| false` | `[1500, 1]` | 载入前压缩大图；`false` 表示不压缩 |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入前压缩大图，仅影响编辑预览；截图输出仍以压缩前的原图为基准；`false` 表示不压缩 |
 | `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口 |
 | `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[摄像头拍照](#拍照入口) |
 | `preview` | `number[] \| false` | `[150]` | 预览图宽度数组 |
@@ -255,7 +260,7 @@ shearphoto_common/
 │  ├─ effects-worker.js    # 推荐部署：特效 Worker，切换时不阻塞界面
 │  ├─ alloyimage.js        # 特效引擎，首次使用特效时按需加载
 │  ├─ heic2any.min.js      # HEIC / HEIF 解码器，首次导入时按需加载
-│  └─ modern-gif.min.js    # GIF 动画编解码，首次导入时按需加载
+│  └─ modern-gif.min.js    # GIF 动画编解码，使用 GIF 特效或保存时按需加载
 └─ php/                    # shearphoto.php 等后端
 ```
 
@@ -264,6 +269,8 @@ shearphoto_common/
 ```js
 const options = {
   relativeUrl: "shearphoto_common/",
+  //输出尺寸上限：必填，数组长度就是生成并上传的数量
+  outputSizes: [250, 100, 50],
   uploadUrl: "shearphoto_common/php/shearphoto.php"
 };
 ```
@@ -275,6 +282,8 @@ const options = {
 ```js
 const options = {
   relativeUrl: "/static/shearphoto_common/",
+  //输出尺寸上限：必填，数组长度就是生成并上传的数量
+  outputSizes: [250, 100, 50],
   uploadUrl: "/index.php/api/crop"
 };
 ```
@@ -285,9 +294,11 @@ const options = {
 
 后端要求：
 
-- `shearphoto.php` 负责截图处理
-- PHP 上传上限要大于前端 `HTML5FilesSize`
-- 前后端不同域时需要配置 CORS
+- `shearphoto.php` 负责校验图片真实格式、大小、宽高和比例，然后原样保存；任意一张不合格会整批拒绝，不保存部分文件，并返回是第几张图片、具体什么错误
+- 多尺寸时前端会提交 `upImg[]`，PHP 的 `upMaxWH` 长度就是单次最多接收数量
+- `uploadMaxSize` 针对截图输出图，演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制选择原图的大小，按实际需求调整即可
+- 前后端不同域时需要配置 `cors`
+- 设置 `localSave: true` 时可以完全跳过以上后端要求，截图直接在浏览器本地生成并通过 `complete` 返回 Blob 数组
 
 ## SSR
 

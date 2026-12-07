@@ -12,26 +12,29 @@
  *  二次开发请保留本版权与联系方式注释。
  * ========================================================================
  */
-/**
- * ShearPhoto 3.0 正式版 - 截图接口
- *
- * 请求方式：POST multipart/form-data
- * 必传字段：UpFile、ShearPhotoIW、ShearPhotoIH、ShearPhotoFW、ShearPhotoFH、ShearPhotoP
- * 返回格式：
- *   成功：[{"ImgUrl":"...","ImgName":"...","ImgWidth":150,"ImgHeight":150}]
- *   失败：{"erro":"错误原因"}
- *
- * ★ 业务扩展：截图保存成功后，在文件底部的【业务扩展区】写自己的逻辑。
- *   例如写入用户表、同步 OSS/CDN、内容审核、清理旧头像等。
- *
- * ★ GIF 说明：只有 GIF 动画走原样保存，PHP 不解码、不压缩、不缩放、不加水印、不转 JPG，
- *   以免动画被转成静态首帧；JPG / PNG / WebP 等静态图仍会按配置缩放、加水印并重新编码。
- *   如需对 GIF 做自定义处理，请在底部【业务扩展区】自行处理。
- */
+
 
 /*错误只写日志，避免 Warning / Notice 混进 JSON 响应*/
 ini_set("display_errors", "0");
 error_reporting(E_ALL);
+
+if (!headers_sent()) {
+	header("Content-Type: application/json; charset=utf-8");
+}
+
+/**
+ * 输出 JSON 并结束请求
+ * 所有错误也使用 HTTP 200 + erro 字段，前端只需判断 erro 是否存在
+ */
+function shearphoto_json($data) {
+	$json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	echo $json === false ? '{"erro":"结果编码失败"}' : $json;
+	exit;
+}
+
+function shearphoto_error($message) {
+	shearphoto_json(array("erro" => $message));
+}
 
 require_once __DIR__ . "/shearphoto.config.php";
 $shearConfig = $ShearPhoto["config"];
@@ -39,10 +42,6 @@ $shearConfig = $ShearPhoto["config"];
 /*兼容旧版 PHP：WebP 图片类型常量*/
 if (!defined("IMAGETYPE_WEBP")) {
 	define("IMAGETYPE_WEBP", 18);
-}
-
-if (!headers_sent()) {
-	header("Content-Type: application/json; charset=utf-8");
 }
 
 /*跨域配置：cors 留空表示同源部署，不输出任何 CORS 头*/
@@ -62,61 +61,82 @@ if ($shearCors !== "") {
 	}
 }
 
-/**
- * 输出 JSON 并结束请求
- * 所有错误也使用 HTTP 200 + erro 字段，前端只需判断 erro 是否存在
- */
-function shearphoto_json($data) {
-	$json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-	echo $json === false ? '{"erro":"结果编码失败"}' : $json;
-	exit;
-}
-
-function shearphoto_error($message) {
-	shearphoto_json(array("erro" => $message));
-}
-
 class ShearPhoto {
 
 	private $config;
-	private $source = false;
-	private $gdFunction = "";
-	private $extension = "";
-	private $error = "";
-	private $proportion = 1;
 	private $saveDir = "";
-	private $urlBase = "";
+	private $urlBase = "file/shearphoto_file/";
 
 	public function __construct($config) {
-		$this->config = $config;
+		$this->config = is_array($config) ? $config : array();
+		$this->saveDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . "file" . DIRECTORY_SEPARATOR . "shearphoto_file" . DIRECTORY_SEPARATOR;
 	}
 
 	/**
-	 * 处理一次截图请求
-	 * 依次完成：POST 大小检查 -> 参数校验 -> 文件校验 -> 目录准备 -> 解码 -> 缩放保存
+	 * 处理一次上传：先校验全部图片，全部通过后再统一保存
+	 * 任意一张不符合要求都会整批拒绝，不会留下部分文件
 	 */
 	public function handle() {
 		$this->checkPostSize();
-		$js = $this->readJsConfig();
-		$upload = $this->readUpload();
-		$this->prepareDirs();
-		/*GIF 动画直接原样保存：不压缩、不缩放、不加水印、不转 JPG*/
-		if ($upload["type"] === IMAGETYPE_GIF) {
-			return $this->saveGif($upload["tmp"]);
+		$files = $this->collectUploads();
+		if (empty($files)) {
+			shearphoto_error("没有接收到上传文件，请至少上传 1 张图片");
 		}
-		$this->proportion = $this->resolveProportion($js);
-		$this->openImage($upload["tmp"], $upload["type"]);
-		$targets = $this->buildTargets($js);
-		return $this->compress($targets[0], $targets[1]);
+		$limits = $this->uploadLimits();
+		$limitCount = count($limits);
+		if (count($files) > $limitCount) {
+			shearphoto_error("最多只能上传 " . $limitCount . " 张图片，本次上传了 " . count($files) . " 张");
+		}
+
+		/*第一轮只校验，不写文件；任意一张失败会直接返回错误，此时磁盘上没有任何本批文件*/
+		$proportion = $this->getProportion();
+		$checked = array();
+		foreach ($files as $file) {
+			$index = isset($file["index"]) ? (int) $file["index"] : 0;
+			if ($index < 0 || $index >= $limitCount) {
+				$this->fileError($index, "没有配置宽高限制");
+			}
+			$checked[] = array(
+				"file" => $file,
+				"index" => $index,
+				"info" => $this->validateFile($file, $index, $limits[$index], $proportion)
+			);
+		}
+
+		/*全部校验通过后再落盘；保存过程中失败会回滚已保存文件，保证整批成功或整批失败*/
+		$this->prepareDir();
+		$result = array();
+		foreach ($checked as $item) {
+			$saved = $this->saveFile($item["file"], $item["index"], $item["info"]);
+			if ($saved === false) {
+				$this->removeSaved($result);
+				$this->fileError($item["index"], "保存失败，请检查目录权限");
+			}
+			$result[] = $saved;
+		}
+		return $result;
 	}
 
-	public function getError() {
-		return $this->error;
+	/**
+	 * 统一输出单张图片错误：第几张图片 + 具体原因
+	 */
+	private function fileError($index, $message) {
+		shearphoto_error("第" . ((int) $index + 1) . "张图片：" . $message);
+	}
+
+	/**
+	 * 保存失败时删除本批已经写入的文件
+	 */
+	private function removeSaved($result) {
+		foreach ($result as $item) {
+			if (!empty($item["ImgName"])) {
+				@unlink($this->saveDir . $item["ImgName"]);
+			}
+		}
 	}
 
 	/**
 	 * POST 数据被 php.ini 的 post_max_size 截断时，$_POST / $_FILES 会为空
-	 * 这里提前给出明确提示，避免误报“缺少参数”
 	 */
 	private function checkPostSize() {
 		if (empty($_POST) && empty($_FILES) && !empty($_SERVER["CONTENT_LENGTH"])) {
@@ -125,48 +145,134 @@ class ShearPhoto {
 	}
 
 	/**
-	 * 读取并校验前端传来的截图参数
-	 * 统一转成数字，后续尺寸计算只使用 IW / IH / FW / FH / P
+	 * 收集上传文件：支持 upImg、upImg[]、upImg1~3
+	 * 每个文件保留原始序号，用于匹配 upMaxWH 对应项
 	 */
-	private function readJsConfig() {
-		$fields = array(
-			"ShearPhotoIW" => "IW",
-			"ShearPhotoIH" => "IH",
-			"ShearPhotoFW" => "FW",
-			"ShearPhotoFH" => "FH",
-			"ShearPhotoP" => "P"
-		);
-		$js = array();
-		foreach ($fields as $field => $key) {
-			if (!isset($_POST[$field]) || !is_scalar($_POST[$field])) {
-				shearphoto_error("缺少参数：" . $field);
+	private function collectUploads() {
+		$list = array();
+		if (isset($_FILES["upImg"])) {
+			$raw = $_FILES["upImg"];
+			if (isset($raw["name"]) && is_array($raw["name"])) {
+				foreach ($raw["name"] as $i => $name) {
+					$list[] = array(
+						"index" => $i,
+						"name" => $name,
+						"type" => isset($raw["type"][$i]) ? $raw["type"][$i] : "",
+						"tmp_name" => isset($raw["tmp_name"][$i]) ? $raw["tmp_name"][$i] : "",
+						"error" => isset($raw["error"][$i]) ? $raw["error"][$i] : 4,
+						"size" => isset($raw["size"][$i]) ? $raw["size"][$i] : 0
+					);
+				}
+			} else {
+				$list[] = array(
+					"index" => 0,
+					"name" => isset($raw["name"]) ? $raw["name"] : "",
+					"type" => isset($raw["type"]) ? $raw["type"] : "",
+					"tmp_name" => isset($raw["tmp_name"]) ? $raw["tmp_name"] : "",
+					"error" => isset($raw["error"]) ? $raw["error"] : 4,
+					"size" => isset($raw["size"]) ? $raw["size"] : 0
+				);
 			}
-			$value = trim((string) $_POST[$field]);
-			if ($value === "" || !is_numeric($value)) {
-				shearphoto_error("参数格式错误：" . $field);
+		} elseif (isset($_FILES["upImg1"]) || isset($_FILES["upImg2"]) || isset($_FILES["upImg3"])) {
+			for ($i = 1; $i <= 3; $i++) {
+				$key = "upImg" . $i;
+				if (!isset($_FILES[$key]) || !is_array($_FILES[$key])) {
+					continue;
+				}
+				$file = $_FILES[$key];
+				$file["index"] = $i - 1;
+				$list[] = $file;
 			}
-			$js[$key] = (float) $value;
 		}
-		foreach (array("IW", "IH", "FW", "FH") as $key) {
-			if ($js[$key] < 1 || $js[$key] > 20000) {
-				shearphoto_error("图片尺寸超出允许范围");
+		$files = array();
+		foreach ($list as $file) {
+			if (!is_array($file) || !isset($file["error"])) {
+				continue;
 			}
+			$error = (int) $file["error"];
+			$name = isset($file["name"]) ? (string) $file["name"] : "";
+			$tmp = isset($file["tmp_name"]) ? (string) $file["tmp_name"] : "";
+			/*空槽位（error=4）直接跳过，方便前端固定传 3 个字段*/
+			if ($error === 4 || ($name === "" && $tmp === "")) {
+				continue;
+			}
+			$files[] = $file;
 		}
-		if ($js["P"] < 0) {
-			shearphoto_error("截框比例参数错误");
-		}
-		return $js;
+		return $files;
 	}
 
 	/**
-	 * 校验上传文件
-	 * 使用 is_uploaded_file + getimagesize 双重校验，既防止伪造路径，也保证是真实图片
+	 * 读取 upMaxWH：数组长度即单次最多上传数量，0 表示该张不限制宽高
 	 */
-	private function readUpload() {
-		if (!isset($_FILES["UpFile"]) || !is_array($_FILES["UpFile"])) {
-			shearphoto_error("没有接收到上传文件");
+	private function uploadLimits() {
+		$value = isset($this->config["upMaxWH"]) ? $this->config["upMaxWH"] : array(0);
+		if (!is_array($value) || empty($value)) {
+			return array(0);
 		}
-		$file = $_FILES["UpFile"];
+		$limits = array();
+		foreach ($value as $item) {
+			$limit = (int) $item;
+			$limits[] = $limit > 0 ? $limit : 0;
+		}
+		return empty($limits) ? array(0) : $limits;
+	}
+
+	/**
+	 * 截图比例：数字或分数字符串（如 "1/1"、"3/4"），false / 0 表示不校验
+	 */
+	private function getProportion() {
+		$value = isset($this->config["proportional"]) ? $this->config["proportional"] : false;
+		if ($value === false || $value === null || $value === "") {
+			return false;
+		}
+		if (is_string($value)) {
+			$value = trim($value);
+			if ($value === "") {
+				return false;
+			}
+			/*支持 "3/4" 这种分数写法*/
+			if (strpos($value, "/") !== false) {
+				$parts = explode("/", $value, 2);
+				$numerator = trim($parts[0]);
+				$denominator = trim($parts[1]);
+				if (!is_numeric($numerator) || !is_numeric($denominator) || (float) $denominator <= 0 || (float) $numerator <= 0) {
+					return false;
+				}
+				$number = (float) $numerator / (float) $denominator;
+			} elseif (is_numeric($value)) {
+				$number = (float) $value;
+			} else {
+				return false;
+			}
+		} elseif (is_int($value) || is_float($value)) {
+			$number = (float) $value;
+		} else {
+			return false;
+		}
+		return is_finite($number) && $number > 0 ? $number : false;
+	}
+
+	/**
+	 * 比例容差："auto" 自动计算；0 严格比例；数字表示固定像素容差
+	 */
+	private function getProportionalTolerance() {
+		$value = isset($this->config["proportionalTolerance"]) ? $this->config["proportionalTolerance"] : "auto";
+		if (is_string($value) && strtolower(trim($value)) === "auto") {
+			return "auto";
+		}
+		if (is_numeric($value)) {
+			$number = (float) $value;
+			if (is_finite($number) && $number >= 0) {
+				return $number;
+			}
+		}
+		return "auto";
+	}
+
+	/**
+	 * 校验单张图片：上传状态、大小、真实格式、宽高、比例
+	 */
+	private function validateFile($file, $index, $limit, $proportion) {
 		$errorMap = array(
 			1 => "上传文件超过 php.ini 的 upload_max_filesize 限制",
 			2 => "上传文件超过表单 MAX_FILE_SIZE 限制",
@@ -176,51 +282,133 @@ class ShearPhoto {
 			7 => "文件写入临时目录失败",
 			8 => "PHP 扩展阻止了文件上传"
 		);
-		$errorCode = isset($file["error"]) && is_scalar($file["error"]) ? (int) $file["error"] : 4;
+		$errorCode = isset($file["error"]) ? (int) $file["error"] : 4;
 		if ($errorCode !== 0) {
-			shearphoto_error(isset($errorMap[$errorCode]) ? $errorMap[$errorCode] : "文件上传失败");
+			$message = isset($errorMap[$errorCode]) ? $errorMap[$errorCode] : "上传失败";
+			$this->fileError($index, $message);
 		}
-		if (!isset($file["tmp_name"]) || !is_string($file["tmp_name"]) || !is_uploaded_file($file["tmp_name"])) {
-			shearphoto_error("无法读取上传的临时文件");
+		$tmp = isset($file["tmp_name"]) ? $file["tmp_name"] : "";
+		if (!is_string($tmp) || $tmp === "" || !is_uploaded_file($tmp)) {
+			$this->fileError($index, "无法读取上传的临时文件");
 		}
-		/*优先使用 PHP 已计算好的文件大小，避免一次多余的 stat 系统调用*/
-		$fileSize = isset($file["size"]) ? (int) $file["size"] : 0;
-		if ($fileSize <= 0) {
-			$fileSize = @filesize($file["tmp_name"]);
+		$size = isset($file["size"]) ? (int) $file["size"] : 0;
+		if ($size <= 0) {
+			$size = @filesize($tmp);
 		}
-		if (!$fileSize) {
-			shearphoto_error("上传文件为空");
+		if (!$size) {
+			$this->fileError($index, "文件大小为 0，请重新选择图片");
 		}
-		$maxSizeMb = isset($this->config["uploadMaxSize"]) ? (int) $this->config["uploadMaxSize"] : 50;
-		$maxSize = $maxSizeMb * 1024 * 1024;
-		if ($maxSize > 0 && $fileSize > $maxSize) {
-			shearphoto_error("上传图片不能超过 " . $maxSizeMb . "MB");
+		$maxSizeMb = isset($this->config["uploadMaxSize"]) ? (int) $this->config["uploadMaxSize"] : 5;
+		if ($maxSizeMb > 0 && $size > $maxSizeMb * 1024 * 1024) {
+			$this->fileError($index, "单张大小不能超过 " . $maxSizeMb . "MB");
 		}
-		/*只读图片头，不会把整张图加载进内存*/
-		$info = @getimagesize($file["tmp_name"]);
+		$info = @getimagesize($tmp);
 		if (!$info || empty($info[2]) || $info[0] < 1 || $info[1] < 1) {
-			shearphoto_error("无法识别图片格式，请上传有效的图片文件");
+			$this->fileError($index, "无法识别，请上传有效的图片文件");
 		}
-		/*按上传文件的真实格式检查允许类型，避免只改扩展名绕过限制*/
-		$typeName = $this->imageTypeName((int) $info[2]);
-		$allowedTypes = $this->allowedImageTypes();
-		if ($typeName === "" || empty($allowedTypes[$typeName])) {
-			shearphoto_error("服务器仅允许 " . $this->allowedTypesText($allowedTypes) . " 图片");
+		$type = $this->imageTypeName((int) $info[2]);
+		$allowed = $this->allowedImageTypes();
+		if ($type === "" || empty($allowed[$type])) {
+			$this->fileError($index, "格式不允许，仅支持 " . $this->allowedTypesText($allowed));
 		}
-		$maxPixels = isset($this->config["maxPixels"]) ? (int) $this->config["maxPixels"] : 40000000;
-		/*转成浮点再相乘，避免 32 位 PHP 下大图像素数溢出*/
-		if ($maxPixels > 0 && ((float) $info[0] * (float) $info[1]) > $maxPixels) {
-			shearphoto_error("图片像素过大，已超过服务器处理上限");
+		/*getimagesize 已按文件头识别格式；再用 fileinfo 交叉校验，防止伪造扩展名*/
+		$mime = "";
+		if (class_exists("finfo")) {
+			$finfo = new finfo(FILEINFO_MIME_TYPE);
+			$mime = (string) $finfo->file($tmp);
 		}
-		return array("tmp" => $file["tmp_name"], "type" => (int) $info[2]);
+		$expectedMime = array(
+			"jpg" => "image/jpeg",
+			"png" => "image/png",
+			"gif" => "image/gif",
+			"webp" => "image/webp"
+		);
+		if ($mime !== "" && isset($expectedMime[$type]) && $mime !== $expectedMime[$type]) {
+			$this->fileError($index, "格式校验失败，文件内容不是真正的 " . strtoupper($type) . " 图片");
+		}
+		$width = (int) $info[0];
+		$height = (int) $info[1];
+		if ($limit > 0 && ($width > $limit || $height > $limit)) {
+			$this->fileError($index, "宽和高都不能超过 " . $limit . "px，当前为 " . $width . "x" . $height);
+		}
+		if ($proportion !== false) {
+			/*在像素空间比较比例，浮点误差远小于 0.5px 容差，无需高精度扩展*/
+			$pixelError = abs($width - $height * $proportion);
+			$tolerance = $this->getProportionalTolerance();
+			if ($tolerance === "auto") {
+				/*auto 分三档：
+				  1. 至少 0.5px，容纳整数像素四舍五入；
+				  2. 输出大于等于 50px 时放宽到 1px，容纳宽高分别取整造成的 1px 差异；
+				  3. 大图保留 1% 容差*/
+				$tolerance = max(0.5, $height * 0.01);
+				if (max($width, $height) >= 50) {
+					$tolerance = max(1, $tolerance);
+				}
+			}
+			if ($pixelError > $tolerance + 1e-9) {
+				$this->fileError($index, "比例不符合要求，需要 " . $this->proportionText($proportion) . "，当前为 " . $width . "x" . $height);
+			}
+		}
+		return array(
+			"width" => $width,
+			"height" => $height,
+			"ext" => $type === "jpg" ? "jpg" : $type
+		);
 	}
 
 	/**
-	 * 读取允许接收的图片类型
-	 * config.imageTypes 支持 jpg / jpeg / png / gif / webp；未配置或为空时默认全部支持
+	 * 原样保存上传文件，不做任何图像处理
+	 */
+	private function saveFile($file, $index, $info) {
+		$baseName = "shearphoto_" . str_replace(".", "", uniqid("", true)) . "_" . mt_rand(100, 999);
+		$name = $baseName . "_" . ($index + 1) . "." . $info["ext"];
+		$target = $this->saveDir . $name;
+		$tmp = $file["tmp_name"];
+		if (!@move_uploaded_file($tmp, $target) && !@copy($tmp, $target)) {
+			return false;
+		}
+		return array(
+			"ImgUrl" => $this->urlBase . $name,
+			"ImgName" => $name,
+			"ImgWidth" => (int) $info["width"],
+			"ImgHeight" => (int) $info["height"]
+		);
+	}
+
+	private function prepareDir() {
+		if (!is_dir($this->saveDir)) {
+			if (!@mkdir($this->saveDir, 0755, true) && !is_dir($this->saveDir)) {
+				shearphoto_error("截图目录创建失败，请检查目录权限");
+			}
+		}
+		if (!is_writable($this->saveDir)) {
+			shearphoto_error("截图目录不可写，请检查目录权限");
+		}
+	}
+
+	/**
+	 * 按真实图片类型返回扩展名
+	 */
+	private function imageTypeName($type) {
+		switch ($type) {
+			case IMAGETYPE_JPEG:
+				return "jpg";
+			case IMAGETYPE_PNG:
+				return "png";
+			case IMAGETYPE_GIF:
+				return "gif";
+			case IMAGETYPE_WEBP:
+				return "webp";
+			default:
+				return "";
+		}
+	}
+
+	/**
+	 * 读取允许的图片类型
 	 */
 	private function allowedImageTypes() {
-		$default = array("jpg", "jpeg", "png", "gif", "webp");
+		$default = array("jpg", "png", "gif", "webp");
 		$config = isset($this->config["imageTypes"]) && is_array($this->config["imageTypes"]) ? $this->config["imageTypes"] : $default;
 		$allowed = array();
 		foreach ($config as $type) {
@@ -228,7 +416,6 @@ class ShearPhoto {
 			$type = ltrim($type, ".");
 			if ($type === "jpg" || $type === "jpeg" || $type === "jpe" || $type === "jfif") {
 				$allowed["jpg"] = true;
-				$allowed["jpeg"] = true;
 			} elseif ($type === "png" || $type === "gif" || $type === "webp") {
 				$allowed[$type] = true;
 			}
@@ -241,30 +428,9 @@ class ShearPhoto {
 		return $allowed;
 	}
 
-	/**
-	 * 把 getimagesize 的类型常量转成配置里使用的扩展名
-	 */
-	private function imageTypeName($type) {
-		switch ($type) {
-			case IMAGETYPE_JPEG :
-				return "jpg";
-			case IMAGETYPE_PNG :
-				return "png";
-			case IMAGETYPE_GIF :
-				return "gif";
-			case IMAGETYPE_WEBP :
-				return "webp";
-			default :
-				return "";
-		}
-	}
-
-	/**
-	 * 生成错误提示里的允许类型文案
-	 */
 	private function allowedTypesText($allowed) {
 		$labels = array();
-		if (!empty($allowed["jpg"]) || !empty($allowed["jpeg"])) {
+		if (!empty($allowed["jpg"])) {
 			$labels[] = "JPG";
 		}
 		if (!empty($allowed["png"])) {
@@ -280,269 +446,119 @@ class ShearPhoto {
 	}
 
 	/**
-	 * 准备保存目录和返回给前端的 URL 前缀
+	 * 把比例转成易读文本，例如 1:1、3:4
 	 */
-	private function prepareDirs() {
-		$this->saveDir = $this->normalizeDir($this->config["saveURL"]);
-		$this->ensureDir($this->saveDir);
-
-		$web = isset($this->config["saveURLWeb"]) ? trim((string) $this->config["saveURLWeb"]) : "";
-		if ($web === "") {
-			$savePath = str_replace("\\", "/", $this->saveDir);
-			$rootPath = str_replace("\\", "/", ShearURL);
-			if (strpos($savePath, $rootPath) === 0) {
-				$web = substr($savePath, strlen($rootPath));
-			} else {
-				$web = basename($this->saveDir);
+	private function proportionText($proportion) {
+		for ($height = 1; $height <= 100; $height++) {
+			$width = $proportion * $height;
+			if (abs($width - round($width)) < 0.001) {
+				return (int) round($width) . ":" . $height;
 			}
 		}
-		$this->urlBase = rtrim($web, "/") . "/";
+		return rtrim(rtrim(number_format($proportion, 4, ".", ""), "0"), ".") . ":1";
 	}
-
-	private function normalizeDir($path) {
-		$path = rtrim((string) $path, "/\\");
-		return ($path === "" ? "" : $path . DIRECTORY_SEPARATOR);
-	}
-
-	/**
-	 * 目录存在时提前检查可写权限，避免所有尺寸处理完才在保存阶段失败
-	 */
-	private function ensureDir($dir) {
-		if ($dir === "") {
-			shearphoto_error("截图目录配置不能为空");
-		}
-		if (is_dir($dir)) {
-			if (!is_writable($dir)) {
-				shearphoto_error("截图目录不可写，请检查目录权限");
-			}
-			return;
-		}
-		if (!@mkdir($dir, 0755, true) && !is_dir($dir)) {
-			shearphoto_error("截图目录创建失败，请检查目录权限");
-		}
-		if (!is_writable($dir)) {
-			shearphoto_error("截图目录不可写，请检查目录权限");
-		}
-	}
-
-	/**
-	 * 计算最终裁剪比例
-	 * config.proportional：
-	 *   数字：强制比例，并要求前端 P 与之一致
-	 *   false：完全信任前端 P
-	 *   其他：按前端输出宽高 IW / IH 计算
-	 */
-	private function resolveProportion($js) {
-		$configProportion = $this->config["proportional"];
-		if ($configProportion === false) {
-			if ($js["P"] <= 0) {
-				shearphoto_error("截框比例参数错误");
-			}
-			return $js["P"];
-		}
-		if (is_numeric($configProportion) && $configProportion > 0) {
-			if ($js["P"] > 0 && abs($configProportion - $js["P"]) > 0.001) {
-				shearphoto_error("JS 设置的比例和 PHP 设置不一致");
-			}
-			return (float) $configProportion;
-		}
-		return $js["IW"] / $js["IH"];
-	}
-
-	/**
-	 * GIF 动画直接保存上传文件，PHP 不做任何图片处理，也不加水印。
-	 * 前端已经逐帧裁剪并重新编码，后端不解码、不缩放、不转 JPG，避免动画丢失。
-	 * 注意：这里只处理 GIF 分支；JPG / PNG / WebP 等静态图仍会走 openImage + compress，
-	 * 按配置进行缩放、水印和重新编码。如需对 GIF 做自定义处理，请在底部【业务扩展区】自行处理。
-	 */
-	private function saveGif($tmp) {
-		$baseName = isset($this->config["filename"]) ? (string) $this->config["filename"] : "";
-		if ($baseName === "") {
-			shearphoto_error("filename 配置不能为空");
-		}
-		$file = $this->saveDir . $baseName . "gif.gif";
-		if (!@move_uploaded_file($tmp, $file) && !@copy($tmp, $file)) {
-			shearphoto_error("GIF 保存失败，请检查目录权限");
-		}
-		$info = @getimagesize($file);
-		if (!$info) {
-			@unlink($file);
-			shearphoto_error("GIF 图片读取失败");
-		}
-		$name = basename($file);
-		return array(array(
-			"ImgUrl" => $this->urlBase . $name,
-			"ImgName" => $name,
-			"ImgWidth" => (int) $info[0],
-			"ImgHeight" => (int) $info[1]
-		));
-	}
-
-	/**
-	 * 按图片类型解码，保留原始格式（除非 zip_img 配置了 force_jpg）
-	 * GIF 已在 handle() 中直接原样保存，不会进入这里，避免动画被压缩成静态首帧
-	 */
-	private function openImage($path, $type) {
-		switch ($type) {
-			case IMAGETYPE_JPEG :
-				$source = @imagecreatefromjpeg($path);
-				$this->gdFunction = "imagejpeg";
-				$this->extension = ".jpg";
-				break;
-			case IMAGETYPE_PNG :
-				$source = @imagecreatefrompng($path);
-				$this->gdFunction = "imagepng";
-				$this->extension = ".png";
-				break;
-			case IMAGETYPE_WEBP :
-				if (!function_exists("imagecreatefromwebp")) {
-					shearphoto_error("服务器 GD 不支持 WebP，请改用 JPG / PNG 图片");
-				}
-				$source = @imagecreatefromwebp($path);
-				$this->gdFunction = function_exists("imagewebp") ? "imagewebp" : "imagejpeg";
-				$this->extension = $this->gdFunction === "imagewebp" ? ".webp" : ".jpg";
-				break;
-			default :
-				shearphoto_error("服务器不支持该图片格式");
-		}
-		if (!$source) {
-			shearphoto_error("图片读取失败，文件可能已损坏");
-		}
-		$this->source = $source;
-	}
-
-	/**
-	 * 水印路径解析：支持绝对路径，也支持相对当前 php 目录的路径
-	 */
-	private function resolveWater() {
-		$water = isset($this->config["water"]) ? $this->config["water"] : false;
-		if (!$water) {
-			return false;
-		}
-		if (!preg_match('#^(/|[A-Za-z]:[\\\\/])#', $water)) {
-			$water = dirname(__FILE__) . DIRECTORY_SEPARATOR . $water;
-		}
-		return is_file($water) ? $water : false;
-	}
-
-	/**
-	 * 根据 config.width 生成目标尺寸列表
-	 * 每个目标为 [宽, 高, 保存路径前缀, 是否允许加水印]
-	 * 实际是否加水印由 zip_img 在缩放后按真实输出尺寸判断
-	 */
-	private function buildTargets($js) {
-		$widths = isset($this->config["width"]) && is_array($this->config["width"]) ? $this->config["width"] : array();
-		if (empty($widths)) {
-			shearphoto_error("系统没有检测到处理截图的尺寸配置");
-		}
-		$baseName = isset($this->config["filename"]) ? (string) $this->config["filename"] : "";
-		if ($baseName === "") {
-			shearphoto_error("filename 配置不能为空");
-		}
-		$water = $this->resolveWater();
-		$targets = array();
-		foreach ($widths as $item) {
-			if (!is_array($item) || !isset($item[0])) {
-				continue;
-			}
-			$width = (int) $item[0];
-			if ($width === 0) {
-				$width = (int) $js["FW"];
-			} elseif ($width === -1) {
-				$width = (int) $js["IW"];
-			}
-			if ($width < 1 || $width > 20000) {
-				shearphoto_error("width 配置的生成宽度有误");
-			}
-			$height = (int) round($width / $this->proportion);
-			if ($height < 1) {
-				shearphoto_error("按比例计算出的高度无效");
-			}
-			$suffix = isset($item[2]) ? (string) $item[2] : "0";
-			if (!preg_match('/^[A-Za-z0-9_-]*$/', $suffix)) {
-				shearphoto_error("width 配置的后缀只能包含字母、数字、下划线或短横线");
-			}
-			$targets[] = array($width, $height, $this->saveDir . $baseName . $suffix, !empty($item[1]));
-		}
-		if (empty($targets)) {
-			shearphoto_error("系统没有检测到处理截图的尺寸配置");
-		}
-		return array($targets, $water);
-	}
-
-	/**
-	 * 把源图和目标列表交给 zip_img 完成缩放、水印和保存
-	 * 资源所有权在这里移交，避免源图被重复销毁
-	 */
-	private function compress($targets, $water) {
-		require_once __DIR__ . "/zip_img.php";
-		$zip = new zip_img(array(
-			"dest" => $this->source,
-			"GdFun" => array($this->gdFunction, $this->extension),
-			"quality" => isset($this->config["quality"]) ? (int) $this->config["quality"] : 0,
-			"force_jpg" => !empty($this->config["force_jpg"]),
-			"allow_upscale" => !empty($this->config["allow_upscale"]),
-			"water" => $water,
-			"water_scope" => isset($this->config["water_scope"]) ? (int) $this->config["water_scope"] : 100,
-			/*默认复用最大尺寸作为中间图；不配置时按开启处理*/
-			"reuse_largest" => !isset($this->config["reuse_largest"]) || !empty($this->config["reuse_largest"]),
-			"zip_array" => $targets,
-			"url_base" => $this->urlBase
-		));
-		$this->source = false;
-		$result = $zip->run();
-		if ($result === false) {
-			$this->error = $zip->getError();
-			return false;
-		}
-		return $result;
-	}
-
-	public function __destruct() {
-		if ($this->source) {
-			@imagedestroy($this->source);
-		}
-	}
-
 }
 
-/*只接受 POST，避免 GET 访问时执行不必要的图片处理*/
+/*只接受 POST，避免 GET 访问时执行文件保存*/
 if (!isset($_SERVER["REQUEST_METHOD"]) || $_SERVER["REQUEST_METHOD"] !== "POST") {
 	shearphoto_error("请使用 POST 方式提交");
 }
 
 $shearPhoto = new ShearPhoto($shearConfig);
-$result = $shearPhoto->handle();
-if ($result === false) {
-	shearphoto_error($shearPhoto->getError());
-}
 
 /* ============================================================================
- * 【业务扩展区】截图文件已经保存成功，在返回 JSON 前写自己的业务逻辑
+ * ShearPhoto 接口说明（接收 / 返回 / 错误 / 业务扩展）
+ * ============================================================================
+ *
+ * 一、接收前端什么数据（POST multipart/form-data）
  * ----------------------------------------------------------------------------
- * 这里拿到的 $result 是返回给前端的数组，结构固定：
- *   [
- *     ["ImgUrl" => "file/shearphoto_file/xxx_big.jpg",
- *      "ImgName" => "xxx_big.jpg",
- *      "ImgWidth" => 150, "ImgHeight" => 150],
- *     ...
- *   ]
+ * $_FILES（图片文件，按顺序对应 upMaxWH）
+ *   upImg        单张图片：$_FILES["upImg"]
+ *   upImg[]      多张图片：前端字段名为 upImg[]，PHP 中仍是 $_FILES["upImg"]，
+ *                其中 name / tmp_name / error / size 是数组
+ *   upImg1/2/3   可选写法：分成多个字段提交，依次对应 upMaxWH 的第 1/2/3 项
  *
- * 可以在这里做的事情：
- *   1. 把头像地址写入用户表、更新 Redis 缓存
- *   2. 把文件同步到阿里云 OSS / 腾讯云 COS / 七牛等对象存储
- *   3. 记录操作日志、做内容安全审核、生成业务缩略图
- *   4. 删除用户旧头像、清理临时文件
+ * $_POST（业务参数，来自前端 extraParams 或 SendPHP(postData)）
+ *   userId       示例业务字段，字段名和数量由你自己决定
+ *   token        示例业务字段，字段名和数量由你自己决定
+ *   ...          插件不再提交截图尺寸、截框尺寸、截图比例等字段
  *
- * 用户身份 / Token 等业务参数：在 init 的 extraParams 中传入，这里用 $_POST 读取。
+ * 二、后端返回前端什么数据（成功）
+ * ----------------------------------------------------------------------------
+ * Content-Type: application/json; charset=utf-8
+ * HTTP 200，返回 JSON 数组，共 1～3 项；每项对应一张输出图，顺序与上传顺序一致：
  *
- * 注意：
- *   - 不要修改 $result 里的 ImgUrl / ImgName / ImgWidth / ImgHeight 字段，前端依赖它们
- *   - 不要在 shearphoto_json() 之前 echo 任何内容，否则会破坏 JSON
- *   - 扩展逻辑推荐自己 try/catch 并写日志，不要让异常影响已经保存成功的截图
- *   - GIF 动画：PHP 只原样保存，不做压缩 / 水印 / 转码；如需处理请在这里自行实现
+ * [
+ *   {
+ *     "ImgUrl": "file/shearphoto_file/xxx_1.jpg",
+ *     "ImgName": "xxx_1.jpg",
+ *     "ImgWidth": 250,
+ *     "ImgHeight": 250
+ *   }
+ * ]
+ *
+ * 字段说明：
+ *   ImgUrl       图片地址（相对路径，前端以 relativeUrl 为基准解析）
+ *   ImgName      文件名
+ *   ImgWidth     图片宽度
+ *   ImgHeight    图片高度
+ *
+ * 三、后端返回前端什么数据（失败）
+ * ----------------------------------------------------------------------------
+ * HTTP 200，返回 JSON 对象，前端会直接显示 erro 的内容：
+ *
+ * {"erro":"第2张图片：比例不符合要求，需要 1:1，当前为 80x60"}
+ *
+ * 其他错误示例：
+ *   {"erro":"没有接收到上传文件，请至少上传 1 张图片"}
+ *   {"erro":"最多只能上传 3 张图片，本次上传了 4 张"}
+ *   {"erro":"第2张图片：单张大小不能超过 5MB"}
+ *   {"erro":"第2张图片：宽和高都不能超过 100px，当前为 300x300"}
+ *
+ * 四、用户在哪里扩展自己的业务逻辑
+ * ----------------------------------------------------------------------------
+ * $result 就是即将发送给前端的 JSON 数据：
+ *   成功时：$result 是图片数组，见上方“二”；
+ *   失败时：handle() 内部会直接输出 {"erro":"..."} 并结束请求。
+ *
+ * 业务扩展就写在下面的成功分支里：
+ *
+ *   $result = $shearPhoto->handle();
+ *
+ *   if (is_array($result) && empty($result["erro"])) {
+ *       // 成功：用户扩展逻辑写在这里
+ *       // 例如写数据库、同步 OSS、内容审核、清理旧头像
+ *   } else {
+ *       // 失败时：记录日志、告警等
+ *   }
+ *
+ *   shearphoto_json($result);
+ *
+ * 可读取 $result（图片保存结果）和 $_POST（业务参数）。
+ * 如果希望失败也进入 else 分支统一处理，请让 handle() 返回
+ * array("erro" => $message)，不要在 handle() 内部直接 shearphoto_error()。
+ * 注意：不要在 shearphoto_json() 之前 echo / var_dump / 输出 HTML，否则会破坏 JSON。
+ *
+ * 校验说明：
+ *   PHP 只校验图片类型、大小、宽高和比例，然后原样保存上传文件；任意一张
+ *   不合格都会整批拒绝，不会保存部分文件，并返回是第几张图片、具体什么错误。
+ *   不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留。
+ *   比例容差由 config 的 proportionalTolerance 控制："auto" 自动像素容差，
+ *   0 表示严格比例，数字表示固定像素容差。
  * ========================================================================== */
-// 示例：$userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
-// 示例：saveAvatarToDatabase($userId, $result[0]["ImgUrl"]);
+$result = $shearPhoto->handle();
 
+/* $result 就是最终发送给前端的 JSON 数据 */
+if (is_array($result) && empty($result["erro"])) {
+	/* ================= 成功：用户扩展逻辑写在这里 ================= */
+	// $userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
+	// saveAvatarToDatabase($userId, $result[0]["ImgUrl"]);
+} else {
+	/* ================= 失败时：记录日志、告警等 =================
+	   当前 handle() 遇到错误会直接输出 {"erro":"..."} 并结束请求，
+	   正常不会执行到这里；如果希望失败也走统一分支，可让 handle()
+	   返回 array("erro" => $message)，不要直接调用 shearphoto_error()。 */
+}
+
+/* 把 $result 原样发送给前端：成功是图片数组，失败是 {"erro":"..."} */
 shearphoto_json($result);

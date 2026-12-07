@@ -125,8 +125,10 @@ const options = {
 	//静态资源目录：Vite 中对应 public/shearphoto_common/
 	relativeUrl: staticBase,
 
-	//截图接口：必填，指向部署后的 PHP 接口
-	//Vite 开发时可配置 server.proxy，把接口路径转发到后端
+	//脱机模式：false 时走下面的 uploadUrl；改为 true 可脱离后端本地保存
+	localSave: false,
+
+	//截图接口：保留配置；localSave: true 时不会被请求
 	uploadUrl: "/shearphoto_common/php/shearphoto.php",
 
 	//需要额外参数时才设置，默认不传
@@ -172,9 +174,10 @@ const options = {
 	HTML5Quality: 1,
 	HTML5FilesSize: 50,
 	HTML5Effects: true,
-	HTML5ZIP: [1500, 1], //默认最大边压缩到 1500；不需要压缩时改成 false
+	HTML5ZIP: [1200, 1], //默认最大边压缩到 1200；不需要压缩时改成 false
 
-	//html5 输出尺寸由 maxOutputSize 控制，默认 false 不限制
+	//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
+	outputSizes: [250, 100, 50],
 
 	//预览与交互
 	preview: [150],

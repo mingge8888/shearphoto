@@ -29,14 +29,14 @@ From HEIC photos straight off an iPhone to animated GIF stickers; from local com
 
 | Highlight | What you get |
 | --- | --- |
-| **GIF animation takes center stage** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame. Perfect for stickers, animated avatars and product demos. |
+| **GIF animation takes center stage** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame; effects are applied frame by frame and the result stays animated. Perfect for stickers, animated avatars and product demos. |
 | **Every format welcome** | Say goodbye to “format not supported”: JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
 | **Desktop and mobile, one plugin** | On desktop you get precise mouse dragging, crop-box resizing and a fine-tuning zoom bar; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
 | **14 built-in image effects** | Beauty, sketch, natural boost, purple tone, soft focus, vintage, black & white, lomo, bright white, grey-white, grey, warm autumn, woodcut and rough grain — one-tap switching, processed in a Worker whenever possible so the UI stays smooth. |
 | **Fast enough to feel native** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
 | **Professional features, out of the box** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper — all included. |
 | **Zero dependencies, truly native** | No jQuery, no framework lock-in, ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
-| **Your images stay yours** | Picking, compression and cropping all happen on-device for privacy and speed. |
+| **Your images stay yours** | Picking, compression, cropping and effects all happen on-device for privacy and speed; `localSave` can generate and display screenshots without uploading to a backend. |
 
 ---
 
@@ -163,8 +163,7 @@ shearphoto/
 │  │  └─ shearphoto_file/            # Screenshot output directory (must be writable; output is ignored by default)
 │  └─ php/
 │     ├─ shearphoto.php              # Demo save endpoint (the plugin does not depend on a specific backend language)
-│     ├─ shearphoto.config.php       # Demo configuration
-│     └─ zip_img.php                 # Image resizing, watermarking and writing to disk
+│     └─ shearphoto.config.php       # Demo configuration
 ├─ apps/playground/                  # Vite + Vue 3 demo application
 │  ├─ index.html                     # Demo page entry
 │  ├─ src/
@@ -244,6 +243,8 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
     photo.init({
       container: "my-photo",
       relativeUrl: "shearphoto_common/",
+      //Output size limits: required
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -263,6 +264,8 @@ var photo = new ShearPhoto;
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  //Output size limits: required
+  outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop"
 });
 ```
@@ -291,6 +294,8 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
       container: "my-photo",
       //Static asset directory: required
       relativeUrl: "shearphoto_common/",
+      //Output size limits: required
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -342,6 +347,8 @@ The corresponding options:
 const options = {
   //Static asset directory: required, points to public/shearphoto_common/
   relativeUrl: "/shearphoto_common/",
+  //Output size limits: required; the array length is the number of images generated and uploaded
+  outputSizes: [250, 100, 50],
   //Screenshot endpoint: required when saving
   uploadUrl: "/api/crop"
 };
@@ -378,6 +385,7 @@ const photoRef = ref(null);
 
 const options = {
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, 130, 130],
   preview: [150]
@@ -441,7 +449,7 @@ photoRef.value.instance;                //Raw ShearPhoto instance
 
 Native usage passes options through `photo.init(options)`; Vue passes them through the component's `:options`. Options you omit fall back to the defaults in `window.ShearPhoto.defaults`. An instance can only be initialized once; to reinitialize, call `destroy()` first, then `new ShearPhoto`.
 
-> For brevity, the examples in this document may omit `container`, `relativeUrl` and `uploadUrl`. In real usage, add them as described in [Quick Start](#quick-start): the first two are required for `init`, and `uploadUrl` is required when saving.
+> For brevity, the examples in this document may omit `container`, `relativeUrl` and `uploadUrl`. In real usage, add them as described in [Quick Start](#quick-start): the first two are required for `init`, and `uploadUrl` is required when saving (not needed when `localSave: true`).
 
 ### Basic options
 
@@ -449,9 +457,10 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
 | `relativeUrl` | `string` | **required** | Static asset directory (`images`, `js`); not inferred automatically and unrelated to backend endpoints; see [relativeUrl](#relativeurl) |
-| `uploadUrl` | `string` | required when saving | Screenshot endpoint URL; the plugin does not join paths automatically. Initialization works without it, but clicking save shows a tip; see [API contract](#api-contract) |
+| `uploadUrl` | `string` | required when saving | Screenshot endpoint URL; the plugin does not join paths automatically. Initialization works without it, but clicking save shows a tip; not needed when `localSave: true`; see [API contract](#api-contract) |
+| `localSave` | `boolean` | `false` | Detach from the backend: when `true`, screenshots are not uploaded; local Blob URLs are generated and `complete` still fires; see [localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | Extra business fields submitted to the backend; `false` means nothing is attached. Used automatically by the built-in save button only; see [extraParams](#extraparams) |
-| `beforeSubmit` | `function \| false` | `false` | Hook before submitting to the backend, signature `(postData, instance)`. Modify `postData` directly to take effect; `UpFile` can be replaced with a `Blob` or `File`; returning `false` cancels the submission; see [beforeSubmit](#beforesubmit) |
+| `beforeSubmit` | `function \| false` | `false` | Hook before submitting to the backend, signature `(postData, instance)`. Modify `postData` directly to take effect; `upImg` can be replaced with a `Blob`, a `File` or an array of them; returning `false` cancels the submission; see [beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
 | `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
 | `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. Once configured, call `this.renderComplete(serverdata)` to show the built-in completion screen; see [complete](#complete) |
@@ -484,7 +493,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 
 ### HTML5 and compression
 
-> Uploading always uses HTML5: images are compressed locally in the browser and submitted right after cropping; there is no legacy Flash flow anymore.
+> Uploading always uses HTML5: images are compressed locally in the browser and submitted right after cropping.
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
@@ -492,10 +501,9 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import, such as `["jpg","png","heic"]`; the default is every type the plugin supports, and the `accept` of the built-in picker input follows automatically; `false` disables the custom extension allowlist, but the built-in picker and `loadFile` still validate image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `maxOutputSize` | `number \| false` | `600` | Upper bound for the final cropped image width and height; `600` means neither dimension exceeds 600; `false` means no limit |
-| `gifMaxOutputSize` | `number \| false` | `300` | Upper bound for the final cropped GIF width and height; `300` means neither dimension exceeds 300; `false` falls back to `maxOutputSize`; takes precedence over `maxOutputSize` |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (up to 3); for example, `[250, 100]` generates and uploads only 2 images; when the previous output already fits the current limit it is reused without redrawing or re-encoding; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width; see [Effects](#effects) |
-| `HTML5ZIP` | `[number, number] \| false` | `[1500, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
 | `selectImage` | `boolean` | `true` | Whether to show the “选择照片” (Choose Photo) entry; `false` hides local picking; see [selectImage and camera](#selectimage-and-camera) |
 | `camera` | `boolean` | `true` | Whether to show the “拍摄照片” (Take Photo) entry; `false` hides it completely. It is also hidden automatically on HTTP desktop browsers or when the browser does not support `getUserMedia`; see [selectImage and camera](#selectimage-and-camera) and [Camera Capture](#camera-capture) |
 
@@ -522,8 +530,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 You can pass an id string or a DOM object directly:
 
 ```js
-photo.init({ container: "my-photo" });
-photo.init({ container: document.getElementById("my-photo") });
+photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
 ```
 
 The plugin does not center, float or add margins to the container, nor does it modify the container's existing inline styles or class names; plugin content starts from the left edge of the container by default. If you need centering, handle it in your own container, for example:
@@ -545,7 +553,8 @@ Required. Specifies the **static asset directory** (`images`, `js` and other on-
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "/static/shearphoto_common/"
+  relativeUrl: "/static/shearphoto_common/",
+  outputSizes: [250, 100, 50]
 });
 ```
 
@@ -553,7 +562,7 @@ photo.init({
 
 ### `uploadUrl` and the API contract
 
-`uploadUrl` is the address of your upload endpoint. The plugin only handles frontend cropping and submission and does not restrict the backend language: Node.js, Java, Python, PHP and others all work as long as they accept requests following the contract below. `uploadUrl` is required when saving screenshots: without it you can still initialize, pick and crop, but clicking save shows a tip.
+`uploadUrl` is the address of your upload endpoint. The plugin only handles frontend cropping and submission and does not restrict the backend language: Node.js, Java, Python, PHP and others all work as long as they accept requests following the contract below. `uploadUrl` is required when saving screenshots: without it you can still initialize, pick and crop, but clicking save shows a tip; when `localSave: true` is enabled, no backend or `uploadUrl` is needed.
 
 Integration takes three steps:
 
@@ -562,6 +571,8 @@ Integration takes three steps:
 | 1 | Provide a backend endpoint that accepts `POST multipart/form-data` |
 | 2 | Read the image and parameters using the field table below, save them, and return a JSON array |
 | 3 | Put the endpoint address into `uploadUrl`, and the frontend can save screenshots |
+
+> When no backend is needed, set `localSave: true` and skip the three steps above; screenshots are generated locally and `complete` still receives an array with the same shape.
 
 ```text
 Frontend crop
@@ -579,23 +590,21 @@ complete callback / completion screen
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `UpFile` | Blob | The cropped image file |
-| `ShearPhotoIW` | number | Output width |
-| `ShearPhotoIH` | number | Output height |
-| `ShearPhotoFW` | number | Crop box width |
-| `ShearPhotoFH` | number | Crop box height |
-| `ShearPhotoP` | number | Crop ratio |
+| `upImg` | Blob | Used when there is only 1 output; the cropped image file |
+| `upImg[]` | Blob[] | Used for 2–3 outputs; repeated in `outputSizes` order, up to 3 images |
 | Fields in `extraParams` | Any | Attached and submitted as-is |
+
+> The demo PHP endpoint validates every image first; if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved.
 
 #### Success response
 
-Return HTTP 200 with a JSON array as the body, where each item corresponds to one output size:
+Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (1–3 items, in `outputSizes` order):
 
 ```json
 [
   {
-    "ImgUrl": "file/shearphoto_file/xxx_150x150.jpg",
-    "ImgName": "xxx_150x150.jpg",
+    "ImgUrl": "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg",
+    "ImgName": "shearphoto_6b16365d9fe72271821228_310_1.jpg",
     "ImgWidth": 150,
     "ImgHeight": 150
   }
@@ -652,6 +661,7 @@ These control the “选择照片” (Choose Photo) and “拍摄照片” (Take
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   selectImage: true,   // show local picking
   camera: false        // hide the camera entry
 });
@@ -679,6 +689,19 @@ album: [
 ```
 
 `src` is the image URL shown on the page, while `url` is the image URL loaded when an album item is clicked; a relative `url` is resolved against `relativeUrl`. The default is `false` (album disabled).
+
+### `localSave`
+
+Default `false`. When set to `true`, the plugin does not use the backend at all: after cropping it creates local Blob URLs and never sends `uploadUrl`, so `uploadUrl` is not required. If both are configured, `localSave: true` takes priority.
+
+```js
+localSave: true
+```
+
+- `beforeSubmit` still fires; you can modify `postData.upImg` or return `false` to cancel saving;
+- `complete` still fires with an array that mimics the backend response: `[{ ImgUrl, ImgName, ImgWidth, ImgHeight }]`, where `ImgUrl` is a local `blob:` URL;
+- The built-in completion screen still displays the local images, and the `complete` event also fires;
+- Local result URLs are released on the next save, when a new image is selected, or on `again()` / `destroy()`; download or move the data to your own storage if it must persist.
 
 ### `extraParams`
 
@@ -711,14 +734,14 @@ beforeSubmit: function (postData) {
 ```
 
 - Returning `false` blocks the submission; the UI shows “已取消提交” (submission cancelled) and no request is sent;
-- Returning an object replaces `postData` entirely; make sure the object contains the business fields you need, while screenshot fields such as `ShearPhotoIW` are still filled in by the plugin;
-- `UpFile` can be replaced with a new `Blob` or `File`, to upload an image after your own post-processing;
-- Modifying size fields such as `ShearPhotoIW` / `ShearPhotoIH` regenerates the screenshot at the new size; if you also replaced `UpFile`, the replaced image wins;
+- `postData` contains only the fields from `extraParams` and `upImg`;
+- Returning an object replaces `postData` entirely; make sure the object contains the business fields you need;
+- `upImg` can be a single `Blob` / `File` or an array of them; the array order matches `outputSizes`;
 - An exception thrown inside the hook aborts the submission and is reported through `onError` as `SAVE_HOOK_ERROR`.
 
 ### `complete`
 
-Fired after the backend saves successfully, signature `(serverdata)`. `serverdata` is the **array** returned by the backend (not `{ serverdata: [...] }`), and each item contains `ImgUrl`, `ImgName`, `ImgWidth` and `ImgHeight`.
+Fired after a successful backend save, or after a local save when `localSave: true`. Signature `(serverdata)`. `serverdata` is an **array** (not `{ serverdata: [...] }`), and each item contains `ImgUrl`, `ImgName`, `ImgWidth` and `ImgHeight`; in local mode `ImgUrl` is a `blob:` URL.
 
 ```js
 complete: function (serverdata) {
@@ -794,15 +817,40 @@ Rules:
 - If every type is excluded, the final allowlist is empty, no image can be imported, and the tip shows “当前仅允许导入：无” (only these types can be imported: none);
 - `excludeImageTypes: false` (the default) excludes nothing.
 
+<a id="outputsizes"></a>
+### `outputSizes`
+
+**Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (up to 3); each number caps both width and height for that image, and `0` means unlimited.
+
+```js
+outputSizes: [250, 100, 50] //generate and upload 3 images
+outputSizes: [250, 100]      //generate and upload only 2 images
+outputSizes: 200             //same as [200]: one image with a 200 width/height limit
+outputSizes: [0]             //1 image, no size limit
+```
+
+Rules:
+
+- Required; missing, an empty array or an invalid type makes init fail;
+- A plain number is shorthand for a single image, so `outputSizes: 200` equals `[200]`;
+- Up to 3 items; extra items are ignored;
+- Scales proportionally and never upscales; redraws only when the image must become smaller;
+- When `proportional` is configured, output dimensions are aligned to that ratio, so 1:1 always produces a square (for example, `100×100`) and never `100×99`;
+- When the previous output already fits the current limit, its Blob is reused without redrawing or re-encoding;
+- GIF also produces the matching number of animated GIFs from this array;
+- With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here is still based on the original bitmap before compression, never upscaled from the preview;
+- Keep it consistent with PHP `upMaxWH`. With a non-square ratio, each limit caps both width and height, so height may hit the limit first; for example, a 3:4 image at 250 wide is about 333 high, so `upMaxWH` must also allow about 333.
+
 ### `HTML5ZIP`
 
 ```js
-HTML5ZIP: [1500, 1]  //default: cap the longest edge of large images at 1500, quality 1
+HTML5ZIP: [1200, 1]  //default: cap the longest edge of large images at 1200, quality 1
 HTML5ZIP: [800, 1]   //a smaller compression size
 HTML5ZIP: false      //no compression; keep the original resolution
 ```
 
 GIF animations are not compressed by `HTML5ZIP` and keep all frames and frame delays; see the GIF notes under [loadFile](#method-loadfile) for the full rules.
+`HTML5ZIP` only affects the editor preview; when saving, `outputSizes` is still based on the original bitmap before compression, and the original is released only after a successful save.
 
 ### Full configuration example
 
@@ -814,20 +862,20 @@ window.ShearPhoto.MINGGE(function () {
     container: "my-photo",
     relativeUrl: "shearphoto_common/",
     uploadUrl: "/api/crop",
+    localSave: false, //optional: when true, screenshots are generated locally and shown without a backend
     scopeWidth: 500,
     scopeHeight: 500,
     proportional: [1, 130, 130],
     Min: 50,
     Max: 500,
     preview: [150, 300],
-    //maxOutputSize: 600,    //optional: neither final dimension exceeds 600; default 600
-    //gifMaxOutputSize: 300, //optional: a separate limit for GIF; default 300
+    outputSizes: [250, 100, 50], //required: generate 3 images in order, with 250 / 100 / 50 width and height limits; 0 means unlimited
     HTML5Quality: 1,
     HTML5FilesSize: 50,
     //imageTypes: ["jpg", "png"], //optional: restrict import types; default is all supported types
     //excludeImageTypes: ["gif"], //optional: exclude GIF from imageTypes
     HTML5Effects: true,
-    HTML5ZIP: [1500, 1],
+    HTML5ZIP: [1200, 1],
     selectImage: true,
     camera: true,
     album: false,
@@ -848,9 +896,9 @@ ShearPhoto provides four hooks (`afterLoad`, `beforeSubmit`, `onError`, `complet
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
 | `afterLoad` | `init({ afterLoad: fn })` | Image loaded, before entering cropping | `image` (`object`) | { src: "blob:http://127.0.0.1:5173/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` | Screenshot generated, before submitting to the backend | `postData` (`object`) | { userId: 1001, token: "demo-token", ShearPhotoIW: 150, ShearPhotoIH: 150, ShearPhotoFW: 360, ShearPhotoFH: 360, ShearPhotoP: 1, UpFile: Blob } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` | Screenshot generated, before submitting to the backend | `postData` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `onError` | `init({ onError: fn })` | Image load failure or screenshot save failure | `error` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })` or `photo.complete = fn` | After the backend returns success | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/xxx_big.jpg", ImgName: "xxx_big.jpg", ImgWidth: 150, ImgHeight: 150 }] |
+| `complete` | `init({ complete: fn })` or `photo.complete = fn` | After the backend returns success | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 | `complete` event | `photo.on("complete", fn)` | Same as above | `serverdata` (`array`) | Same as above |
 
 Exceptions thrown inside `afterLoad`, `onError`, `complete` and event listeners are caught and printed to `console.error`; they do not interrupt the plugin flow or affect other listeners. `beforeSubmit` is the exception: an exception thrown there aborts the submission and is reported through `onError` as `SAVE_HOOK_ERROR`.
@@ -876,7 +924,7 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Apply an effect | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | Accepts an effect key or display name; see [ApplyEffect / applyEffect](#method-applyeffect) |
 | Rotate the image | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | none | `"left"` / `"right"`; see [Rotate / rotate](#method-rotate) |
 | Change the crop box ratio | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | none | Such as `1`, `3 / 4`, `0`; see [SetProportional / setProportional](#method-setproportional) |
-| Save the screenshot | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | none | Asynchronous submission; the result goes through `complete`; see [SendPHP / save](#method-sendphp) |
+| Save the screenshot | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | none | Asynchronous save; the result goes through `complete`; works with the backend or `localSave`; see [SendPHP / save](#method-sendphp) |
 | Choose again | `photo.again()` | `photoRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
 | Show the top tip | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
 | Hide the top tip | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | Hides a tip shown by `showTip` using the original animation; see [showTip / hideTip](#method-showtip) |
@@ -927,7 +975,7 @@ Notes:
 - On failure, `callback(false)` is called and the specific error is available through `onError` (such as `LOAD_ERROR`);
 - Before importing a new image, any unfinished save is cancelled and the previous completion screen is closed automatically;
 - With rapid consecutive calls only the last one wins; late results from older images are discarded;
-- URLs ending in `.heic` / `.heif` are downloaded and converted to JPEG automatically; cross-origin URLs need CORS on the image server, and if saving still reports a tainted canvas, switch to a same-origin URL or proxy it through your backend;
+- URLs ending in `.heic` / `.heif` are downloaded and converted to PNG before cropping; cross-origin URLs need CORS on the image server, and if saving still reports a tainted canvas, switch to a same-origin URL or proxy it through your backend;
 - If the image is unreachable, the tip “无法读取图片…” (cannot read the image) appears; check the image URL;
 - `run` only accepts string URLs; use `loadFile` for local `File` / `Blob` objects.
 
@@ -987,18 +1035,19 @@ Validation and processing rules:
 
 - Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`);
 - The size limit is controlled by `HTML5FilesSize`, 50MB by default;
-- PNG / WebP / GIF keep their original format; AVIF, JPEG XL, APNG, BMP and HEIC are converted to JPEG before compression;
-- Compression is controlled by `HTML5ZIP`, `[1500, 1]` by default.
+- PNG / WebP / GIF keep their original format; AVIF, JPEG XL, APNG and BMP are converted to JPEG before compression;
+- HEIC / HEIF is first converted losslessly to PNG, then `HTML5ZIP` builds the preview; screenshots are still drawn from that PNG original, avoiding a second JPEG loss;
+- Compression is controlled by `HTML5ZIP`, `[1200, 1]` by default.
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
 >
 > **AVIF / JPEG XL / APNG / BMP**: decoded natively by the browser, no decoder plugin required. If the browser does not support the format, the plugin reports that the image cannot be read; switch to JPG / PNG.
 >
-> **HEIC / HEIF**: iPhone photos (including `.hif` from Canon and other cameras) are converted to JPEG first, then compressed and cropped. The decoder `js/heic2any.min.js` loads only on the first HEIC import and does not affect regular images; if conversion fails, the plugin suggests JPG / PNG. When deploying, upload `shearphoto_common/js/` as well.
+> **HEIC / HEIF**: iPhone photos (including `.hif` from Canon and other cameras) are converted losslessly to PNG first, then compressed and cropped, avoiding a second JPEG loss. The decoder `js/heic2any.min.js` loads only on the first HEIC import and does not affect regular images; if conversion fails, the plugin suggests JPG / PNG. When deploying, upload `shearphoto_common/js/` as well.
 >
-> Converted images are submitted to the backend as JPEG, so the save endpoint needs no extra HEIC support.
+> Screenshots are still submitted to the backend as JPEG, so the save endpoint needs no extra HEIC support.
 >
-> **GIF animation**: after import, the original frames, frame delays and loop count are preserved, and the animation plays directly in the editor; when saving, every frame is cropped and re-encoded as GIF. GIF does not use `HTML5ZIP` compression and does not support screenshot effects; the output is a single animated GIF with no multiple sizes. The first GIF save loads `js/modern-gif.min.js` (about 32KB) on demand. When importing by URL, the URL must end with `.gif`, and cross-origin URLs need CORS.
+> **GIF animation**: after import, the original frames, frame delays and loop count are preserved, and the animation plays directly in the editor; when saving, every frame is cropped and 1–3 animated GIFs are produced according to `outputSizes`, reusing the previous output when it already fits. GIF does not use `HTML5ZIP` compression; screenshot effects are applied frame by frame and an animated preview is encoded, while saving still preserves frame delays and looping. When the frame count or total pixels are too large, a clear tip is shown: effects support up to 300 frames and about 20 million pixels, while saving supports up to 500 frames and about 40 million pixels. `js/modern-gif.min.js` (about 32KB) is loaded on demand the first time a GIF effect is used or a GIF is saved. If the end of a GIF file is incomplete, the plugin keeps the complete leading frames and continues, but re-exporting a complete file is recommended. When importing by URL, the URL must end with `.gif`, and cross-origin URLs need CORS.
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`: Enlarge or shrink the loaded image
@@ -1076,7 +1125,7 @@ Usage tips:
 Returns:
 
 - `true`: the effect was found and applied;
-- `false`: no image is loaded, the completion screen is still open, an effect is being processed, effects are disabled, the image is an animated GIF, the name is empty or does not exist; the UI shows the corresponding tip.
+- `false`: no image is loaded, the completion screen is still open, an effect is being processed, effects are disabled, the name is empty or does not exist; the UI shows the corresponding tip.
 
 Notes:
 
@@ -1132,7 +1181,7 @@ Notes:
 <a id="method-sendphp"></a>
 ### `SendPHP` / `save`: Save the screenshot
 
-Submits the current crop result to `uploadUrl`.
+Submits the current crop result to `uploadUrl`; when `localSave: true` is enabled, nothing is uploaded and local results go through `complete`.
 
 ```js
 photo.SendPHP({ userId: 1, token: "abc" });
@@ -1143,14 +1192,15 @@ photoRef.value.save({ userId: 1 });
 
 | Argument | Type | Required | Description |
 | --- | --- | :---: | --- |
-| `postData` | `object` | no | Business fields attached to this submission, sent to the backend together with the screenshot fields |
+| `postData` | `object` | no | Business fields attached to this submission, sent to the backend together with `upImg` |
 
-Submission fields match the [API contract](#api-contract): the fields in `postData`, plus `ShearPhotoIW` / `ShearPhotoIH` (output width / height), `ShearPhotoFW` / `ShearPhotoFH` (crop box width / height), `ShearPhotoP` (crop ratio) and `UpFile` (the cropped image Blob).
+Submission fields match the [API contract](#api-contract): the fields in `postData`, plus `upImg` / `upImg[]` (the cropped image; a single Blob for 1 output, an array of Blobs for multiple outputs).
 
 Notes:
 
 - Submission is asynchronous; the result is obtained through the [`complete`](#complete) callback or `photo.on("complete", fn)`;
-- If no image is loaded, the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured, a tip is shown and the submission is blocked;
+- If no image is loaded, the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured while `localSave` is off, a tip is shown and the submission is blocked;
+- With `localSave: true`, `complete` still receives an array; only `ImgUrl` becomes a local `blob:` URL;
 - Rapid consecutive clicks submit only once;
 - `extraParams` in `init` is only used by the plugin's built-in save button; when calling `SendPHP` / `save` externally, pass business fields through `postData`;
 - To add parameters globally, modify them in [`beforeSubmit`](#beforesubmit), see [Callbacks and Events](#callbacks-and-events).
@@ -1165,7 +1215,7 @@ var postData = Object.assign({}, photo.arg.extraParams || {}, {
 photo.SendPHP(postData);
 ```
 
-The screenshot fields `ShearPhotoIW`, `ShearPhotoIH`, `ShearPhotoFW`, `ShearPhotoFH`, `ShearPhotoP` and `UpFile` are attached by the plugin automatically; they need not and should not be passed manually.
+`upImg` is attached by the plugin automatically; it need not and should not be passed manually.
 
 <a id="method-again"></a>
 ### `again`: Choose another image
@@ -1319,9 +1369,8 @@ The demo endpoints live in `shearphoto_common/php/`:
 
 | File | Purpose | Needs changes? |
 | --- | --- | --- |
-| `shearphoto.php` | Endpoint entry: receives data, validates, saves images, returns JSON | Usually only the 【业务扩展区】 (business extension area) at the bottom |
-| `shearphoto.config.php` | Save directory, upload types, output sizes, quality, watermark, CORS and other settings | Change per project |
-| `zip_img.php` | Image resizing, watermarking and writing to disk | Generally no changes needed |
+| `shearphoto.php` | Endpoint entry: receives data, validates, saves images as-is, returns JSON | Usually only the 【业务扩展区】 (business extension area) at the bottom |
+| `shearphoto.config.php` | Upload types, size limits, file size, ratio, CORS and other settings | Change per project |
 
 ### 1. Connect the frontend
 
@@ -1329,62 +1378,80 @@ The demo endpoints live in `shearphoto_common/php/`:
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/shearphoto_common/php/shearphoto.php"
 });
 ```
 
-When using this PHP endpoint, the server needs PHP with the GD extension enabled; business requests only accept POST (except OPTIONS for CORS preflight), and the screenshot directory must be writable. To save WebP in its original format, GD must be compiled with WebP support (check with `function_exists("imagewebp")`).
+The server needs PHP and a writable screenshot directory; GD is not required. The endpoint accepts POST only (except OPTIONS for CORS preflight). The save directory is fixed to `shearphoto_common/file/shearphoto_file/` and is created automatically when missing.
 
-> GIF animations are generated frame by frame on the frontend; PHP saves the uploaded animated GIF as-is, with no GD decoding, multi-size processing, compression, watermarking or JPG conversion. Static images such as JPG / PNG / WebP are still resized, watermarked and re-encoded according to the configuration. If you need custom GIF processing, implement it yourself in the 【业务扩展区】 (business extension area) at the bottom of `shearphoto.php`.
+> The frontend generates 1–3 images according to `outputSizes`: a single image is sent as `upImg`, while 2–3 images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / `upImg3`. Each image maps to the corresponding `upMaxWH` item by index.
+>
+> PHP only validates the real image format, file size, dimensions and ratio, then saves the uploaded bytes as-is: no compression, resizing, watermarking or format conversion. GIF frames, frame delays and loop count are preserved exactly.
+>
+> PHP validates every image first: if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved; if saving fails midway, already saved files are rolled back.
 
 ### 2. Edit the configuration
 
-Open `shearphoto_common/php/shearphoto.config.php`; usually only the following items need changing. This is an excerpt — modify the corresponding keys in your existing configuration instead of replacing the whole file:
+Open `shearphoto_common/php/shearphoto.config.php`; it contains only these 6 items:
 
 ```php
 $ShearPhoto["config"] = array(
-  //Output sizes: width, whether to add a watermark, file name suffix
-  "width" => array(
-    array(150, true, "big"),
-    array(100, true, "centre"),
-    array(70, true, "small")
-  ),
-  //Screenshot save directory (absolute path)
-  "saveURL" => ShearURL . "file" . DIRECTORY_SEPARATOR . "shearphoto_file" . DIRECTORY_SEPARATOR,
-  //URL prefix returned to the frontend
-  "saveURLWeb" => "file/shearphoto_file/",
-  //Allowed image types: jpg, jpeg, png, gif, webp
-  "imageTypes" => array("jpg", "jpeg", "png", "gif", "webp"),
-  //Maximum upload size (MB)
-  "uploadMaxSize" => 50
+  //Crop ratio: supports 1 / 1, 0.75, "3/4", etc.; false / 0 disables the check
+  "proportional" => 1 / 1,
+  //Ratio tolerance: "auto" for automatic, 0 for strict, a number for fixed pixel tolerance
+  "proportionalTolerance" => "auto",
+  //Allowed real image formats
+  "imageTypes" => array("jpg", "png", "gif", "webp"),
+  //Width/height limit per image: the array length is the maximum upload count; 0 means that image is unlimited
+  "upMaxWH" => array(250, 100, 50),
+  //Maximum size per image (MB)
+  "uploadMaxSize" => 5,
+  //For cross-origin deployment, set the frontend origin; leave empty to omit CORS headers
+  "cors" => ""
 );
 ```
 
-`imageTypes` is checked against the real format of the uploaded file and is unrelated to the `force_jpg` output format:
+Notes:
 
-- To allow only JPG / PNG / GIF: change it to `array("jpg", "jpeg", "png", "gif")`;
-- When the frontend imports WebP, it uploads it in the original WebP format; keep `"webp"` by default to avoid failing to save WebP screenshots;
-- GIF animations are still saved as-is, are not generated in multiple sizes from `width`, and are not affected by `force_jpg`; however, `imageTypes` decides whether the server accepts GIF, so excluding `gif` rejects GIF uploads.
+- `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; keep it consistent with the frontend `proportional`;
+- `proportionalTolerance` controls the ratio tolerance: `"auto"` (recommended) uses pixel-rounding rules (at least 0.5px, 1px when width or height is ≥50px, 1% for large images); `0` means strict, so even 100x99 is rejected (best for 1:1 and other ratios that can be exact in integer pixels; ratios such as 3:4 may be rejected by integer rounding); a number such as `1` or `2` means a fixed pixel tolerance;
+- `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
+- `upMaxWH` **array length is the maximum number of uploads**; each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
+- `uploadMaxSize` applies to each output image (the original is never uploaded) and is set to 5MB in the demo; the frontend `HTML5FilesSize` default is 50MB and limits the selected original, so the two limit different things and every upload is validated again after passing the frontend check;
+- `cors` accepts a specific origin or `*`; with a specific origin it also sends `Vary: Origin` and caches the OPTIONS preflight result.
 
-When integrating with ThinkPHP / Laravel, mainly change `saveURL` and `saveURLWeb`; other settings can keep their defaults.
+> Validation is all-or-nothing: every image is checked for type, size, dimensions and ratio first; files are saved only after all checks pass. If any image fails, the whole batch is rejected with an error such as `第2张图片：比例不符合要求，需要 1:1，当前为 80x60`, and nothing is written to disk.
+
+The save directory and returned URL prefix are fixed, so `saveURL` / `saveURLWeb` are no longer needed.
 
 ### 3. Where to put your business logic
 
-Open `shearphoto_common/php/shearphoto.php`, scroll to the bottom and find 【业务扩展区】 (business extension area). At this point the screenshot has been saved successfully; put your logic before `shearphoto_json($result)`:
+Open `shearphoto_common/php/shearphoto.php` and scroll to the bottom. `$result` is the JSON data that will be sent to the frontend; put your business logic in the success branch:
 
 ```php
-/* 【业务扩展区】 (business extension area) The screenshot has been saved; put business logic here */
-//Business parameters passed from the frontend via extraParams
-$userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
+/* $result is the JSON data that will be sent to the frontend */
+$result = $shearPhoto->handle();
 
-//$result contains all generated results, ordered as configured in width
-$avatar = $result[0]["ImgUrl"];
+if (is_array($result) && empty($result["erro"])) {
+    /* 【Business extension area】 Success: images are saved; put business logic here */
+    //Business parameters passed from the frontend via extraParams
+    $userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
 
-//Example: write to the user table, sync to OSS, delete the old avatar, etc.
-//saveUserAvatar($userId, $avatar);
+    //$result is ordered by upload order; the first item is the first output image
+    $avatar = $result[0]["ImgUrl"];
 
+    //Example: write to the user table, sync to OSS, delete the old avatar, etc.
+    //saveUserAvatar($userId, $avatar);
+} else {
+    /* Failure: record logs, send alerts, etc. */
+}
+
+/* Send $result to the frontend as-is */
 shearphoto_json($result);
 ```
+
+> Currently, when validation or saving fails, `handle()` outputs `{"erro":"..."}` internally and ends the request, so failures do not enter the `else` branch. If you want failures to go through that branch too, make `handle()` return `array("erro" => $message)` instead of calling `shearphoto_error()` directly.
 
 Pass business parameters from the frontend:
 
@@ -1392,6 +1459,7 @@ Pass business parameters from the frontend:
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   uploadUrl: "/shearphoto_common/php/shearphoto.php",
   extraParams: { userId: 1001 }
 });
@@ -1411,7 +1479,7 @@ Notes:
 
 ### 4. Response format
 
-GIF animations are saved as-is as a single animated file and return only one result, with no multiple sizes from `width`; regular images return multiple sizes as configured in `width`.
+Return 1–3 items according to the number of images generated by the frontend; each item corresponds to one output image, and each GIF size is a separate animated GIF file.
 
 The success / failure JSON fields match the [API contract](#api-contract) and are not repeated here. On success the frontend triggers `complete`; on failure it displays the content of `erro`.
 
@@ -1429,6 +1497,7 @@ The success / failure JSON fields match the [API contract](#api-contract) and ar
     a.init({
       container: "photo-a",
       relativeUrl: "shearphoto_common/",
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
@@ -1436,6 +1505,7 @@ The success / failure JSON fields match the [API contract](#api-contract) and ar
     b.init({
       container: "photo-b",
       relativeUrl: "shearphoto_common/",
+      outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
       preview: [120]
@@ -1477,6 +1547,7 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, tak
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
   mobileScopeWidth: 420,   //limit the maximum editor width on mobile
@@ -1518,6 +1589,7 @@ If you only want one kind of entry:
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   selectImage: false,  //only camera + album
   camera: true
 });
@@ -1535,6 +1607,7 @@ The plugin decides whether to show effects based on `HTML5Effects`:
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
+  outputSizes: [250, 100, 50],
   HTML5Effects: true   //enabled
 });
 ```
@@ -1563,7 +1636,7 @@ Hand off to a Web Worker first
 | `shearphoto_common/js/alloyimage.js` | Effects engine, loaded on demand |
 | `shearphoto_common/js/effects-worker.js` | Worker script, loaded on demand |
 | `shearphoto_common/js/heic2any.min.js` | HEIC / HEIF decoder, loaded on demand |
-| `shearphoto_common/js/modern-gif.min.js` | GIF animation codec, loaded on demand when saving animations |
+| `shearphoto_common/js/modern-gif.min.js` | GIF animation codec, loaded on demand when using GIF effects or saving animations |
 
 > Keep at least `alloyimage.js` and `effects-worker.js`; keep the corresponding decoders only if you use HEIC / GIF. All files are located through `relativeUrl`.
 > If `effects-worker.js` is not deployed, Worker creation fails and the plugin falls back to the main thread automatically; functionality still works, but switching effects may stutter.
@@ -1691,7 +1764,7 @@ When loading cross-origin album or `run` images, the image server must return `A
 <details>
 <summary><b>Q12: Can iPhone HEIC photos be imported?</b></summary>
 
-Yes. `loadFile` recognizes HEIC / HEIF and `.hif` from Canon and other cameras, converting them to JPEG in the browser before cropping, compressing and saving. `run` only converts URLs ending in `.heic` / `.heif` automatically; for `.hif` URLs use `loadFile`, or have the server return a recognizable extension.
+Yes. `loadFile` recognizes HEIC / HEIF and `.hif` from Canon and other cameras, converting them losslessly to PNG in the browser before cropping, compressing and saving. `run` only converts URLs ending in `.heic` / `.heif` automatically; for `.hif` URLs use `loadFile`, or have the server return a recognizable extension.
 
 The first HEIC import loads `shearphoto_common/js/heic2any.min.js` (about 1.3MB) on demand and reuses it afterwards; regular images never load this file.
 
@@ -1724,8 +1797,8 @@ For conversion and compression rules, see “Validation and processing rules” 
 
 Yes. After import, the original frames, frame delays and loop count are preserved, and the animation plays directly in the editor; when saving, every frame is cropped and re-encoded as an animated GIF.
 
-- GIF does not use `HTML5ZIP` compression and does not support screenshot effects;
-- The output is one animated GIF, with no multiple sizes;
+- GIF does not use `HTML5ZIP` compression; screenshot effects are applied frame by frame while preserving the animation, frame delays and looping;
+- The output is 1–3 animated GIFs according to `outputSizes`; the previous output is reused when it already fits;
 - The PHP example saves the animation generated by the frontend as-is; Imagick is not required.
 
 For the full processing rules, see the GIF notes under [loadFile](#method-loadfile).

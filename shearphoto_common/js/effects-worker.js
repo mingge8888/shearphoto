@@ -38,8 +38,17 @@ function processEffect(data) {
 		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();
 	}
 	var result = data.name === "原图" ? AP : AP.ps(data.name),
-		imgData = result.imgData,
-		canvas = new OffscreenCanvas(imgData.width, imgData.height),
+		imgData = result.imgData;
+	/*GIF 逐帧处理走 raw 模式，直接返回 RGBA，避免每帧再编码 PNG 和解码*/
+	if (data.raw) {
+		return Promise.resolve({
+			id: data.id,
+			width: imgData.width,
+			height: imgData.height,
+			buffer: imgData.data.buffer
+		});
+	}
+	var canvas = new OffscreenCanvas(imgData.width, imgData.height),
 		ctx = canvas.getContext("2d");
 	ctx.putImageData(imgData, 0, 0);
 	return canvas.convertToBlob({
@@ -59,7 +68,7 @@ self.onmessage = function(event) {
 	var data = event.data;
 	try {
 		processEffect(data).then(function(result) {
-			self.postMessage(result);
+			if (result && result.buffer) { self.postMessage(result, [result.buffer]); } else { self.postMessage(result); }
 		}, function(error) {
 			self.postMessage({
 				id: data.id,

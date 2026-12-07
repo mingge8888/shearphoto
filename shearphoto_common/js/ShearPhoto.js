@@ -175,13 +175,154 @@ function subtractImageTypes(allowed, exclude) {
 	return result;
 }
 
-/*最终宽高上限：数字表示宽高都不超过该值；false 表示不限制*/
-function normalizeMaxOutputSize(value, fallback) {
-	if (value === false) return false;
-	if (typeof value === "number" && isFinite(value) && value > 0) {
-		return Math.round(value);
+/*输出尺寸上限数组：每项表示一张图的宽和高上限，0 表示该张不限制；最多 3 张*/
+function normalizeOutputSizes(value) {
+	var list, result = [], i, item;
+	if (typeof value === "number") {
+		return isFinite(value) && value > 0 ? [Math.round(value)] : [0];
 	}
-	return fallback;
+	if (typeof value === "string") {
+		value = value.replace(/^\s+|\s+$/g, "");
+		if (value === "") return [250, 100, 50];
+		list = value.split(",");
+	} else if (Object.prototype.toString.call(value) === "[object Array]") {
+		list = value;
+	} else {
+		return [250, 100, 50];
+	}
+	for (i = 0; i < list.length && result.length < 3; i++) {
+		item = safeParseFloat(list[i]);
+		if (!isFinite(item) || item < 0) item = 0;
+		result.push(item > 0 ? Math.round(item) : 0);
+	}
+	return result.length ? result : [250, 100, 50];
+}
+
+/*规划每张输出尺寸：上限能装下上一张时直接复用，减少画布绘制和编码次数*/
+function planOutputSizes(baseW, baseH, limits) {
+	var plan = [],
+		i,
+		limit,
+		prev,
+		scale,
+		width,
+		height;
+	baseW = Math.max(1, Math.round(safeParseFloat(baseW) || 1));
+	baseH = Math.max(1, Math.round(safeParseFloat(baseH) || 1));
+	for (i = 0; i < limits.length; i++) {
+		limit = safeParseFloat(limits[i]) || 0;
+		prev = plan.length ? plan[plan.length - 1] : null;
+		if (prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
+			plan.push({
+				width: prev.width,
+				height: prev.height,
+				reuse: true
+			});
+			continue;
+		}
+		width = baseW;
+		height = baseH;
+		if (limit > 0) {
+			scale = Math.min(1, limit / baseW, limit / baseH);
+			if (scale < 1) {
+				width = Math.max(1, Math.round(baseW * scale));
+				height = Math.max(1, Math.round(baseH * scale));
+			}
+		}
+		plan.push({
+			width: width,
+			height: height,
+			reuse: false
+		});
+	}
+	return plan;
+}
+
+/*按配置比例对齐输出宽高：只做 1px 级修正，确保 1:1 不会输出 100x99*/
+function alignOutputSize(width, height, limit, proportion) {
+	var ratio = safeParseFloat(proportion),
+		w = Math.max(1, Math.round(safeParseFloat(width) || 1)),
+		h = Math.max(1, Math.round(safeParseFloat(height) || 1)),
+		atLimitW,
+		atLimitH;
+	if (!(ratio > 0) || !isFinite(ratio)) return [w, h];
+	limit = safeParseFloat(limit) || 0;
+	atLimitW = limit > 0 && Math.abs(w - limit) < 0.5;
+	atLimitH = limit > 0 && Math.abs(h - limit) < 0.5;
+	if (atLimitW) {
+		h = Math.max(1, Math.round(w / ratio));
+		if (limit > 0 && h > limit) {
+			h = limit;
+			w = Math.max(1, Math.round(h * ratio));
+		}
+	} else if (atLimitH) {
+		w = Math.max(1, Math.round(h * ratio));
+		if (limit > 0 && w > limit) {
+			w = limit;
+			h = Math.max(1, Math.round(w / ratio));
+		}
+	} else if (limit > 0) {
+		/*没到上限时用较短边推导长边，避免额外放大*/
+		if (ratio >= 1) {
+			w = Math.max(1, Math.round(h * ratio));
+			if (w > limit) {
+				w = limit;
+				h = Math.max(1, Math.round(w / ratio));
+			}
+		} else {
+			h = Math.max(1, Math.round(w / ratio));
+			if (h > limit) {
+				h = limit;
+				w = Math.max(1, Math.round(h * ratio));
+			}
+		}
+	} else if (ratio === 1) {
+		/*不限宽高时 1:1 取较小边，避免为了对齐而放大*/
+		w = h = Math.min(w, h);
+	} else if (ratio > 1) {
+		w = Math.max(1, Math.round(h * ratio));
+	} else {
+		h = Math.max(1, Math.round(w / ratio));
+	}
+	return [w, h];
+}
+
+/*记录 HTML5ZIP 压缩前的原图：优先用 Blob URL，首次解码比 base64 DataURL 快且更省内存*/
+function setOriginalSource(html5, blob, width, height, fallbackSource) {
+	if (!html5 || !blob) return;
+	releaseOriginalSource(html5);
+	var source = false,
+		objectUrl = false;
+	if (typeof blob === "string") {
+		source = blob;
+	} else if (html5.URL && typeof html5.URL.createObjectURL === "function") {
+		try {
+			source = html5.URL.createObjectURL(blob);
+			objectUrl = true;
+		} catch (error) {
+			source = false;
+		}
+	}
+	if (!source && typeof fallbackSource === "string") source = fallbackSource;
+	html5.originalSource = source || false;
+	html5.originalObjectUrl = objectUrl;
+	html5.originalWidth = Math.max(0, Math.round(safeParseFloat(width) || 0));
+	html5.originalHeight = Math.max(0, Math.round(safeParseFloat(height) || 0));
+}
+
+/*截图完成或换图后释放原图引用和 Blob 地址，避免大图长期占用内存*/
+function releaseOriginalSource(html5) {
+	if (!html5) return;
+	if (html5.originalObjectUrl && html5.originalSource && html5.URL && typeof html5.URL.revokeObjectURL === "function") {
+		try {
+			html5.URL.revokeObjectURL(html5.originalSource);
+		} catch (error) {}
+	}
+	html5.originalSource = false;
+	html5.originalObjectUrl = false;
+	html5.originalWidth = 0;
+	html5.originalHeight = 0;
+	html5.originalPending = false;
 }
 
 /*载入压缩参数：[最大边, 质量]；false 表示不缩放，非法值回退默认*/
@@ -367,14 +508,14 @@ function loadHeicDecoder(base, success, fail) {
 	}, 20000);
 }
 
-/*把 HEIC / HEIF 转成 JPEG Blob，交给现有压缩和裁剪流程*/
+/*把 HEIC / HEIF 转成 PNG Blob，避免先转 JPEG 再截图造成二次有损压缩*/
 function convertHeic(blob, base, success, fail) {
 	loadHeicDecoder(base, function() {
 		var task;
 		try {
 			task = window.heic2any({
 				blob: blob,
-				toType: "image/jpeg",
+				toType: "image/png",
 				quality: 1
 			});
 		} catch (error) {
@@ -476,6 +617,572 @@ function readBlobBuffer(blob, success, fail) {
 		reader = null;
 	};
 	reader.readAsArrayBuffer(blob);
+}
+
+/*GIF 特效最多允许的帧像素总量，避免一次处理过多帧导致内存和耗时失控*/
+var GIF_EFFECT_MAX_PIXELS = 20000000;
+var GIF_EFFECT_MAX_FRAMES = 300;
+/*GIF 保存允许的帧数和总像素，超过时直接给出明确错误，避免解码全部帧导致内存失控*/
+var GIF_SAVE_MAX_PIXELS = 40000000;
+var GIF_SAVE_MAX_FRAMES = 500;
+
+function releaseGifFrameList(frames) {
+	if (!frames) return;
+	for (var i = 0; i < frames.length; i++) {
+		if (frames[i] && frames[i].canvas) {
+			frames[i].canvas.width = frames[i].canvas.height = 0;
+		}
+	}
+}
+
+/*GIF 末尾被截断时，尽量保留前面完整帧，补上结束符后再交给解码器*/
+function salvageGifBuffer(buffer) {
+	var bytes = new Uint8Array(buffer),
+		length = bytes.length,
+		offset = 6,
+		lastComplete = 0,
+		packed,
+		block,
+		size;
+
+	if (length < 14 || bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) return false;
+	packed = bytes[offset + 4];
+	offset += 7;
+	if (packed & 0x80) offset += Math.pow(2, (packed & 7) + 1) * 3;
+	if (offset >= length) return false;
+
+	while (offset < length) {
+		block = bytes[offset];
+		if (block === 0x3B) return false;
+		if (block === 0x21) {
+			offset++;
+			if (offset >= length) break;
+			offset++;
+			while (true) {
+				if (offset >= length) return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+				size = bytes[offset++];
+				if (size === 0) break;
+				if (offset + size > length) return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+				offset += size;
+			}
+			continue;
+		}
+		if (block === 0x2C) {
+			offset++;
+			if (offset + 9 > length) break;
+			packed = bytes[offset + 8];
+			offset += 9;
+			if (packed & 0x80) offset += Math.pow(2, (packed & 7) + 1) * 3;
+			if (offset >= length) break;
+			offset++;
+			while (true) {
+				if (offset >= length) return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+				size = bytes[offset++];
+				if (size === 0) {
+					lastComplete = offset;
+					break;
+				}
+				if (offset + size > length) return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+				offset += size;
+			}
+			continue;
+		}
+		break;
+	}
+	return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+}
+
+function finishSalvage(bytes, lastComplete) {
+	if (!lastComplete || lastComplete >= bytes.length) return false;
+	var result = new Uint8Array(lastComplete + 1);
+	result.set(bytes.subarray(0, lastComplete), 0);
+	result[lastComplete] = 0x3B;
+	return result.buffer;
+}
+
+/*读取 GIF 并解码成逐帧 canvas，供保存和特效预览共用*/
+function readGifFrameList(instance, success, fail, limits) {
+	loadGifLibrary(instance.arg.relativeUrl, function() {
+		var lib = window.modernGif;
+
+		function validateMeta(meta) {
+			var count = meta && meta.frames ? meta.frames.length : 0,
+				pixels = count * (meta && meta.width || 0) * (meta && meta.height || 0);
+			if (limits && limits.maxFrames && count > limits.maxFrames) {
+				throw new Error("GIF 帧数过多（" + count + " 帧），最多支持 " + limits.maxFrames + " 帧");
+			}
+			if (limits && limits.maxPixels && pixels > limits.maxPixels) {
+				throw new Error("GIF 帧数或尺寸过大，无法处理");
+			}
+		}
+
+		function decode(buffer) {
+			var meta,
+				frames,
+				frameList = [],
+				i,
+				frame,
+				canvas,
+				ctx,
+				imageData;
+			try {
+				try {
+					meta = lib.decode(buffer);
+					validateMeta(meta);
+					frames = lib.decodeFrames(buffer, {
+						gif: meta
+					});
+					if (!frames || !frames.length) throw new Error("GIF 帧读取失败");
+				} catch (firstError) {
+					var salvaged = salvageGifBuffer(buffer);
+					if (!salvaged) throw firstError;
+					buffer = salvaged;
+					meta = lib.decode(buffer);
+					validateMeta(meta);
+					frames = lib.decodeFrames(buffer, {
+						gif: meta
+					});
+					if (!frames || !frames.length) throw new Error("GIF 帧读取失败");
+					if (window.console && window.console.warn) {
+						window.console.warn("ShearPhoto: GIF 文件不完整，已保留 " + frames.length + " 帧继续处理");
+					}
+				}
+				for (i = 0; i < frames.length; i++) {
+					frame = frames[i];
+					canvas = document.createElement("canvas");
+					canvas.width = frame.width;
+					canvas.height = frame.height;
+					ctx = canvas.getContext("2d");
+					imageData = ctx.createImageData(frame.width, frame.height);
+					imageData.data.set(frame.data);
+					ctx.putImageData(imageData, 0, 0);
+					frameList.push({
+						canvas: canvas,
+						delay: typeof frame.delay === "number" && isFinite(frame.delay) ? frame.delay : 50
+					});
+					frames[i] = null;
+				}
+				buffer = null;
+				frame = null;
+				imageData = null;
+				success({
+					meta: meta,
+					frames: frameList
+				});
+			} catch (error) {
+				releaseGifFrameList(frameList);
+				fail(/^GIF (帧数|尺寸)/.test(error && error.message || "") ? error : new Error("GIF 文件不完整或已损坏，无法读取"));
+			}
+		}
+
+		if (instance._gifSource) {
+			readBlobBuffer(instance._gifSource, decode, fail);
+		} else if (instance._gifRemoteUrl) {
+			if (typeof window.fetch !== "function") {
+				fail(new Error("当前浏览器不支持读取 GIF"));
+				return;
+			}
+			window.fetch(instance._gifRemoteUrl).then(function(response) {
+				if (!response || !response.ok) throw new Error("GIF 下载失败");
+				return response.arrayBuffer();
+			}).then(decode, fail);
+		} else {
+			fail(new Error("GIF 源文件不存在"));
+		}
+	}, fail);
+}
+
+/*把特效结果画到新 canvas，输入可以是 raw RGBA 或 Blob*/
+function gifEffectCanvas(result, width, height, success, fail) {
+	var canvas, ctx, imageData, blob, url, image;
+	if (!result) {
+		fail(new Error("GIF 帧特效处理失败"));
+		return;
+	}
+	if (result.data) {
+		canvas = document.createElement("canvas");
+		canvas.width = width;
+		canvas.height = height;
+		ctx = canvas.getContext("2d");
+		imageData = ctx.createImageData(width, height);
+		imageData.data.set(result.data);
+		ctx.putImageData(imageData, 0, 0);
+		success(canvas);
+		return;
+	}
+	blob = result.blob || result;
+	if (!blob || !window.URL || typeof window.URL.createObjectURL !== "function") {
+		fail(new Error("当前浏览器不支持 GIF 特效"));
+		return;
+	}
+	url = window.URL.createObjectURL(blob);
+	image = new Image();
+	image.onload = function() {
+		canvas = document.createElement("canvas");
+		canvas.width = width;
+		canvas.height = height;
+		canvas.getContext("2d").drawImage(image, 0, 0, width, height);
+		window.URL.revokeObjectURL(url);
+		image = null;
+		success(canvas);
+	};
+	image.onerror = function() {
+		window.URL.revokeObjectURL(url);
+		image = null;
+		fail(new Error("GIF 帧特效结果读取失败"));
+	};
+	image.src = url;
+}
+
+/*逐帧应用特效；优先 Worker raw 模式，Worker 不可用时回退主线程*/
+function applyGifFramesEffect(instance, frames, name, tokenCheck, success, fail) {
+	var index = 0,
+		finished = false,
+		worker = window.ShearPhoto.effectWorker,
+		useWorker = !!(worker && worker.supported());
+
+	function stop() {
+		finished = true;
+		releaseGifFrameList(frames);
+	}
+
+	function next() {
+		if (finished) return;
+		if (tokenCheck && !tokenCheck()) {
+			stop();
+			return;
+		}
+		if (index >= frames.length) {
+			finished = true;
+			success(frames);
+			return;
+		}
+		var item = frames[index];
+
+		function done(result, width, height) {
+			if (finished) return;
+			if (tokenCheck && !tokenCheck()) {
+				stop();
+				return;
+			}
+			gifEffectCanvas(result, width, height, function(canvas) {
+				if (finished) {
+					canvas.width = canvas.height = 0;
+					return;
+				}
+				if (item.canvas) {
+					item.canvas.width = item.canvas.height = 0;
+				}
+				item.canvas = canvas;
+				index++;
+				next();
+			}, function(error) {
+				stop();
+				fail(error);
+			});
+		}
+
+		function fallback() {
+			var loader = window.ShearPhoto.loadEffects;
+			if (!loader) {
+				stop();
+				fail(new Error("特效引擎加载失败"));
+				return;
+			}
+			loader(instance.arg.relativeUrl).then(function(SP) {
+				if (finished) return;
+				if (tokenCheck && !tokenCheck()) {
+					stop();
+					return;
+				}
+				var source = item.canvas,
+					dataUrl,
+					image,
+					canvas,
+					ctx;
+				try {
+					source.style.width = source.width + "px";
+					source.style.height = source.height + "px";
+					var AP = SP.psLib(source);
+					dataUrl = AP.ps(name).save(false, "image/png");
+				} catch (error) {
+					stop();
+					fail(error);
+					return;
+				}
+				image = new Image();
+				image.onload = function() {
+					if (finished) return;
+					canvas = document.createElement("canvas");
+					canvas.width = source.width;
+					canvas.height = source.height;
+					ctx = canvas.getContext("2d");
+					ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+					if (item.canvas) {
+						item.canvas.width = item.canvas.height = 0;
+					}
+					item.canvas = canvas;
+					image = null;
+					dataUrl = null;
+					index++;
+					next();
+				};
+				image.onerror = function() {
+					stop();
+					fail(new Error("GIF 帧特效结果读取失败"));
+				};
+				image.src = dataUrl;
+			}, function(error) {
+				stop();
+				fail(error);
+			});
+		}
+
+		if (useWorker) {
+			var task;
+			try {
+				task = worker.apply(item.canvas, name, "image/png", 1, instance.arg.relativeUrl, true);
+			} catch (error) {
+				task = false;
+			}
+			if (task && typeof task.then === "function") {
+				task.then(function(result) {
+					done(result, item.canvas.width, item.canvas.height);
+				}, function() {
+					useWorker = false;
+					fallback();
+				});
+			} else {
+				useWorker = false;
+				fallback();
+			}
+		} else {
+			fallback();
+		}
+	}
+
+	next();
+}
+
+/*把处理后的帧重新编码成 GIF，保留帧延迟和循环*/
+function encodeGifFrameList(instance, meta, frames, width, height, success, fail) {
+	loadGifLibrary(instance.arg.relativeUrl, function() {
+		var lib = window.modernGif,
+			out = [],
+			i,
+			item,
+			ctx;
+		try {
+			for (i = 0; i < frames.length; i++) {
+				item = frames[i];
+				ctx = item.canvas.getContext("2d");
+				out.push({
+					data: ctx.getImageData(0, 0, width, height).data,
+					delay: item.delay
+				});
+			}
+			lib.encode({
+				width: width,
+				height: height,
+				frames: out,
+				looped: meta.looped !== false,
+				loopCount: meta.loopCount || 0,
+				/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
+				maxColors: 255
+			}).then(function(arrayBuffer) {
+				out = null;
+				success(arrayBuffer);
+			}, function(error) {
+				out = null;
+				fail(error);
+			});
+		} catch (error) {
+			out = null;
+			fail(error);
+		}
+	}, fail);
+}
+
+/*生成带特效的 GIF 预览，处理后的帧会缓存下来给保存复用*/
+function createGifEffectPreview(instance, name, token, success, fail) {
+	readGifFrameList(instance, function(data) {
+		var meta = data.meta,
+			frames = data.frames,
+			width = meta.width || (frames[0] && frames[0].canvas.width) || 0,
+			height = meta.height || (frames[0] && frames[0].canvas.height) || 0,
+			pixels = frames.length * width * height;
+		if (!width || !height) {
+			releaseGifFrameList(frames);
+			fail(new Error("GIF 尺寸无效"));
+			return;
+		}
+		if (frames.length > GIF_EFFECT_MAX_FRAMES) {
+			releaseGifFrameList(frames);
+			fail(new Error("GIF 帧数过多，暂不支持特效"));
+			return;
+		}
+		if (pixels > GIF_EFFECT_MAX_PIXELS) {
+			releaseGifFrameList(frames);
+			fail(new Error("GIF 帧数或尺寸过大，暂不支持特效"));
+			return;
+		}
+		if (token !== instance._gifEffectToken) {
+			releaseGifFrameList(frames);
+			return;
+		}
+		applyGifFramesEffect(instance, frames, name, function() {
+			return token === instance._gifEffectToken && !instance._destroyed;
+		}, function(processed) {
+			if (token !== instance._gifEffectToken) {
+				releaseGifFrameList(processed);
+				return;
+			}
+			encodeGifFrameList(instance, meta, processed, width, height, function(buffer) {
+				if (token !== instance._gifEffectToken) {
+					releaseGifFrameList(processed);
+					return;
+				}
+				var blob = new Blob([buffer], {
+					type: "image/gif"
+				});
+				success({
+					url: window.URL.createObjectURL(blob),
+					frames: processed,
+					meta: meta
+				});
+			}, function(error) {
+				releaseGifFrameList(processed);
+				fail(error);
+			});
+		}, fail);
+	}, fail, {
+		maxFrames: GIF_EFFECT_MAX_FRAMES,
+		maxPixels: GIF_EFFECT_MAX_PIXELS
+	});
+}
+
+/*释放 GIF 特效预览的 URL 和缓存帧*/
+function releaseGifEffect(instance) {
+	if (!instance) return;
+	instance._gifEffectToken = (instance._gifEffectToken || 0) + 1;
+	if (instance._gifEffectUrl && window.URL && window.URL.revokeObjectURL) {
+		window.URL.revokeObjectURL(instance._gifEffectUrl);
+	}
+	releaseGifFrameList(instance._gifEffectFrames);
+	instance._gifEffectUrl = false;
+	instance._gifEffectFrames = null;
+	instance._gifEffectMeta = null;
+	instance._gifEffectName = false;
+}
+
+function ensureGifUrl(instance) {
+	if (instance._gifUrl) return instance._gifUrl;
+	if (instance._gifSource && window.URL && typeof window.URL.createObjectURL === "function") {
+		instance._gifUrl = window.URL.createObjectURL(instance._gifSource);
+	} else if (instance._gifRemoteUrl) {
+		instance._gifUrl = instance._gifRemoteUrl;
+	}
+	return instance._gifUrl || false;
+}
+
+function localResultExt(type) {
+	type = String(type || "").toLowerCase();
+	if (type === "image/png") return "png";
+	if (type === "image/webp") return "webp";
+	if (type === "image/gif") return "gif";
+	return "jpg";
+}
+
+/*释放本地保存生成的 Blob 地址*/
+function releaseLocalResults(instance) {
+	var urls = instance && instance._localResultUrls;
+	if (!urls) return;
+	for (var i = 0; i < urls.length; i++) {
+		if (window.URL && window.URL.revokeObjectURL) {
+			window.URL.revokeObjectURL(urls[i]);
+		}
+	}
+	instance._localResultUrls = [];
+}
+
+/*脱离后端保存：把裁剪结果转成模拟服务端返回的数组*/
+function createLocalSaveResults(instance, blobs, outputs, success, fail) {
+	var results = [],
+		urls = [],
+		pending = blobs.length,
+		failed = false,
+		timestamp = Date.now();
+
+	if (!blobs.length || !window.URL || typeof window.URL.createObjectURL !== "function") {
+		fail(new Error("当前浏览器不支持本地保存"));
+		return;
+	}
+
+	function cleanup() {
+		for (var i = 0; i < urls.length; i++) {
+			window.URL.revokeObjectURL(urls[i]);
+		}
+		urls = [];
+		results = [];
+	}
+
+	function error(message) {
+		if (failed) return;
+		failed = true;
+		cleanup();
+		fail(new Error(message || "本地保存失败"));
+	}
+
+	function assign(index, blob, width, height) {
+		if (failed) return;
+		var url = window.URL.createObjectURL(blob);
+		urls.push(url);
+		results[index] = {
+			ImgUrl: url,
+			ImgName: "shearphoto_local_" + timestamp + "_" + (index + 1) + "." + localResultExt(blob.type),
+			ImgWidth: width,
+			ImgHeight: height
+		};
+		pending--;
+		if (pending === 0) {
+			success({
+				results: results,
+				urls: urls
+			});
+		}
+	}
+
+	for (var i = 0; i < blobs.length; i++) {
+		(function(index, blob) {
+			var output = outputs[index],
+				image,
+				url;
+			if (output && output.blob === blob && output.width > 0 && output.height > 0) {
+				assign(index, blob, output.width, output.height);
+				return;
+			}
+			url = window.URL.createObjectURL(blob);
+			image = new Image();
+			image.onload = function() {
+				var width = image.naturalWidth || image.width,
+					height = image.naturalHeight || image.height;
+				window.URL.revokeObjectURL(url);
+				image = null;
+				if (failed) return;
+				if (!width || !height) {
+					error("本地截图尺寸读取失败");
+					return;
+				}
+				assign(index, blob, width, height);
+			};
+			image.onerror = function() {
+				window.URL.revokeObjectURL(url);
+				image = null;
+				error("本地截图读取失败");
+			};
+			image.src = url;
+		})(i, blobs[i]);
+	}
 }
 
 /*取挂载容器可用宽度；容器未渲染时回退到视口宽度*/
@@ -682,6 +1389,8 @@ function resolveScopeSize(arg, containerWidth) {
 function fitViewport(arg, containerWidth) {
 	var maxWidth, ratio, i;
 	containerWidth = containerWidth || getContainerWidth(arg.container);
+	/*容器尚未布局（例如外层 flex 宽度为 0）时用视口宽度兜底，避免极窄视口被误判成桌面端*/
+	if (!containerWidth) containerWidth = document.documentElement.clientWidth || window.innerWidth || 0;
 	/*容器隐藏或尚未布局时宽度为 0，不要按 1px 收缩；等容器显示后由 ResizeObserver 重新排版*/
 	if (!containerWidth) return false;
 	if (!isMobileLayout(arg, containerWidth)) return false;
@@ -714,6 +1423,61 @@ function fitViewport(arg, containerWidth) {
 	return true;
 }
 
+/*把截框尺寸限制在图片和编辑区内，并尽量保持当前比例*/
+function clampCropSize(w, h, boxW, boxH, imgW, imgH, ratio, min) {
+	var maxW, maxH;
+	if (!(boxW > 0) || !(boxH > 0) || !(imgW > 0) || !(imgH > 0)) return false;
+	maxW = Math.min(boxW, imgW);
+	maxH = Math.min(boxH, imgH);
+	if (!(maxW > 0) || !(maxH > 0)) return false;
+	w = Math.max(1, safeParseFloat(w) || 1);
+	h = Math.max(1, safeParseFloat(h) || 1);
+	ratio = safeParseFloat(ratio) || 0;
+	if (w > maxW) {
+		w = maxW;
+		h = ratio > 0 ? w / ratio : Math.min(h, maxH);
+	}
+	if (h > maxH) {
+		h = maxH;
+		w = ratio > 0 ? h * ratio : Math.min(w, maxW);
+	}
+	if (min > 0 && (w < min || h < min)) {
+		if (w < min) {
+			w = Math.min(min, maxW);
+			h = ratio > 0 ? w / ratio : Math.max(h, Math.min(min, maxH));
+		}
+		if (h < min) {
+			h = Math.min(min, maxH);
+			w = ratio > 0 ? h * ratio : Math.max(w, Math.min(min, maxW));
+		}
+	}
+	w = Math.max(1, Math.round(w));
+	h = Math.max(1, Math.round(h));
+	/*四舍五入后再次限制，避免超出图片或编辑区*/
+	if (w > maxW) {
+		w = Math.max(1, Math.floor(maxW));
+		h = ratio > 0 ? Math.max(1, Math.round(w / ratio)) : Math.min(h, Math.floor(maxH));
+	}
+	if (h > maxH) {
+		h = Math.max(1, Math.floor(maxH));
+		w = ratio > 0 ? Math.max(1, Math.round(h * ratio)) : Math.min(w, Math.floor(maxW));
+	}
+	return [w, h];
+}
+
+/*极小视口下截框可能被压到 0，恢复到较大视口时按初始比例还原*/
+function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min) {
+	var ratio, initW, initH;
+	if (currentW >= min && currentH >= min) return false;
+	if (!(boxW > 0) || !(boxH > 0) || !(imgW > 0) || !(imgH > 0)) return false;
+	/*图片或编辑区本身就小于最小截框时没有可恢复空间*/
+	if (Math.min(boxW, imgW) < min || Math.min(boxH, imgH) < min) return false;
+	ratio = arg && arg.proportional ? safeParseFloat(arg.proportional[0]) || 0 : 0;
+	initW = arg && arg.proportional ? safeParseFloat(arg.proportional[1]) || 130 : 130;
+	initH = ratio > 0 ? initW / ratio : (arg && arg.proportional ? safeParseFloat(arg.proportional[2]) || 130 : 130);
+	return clampCropSize(initW, initH, boxW, boxH, imgW, imgH, ratio, min);
+}
+
 window.ShearPhoto = function() {
 	this.transform = this.DomMoveEve = this.DomUpEve = this.MoveDivEve = this.zoomEve = this.eveMold = false;
 	this.pinchActive = false;
@@ -740,6 +1504,13 @@ window.ShearPhoto = function() {
 	this.HTML5.ImagesType = "image/jpeg";
 	this.HTML5.lock = false;
 	this.HTML5.BOLBID = false;
+	/*HTML5ZIP 压缩前的原图，截图生成 outputSizes 时使用，保存成功后释放*/
+	this.HTML5.originalSource = false;
+	this.HTML5.originalObjectUrl = false;
+	this.HTML5.originalWidth = 0;
+	this.HTML5.originalHeight = 0;
+	/*刚从 zipImg 拿到压缩结果、等待 run 载入的标记，避免 run 把它当成换图清掉*/
+	this.HTML5.originalPending = false;
 	this.HTML5.Aclick = false;
 	this.HTML5.artwork = false;
 	this.HTML5.effectCache = {};
@@ -778,17 +1549,13 @@ window.ShearPhoto.defaults = {
 	imageTypes: DEFAULT_UP_TYPES.slice(),
 	/*排除的图片类型，从 imageTypes 中移除；如 ["gif"] 表示即使支持 GIF 也不允许导入*/
 	excludeImageTypes: false,
-	/*最终宽高上限：数字 600 表示宽高都不超过 600；false 表示不限制*/
-	maxOutputSize: 600,
-	/*GIF 单独上限：数字 300 表示宽高都不超过 300；false 时回退到 maxOutputSize*/
-	gifMaxOutputSize: 300,
 	HTML5Effects: true,
 	/*是否显示“选择照片”入口，默认开启*/
 	selectImage: true,
 	/*是否显示“拍摄照片”入口，默认开启；页面内摄像头需要 HTTPS 或 localhost*/
 	camera: true,
-	/*载入前压缩大图：[最大边, 质量]；默认 [1500, 1]*/
-	HTML5ZIP: [1500, 1],
+	/*载入前压缩大图：[最大边, 质量]；默认 [1200, 1]*/
+	HTML5ZIP: [1200, 1],
 	preview: [150],
 	scopeWidth: 500,
 	scopeHeight: 500,
@@ -803,7 +1570,9 @@ window.ShearPhoto.defaults = {
 	BorderColor: "#09F",
 	/*相册数据；默认空值 false，需要时传入 [{src, url}]*/
 	album: false,
-	/*后端截图提交地址；必填，不做自动拼接，未配置时保存会提示*/
+	/*脱离后端：true 时截图只生成本地 Blob 地址，不发送 uploadUrl*/
+	localSave: false,
+	/*后端截图提交地址；localSave 为 false 时必填，不做自动拼接*/
 	uploadUrl: "",
 	/*额外提交参数；默认空值 false，需要时再设置对象*/
 	extraParams: false,
@@ -894,48 +1663,52 @@ window.ShearPhoto.prototype = {
 		canvas: false,
 		Images: false,
 		ImagesType: "image/jpeg",
-		HandleRotation: function(this_, MyR, SendArry, newcanvas, ctx, p, W, H, source, keepAlpha) {
-			var ImgH = this_.ImgOHeight,
-				ImgW = this_.ImgOWidth,
-				ImgRW, ImgRH, ImgslateX, ImgslateY, MyRR, imgData, arrIMGWH = [Math.ceil(ImgW * p), Math.ceil(ImgH * p)];
+		/*旋转后直接按最终画布绘制裁剪区，避免先创建整图旋转画布再 getImageData/putImageData 的双份内存和拷贝*/
+		HandleRotation: function(this_, MyR, SendArry, newcanvas, ctx, p, W, H, source, keepAlpha, baseW, baseH) {
+			var ImgH = baseH || this_.ImgOHeight,
+				ImgW = baseW || this_.ImgOWidth,
+				drawW = Math.ceil(ImgW * p),
+				drawH = Math.ceil(ImgH * p),
+				imgRW, imgRH, pivotX, pivotY;
 			switch (MyR) {
 				case 90:
-					ImgRW = arrIMGWH[1];
-					ImgRH = arrIMGWH[0];
-					ImgslateX = 0;
-					ImgslateY = ImgRH;
+					imgRW = drawH;
+					imgRH = drawW;
+					pivotX = 0;
+					pivotY = imgRH;
 					break;
 
 				case 180:
-					ImgRW = arrIMGWH[0];
-					ImgRH = arrIMGWH[1];
-					ImgslateX = ImgRW;
-					ImgslateY = ImgRH;
+					imgRW = drawW;
+					imgRH = drawH;
+					pivotX = imgRW;
+					pivotY = imgRH;
 					break;
 
 				case 270:
-					ImgRW = arrIMGWH[1];
-					ImgRH = arrIMGWH[0];
-					ImgslateX = ImgRW;
-					ImgslateY = 0;
+					imgRW = drawH;
+					imgRH = drawW;
+					pivotX = imgRW;
+					pivotY = 0;
 					break;
-			}
-			newcanvas.width = ImgRW;
-			newcanvas.height = ImgRH;
-			useHighQualitySmoothing(ctx);
-			ctx.translate(ImgslateX, ImgslateY);
-			ctx.rotate((360 - MyR) * Math.PI / 180);
-			ctx.drawImage(source || this_.arg.ImgMain, 0, 0, ImgW, ImgH, 0, 0, arrIMGWH[0], arrIMGWH[1]);
-			imgData = ctx.getImageData(0, 0, ImgRW, ImgRH);
-			ctx.clearRect(0, 0, arrIMGWH[0], arrIMGWH[1]);
-			if (!keepAlpha) {
-				ctx.fillStyle = "#FFFFFF";
-				ctx.fillRect(0, 0, arrIMGWH[0], arrIMGWH[1]);
+
+				default:
+					return;
 			}
 			newcanvas.width = SendArry.IW = W;
 			newcanvas.height = SendArry.IH = H;
-			ctx.putImageData(imgData, -SendArry.X * p, -SendArry.Y * p);
-			imgData = null;
+			useHighQualitySmoothing(ctx);
+			if (!keepAlpha) {
+				ctx.fillStyle = "#FFFFFF";
+				ctx.fillRect(0, 0, W, H);
+			}
+			ctx.save();
+			/*把旋转后的整图坐标映射到最终画布：裁剪原点先移到 (0,0)，再按原逻辑旋转绘制，画布自动裁掉不可见部分*/
+			ctx.translate(-SendArry.X * p, -SendArry.Y * p);
+			ctx.translate(pivotX, pivotY);
+			ctx.rotate((360 - MyR) * Math.PI / 180);
+			ctx.drawImage(source || this_.arg.ImgMain, 0, 0, ImgW, ImgH, 0, 0, drawW, drawH);
+			ctx.restore();
 		},
 		zipImg: function(DataUrl, maxs, type, functions, error) {
 			var Image64 = new Image(),
@@ -947,8 +1720,9 @@ window.ShearPhoto.prototype = {
 					quality = maxs ? maxs[1] : .85,
 					sameType = !!originalDataUrl && originalDataUrl.indexOf("data:" + type + ";") === 0,
 					noResize = !maxs || (width <= maxs[0] && height <= maxs[0]),
-					done = function(value) {
-						typeof functions === "function" && functions(value);
+					originalInfo = false,
+					done = function(value, original) {
+						typeof functions === "function" && functions(value, original);
 						/*释放画布位图，避免大图压缩后长时间占用内存*/
 						newcanvas.width = newcanvas.height = 0;
 						Image64 = null;
@@ -958,9 +1732,9 @@ window.ShearPhoto.prototype = {
 						if (this_.URL) {
 							this_.BOLBID && this_.URL.revokeObjectURL(this_.BOLBID);
 							this_.BOLBID = this_.URL.createObjectURL(this_.FormBlob(DATA64));
-							done(this_.BOLBID);
+							done(this_.BOLBID, originalInfo);
 						} else {
-							done(DATA64);
+							done(DATA64, originalInfo);
 						}
 						DATA64 = null;
 					};
@@ -968,10 +1742,17 @@ window.ShearPhoto.prototype = {
 				if (sameType && (maxs === false || (quality === 1 && noResize))) {
 					newcanvas.width = newcanvas.height = 0;
 					Image64 = null;
-					typeof functions === "function" && functions(originalDataUrl);
+					/*预览图就是原图，不需要额外保留副本*/
+					typeof functions === "function" && functions(originalDataUrl, false);
 					originalDataUrl = null;
 					return;
 				}
+				/*压缩前记录原图信息，由调用方在确认使用本次结果后再保存，避免并发选择的旧结果覆盖新图*/
+				originalInfo = {
+					source: originalDataUrl,
+					width: width,
+					height: height
+				};
 				originalDataUrl = null;
 				if (maxs) {
 					var P = width / height;
@@ -988,6 +1769,9 @@ window.ShearPhoto.prototype = {
 						}
 					}
 				}
+				/*极端宽高比缩放后可能取整成 0，画布最小保留 1px*/
+				width = Math.max(1, width);
+				height = Math.max(1, height);
 				newcanvas.width = width;
 				newcanvas.height = height;
 				ctx = newcanvas.getContext("2d");
@@ -1000,7 +1784,7 @@ window.ShearPhoto.prototype = {
 						if (!blob) return fromDataUrl();
 						this_.BOLBID && this_.URL.revokeObjectURL(this_.BOLBID);
 						this_.BOLBID = this_.URL.createObjectURL(blob);
-						done(this_.BOLBID);
+						done(this_.BOLBID, originalInfo);
 					}, type, quality);
 				} else {
 					fromDataUrl();
@@ -1016,27 +1800,28 @@ window.ShearPhoto.prototype = {
 			Image64.src = DataUrl;
 			DataUrl = null;
 		},
-		CtxDrawImage: function(ctx, SendArry, newcanvas, this_, source, keepAlpha) {
+		CtxDrawImage: function(ctx, SendArry, newcanvas, this_, source, keepAlpha, outputMax, baseW, baseH) {
 			var MyR = SendArry.R,
 				arg = this_.arg,
 				sourceNode = source || arg.ImgMain,
+				/*原图输出时传入原图宽高；未传时沿用预览图尺寸*/
+				sourceW = safeParseFloat(baseW) || this_.ImgOWidth,
+				sourceH = safeParseFloat(baseH) || this_.ImgOHeight,
 				limitW = 0,
 				limitH = 0,
-				outputMax = arg && arg.maxOutputSize,
-				isGif = !!keepAlpha,
+				limit = safeParseFloat(outputMax) || 0,
 				W,
 				WW,
 				H,
+				cropW,
+				cropH,
+				aligned,
 				scale,
 				p;
-			/*GIF 帧优先使用 gifMaxOutputSize；未设置时回退到 maxOutputSize*/
-			if (isGif && arg && arg.gifMaxOutputSize) {
-				outputMax = arg.gifMaxOutputSize;
-			}
-			/*最终宽高由 maxOutputSize / gifMaxOutputSize 控制*/
-			if (outputMax) {
-				limitW = outputMax;
-				limitH = outputMax;
+			/*单张输出的宽高上限；0 表示不限制*/
+			if (limit > 0) {
+				limitW = limit;
+				limitH = limit;
 			}
 			if (limitW || limitH) {
 				W = SendArry.IW;
@@ -1047,35 +1832,43 @@ window.ShearPhoto.prototype = {
 					W = Math.max(1, Math.min(limitW || W, Math.round(W * scale)));
 					H = Math.max(1, Math.min(limitH || H, Math.round(H * scale)));
 				}
+				/*按 proportional 对齐输出宽高，避免 1:1 输出 100x99*/
+				aligned = alignOutputSize(W, H, limit, SendArry.P);
+				W = aligned[0];
+				H = aligned[1];
 				p = W / WW;
 				if (MyR === 0) {
-					var twx = this_.ImgOWidth - SendArry.X,
-						twy = this_.ImgOHeight - SendArry.Y,
-						IMGWx = twx * p,
-						IMGHy = twy * p;
+					cropW = SendArry.IW;
+					cropH = SendArry.IH;
 					newcanvas.width = SendArry.IW = W;
 					newcanvas.height = SendArry.IH = H;
 					useHighQualitySmoothing(ctx);
 					if (!keepAlpha) {
 						ctx.fillStyle = "#FFFFFF";
-						ctx.fillRect(0, 0, IMGWx, IMGHy);
+						ctx.fillRect(0, 0, W, H);
 					}
-					ctx.drawImage(sourceNode, SendArry.X, SendArry.Y, twx, twy, 0, 0, IMGWx, IMGHy);
+					/*只绘制裁剪区，避免把裁剪框右侧/下方的整块图也交给画布裁剪*/
+					ctx.drawImage(sourceNode, SendArry.X, SendArry.Y, cropW, cropH, 0, 0, W, H);
 				} else {
-					this.HandleRotation(this_, MyR, SendArry, newcanvas, ctx, p, W, H, sourceNode, keepAlpha);
+					this.HandleRotation(this_, MyR, SendArry, newcanvas, ctx, p, W, H, sourceNode, keepAlpha, sourceW, sourceH);
 				}
 			} else {
+				aligned = alignOutputSize(SendArry.IW, SendArry.IH, 0, SendArry.P);
+				W = aligned[0];
+				H = aligned[1];
 				if (MyR === 0) {
-					newcanvas.width = SendArry.IW;
-					newcanvas.height = SendArry.IH;
+					cropW = SendArry.IW;
+					cropH = SendArry.IH;
+					newcanvas.width = SendArry.IW = W;
+					newcanvas.height = SendArry.IH = H;
 					useHighQualitySmoothing(ctx);
 					if (!keepAlpha) {
 						ctx.fillStyle = "#FFFFFF";
-						ctx.fillRect(0, 0, SendArry.IW, SendArry.IH);
+						ctx.fillRect(0, 0, W, H);
 					}
-					ctx.drawImage(sourceNode, -SendArry.X, -SendArry.Y);
+					ctx.drawImage(sourceNode, SendArry.X, SendArry.Y, cropW, cropH, 0, 0, W, H);
 				} else {
-					this.HandleRotation(this_, MyR, SendArry, newcanvas, ctx, 1, SendArry.IW, SendArry.IH, sourceNode, keepAlpha);
+					this.HandleRotation(this_, MyR, SendArry, newcanvas, ctx, 1, W, H, sourceNode, keepAlpha, sourceW, sourceH);
 				}
 			}
 		},
@@ -1088,6 +1881,12 @@ window.ShearPhoto.prototype = {
 			newsrc = null;
 		},
 		BOLBID: false,
+		/*HTML5ZIP 压缩前的原图信息，仅用于截图输出基准*/
+		originalSource: false,
+		originalObjectUrl: false,
+		originalWidth: 0,
+		originalHeight: 0,
+		originalPending: false,
 		Aclick: false,
 		artwork: false,
 		EffectsReturn: function() {
@@ -1102,6 +1901,10 @@ window.ShearPhoto.prototype = {
 				this_ = this;
 			return function() {
 				if (HTML5.lock) return;
+				if (this_._saving) {
+					this_.pointhandle(1500, 1, "正在保存，请稍等...", 1, "#fbeb61", "#fff");
+					return;
+				}
 				if (HTML5.Aclick === this) {
 					this_.pointhandle(1500, 1, "已经是" + StrEvent + "效果", 3, "#16a34a", "#fff");
 					return;
@@ -1123,6 +1926,58 @@ window.ShearPhoto.prototype = {
 					effectNode.className = "";
 					HTML5.Aclick = previousAclick || HTML5.artwork || false;
 					HTML5.Aclick && (HTML5.Aclick.className = "Aclick");
+				}
+
+				/*GIF 特效：逐帧处理后重新编码预览动图，原图仍保留给保存*/
+				if (this_._gifSource || this_._gifRemoteUrl) {
+					if (StrEvent === "原图") {
+						releaseGifEffect(this_);
+						var originalUrl = ensureGifUrl(this_);
+						if (!originalUrl) {
+							restoreActive();
+							HTML5.lock = false;
+							this_.pointhandle(3000, 1, "GIF 原图已释放，请重新选择", 0, "#f4102b", "#fff");
+							return;
+						}
+						HTML5.SetSrc(originalUrl, ImgMain, ImgDom, preview.domimg);
+						HTML5.BOLBID = originalUrl;
+						this_.runImgUrl = [originalUrl, null, true];
+						HTML5.lock = false;
+						this_.pointhandle(1500, 1, "已恢复原图", 3, "#16a34a", "#fff");
+						return;
+					}
+					if (this_._gifEffectName === StrEvent && this_._gifEffectUrl) {
+						HTML5.SetSrc(this_._gifEffectUrl, ImgMain, ImgDom, preview.domimg);
+						this_.runImgUrl = [this_._gifEffectUrl, null, true];
+						HTML5.lock = false;
+						this_.pointhandle(1500, 1, StrEvent + "效果已应用", 3, "#16a34a", "#fff");
+						return;
+					}
+					var gifToken = this_._gifEffectToken = (this_._gifEffectToken || 0) + 1;
+					this_.pointhandle(0, 1, "正在应用" + StrEvent + "效果…", 1, "#fbeb61", "#fff");
+					createGifEffectPreview(this_, StrEvent, gifToken, function(result) {
+						if (this_._destroyed || gifToken !== this_._gifEffectToken) {
+							releaseGifFrameList(result.frames);
+							if (result.url) window.URL.revokeObjectURL(result.url);
+							return;
+						}
+						if (this_._gifEffectUrl) window.URL.revokeObjectURL(this_._gifEffectUrl);
+						releaseGifFrameList(this_._gifEffectFrames);
+						this_._gifEffectUrl = result.url;
+						this_._gifEffectFrames = result.frames;
+						this_._gifEffectMeta = result.meta;
+						this_._gifEffectName = StrEvent;
+						HTML5.SetSrc(result.url, ImgMain, ImgDom, preview.domimg);
+						this_.runImgUrl = [result.url, null, true];
+						HTML5.lock = false;
+						this_.pointhandle(1500, 1, StrEvent + "效果已应用", 3, "#16a34a", "#fff");
+					}, function(error) {
+						if (this_._destroyed || gifToken !== this_._gifEffectToken) return;
+						restoreActive();
+						HTML5.lock = false;
+						this_.pointhandle(3000, 1, error && error.message ? error.message : "GIF 特效处理失败", 0, "#f4102b", "#fff");
+					});
+					return;
 				}
 
 				function apply(result) {
@@ -1248,118 +2103,336 @@ window.ShearPhoto.prototype = {
 			}
 			transform && H5True && (this.canvas = true);
 		},
-		/*把当前 GIF 逐帧裁剪并重新编码，输出保持动画的 GIF Blob*/
-		buildGif: function(SendArry, instance, success, fail) {
-			var this_ = this;
+		/*把当前 GIF 逐帧裁剪并重新编码，按 outputSizes 生成动画 GIF；能复用上一张时直接复制*/
+		buildGif: function(SendArry, instance, limits, success, fail) {
+			var this_ = this,
+				sizes = limits && limits.length ? limits : [0];
 
-			function decode(buffer) {
-				loadGifLibrary(instance.arg.relativeUrl, function() {
-					var lib = window.modernGif,
-						meta,
-						frames,
-						out = [],
+			function start(data) {
+				var meta = data.meta,
+					frameList = data.frames,
+					ownsFrames = true,
+					outputs = [],
+					plan = planOutputSizes(SendArry.IW, SendArry.IH, sizes),
+					index = 0,
+					baseW = SendArry.IW,
+					baseH = SendArry.IH,
+					cropCanvas = null,
+					cropCtx = null,
+					cropSend = null;
+
+				function cleanup() {
+					if (ownsFrames) releaseGifFrameList(frameList);
+					frameList = [];
+					if (cropCanvas) {
+						cropCanvas.width = cropCanvas.height = 0;
+						cropCanvas = cropCtx = cropSend = null;
+					}
+				}
+
+				function next() {
+					if (index >= sizes.length) {
+						cleanup();
+						success(outputs);
+						return;
+					}
+					var limit = safeParseFloat(sizes[index]) || 0,
+						step = plan[index] || { reuse: false },
+						prev = outputs.length ? outputs[outputs.length - 1] : null;
+					if (step.reuse && prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
+						outputs.push({
+							blob: prev.blob,
+							width: prev.width,
+							height: prev.height,
+							reused: true
+						});
+						index++;
+						next();
+						return;
+					}
+					if (!cropCanvas) {
+						cropCanvas = document.createElement("canvas");
+						cropCtx = cropCanvas.getContext("2d");
+						cropSend = shearClone(SendArry);
+					}
+					var out = [],
 						width = 0,
 						height = 0,
-						i,
-						frame,
-						frameCanvas,
-						frameCtx,
-						imageData,
-						cropCanvas,
-						cropCtx,
-						gifSend;
+						frameIndex,
+						item,
+						frameImage;
 					try {
-						meta = lib.decode(buffer);
-						frames = lib.decodeFrames(buffer);
-						if (!frames || !frames.length) throw new Error("GIF 帧读取失败");
-						for (i = 0; i < frames.length; i++) {
-							frame = frames[i];
-							frameCanvas = document.createElement("canvas");
-							frameCanvas.width = frame.width;
-							frameCanvas.height = frame.height;
-							frameCtx = frameCanvas.getContext("2d");
-							imageData = frameCtx.createImageData(frame.width, frame.height);
-							imageData.data.set(frame.data);
-							frameCtx.putImageData(imageData, 0, 0);
-							cropCanvas = document.createElement("canvas");
-							cropCtx = cropCanvas.getContext("2d");
-							gifSend = shearClone(SendArry);
-							this_.CtxDrawImage(cropCtx, gifSend, cropCanvas, instance, frameCanvas, true);
+						/*一张输出只开一个画布，逐帧绘制后立刻取出像素，避免为每一帧创建画布*/
+						for (frameIndex = 0; frameIndex < frameList.length; frameIndex++) {
+							item = frameList[frameIndex];
+							/*CtxDrawImage 会把 IW/IH 改成输出尺寸，每帧绘制前恢复基准值*/
+							cropSend.IW = baseW;
+							cropSend.IH = baseH;
+							this_.CtxDrawImage(cropCtx, cropSend, cropCanvas, instance, item.canvas, true, limit);
 							if (!width) {
 								width = cropCanvas.width;
 								height = cropCanvas.height;
 							}
+							/*直接传 ImageData 的像素数据，省掉编码库内部再建画布和一次拷贝*/
+							frameImage = cropCtx.getImageData(0, 0, width, height);
 							out.push({
-								data: cropCanvas,
-								delay: typeof frame.delay === "number" && isFinite(frame.delay) ? frame.delay : 50
+								data: frameImage.data,
+								delay: item.delay
 							});
-							frameCanvas.width = frameCanvas.height = 0;
 						}
 						if (!width || !height) throw new Error("GIF 输出尺寸无效");
-						lib.encode({
+						window.modernGif.encode({
 							width: width,
 							height: height,
 							frames: out,
 							looped: meta.looped !== false,
 							loopCount: meta.loopCount || 0,
+							/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
 							maxColors: 255
 						}).then(function(arrayBuffer) {
-							out = null;
-							success(new Blob([arrayBuffer], {
-								type: "image/gif"
-							}), width, height);
-						}, fail);
+							cropCanvas.width = cropCanvas.height = 0;
+							outputs.push({
+								blob: new Blob([arrayBuffer], {
+									type: "image/gif"
+								}),
+								width: width,
+								height: height,
+								reused: false
+							});
+							index++;
+							next();
+						}, function(error) {
+							cropCanvas.width = cropCanvas.height = 0;
+							cleanup();
+							fail(error);
+						});
 					} catch (error) {
+						cleanup();
 						fail(error);
 					}
-				}, fail);
+				}
+
+				function begin() {
+					if (data.cached) {
+						next();
+						return;
+					}
+					/*特效预览已经处理好的帧直接复用，避免保存时重复逐帧计算*/
+					if (instance._gifEffectName && instance._gifEffectFrames && instance._gifEffectFrames.length) {
+						releaseGifFrameList(frameList);
+						frameList = instance._gifEffectFrames;
+						meta = instance._gifEffectMeta || meta;
+						ownsFrames = false;
+						next();
+						return;
+					}
+					if (instance._gifEffectName) {
+						var pixels = frameList.length * (meta.width || (frameList[0] && frameList[0].canvas.width)) *
+							(meta.height || (frameList[0] && frameList[0].canvas.height));
+						if (pixels > GIF_EFFECT_MAX_PIXELS) {
+							cleanup();
+							fail(new Error("GIF 帧数或尺寸过大，暂不支持特效"));
+							return;
+						}
+						applyGifFramesEffect(instance, frameList, instance._gifEffectName, function() {
+							return !instance._destroyed;
+						}, function(processed) {
+							frameList = processed;
+							ownsFrames = true;
+							next();
+						}, function(error) {
+							cleanup();
+							fail(error);
+						});
+						return;
+					}
+					next();
+				}
+
+				begin();
 			}
 
-			if (instance._gifSource) {
-				readBlobBuffer(instance._gifSource, decode, fail);
-			} else if (instance._gifRemoteUrl) {
-				if (typeof window.fetch !== "function") {
-					fail(new Error("当前浏览器不支持读取 GIF"));
-					return;
-				}
-				window.fetch(instance._gifRemoteUrl).then(function(response) {
-					if (!response || !response.ok) throw new Error("GIF 下载失败");
-					return response.arrayBuffer();
-				}).then(decode, fail);
-			} else {
-				fail(new Error("GIF 源文件不存在"));
+			/*特效预览已经缓存完整帧时直接编码，不再重复解码原 GIF*/
+			if (instance._gifEffectName && instance._gifEffectFrames && instance._gifEffectFrames.length) {
+				start({
+					meta: instance._gifEffectMeta,
+					frames: instance._gifEffectFrames,
+					cached: true
+				});
+				return;
 			}
+			readGifFrameList(instance, start, fail, {
+				maxFrames: GIF_SAVE_MAX_FRAMES,
+				maxPixels: GIF_SAVE_MAX_PIXELS
+			});
 		},
-		/*按当前截图参数生成裁剪图 Blob，供 beforeSubmit 读取或替换*/
-		CanvasBlob: function(SendArry, this_) {
+		/*按当前截图参数生成单张裁剪图 Blob，供 beforeSubmit 或兜底使用*/
+		CanvasBlob: function(SendArry, this_, outputMax) {
 			var newcanvas = document.createElement("canvas"),
 				ctx, blob;
 			ctx = newcanvas.getContext("2d");
-			this.CtxDrawImage(ctx, SendArry, newcanvas, this_);
+			this.CtxDrawImage(ctx, SendArry, newcanvas, this_, null, false, outputMax);
 			blob = this.FormBlob(newcanvas.toDataURL(this.ImagesType, this_.arg.HTML5Quality));
-			ctx.clearRect(0, 0, SendArry.IW, SendArry.IH);
+			ctx.clearRect(0, 0, newcanvas.width, newcanvas.height);
 			newcanvas.width = newcanvas.height = 0;
 			return blob;
 		},
-		CanvasImg: function(SendArry, postArgs, this_, blob) {
+		/*按 outputSizes 顺序生成静态图；后续上限能装下前一张时直接复用，不重复绘制和编码*/
+		buildStatic: function(SendArry, this_, limits, success, fail) {
+			var html5 = this,
+				/*有原图且当前没有应用特效时，从原图输出；特效已经作用在预览图上，只能继续用预览图*/
+				useOriginal = html5.originalSource && html5.originalWidth > 0 && html5.originalHeight > 0 &&
+					!(html5.Aclick && html5.Aclick !== html5.artwork);
+
+			function draw(drawSend, sourceNode, sourceW, sourceH) {
+				var outputs = [],
+					index = 0,
+					plan = planOutputSizes(drawSend.IW, drawSend.IH, limits),
+					baseW = drawSend.IW,
+					baseH = drawSend.IH,
+					/*同一时间只有一张图在编码，画布可以反复复用，减少创建和回收*/
+					canvas = null,
+					ctx = null;
+
+				function release() {
+					if (canvas) {
+						canvas.width = canvas.height = 0;
+						canvas = ctx = null;
+					}
+				}
+
+				function next() {
+					if (index >= limits.length) {
+						release();
+						success(outputs);
+						return;
+					}
+					var limit = safeParseFloat(limits[index]) || 0,
+						step = plan[index] || { reuse: false },
+						prev = outputs.length ? outputs[outputs.length - 1] : null;
+					if (step.reuse && prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
+						outputs.push({
+							blob: prev.blob,
+							width: prev.width,
+							height: prev.height,
+							reused: true
+						});
+						index++;
+						next();
+						return;
+					}
+					if (!canvas) {
+						canvas = document.createElement("canvas");
+						ctx = canvas.getContext("2d");
+					}
+					/*只有真正缩小时才复制参数，CtxDrawImage 会把 IW/IH 改成输出尺寸*/
+					var send = limit > 0 && (limit < baseW || limit < baseH) ? shearClone(drawSend) : drawSend,
+						type = html5.ImagesType,
+						quality = this_.arg.HTML5Quality;
+					try {
+						html5.CtxDrawImage(ctx, send, canvas, this_, sourceNode, false, limit, sourceW, sourceH);
+					} catch (error) {
+						release();
+						fail(error);
+						return;
+					}
+					var width = canvas.width,
+						height = canvas.height;
+
+					function finish(blob) {
+						if (!blob) {
+							release();
+							fail(new Error("图片生成失败"));
+							return;
+						}
+						outputs.push({
+							blob: blob,
+							width: width,
+							height: height,
+							reused: false
+						});
+						index++;
+						next();
+					}
+
+					function fallback() {
+						try {
+							finish(html5.FormBlob(canvas.toDataURL(type, quality)));
+						} catch (error) {
+							release();
+							fail(error);
+						}
+					}
+
+					if (canvas.toBlob) {
+						try {
+							canvas.toBlob(function(blob) {
+								if (blob) {
+									finish(blob);
+								} else {
+									fallback();
+								}
+							}, type, quality);
+						} catch (error) {
+							release();
+							fail(error);
+						}
+					} else {
+						fallback();
+					}
+				}
+
+				next();
+			}
+
+			if (!useOriginal) {
+				draw(SendArry, null, 0, 0);
+				return;
+			}
+			/*把裁剪坐标从压缩预览图映射到原图像素空间，再从原图绘制 outputSizes*/
+			var image = new Image();
+			image.onload = function() {
+				var width = image.naturalWidth || image.width,
+					height = image.naturalHeight || image.height,
+					scale, drawSend;
+				if (!(width > 0 && height > 0)) {
+					draw(SendArry, null, 0, 0);
+					return;
+				}
+				/*压缩只等比缩小，按预览图宽度换算一个统一比例即可，避免旋转时横纵轴错位*/
+				scale = width / (this_.ImgOWidth || SendArry.IW);
+				drawSend = shearClone(SendArry);
+				drawSend.X = Math.round(SendArry.X * scale);
+				drawSend.Y = Math.round(SendArry.Y * scale);
+				drawSend.IW = Math.max(1, Math.round(SendArry.IW * scale));
+				drawSend.IH = Math.max(1, Math.round(SendArry.IH * scale));
+				draw(drawSend, image, width, height);
+			};
+			image.onerror = function() {
+				/*原图解码失败时回退预览图，避免保存直接失败*/
+				draw(SendArry, null, 0, 0);
+			};
+			image.src = html5.originalSource;
+		},
+		CanvasImg: function(SendArry, postArgs, this_, blobs) {
+			/*旧截图字段即使出现在参数里也过滤掉，不再提交给后端*/
 			var builtin = {
 					ShearPhotoIW: 1,
 					ShearPhotoIH: 1,
 					ShearPhotoFW: 1,
 					ShearPhotoFH: 1,
 					ShearPhotoP: 1,
-					UpFile: 1
+					upImg: 1
 				},
 				isObject = Object.prototype.toString.call(postArgs) === "[object Object]",
-				key;
-			/*没有传入 Blob 时（例如钩子里改了输出尺寸），按最新参数重新绘制*/
-			blob || (blob = this.CanvasBlob(SendArry, this_));
+				list = Object.prototype.toString.call(blobs) === "[object Array]" ? blobs : (blobs ? [blobs] : []),
+				key,
+				i,
+				ext;
+			if (!list.length) {
+				list = [this.CanvasBlob(SendArry, this_, 0)];
+			}
 			var readerForm = new FormData();
-			readerForm.append("ShearPhotoIW", SendArry.IW);
-			readerForm.append("ShearPhotoIH", SendArry.IH);
-			readerForm.append("ShearPhotoFW", SendArry.FW);
-			readerForm.append("ShearPhotoFH", SendArry.FH);
-			readerForm.append("ShearPhotoP", SendArry.P);
 			if (isObject) {
 				for (key in postArgs) {
 					if (Object.prototype.hasOwnProperty.call(postArgs, key) && !builtin[key]) {
@@ -1367,7 +2440,12 @@ window.ShearPhoto.prototype = {
 					}
 				}
 			}
-			readerForm.append("UpFile", blob);
+			/*单张沿用 upImg；多张使用 upImg[]，顺序与 outputSizes 一致*/
+			key = list.length > 1 ? "upImg[]" : "upImg";
+			for (i = 0; i < list.length; i++) {
+				ext = getExtensionByType(list[i] && list[i].type) || "jpg";
+				readerForm.append(key, list[i], "shearphoto_" + (i + 1) + "." + ext);
+			}
 			return readerForm;
 		}
 	},
@@ -2115,6 +3193,7 @@ window.ShearPhoto.prototype = {
 	},
 	SetProportional: function(pro) {
 		if (!this.arg || this._destroyed) return;
+		this._cropRestore = false;
 		pro = safeParseFloat(pro);
 		if (!isFinite(pro) || pro < 0) return;
 		if (pro == this.arg.proportional[0]) return;
@@ -2137,10 +3216,6 @@ window.ShearPhoto.prototype = {
 	/*调用截图特效：name 支持“美肤”或“美肤效果”*/
 	ApplyEffect: function(name) {
 		if (!this.canEdit()) return false;
-		if (this._gifSource || this._gifRemoteUrl) {
-			this.SendUserMsg("GIF 动画暂不支持特效，请换用静态图片", 2500, 0, "#f4102b", "#fff", false);
-			return false;
-		}
 		var effects = this.arg.Effects,
 			target = String(name == null ? "" : name).replace(/^\s+|\s+$/g, ""),
 			links, link, eventName, label, i;
@@ -2243,6 +3318,7 @@ window.ShearPhoto.prototype = {
 				src = this.HTML5.BOLBID = URL.createObjectURL(result);
 				/*替换源本身是 GIF 时保留动画源，保存时继续逐帧裁剪*/
 				if (isGifType(result.type)) {
+					releaseGifEffect(this);
 					this._gifSource = result;
 					this._gifUrl = src;
 					this._gifRemoteUrl = false;
@@ -2262,6 +3338,7 @@ window.ShearPhoto.prototype = {
 	/*按地址导入图片：地址原样交给浏览器加载，不再拼接 relativeUrl；done 收到加载完成的 Image 或 false*/
 	run: function(ImgUrl, done, SetPro, skipAfterLoad) {
 		if (!this.arg || this._destroyed) return false;
+		releaseLocalResults(this);
 		if (typeof ImgUrl !== "string" || ImgUrl === "") {
 			this.SendUserMsg("请提供有效的图片地址", 2000, 0, "#f4102b", "#fff", false);
 			this.emitError("load", "INVALID_URL", "请提供有效的图片地址", ImgUrl);
@@ -2284,6 +3361,7 @@ window.ShearPhoto.prototype = {
 		/*导入新图前取消旧保存请求、关掉旧的截图完成界面，并让旧加载失效*/
 		this.cancelSave();
 		this.clearComplete();
+		this._cropRestore = false;
 		this._loadToken = (this._loadToken || 0) + 1;
 		var loadToken = this._loadToken;
 		this.runImgUrl = [ImgUrl, null, true];
@@ -2293,11 +3371,13 @@ window.ShearPhoto.prototype = {
 			image = new Image();
 		/*只有再次载入同一个 GIF 对象地址时才保留动画源，换图后立即释放引用*/
 		if (this._gifUrl && relatImgUrl !== this._gifUrl) {
+			releaseGifEffect(this);
 			this._gifSource = false;
 			this._gifUrl = false;
 			this._gifFrames = null;
 		}
 		if (isGifUrl(relatImgUrl) && relatImgUrl !== this._gifUrl) {
+			releaseGifEffect(this);
 			this._gifSource = false;
 			this._gifUrl = false;
 			this._gifRemoteUrl = relatImgUrl;
@@ -2309,6 +3389,12 @@ window.ShearPhoto.prototype = {
 		if (this.HTML5.BOLBID && this.HTML5.BOLBID !== relatImgUrl) {
 			this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
 			this.HTML5.BOLBID = false;
+		}
+		/*换图时释放上一张原图；刚刚由 zipImg 压缩出来、正在载入的预览除外*/
+		if (this.HTML5.originalPending) {
+			this.HTML5.originalPending = false;
+		} else if (!(this.HTML5.BOLBID && relatImgUrl === this.HTML5.BOLBID)) {
+			releaseOriginalSource(this.HTML5);
 		}
 		SetPro || (this.HTML5.EffectsReturn(), this.HTML5.Images = image, this.HTML5.effectCache = {}, this.HTML5.effectToken++);
 		this.defaultShear();
@@ -2434,6 +3520,8 @@ window.ShearPhoto.prototype = {
 				image = null;
 				return;
 			}
+			/*新压缩图没载入成功时丢弃它携带的原图，避免保存旧图时误用新图作为基准*/
+			if (relatImgUrl === this_.HTML5.BOLBID) releaseOriginalSource(this_.HTML5);
 			this_.pointhandle(0, 10, message, 0, "#f4102b", "#fff");
 			this_.emitError("load", "LOAD_ERROR", message, {
 				url: errorUrlText(relatImgUrl)
@@ -2464,7 +3552,7 @@ window.ShearPhoto.prototype = {
 			return response.blob();
 		}).then(function(blob) {
 			if (this_._destroyed || loadToken !== this_._loadToken) return;
-			convertHeic(blob, base, function(jpegBlob) {
+			convertHeic(blob, base, function(convertedBlob) {
 				var URLFun = this_.HTML5.URL || window.URL,
 					objectUrl;
 				if (this_._destroyed || loadToken !== this_._loadToken) return;
@@ -2476,9 +3564,9 @@ window.ShearPhoto.prototype = {
 					if (typeof done === "function") done(false);
 					return;
 				}
-				objectUrl = URLFun.createObjectURL(jpegBlob);
+				objectUrl = URLFun.createObjectURL(convertedBlob);
 				this_.HTML5.BOLBID = objectUrl;
-				/*HEIC 已转成 JPEG，截图输出统一使用 JPEG，避免沿用上一张图片的格式*/
+				/*HEIC 已转成 PNG，截图输出继续按 JPEG 编码，避免文件过大*/
 				this_.HTML5.ImagesType = "image/jpeg";
 				this_.run(objectUrl, done, SetPro, skipAfterLoad);
 			}, function(error) {
@@ -2510,6 +3598,7 @@ window.ShearPhoto.prototype = {
 			if (typeof callback === "function") callback(false);
 			return false;
 		}
+		releaseLocalResults(this);
 		loadToken = this._loadToken = (this._loadToken || 0) + 1;
 		maxSize = ((this.arg && this.arg.HTML5FilesSize) || 50) * 1024 * 1024;
 
@@ -2520,17 +3609,24 @@ window.ShearPhoto.prototype = {
 			return false;
 		}
 
-		function readSource(source) {
+		function readSource(source, originalBlob) {
 			reader = new window.FileReader();
 			reader.onload = function() {
 				if (loadToken !== this_._loadToken) {
 					reader = null;
 					return;
 				}
-				this_.HTML5.zipImg(reader.result, this_.arg.HTML5ZIP, type, function(DataUrl) {
+				this_.HTML5.zipImg(reader.result, this_.arg.HTML5ZIP, type, function(DataUrl, original) {
 					if (loadToken !== this_._loadToken) {
 						reader = null;
 						return;
+					}
+					/*只有确认使用本次压缩结果时才更新原图基准，避免并发选择时旧结果覆盖新图*/
+					if (original) {
+						setOriginalSource(this_.HTML5, originalBlob, original.width, original.height, original.source);
+						this_.HTML5.originalPending = true;
+					} else {
+						releaseOriginalSource(this_.HTML5);
 					}
 					this_.run(DataUrl, callback);
 					reader = null;
@@ -2608,6 +3704,11 @@ window.ShearPhoto.prototype = {
 			if (!URLFun || typeof URLFun.createObjectURL !== "function") {
 				return fail("当前浏览器不支持 GIF 动画", "GIF_UNSUPPORTED");
 			}
+			releaseGifEffect(this);
+			if (this._gifUrl && URLFun.revokeObjectURL) {
+				URLFun.revokeObjectURL(this._gifUrl);
+				this._gifUrl = false;
+			}
 			objectUrl = URLFun.createObjectURL(file);
 			this.HTML5.ImagesType = "image/gif";
 			this._gifSource = file;
@@ -2621,16 +3722,16 @@ window.ShearPhoto.prototype = {
 		this.HTML5.ImagesType = type;
 		if (heic) {
 			this.SendUserMsg("正在转换 HEIC 图片，请稍等...", 0, 1, "#fbeb61", "#fff", true, true);
-			convertHeic(file, this.arg.relativeUrl, function(jpegBlob) {
+			convertHeic(file, this.arg.relativeUrl, function(convertedBlob) {
 				if (loadToken !== this_._loadToken || this_._destroyed) return;
-				readSource(jpegBlob);
+				readSource(convertedBlob, convertedBlob);
 			}, function(error) {
 				if (loadToken !== this_._loadToken || this_._destroyed) return;
 				fail("HEIC 图片转换失败，请改用 JPG / PNG 图片", "HEIC_DECODE_ERROR", error);
 			});
 			return true;
 		}
-		readSource(file);
+		readSource(file, file);
 		return true;
 	},
 	on: function(name, fun) {
@@ -2727,7 +3828,7 @@ window.ShearPhoto.prototype = {
 			'<form id="' + p + 'ShearPhotoForm" enctype="multipart/form-data" method="post">' +
 			'<input name="shearphoto" type="hidden" value="我要传参数" autocomplete="off">' +
 			'<a href="javascript:;" class="sp-selectimage" id="' + p + 'selectImage">' +
-			'<input type="file" name="UpFile" accept="' + imageAccept + '" autocomplete="off" />' +
+			'<input type="file" name="upImg" accept="' + imageAccept + '" autocomplete="off" />' +
 			'</a>' +
 			'</form>' +
 			'<a href="javascript:;" class="sp-photoloading" id="' + p + 'PhotoLoading"></a>' +
@@ -3086,9 +4187,16 @@ window.ShearPhoto.prototype = {
 		if (arg.excludeImageTypes) {
 			arg.imageTypes = subtractImageTypes(arg.imageTypes || DEFAULT_UP_TYPES, arg.excludeImageTypes);
 		}
-		arg.maxOutputSize = normalizeMaxOutputSize(arg.maxOutputSize, 600);
-		arg.gifMaxOutputSize = normalizeMaxOutputSize(arg.gifMaxOutputSize, 300);
-		arg.HTML5ZIP = normalizeHTML5ZIP(arg.HTML5ZIP, [1500, 1]);
+		/*outputSizes 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
+		if (arg.outputSizes === undefined || arg.outputSizes === null || arg.outputSizes === false ||
+			(typeof arg.outputSizes === "number" && (!isFinite(arg.outputSizes) || arg.outputSizes < 0)) ||
+			(typeof arg.outputSizes === "string" && arg.outputSizes.replace(/^\s+|\s+$/g, "") === "") ||
+			(Object.prototype.toString.call(arg.outputSizes) === "[object Array]" && arg.outputSizes.length === 0) ||
+			(typeof arg.outputSizes !== "number" && typeof arg.outputSizes !== "string" && Object.prototype.toString.call(arg.outputSizes) !== "[object Array]")) {
+			throw new Error("ShearPhoto: init 必须配置 outputSizes（输出尺寸上限数组，例如 [250, 100, 50]）");
+		}
+		arg.outputSizes = normalizeOutputSizes(arg.outputSizes);
+		arg.HTML5ZIP = normalizeHTML5ZIP(arg.HTML5ZIP, [1200, 1]);
 		arg.HTML5Quality = normalizeQuality(arg.HTML5Quality, 1);
 		arg.HTML5FilesSize = normalizePositiveNumber(arg.HTML5FilesSize, 50);
 		arg.proportional = normalizeProportional(arg.proportional, [1, 130, 130]);
@@ -3121,6 +4229,7 @@ window.ShearPhoto.prototype = {
 		if (!relativeUrl) throw new Error("ShearPhoto: relativeUrl 为必填项，请传入静态资源目录，例如 \"shearphoto_common/\"");
 		arg.relativeUrl = relativeUrl.charAt(relativeUrl.length - 1) === "/" ? relativeUrl : relativeUrl + "/";
 		arg.uploadUrl = typeof arg.uploadUrl === "string" ? arg.uploadUrl.replace(/^\s+|\s+$/g, "") : "";
+		arg.localSave = !!arg.localSave;
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true);
 		if (!this.HTML5.canvas) throw new Error("ShearPhoto: 当前浏览器不支持 HTML5 上传，请升级浏览器");
@@ -3344,6 +4453,10 @@ window.ShearPhoto.prototype = {
 	resizeLayout: function() {
 		var arg = this.arg,
 			scope = arg.scope,
+			oldScopeW = scope.offsetWidth,
+			oldScopeH = scope.offsetHeight,
+			oldFrameW = this.formAllW,
+			oldFrameH = this.formAllH,
 			primary, root, scale, previewShown;
 		scope.style.width = arg.black.style.width = arg.SelectBox.style.width = arg.scopeWidth + "px";
 		scope.style.height = arg.black.style.height = arg.SelectBox.style.height = arg.scopeHeight + "px";
@@ -3369,6 +4482,35 @@ window.ShearPhoto.prototype = {
 		this.BoxH = scope.offsetHeight - 2;
 		this.saveL = this.saveT = false;
 		this.formLeft = this.formTop = false;
+		var newScopeW = this.BoxW + 2,
+			newScopeH = this.BoxH + 2,
+			shrink = newScopeW < oldScopeW - 1 || newScopeH < oldScopeH - 1,
+			grow = newScopeW > oldScopeW + 1 || newScopeH > oldScopeH + 1,
+			maxW, maxH, restoreSize = null, restoreMin;
+		/*缩小时记住当前截框尺寸，恢复大视口时还原，避免被临时压小后回不来*/
+		if (shrink && oldFrameW > this.Mdouble && oldFrameH > this.Mdouble) {
+			this._cropRestore = [oldFrameW - this.Mdouble, oldFrameH - this.Mdouble];
+		}
+		if (grow && this._cropRestore) {
+			maxW = Math.min(this.BoxW, this.ImgWidth);
+			maxH = Math.min(this.BoxH, this.ImgHeight);
+			if (maxW >= this._cropRestore[0] && maxH >= this._cropRestore[1]) {
+				restoreSize = [this._cropRestore[0], this._cropRestore[1]];
+				this._cropRestore = false;
+			}
+		}
+		if (!restoreSize) {
+			/*没有可还原的旧尺寸时，只处理被压到 Min 以下的极端情况；
+			  编辑区本身小于 Min 时按可用空间降级，避免截框直接变成 0*/
+			restoreMin = Math.min(this.Min, Math.max(1, Math.min(this.BoxW, this.BoxH) - 2));
+			restoreSize = getCropRestoreSize(arg, this.formAllW, this.formAllH, this.BoxW, this.BoxH, this.ImgWidth, this.ImgHeight, restoreMin);
+		}
+		if (restoreSize) {
+			this.formAllW = restoreSize[0] + this.Mdouble;
+			this.formAllH = restoreSize[1] + this.Mdouble;
+			this.formW = restoreSize[0];
+			this.formH = restoreSize[1];
+		}
 		this.setinitial(arg, true);
 		if (this.MoveDiv) {
 			this.MoveDiv.reckon(arg.relat, false);
@@ -3699,6 +4841,7 @@ window.ShearPhoto.prototype = {
 			T < 0 && (T = 0);
 			L > this_.relatW - iW && (L = this_.relatW - iW);
 			T > this_.relatH - iH && (T = this_.relatH - iH);
+			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
 			this_.formW = iW - this_.Mdouble;
@@ -3921,6 +5064,7 @@ window.ShearPhoto.prototype = {
 			iW = drawWH[0];
 			iH = drawWH[1];
 			this_.amend(iW, iH, formParent, strLL, strTT);
+			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
 			iW = this_.formW = iW - this_.Mdouble;
@@ -4006,6 +5150,10 @@ window.ShearPhoto.prototype = {
 			this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
 			this.HTML5.BOLBID = false;
 		}
+		/*重新选择时释放保留的原图和 GIF 特效缓存*/
+		releaseOriginalSource(this.HTML5);
+		releaseGifEffect(this);
+		releaseLocalResults(this);
 		this._gifSource = false;
 		this._gifUrl = false;
 		this._gifRemoteUrl = false;
@@ -4115,6 +5263,7 @@ window.ShearPhoto.prototype = {
 	reset: function() {
 		if (!this.arg || this._destroyed) return;
 		this.cancelPinch();
+		this._cropRestore = false;
 		this._loadToken = (this._loadToken || 0) + 1;
 		this.arg.SelectBox.style.visibility = "visible";
 		this.arg.Shearbar.style.display = "none";
@@ -4214,6 +5363,9 @@ window.ShearPhoto.prototype = {
 			this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
 			this.HTML5.BOLBID = false;
 		}
+		releaseOriginalSource(this.HTML5);
+		releaseGifEffect(this);
+		releaseLocalResults(this);
 		this._gifSource = false;
 		this._gifUrl = false;
 		this._gifRemoteUrl = false;
@@ -4307,6 +5459,8 @@ window.ShearPhoto.prototype = {
 		}
 		this.HTML5.EffectsReturn();
 		this.HTML5.BOLBID && this.HTML5.URL.revokeObjectURL(this.HTML5.BOLBID);
+		/*截图完成，释放 HTML5ZIP 前保留的原图*/
+		releaseOriginalSource(this.HTML5);
 		creatImg = document.createElement("DIV");
 		creatImg.className = "sp-complete-txt";
 		creatImg.innerHTML = '<strong><i aria-hidden="true">' + TIP_ICONS.success + '</i>恭喜你！截图成功</strong><p>以上是你图片的' + length + '种尺寸</p><a href="javascript:;" class="sp-complete-a">完成</a>';
@@ -4374,10 +5528,13 @@ window.ShearPhoto.prototype = {
 		SendArry.FH = Smaller[1];
 		return SendArry;
 	},
-	/*组装最终提交内容：extraParams + 与后端同名的图片字段，钩子里看到的就是这份数据*/
-	ExtendSubmitData: function(postArgs, SendArry, photoBlob) {
+	/*组装最终提交内容：extraParams + upImg，钩子里看到的就是这份数据*/
+	ExtendSubmitData: function(postArgs, outputs) {
 		var data = {},
-			key;
+			key,
+			list = [],
+			blobs = [],
+			i;
 		if (Object.prototype.toString.call(postArgs) === "[object Object]") {
 			for (key in postArgs) {
 				if (Object.prototype.hasOwnProperty.call(postArgs, key)) {
@@ -4385,37 +5542,17 @@ window.ShearPhoto.prototype = {
 				}
 			}
 		}
-		data.ShearPhotoIW = SendArry.IW;
-		data.ShearPhotoIH = SendArry.IH;
-		data.ShearPhotoFW = SendArry.FW;
-		data.ShearPhotoFH = SendArry.FH;
-		data.ShearPhotoP = SendArry.P;
-		/*裁剪后的图片 Blob，对应后端 UpFile，可直接替换*/
-		data.UpFile = photoBlob;
-		return data;
-	},
-	/*把 beforeSubmit 修改后的图片字段写回截图参数，让修改真正生效*/
-	ApplySubmitData: function(submitData, SendArry) {
-		var fields = {
-				ShearPhotoIW: "IW",
-				ShearPhotoIH: "IH",
-				ShearPhotoFW: "FW",
-				ShearPhotoFH: "FH",
-				ShearPhotoP: "P"
-			},
-			key, value;
-		if (Object.prototype.toString.call(submitData) !== "[object Object]") return;
-		for (key in fields) {
-			if (Object.prototype.hasOwnProperty.call(fields, key) && submitData[key] !== undefined) {
-				value = safeParseFloat(submitData[key]);
-				if (!isNaN(value)) SendArry[fields[key]] = value;
-			}
+		if (Object.prototype.toString.call(outputs) === "[object Array]") {
+			list = outputs;
+		} else if (outputs && outputs.blob) {
+			list = [outputs];
 		}
-		/*尺寸必须是正整数*/
-		SendArry.IW = Math.max(1, Math.round(SendArry.IW));
-		SendArry.IH = Math.max(1, Math.round(SendArry.IH));
-		SendArry.FW = Math.max(1, Math.round(SendArry.FW));
-		SendArry.FH = Math.max(1, Math.round(SendArry.FH));
+		for (i = 0; i < list.length; i++) {
+			if (list[i] && list[i].blob) blobs.push(list[i].blob);
+		}
+		/*单张保持 upImg Blob；多张为 upImg 数组，顺序与 outputSizes 一致*/
+		data.upImg = blobs.length === 1 ? blobs[0] : blobs;
+		return data;
 	},
 	SendPHP: function(postArgs) {
 		if (!this.canEdit("save")) return;
@@ -4424,8 +5561,8 @@ window.ShearPhoto.prototype = {
 			this.emitError("save", "SAVE_BUSY", "正在保存，请稍等...");
 			return;
 		}
-		/*uploadUrl 必填，未配置时直接提示，避免提交到空地址*/
-		if (!this.arg.uploadUrl) {
+		/*uploadUrl 必填；开启 localSave 后不走后端，不需要 uploadUrl*/
+		if (!this.arg.localSave && !this.arg.uploadUrl) {
 			this.SendUserMsg("请先在 init 的 uploadUrl 中配置截图接口地址", 3e3, 0, "#f4102b", "#fff", false);
 			this.emitError("save", "SAVE_NO_UPLOAD_URL", "请先在 init 的 uploadUrl 中配置截图接口地址");
 			return;
@@ -4459,14 +5596,43 @@ window.ShearPhoto.prototype = {
 				submitted = false,
 				settled = false;
 
-			function submit(photoBlob, gifSize) {
+			/*后端或本地保存成功后统一走这里，保证 complete / 事件 / 内置界面行为一致*/
+			function finishSuccess(serverdata) {
+				if (saveToken !== this_._saveToken) return;
+				/*成功时先收起“正在处理”提示；自定义 complete 不调用 renderComplete 时也能清理*/
+				this_.pointhandle(-1, 0, "");
+				/*截图已成功生成并提交，释放原图；保存失败时保留，方便重试*/
+				releaseOriginalSource(this_.HTML5);
+				/*记录旧图片和地址引用：complete 钩子或事件里可能已经导入新图，不能误删或覆盖*/
+				var completedImages = this_.HTML5.Images,
+					completedRunImgUrl = this_.runImgUrl;
+				if (typeof this_.complete === "function") {
+					try {
+						this_.complete(serverdata);
+					} catch (completeError) {
+						window.console && window.console.error && window.console.error("ShearPhoto complete 钩子执行失败：", completeError);
+					}
+				} else {
+					this_.renderComplete(serverdata);
+				}
+				this_.emit("complete", serverdata);
+				/*只有内置完成界面接管时才释放原图、清空地址；自定义 complete 钩子不显示界面时，
+				  编辑器仍可继续使用，必须保留图片和地址供特效、比例调整和再次保存*/
+				if (this_._completed) {
+					if (this_.HTML5.Images === completedImages) delete this_.HTML5.Images;
+					if (this_.runImgUrl === completedRunImgUrl) this_.runImgUrl = false;
+				}
+			}
+
+			function submit(outputs) {
 				if (saveToken !== this_._saveToken) return;
 				/*防止 GIF 编码或底层传输重复回调导致钩子、请求重复执行*/
 				if (submitted) return;
+				outputs = outputs || [];
 				submitted = true;
 				try {
 					/*交给钩子的就是最终提交内容，字段与后端接收的一致*/
-					submitData = this_.ExtendSubmitData(postArgs, SendArry, photoBlob);
+					submitData = this_.ExtendSubmitData(postArgs, outputs);
 					if (typeof this_.arg.beforeSubmit === "function") {
 						saveStage = "hook";
 						var hookResult = this_.arg.beforeSubmit(submitData, this_);
@@ -4483,23 +5649,34 @@ window.ShearPhoto.prototype = {
 					saveStage = "render";
 					/*钩子/外部操作可能已经重选或导入新图，旧保存直接作废*/
 					if (saveToken !== this_._saveToken) return;
-					/*把修改后的图片字段写回截图参数，让修改真正生效*/
-					this_.ApplySubmitData(submitData, SendArry);
-					/*GIF 已按实际帧尺寸编码，钩子再改尺寸也不能让表单字段与文件不一致*/
-					if (gifSize) {
-						SendArry.IW = submitData.ShearPhotoIW = gifSize[0];
-						SendArry.IH = submitData.ShearPhotoIH = gifSize[1];
+					/*钩子可以替换 upImg：单张 Blob/File，或多张数组；未替换时使用本次生成结果*/
+					var upImg = submitData.upImg,
+						upImgType = Object.prototype.toString.call(upImg),
+						finalBlobs = [],
+						blobIndex,
+						blobType;
+					if (upImgType === "[object Array]") {
+						for (blobIndex = 0; blobIndex < upImg.length; blobIndex++) {
+							blobType = Object.prototype.toString.call(upImg[blobIndex]);
+							if (blobType === "[object Blob]" || blobType === "[object File]") {
+								finalBlobs.push(upImg[blobIndex]);
+							}
+						}
+					} else if (upImg && (upImgType === "[object Blob]" || upImgType === "[object File]")) {
+						finalBlobs.push(upImg);
 					}
-					/*钩子替换了 Blob / File 就上传新图片；GIF 动画则直接上传动画 Blob，避免被重新绘制成静态图*/
-					var finalBlob = null,
-						upFile = submitData.UpFile,
-						upFileType = Object.prototype.toString.call(upFile);
-					if (upFile && upFile !== photoBlob && (upFileType === "[object Blob]" || upFileType === "[object File]")) {
-						finalBlob = upFile;
-					} else if (photoBlob && photoBlob.type === "image/gif") {
-						finalBlob = photoBlob;
+					if (!finalBlobs.length) {
+						for (blobIndex = 0; blobIndex < outputs.length; blobIndex++) {
+							if (outputs[blobIndex] && outputs[blobIndex].blob) {
+								finalBlobs.push(outputs[blobIndex].blob);
+							}
+						}
 					}
-					ResultData = HTML5.CanvasImg(SendArry, submitData, this_, finalBlob);
+					if (this_.arg.localSave) {
+						if (!finalBlobs.length) throw new Error("没有可保存的截图");
+					} else {
+						ResultData = HTML5.CanvasImg(SendArry, submitData, this_, finalBlobs);
+					}
 				} catch (e) {
 					this_._saving = false;
 					this_.SendUserMsg("错误：切割图片时严重报错,请更换浏览器试试，或者换张图片", 5e3, 0, "#f4102b", "#fff", false);
@@ -4507,6 +5684,34 @@ window.ShearPhoto.prototype = {
 					return;
 				}
 				if (saveToken !== this_._saveToken) return;
+				if (this_.arg.localSave) {
+					createLocalSaveResults(this_, finalBlobs, outputs, function(local) {
+						if (saveToken !== this_._saveToken || settled) {
+							for (var localIndex = 0; localIndex < local.urls.length; localIndex++) {
+								window.URL.revokeObjectURL(local.urls[localIndex]);
+							}
+							return;
+						}
+						settled = true;
+						this_._saving = false;
+						/*GIF 的 BOLBID 是原图预览地址，保存后仍要继续编辑，不在这里释放*/
+						if (this_.HTML5.BOLBID && !(this_._gifSource || this_._gifRemoteUrl)) {
+							this_.HTML5.URL.revokeObjectURL(this_.HTML5.BOLBID);
+							this_.HTML5.BOLBID = false;
+						}
+						releaseLocalResults(this_);
+						this_._localResultUrls = local.urls;
+						finishSuccess(local.results);
+					}, function(error) {
+						if (saveToken !== this_._saveToken) return;
+						if (settled) return;
+						settled = true;
+						this_._saving = false;
+						this_.SendUserMsg("错误：" + (error && error.message ? error.message : "本地保存失败"), 5e3, 0, "#f4102b", "#fff", false);
+						this_.emitError("save", "SAVE_LOCAL_ERROR", "本地保存失败", error);
+					});
+					return;
+				}
 				var carryState = true;
 				try {
 					carryState = this_.MyAjax.carry({
@@ -4523,7 +5728,8 @@ window.ShearPhoto.prototype = {
 							if (settled) return;
 							settled = true;
 							this_._saving = false;
-							if (this_.HTML5.BOLBID) {
+							/*GIF 的 BOLBID 是原图预览地址，保存后仍要继续编辑，不在这里释放*/
+							if (this_.HTML5.BOLBID && !(this_._gifSource || this_._gifRemoteUrl)) {
 								this_.HTML5.URL.revokeObjectURL(this_.HTML5.BOLBID);
 								this_.HTML5.BOLBID = false;
 							}
@@ -4558,25 +5764,7 @@ window.ShearPhoto.prototype = {
 								this_.emitError("save", "SAVE_BAD_RESPONSE", "后端返回的数组项不是对象", serverdata);
 								return;
 							}
-							/*记录旧图片和地址引用：complete 钩子或事件里可能已经导入新图，不能误删或覆盖*/
-							var completedImages = this_.HTML5.Images,
-								completedRunImgUrl = this_.runImgUrl;
-							if (typeof this_.complete === "function") {
-								try {
-									this_.complete(serverdata);
-								} catch (completeError) {
-									window.console && window.console.error && window.console.error("ShearPhoto complete 钩子执行失败：", completeError);
-								}
-							} else {
-								this_.renderComplete(serverdata);
-							}
-							this_.emit("complete", serverdata);
-							/*只有内置完成界面接管时才释放原图、清空地址；自定义 complete 钩子不显示界面时，
-							  编辑器仍可继续使用，必须保留图片和地址供特效、比例调整和再次保存*/
-							if (this_._completed) {
-								if (this_.HTML5.Images === completedImages) delete this_.HTML5.Images;
-								if (this_.runImgUrl === completedRunImgUrl) this_.runImgUrl = false;
-							}
+						finishSuccess(serverdata);
 						},
 						error: function(ErroMsg) {
 							if (saveToken !== this_._saveToken) return;
@@ -4604,27 +5792,27 @@ window.ShearPhoto.prototype = {
 
 			if (this_._gifSource || this_._gifRemoteUrl) {
 				this_.SendUserMsg("正在生成 GIF 动画，请稍等...", 0, 1, "#fbeb61", "#fff", true, true);
-				HTML5.buildGif(SendArry, this_, function(gifBlob, gifWidth, gifHeight) {
+				HTML5.buildGif(SendArry, this_, this_.arg.outputSizes, function(outputs) {
 					if (saveToken !== this_._saveToken) return;
-					/*GIF 已按限制重新编码，同步表单里的宽高字段*/
-					if (gifWidth > 0) SendArry.IW = gifWidth;
-					if (gifHeight > 0) SendArry.IH = gifHeight;
-					submit(gifBlob, gifWidth > 0 && gifHeight > 0 ? [gifWidth, gifHeight] : null);
+					submit(outputs);
 				}, function(error) {
 					if (saveToken !== this_._saveToken) return;
 					this_._saving = false;
-					this_.SendUserMsg("GIF 动画生成失败，请重试", 5e3, 0, "#f4102b", "#fff", false, true);
-					this_.emitError("save", "GIF_ENCODE_ERROR", "GIF 动画生成失败，请重试", error);
+					var gifErrorText = error && error.message && /^GIF (帧数|尺寸)/.test(error.message) ? error.message : "GIF 动画生成失败，请重试";
+					this_.SendUserMsg("错误：" + gifErrorText, 5e3, 0, "#f4102b", "#fff", false);
+					this_.emitError("save", "GIF_ENCODE_ERROR", gifErrorText, error);
 				});
 				return;
 			}
-			try {
-				submit(HTML5.CanvasBlob(SendArry, this_));
-			} catch (e) {
+			HTML5.buildStatic(SendArry, this_, this_.arg.outputSizes, function(outputs) {
+				if (saveToken !== this_._saveToken) return;
+				submit(outputs);
+			}, function(error) {
+				if (saveToken !== this_._saveToken) return;
 				this_._saving = false;
 				this_.SendUserMsg("错误：切割图片时严重报错,请更换浏览器试试，或者换张图片", 5e3, 0, "#f4102b", "#fff", false);
-				this_.emitError("save", "SAVE_PROCESS_ERROR", "切割图片时严重报错，请更换浏览器试试，或者换张图片", e);
-			}
+				this_.emitError("save", "SAVE_PROCESS_ERROR", "切割图片时严重报错，请更换浏览器试试，或者换张图片", error);
+			});
 		};
 		/*保存流程不依赖提示动画回调：提示被其他消息替换时也必须继续执行*/
 		if (typeof window.requestAnimationFrame === "function") {
@@ -5204,11 +6392,11 @@ window.ShearPhoto.MyAjax.prototype.carry = function(arg) {
 window.ShearPhoto.frameUpImg = function(options) {
 	var inputs, i;
 	this.FORM = options.FORM || null;
-	this.upfile = options.upfile || (this.FORM && this.FORM.UpFile) || null;
+	this.upfile = options.upfile || (this.FORM && this.FORM.upImg) || null;
 	if (!this.upfile && this.FORM && this.FORM.getElementsByTagName) {
 		inputs = this.FORM.getElementsByTagName("input");
 		for (i = 0; i < inputs.length; i++) {
-			if (inputs[i].name === "UpFile") {
+			if (inputs[i].name === "upImg") {
 				this.upfile = inputs[i];
 				break;
 			}
@@ -5239,7 +6427,7 @@ window.ShearPhoto.frameUpImg.prototype = {
 		this.parentNodes.removeChild(this.upfile);
 		var inputfile = document.createElement("input");
 		inputfile.setAttribute("type", "file");
-		inputfile.setAttribute("name", "UpFile");
+		inputfile.setAttribute("name", "upImg");
 		inputfile.setAttribute("accept", this.options.accept || IMAGE_ACCEPT);
 		this.parentNodes.appendChild(inputfile);
 		this.upfile = inputfile;
@@ -5295,7 +6483,13 @@ window.ShearPhoto.frameUpImg.prototype = {
 				var reader = new FileReader();
 				reader.onload = function() {
 					this_.DelCreateUpfile();
-					this_.options.HTML5.zipImg(this.result, this_.options.HTML5ZIP, type, function(DataUrl) {
+					this_.options.HTML5.zipImg(this.result, this_.options.HTML5ZIP, type, function(DataUrl, original) {
+						if (original) {
+							setOriginalSource(this_.options.HTML5, files, original.width, original.height, original.source);
+							this_.options.HTML5.originalPending = true;
+						} else {
+							releaseOriginalSource(this_.options.HTML5);
+						}
 						typeof this_.fun === "function" && this_.fun({
 							success: DataUrl
 						}, true);
@@ -5513,7 +6707,7 @@ window.ShearPhoto.effectWorker = {
 				if (data.error) {
 					task.reject(new Error(data.error));
 				} else {
-					task.resolve(data.blob);
+					task.resolve(data.buffer ? { width: data.width, height: data.height, data: new Uint8ClampedArray(data.buffer) } : data.blob);
 				}
 			};
 			worker.onerror = function(event) {
@@ -5534,7 +6728,7 @@ window.ShearPhoto.effectWorker = {
 			return false;
 		}
 	},
-	apply: function(image, name, type, quality, relativeUrl) {
+	apply: function(image, name, type, quality, relativeUrl, raw) {
 		var worker = this.get(relativeUrl);
 		if (!worker) return Promise.reject(new Error("Worker 不可用"));
 		var self_ = this,
@@ -5578,6 +6772,7 @@ window.ShearPhoto.effectWorker = {
 						name: name,
 						type: type,
 						quality: quality,
+						raw: !!raw,
 						bitmap: bitmap
 					}, [bitmap]);
 				} catch (error) {

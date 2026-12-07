@@ -4,6 +4,13 @@
 
 /*公用开始*/
 
+/*Vue 包挂载层：占满父容器并居中插件，避免 flex/grid 父级按插件内容收缩导致尺寸误判*/
+.sp-vue-mount {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+}
+
 /*所有选择器都限定在 .sp-widget 内，避免影响用户页面原有元素*/
 .sp-widget {
 	position: relative;
@@ -1221,6 +1228,13 @@
 .sp-widget.sp-mobile .sp-selectbox .sp-camerasimage:hover {
 	outline: 0;
 	border: 0;
+}
+
+/*极窄视口优先保证截图区，特效栏暂时隐藏，避免编辑区被压到无法裁剪*/
+@media (max-width: 280px) {
+	.sp-widget.sp-mobile .sp-effects {
+		display: none !important;
+	}
 }
 
 /*移动端：截图效果在左，截图区在右，工具条和预览占满整行*/
