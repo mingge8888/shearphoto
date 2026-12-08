@@ -148,7 +148,8 @@
 	width: 300px;
 	height: 380px;
 	width: min(300px, calc(100% - 32px));
-	height: min(380px, calc(100% - 32px));
+	/*高度随截图区增长，保证 25% / 79% 位置的三个入口始终在面板内*/
+	height: min(calc(100% - 32px), max(380px, calc(54% + 110px)));
 	transform: translate(-50%, -50%);
 	border: 1px solid rgba(255, 255, 255, .6);
 	border-radius: 18px;
