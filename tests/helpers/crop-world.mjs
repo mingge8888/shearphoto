@@ -334,6 +334,41 @@ export function createWorld(SP, config) {
 		sync();
 	}
 
+	/* 性能测试用：一次按下后连续 move，避免把按下/松开开销算进每次移动 */
+	function beginDrag(sx, sy, mode) {
+		mode = mode || "mouse";
+		sync();
+		if (typeof moveDiv.DivDownEVe !== "function") moveDiv.DivDownEVe = moveDiv.DivDown();
+		moveDiv.DivDownEVe(eventPoint(mode, sx, sy));
+		return {
+			move: function (ex, ey) {
+				moveDiv.DomMoveEve(eventPoint(mode, ex, ey));
+			},
+			end: function () {
+				moveDiv.DomUp(moveDiv)();
+				sync();
+			}
+		};
+	}
+
+	function beginResize(handle, mode) {
+		mode = mode || "mouse";
+		sync();
+		const start = handlePoint(handle, inst.formAllW, inst.formAllH, inst.formLeft, inst.formTop);
+		const down = inst.DivDown(handle);
+		down(eventPoint(mode, start[0], start[1]));
+		return {
+			start: start,
+			move: function (dx, dy) {
+				inst.DomMoveEve(eventPoint(mode, start[0] + dx, start[1] + dy));
+			},
+			end: function () {
+				inst.DomUp(inst)();
+				sync();
+			}
+		};
+	}
+
 	let pinchBound = false;
 	function pinch(factor, vertical) {
 		if (!pinchBound) {
@@ -508,6 +543,8 @@ export function createWorld(SP, config) {
 		zoomBar,
 		drag,
 		resize,
+		beginDrag,
+		beginResize,
 		pinch,
 		zoom,
 		rotate,
