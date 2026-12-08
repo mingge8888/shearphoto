@@ -77,6 +77,8 @@ export interface ShearPhotoOptions {
 	outputSizes: number[] | number | string;
 	HTML5Effects?: boolean;
 	HTML5ZIP?: [number, number] | false;
+	/** 最大档基准：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸 */
+	baseTier?: "output" | "native";
 	camera?: boolean;
 	selectImage?: boolean;
 	preview?: number[] | false;

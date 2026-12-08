@@ -250,43 +250,140 @@ function normalizeOutputSizes(value) {
 }
 
 /*规划每张输出尺寸：上限能装下上一张时直接复用，减少画布绘制和编码次数*/
-function planOutputSizes(baseW, baseH, limits) {
+/*按 outputSizes 顺序计算每档目标尺寸；每档独立计算，不受顺序影响*/
+function planOutputSizes(baseW, baseH, limits, proportion) {
 	var plan = [],
 		i,
 		limit,
-		prev,
-		scale,
-		width,
-		height;
+		size;
 	baseW = Math.max(1, Math.round(safeParseFloat(baseW) || 1));
 	baseH = Math.max(1, Math.round(safeParseFloat(baseH) || 1));
 	for (i = 0; i < limits.length; i++) {
 		limit = safeParseFloat(limits[i]) || 0;
-		prev = plan.length ? plan[plan.length - 1] : null;
-		if (prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
-			plan.push({
-				width: prev.width,
-				height: prev.height,
-				reuse: true
-			});
-			continue;
-		}
-		width = baseW;
-		height = baseH;
-		if (limit > 0) {
-			scale = Math.min(1, limit / baseW, limit / baseH);
-			if (scale < 1) {
-				width = Math.max(1, Math.round(baseW * scale));
-				height = Math.max(1, Math.round(baseH * scale));
-			}
-		}
+		size = getOutputSize(baseW, baseH, limit, proportion);
 		plan.push({
-			width: width,
-			height: height,
-			reuse: false
+			width: size.width,
+			height: size.height,
+			limit: limit
 		});
 	}
 	return plan;
+}
+
+/*按上限算单档输出宽高：只缩不放，并按比例对齐；和 CtxDrawImage 内部计算保持一致*/
+function getOutputSize(baseW, baseH, limit, proportion) {
+	var scale = limit > 0 ? Math.min(1, limit / baseW, limit / baseH) : 1,
+		width = Math.max(1, Math.round(baseW * scale)),
+		height = Math.max(1, Math.round(baseH * scale)),
+		aligned = alignOutputSize(width, height, limit, proportion);
+	return {
+		width: aligned[0],
+		height: aligned[1]
+	};
+}
+
+/*释放画布位图，避免大图长期占用内存*/
+function releaseCanvas(canvas) {
+	if (canvas) canvas.width = canvas.height = 0;
+}
+
+/*取最大实际输出上限；0 表示不限制，按原生尺寸处理*/
+function maxOutputLimit(limits) {
+	var i, limit, max = 0;
+	for (i = 0; i < limits.length; i++) {
+		limit = safeParseFloat(limits[i]) || 0;
+		if (limit <= 0) return 0;
+		if (limit > max) max = limit;
+	}
+	return max;
+}
+
+/*取基准档上限：native = 原生尺寸；其余值统一按最大实际输出档*/
+function getBaseLimit(arg, limits) {
+	return arg && arg.baseTier === "native" ? 0 : maxOutputLimit(limits);
+}
+
+/*输出尺寸的复用键*/
+function outputKey(width, height) {
+	return width + "x" + height;
+}
+
+/*按 outputSizes 顺序执行：目标尺寸相同才复用，和顺序无关*/
+function runOutputLimits(limits, baseW, baseH, proportion, produce, done) {
+	var plan = planOutputSizes(baseW, baseH, limits, proportion),
+		outputs = [],
+		generated = {},
+		index = 0;
+
+	function step() {
+		var target, key, cached;
+		/*复用步骤用循环推进，避免档位很多时递归加深调用栈*/
+		while (index < limits.length) {
+			target = plan[index];
+			key = outputKey(target.width, target.height);
+			cached = generated[key];
+			if (cached) {
+				outputs.push({
+					blob: cached.blob,
+					width: cached.width,
+					height: cached.height,
+					reused: true
+				});
+				index++;
+				continue;
+			}
+			produce(target, function(output) {
+				/*按实际输出尺寸登记，只有后续目标尺寸完全一致时才复用*/
+				generated[outputKey(output.width, output.height)] = output;
+				outputs.push(output);
+				index++;
+				step();
+			});
+			return;
+		}
+		done(outputs);
+	}
+
+	step();
+}
+
+/*从源图/源帧裁出基准档画布；limit = 0 表示原生尺寸*/
+function cropBaseCanvas(html5, instance, send, source, sourceW, sourceH, keepAlpha, limit) {
+	var canvas = document.createElement("canvas"),
+		ctx = canvas.getContext("2d");
+	html5.CtxDrawImage(ctx, shearClone(send), canvas, instance, source, !!keepAlpha, limit || 0, sourceW, sourceH);
+	return canvas;
+}
+
+/*把画布编码成 Blob；优先 toBlob，失败回退 toDataURL*/
+function encodeCanvasBlob(html5, instance, canvas, success, fail) {
+	var width = canvas.width,
+		height = canvas.height,
+		type = html5.ImagesType,
+		quality = instance.arg.HTML5Quality;
+
+	function fallback() {
+		try {
+			success(html5.FormBlob(canvas.toDataURL(type, quality)), width, height);
+		} catch (error) {
+			fail(error);
+		}
+	}
+	if (canvas.toBlob) {
+		try {
+			canvas.toBlob(function(blob) {
+				if (blob) {
+					success(blob, width, height);
+				} else {
+					fallback();
+				}
+			}, type, quality);
+		} catch (error) {
+			fail(error);
+		}
+	} else {
+		fallback();
+	}
 }
 
 /*按配置比例对齐输出宽高：只做 1px 级修正，确保 1:1 不会输出 100x99*/
@@ -861,36 +958,139 @@ function gifEffectCanvas(result, width, height, success, fail) {
 		success(canvas);
 		return;
 	}
-	blob = result.blob || result;
-	if (!blob || !window.URL || typeof window.URL.createObjectURL !== "function") {
-		fail(new Error("当前浏览器不支持 GIF 特效"));
+	/*支持 raw 像素、Blob 和 DataURL 字符串三种输入*/
+	blob = typeof result === "string" ? result : (result.blob || result);
+	if (!blob) {
+		fail(new Error("特效处理失败"));
 		return;
 	}
-	url = window.URL.createObjectURL(blob);
+	if (typeof blob === "string") {
+		url = blob;
+	} else {
+		if (!window.URL || typeof window.URL.createObjectURL !== "function") {
+			fail(new Error("当前浏览器不支持特效"));
+			return;
+		}
+		url = window.URL.createObjectURL(blob);
+	}
 	image = new Image();
 	image.onload = function() {
 		canvas = document.createElement("canvas");
 		canvas.width = width;
 		canvas.height = height;
 		canvas.getContext("2d").drawImage(image, 0, 0, width, height);
-		window.URL.revokeObjectURL(url);
+		if (typeof blob !== "string" && window.URL && window.URL.revokeObjectURL) window.URL.revokeObjectURL(url);
 		image = null;
 		success(canvas);
 	};
 	image.onerror = function() {
-		window.URL.revokeObjectURL(url);
+		if (typeof blob !== "string" && window.URL && window.URL.revokeObjectURL) window.URL.revokeObjectURL(url);
 		image = null;
-		fail(new Error("GIF 帧特效结果读取失败"));
+		fail(new Error("特效结果读取失败"));
 	};
 	image.src = url;
 }
 
-/*逐帧应用特效；优先 Worker raw 模式，Worker 不可用时回退主线程*/
+/*把特效应用到一张画布并返回处理后的画布；Worker raw 优先，主线程兜底*/
+function renderEffectCanvas(source, name, type, quality, relativeUrl, success, fail) {
+	var finished = false;
+
+	function done(result) {
+		if (finished) return;
+		finished = true;
+		gifEffectCanvas(result, source.width, source.height, success, function(error) {
+			fail(error || new Error("特效处理失败"));
+		});
+	}
+
+	function failOnce(error) {
+		if (finished) return;
+		finished = true;
+		fail(error || new Error("特效处理失败"));
+	}
+
+	/*主线程兜底：和 GIF 逐帧处理共用同一套 psLib 调用方式*/
+	function runMain() {
+		var psLib = window.ShearPhoto && window.ShearPhoto.psLib,
+			AP, result, data;
+		if (typeof psLib !== "function") {
+			failOnce(new Error("特效引擎加载失败"));
+			return;
+		}
+		try {
+			source.style.width = source.width + "px";
+			source.style.height = source.height + "px";
+			AP = psLib(source);
+			result = name === "原图" ? AP : AP.ps(name);
+			data = result.save(false, type);
+			releaseCanvas(result.canvas);
+			done(data);
+		} catch (error) {
+			failOnce(error);
+		}
+	}
+
+	function fallback() {
+		var loader = window.ShearPhoto && window.ShearPhoto.loadEffects,
+			ready = loader ? loader(relativeUrl) : null;
+		if (typeof Promise !== "function" || !ready || typeof ready.then !== "function") {
+			runMain();
+			return;
+		}
+		ready.then(function() {
+			return new Promise(function(resolve) {
+				setTimeout(resolve, 0);
+			});
+		}).then(runMain, failOnce);
+	}
+
+	var worker = window.ShearPhoto && window.ShearPhoto.effectWorker,
+		task = null;
+	if (typeof Promise === "function" && worker && worker.supported()) {
+		try {
+			task = worker.apply(source, name, type, quality, relativeUrl, true);
+		} catch (error) {
+			task = null;
+		}
+	}
+	if (task && typeof task.then === "function") {
+		task.then(done, function(error) {
+			if (error && error.code === "EFFECT_TIMEOUT") {
+				failOnce(error);
+				return;
+			}
+			fallback();
+		}).then(null, failOnce);
+	} else {
+		fallback();
+	}
+}
+
+/*把特效应用到整张图片：先画到画布，再走统一特效流程*/
+function renderEffectOnImage(image, width, height, name, type, quality, relativeUrl, success, fail) {
+	var canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	try {
+		canvas.getContext("2d").drawImage(image, 0, 0);
+	} catch (error) {
+		releaseCanvas(canvas);
+		fail(error);
+		return;
+	}
+	renderEffectCanvas(canvas, name, type, quality, relativeUrl, function(effectCanvas) {
+		releaseCanvas(canvas);
+		success(effectCanvas);
+	}, function(error) {
+		releaseCanvas(canvas);
+		fail(error);
+	});
+}
+
+/*逐帧应用特效；每帧都在裁剪后的原生画布上处理*/
 function applyGifFramesEffect(instance, frames, name, tokenCheck, success, fail) {
 	var index = 0,
-		finished = false,
-		worker = window.ShearPhoto.effectWorker,
-		useWorker = !!(worker && worker.supported());
+		finished = false;
 
 	function stop() {
 		finished = true;
@@ -909,107 +1109,24 @@ function applyGifFramesEffect(instance, frames, name, tokenCheck, success, fail)
 			return;
 		}
 		var item = frames[index];
-
-		function done(result, width, height) {
-			if (finished) return;
+		renderEffectCanvas(item.canvas, name, "image/png", 1, instance.arg.relativeUrl, function(canvas) {
+			if (finished) {
+				canvas.width = canvas.height = 0;
+				return;
+			}
 			if (tokenCheck && !tokenCheck()) {
+				canvas.width = canvas.height = 0;
 				stop();
 				return;
 			}
-			gifEffectCanvas(result, width, height, function(canvas) {
-				if (finished) {
-					canvas.width = canvas.height = 0;
-					return;
-				}
-				if (item.canvas) {
-					item.canvas.width = item.canvas.height = 0;
-				}
-				item.canvas = canvas;
-				index++;
-				next();
-			}, function(error) {
-				stop();
-				fail(error);
-			});
-		}
-
-		function fallback() {
-			var loader = window.ShearPhoto.loadEffects;
-			if (!loader) {
-				stop();
-				fail(new Error("特效引擎加载失败"));
-				return;
-			}
-			loader(instance.arg.relativeUrl).then(function(SP) {
-				if (finished) return;
-				if (tokenCheck && !tokenCheck()) {
-					stop();
-					return;
-				}
-				var source = item.canvas,
-					dataUrl,
-					image,
-					canvas,
-					ctx;
-				try {
-					source.style.width = source.width + "px";
-					source.style.height = source.height + "px";
-					var AP = SP.psLib(source);
-					dataUrl = AP.ps(name).save(false, "image/png");
-				} catch (error) {
-					stop();
-					fail(error);
-					return;
-				}
-				image = new Image();
-				image.onload = function() {
-					if (finished) return;
-					canvas = document.createElement("canvas");
-					canvas.width = source.width;
-					canvas.height = source.height;
-					ctx = canvas.getContext("2d");
-					ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-					if (item.canvas) {
-						item.canvas.width = item.canvas.height = 0;
-					}
-					item.canvas = canvas;
-					image = null;
-					dataUrl = null;
-					index++;
-					next();
-				};
-				image.onerror = function() {
-					stop();
-					fail(new Error("GIF 帧特效结果读取失败"));
-				};
-				image.src = dataUrl;
-			}, function(error) {
-				stop();
-				fail(error);
-			});
-		}
-
-		if (useWorker) {
-			var task;
-			try {
-				task = worker.apply(item.canvas, name, "image/png", 1, instance.arg.relativeUrl, true);
-			} catch (error) {
-				task = false;
-			}
-			if (task && typeof task.then === "function") {
-				task.then(function(result) {
-					done(result, item.canvas.width, item.canvas.height);
-				}, function() {
-					useWorker = false;
-					fallback();
-				});
-			} else {
-				useWorker = false;
-				fallback();
-			}
-		} else {
-			fallback();
-		}
+			if (item.canvas) item.canvas.width = item.canvas.height = 0;
+			item.canvas = canvas;
+			index++;
+			next();
+		}, function(error) {
+			stop();
+			fail(error);
+		});
 	}
 
 	next();
@@ -1054,7 +1171,7 @@ function encodeGifFrameList(instance, meta, frames, width, height, success, fail
 	}, fail);
 }
 
-/*生成带特效的 GIF 预览，处理后的帧会缓存下来给保存复用*/
+/*生成带特效的 GIF 预览；处理后的帧缓存起来，切回同一特效时直接复用*/
 function createGifEffectPreview(instance, name, token, success, fail) {
 	readGifFrameList(instance, function(data) {
 		var meta = data.meta,
@@ -1607,6 +1724,8 @@ window.ShearPhoto.defaults = {
 	camera: true,
 	/*载入前压缩大图：[最大边, 质量]；默认 [1200, 1]*/
 	HTML5ZIP: [1200, 1],
+	/*最大档基准：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸*/
+	baseTier: "output",
 	preview: [150],
 	scopeWidth: 500,
 	scopeHeight: 500,
@@ -2227,84 +2346,139 @@ window.ShearPhoto.prototype = {
 			}
 			transform && H5True && (this.canvas = true);
 		},
-		/*把当前 GIF 逐帧裁剪并重新编码，按 outputSizes 生成动画 GIF；能复用上一张时直接复制*/
+		/*把当前 GIF 逐帧处理并重新编码；有特效时先整帧应用，再裁原生最大档并逐档缩放*/
 		buildGif: function(SendArry, instance, limits, success, fail) {
 			var this_ = this,
 				sizes = limits && limits.length ? limits : [0];
 
 			function start(data) {
-				var meta = data.meta,
-					frameList = data.frames,
-					ownsFrames = true,
-					outputs = [],
-					plan = planOutputSizes(SendArry.IW, SendArry.IH, sizes),
-					index = 0,
-					baseW = SendArry.IW,
-					baseH = SendArry.IH,
-					cropCanvas = null,
-					cropCtx = null,
-					cropSend = null;
+				var meta = data.meta || {},
+					sourceFrames = data.frames,
+					/*复用预览缓存时，缓存帧属于实例，不能在这里释放*/
+					ownsSource = data.ownsFrames !== false,
+					/*true 表示 sourceFrames 已经是整帧特效结果，不需要再应用*/
+					effectBaked = !!data.effectBaked,
+					effectName = instance._gifEffectName || "",
+					/*基准档：output = 最大实际输出档（默认）；native = 原生尺寸*/
+					baseLimit = getBaseLimit(instance.arg, sizes),
+					baseFrames = [],
+					cropW = SendArry.IW,
+					cropH = SendArry.IH,
+					cropSend = shearClone(SendArry),
+					baseWidth = 0,
+					baseHeight = 0,
+					targetCanvas = null,
+					targetCtx = null;
 
 				function cleanup() {
-					if (ownsFrames) releaseGifFrameList(frameList);
-					frameList = [];
-					if (cropCanvas) {
-						cropCanvas.width = cropCanvas.height = 0;
-						cropCanvas = cropCtx = cropSend = null;
-					}
+					releaseGifFrameList(baseFrames);
+					baseFrames = [];
+					if (ownsSource) releaseGifFrameList(sourceFrames);
+					sourceFrames = [];
+					releaseCanvas(targetCanvas);
+					targetCanvas = targetCtx = null;
 				}
 
-				function next() {
-					if (index >= sizes.length) {
-						cleanup();
-						success(outputs);
-						return;
-					}
-					var limit = safeParseFloat(sizes[index]) || 0,
-						step = plan[index] || { reuse: false },
-						prev = outputs.length ? outputs[outputs.length - 1] : null;
-					if (step.reuse && prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
-						outputs.push({
-							blob: prev.blob,
-							width: prev.width,
-							height: prev.height,
-							reused: true
-						});
-						index++;
-						next();
-						return;
-					}
-					if (!cropCanvas) {
-						cropCanvas = document.createElement("canvas");
-						cropCtx = cropCanvas.getContext("2d");
-						cropSend = shearClone(SendArry);
-					}
-					var out = [],
-						width = 0,
-						height = 0,
-						frameIndex,
-						item,
-						frameImage;
+				/*把一帧裁到基准档，结果放到 baseFrames，不修改原始帧*/
+				function cropFrame(sourceCanvas, delay) {
+					var baseCanvas;
+					cropSend.IW = cropW;
+					cropSend.IH = cropH;
 					try {
-						/*一张输出只开一个画布，逐帧绘制后立刻取出像素，避免为每一帧创建画布*/
-						for (frameIndex = 0; frameIndex < frameList.length; frameIndex++) {
-							item = frameList[frameIndex];
-							/*CtxDrawImage 会把 IW/IH 改成输出尺寸，每帧绘制前恢复基准值*/
-							cropSend.IW = baseW;
-							cropSend.IH = baseH;
-							this_.CtxDrawImage(cropCtx, cropSend, cropCanvas, instance, item.canvas, true, limit);
-							if (!width) {
-								width = cropCanvas.width;
-								height = cropCanvas.height;
+						baseCanvas = cropBaseCanvas(this_, instance, cropSend, sourceCanvas, 0, 0, true, baseLimit);
+					} catch (error) {
+						cleanup();
+						fail(error);
+						return false;
+					}
+					if (!baseWidth) {
+						baseWidth = baseCanvas.width;
+						baseHeight = baseCanvas.height;
+						if (!(baseWidth > 0 && baseHeight > 0)) {
+							releaseCanvas(baseCanvas);
+							cleanup();
+							fail(new Error("GIF 输出尺寸无效"));
+							return false;
+						}
+					}
+					baseFrames.push({
+						canvas: baseCanvas,
+						delay: delay
+					});
+					return true;
+				}
+
+				/*逐帧准备基准档：有特效且未缓存时，先对整帧应用特效，再裁基准档*/
+				function prepareFrame(frameIndex) {
+					while (frameIndex < sourceFrames.length) {
+						var item = sourceFrames[frameIndex];
+						if (!effectName || effectBaked) {
+							if (!cropFrame(item.canvas, item.delay)) return;
+							frameIndex++;
+							continue;
+						}
+						renderEffectCanvas(item.canvas, effectName, "image/png", 1, instance.arg.relativeUrl, function(effectFrame) {
+							if (!cropFrame(effectFrame, item.delay)) {
+								releaseCanvas(effectFrame);
+								return;
 							}
-							/*直接传 ImageData 的像素数据，省掉编码库内部再建画布和一次拷贝*/
-							frameImage = cropCtx.getImageData(0, 0, width, height);
+							releaseCanvas(effectFrame);
+							prepareFrame(frameIndex + 1);
+						}, function(error) {
+							cleanup();
+							fail(error);
+						});
+						return;
+					}
+					encodeTiers();
+				}
+
+				/*逐档从基准档缩放并编码；复用逻辑由 runOutputLimits 处理*/
+				function encodeTiers() {
+					runOutputLimits(sizes, baseWidth, baseHeight, SendArry.P, function(target, done) {
+						var limit = target.limit,
+							width = target.width,
+							height = target.height,
+							out = [],
+							frameIndex = 0;
+
+						while (frameIndex < baseFrames.length) {
+							var item = baseFrames[frameIndex];
+							/*目标与基准档一致时直接取像素，省掉一次整帧拷贝*/
+							if (width === baseWidth && height === baseHeight) {
+								out.push({
+									data: item.canvas.getContext("2d").getImageData(0, 0, width, height).data,
+									delay: item.delay
+								});
+								frameIndex++;
+								continue;
+							}
+							if (!targetCanvas) {
+								targetCanvas = document.createElement("canvas");
+								targetCtx = targetCanvas.getContext("2d");
+							}
+							var send = {
+								X: 0,
+								Y: 0,
+								IW: baseWidth,
+								IH: baseHeight,
+								R: 0,
+								P: SendArry.P
+							};
+							try {
+								this_.CtxDrawImage(targetCtx, send, targetCanvas, instance, item.canvas, true, limit, baseWidth, baseHeight);
+							} catch (error) {
+								cleanup();
+								fail(error);
+								return;
+							}
 							out.push({
-								data: frameImage.data,
+								data: targetCtx.getImageData(0, 0, width, height).data,
 								delay: item.delay
 							});
+							frameIndex++;
 						}
-						if (!width || !height) throw new Error("GIF 输出尺寸无效");
+
 						window.modernGif.encode({
 							width: width,
 							height: height,
@@ -2314,8 +2488,9 @@ window.ShearPhoto.prototype = {
 							/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
 							maxColors: 255
 						}).then(function(arrayBuffer) {
-							cropCanvas.width = cropCanvas.height = 0;
-							outputs.push({
+							releaseCanvas(targetCanvas);
+							targetCanvas = targetCtx = null;
+							done({
 								blob: new Blob([arrayBuffer], {
 									type: "image/gif"
 								}),
@@ -2323,68 +2498,32 @@ window.ShearPhoto.prototype = {
 								height: height,
 								reused: false
 							});
-							index++;
-							next();
 						}, function(error) {
-							cropCanvas.width = cropCanvas.height = 0;
+							releaseCanvas(targetCanvas);
+							targetCanvas = targetCtx = null;
 							cleanup();
 							fail(error);
 						});
-					} catch (error) {
+					}, function(results) {
 						cleanup();
-						fail(error);
-					}
+						success(results);
+					});
 				}
 
-				function begin() {
-					if (data.cached) {
-						next();
-						return;
-					}
-					/*特效预览已经处理好的帧直接复用，避免保存时重复逐帧计算*/
-					if (instance._gifEffectName && instance._gifEffectFrames && instance._gifEffectFrames.length) {
-						releaseGifFrameList(frameList);
-						frameList = instance._gifEffectFrames;
-						meta = instance._gifEffectMeta || meta;
-						ownsFrames = false;
-						next();
-						return;
-					}
-					if (instance._gifEffectName) {
-						var pixels = frameList.length * (meta.width || (frameList[0] && frameList[0].canvas.width)) *
-							(meta.height || (frameList[0] && frameList[0].canvas.height));
-						if (pixels > GIF_EFFECT_MAX_PIXELS) {
-							cleanup();
-							fail(new Error("GIF 帧数或尺寸过大，暂不支持特效"));
-							return;
-						}
-						applyGifFramesEffect(instance, frameList, instance._gifEffectName, function() {
-							return !instance._destroyed;
-						}, function(processed) {
-							frameList = processed;
-							ownsFrames = true;
-							next();
-						}, function(error) {
-							cleanup();
-							fail(error);
-						});
-						return;
-					}
-					next();
-				}
-
-				begin();
+				prepareFrame(0);
 			}
 
-			/*特效预览已经缓存完整帧时直接编码，不再重复解码原 GIF*/
+			/*特效预览已缓存整帧特效结果时直接复用，避免保存时重复计算*/
 			if (instance._gifEffectName && instance._gifEffectFrames && instance._gifEffectFrames.length) {
 				start({
 					meta: instance._gifEffectMeta,
 					frames: instance._gifEffectFrames,
-					cached: true
+					ownsFrames: false,
+					effectBaked: true
 				});
 				return;
 			}
+			/*始终重新读取原 GIF 帧：有特效时先把整帧加上特效，再裁原生最大档*/
 			readGifFrameList(instance, start, fail, {
 				maxFrames: GIF_SAVE_MAX_FRAMES,
 				maxPixels: GIF_SAVE_MAX_PIXELS
@@ -2404,215 +2543,118 @@ window.ShearPhoto.prototype = {
 		/*按 outputSizes 顺序生成静态图；后续上限能装下前一张时直接复用，不重复绘制和编码*/
 		buildStatic: function(SendArry, this_, limits, success, fail) {
 			var html5 = this,
-				/*有 HTML5ZIP 原图时，画布始终以原图为基准；效果只作用在裁剪后的输出上*/
+				/*双图模式先把特效作用在整张原图上，再裁基准档；单图模式直接使用预览图*/
 				hasOriginal = !!(html5.originalSource && html5.originalWidth > 0 && html5.originalHeight > 0),
-				effectName = hasOriginal ? (html5._effectName || "") : "";
+				effectName = hasOriginal ? (html5._effectName || "") : "",
+				/*基准档：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸*/
+				baseLimit = getBaseLimit(this_.arg, limits);
 
-			/*把效果应用到已经裁剪好的输出画布，避免最终图片受 HTML5ZIP 压缩图限制*/
-			function applyEffectToCanvas(target, name, type, quality, done, error) {
-				var finished = false,
-					relativeUrl = this_.arg && this_.arg.relativeUrl;
-
-				function finish(result) {
-					if (finished) return;
-					finished = true;
-					if (!result) {
-						error(new Error("特效处理失败"));
-						return;
-					}
-					done(result instanceof Blob ? result : html5.FormBlob(result));
-				}
-
-				function failOnce(err) {
-					if (finished) return;
-					finished = true;
-					error(err || new Error("特效处理失败"));
-				}
-
-				/*Worker 不可用时回退主线程，用尺寸构造避免读取 detached canvas 的默认样式尺寸*/
-				function runMain() {
-					var psLib = window.ShearPhoto && window.ShearPhoto.psLib,
-						AP, result, data;
-					if (typeof psLib !== "function") {
-						failOnce(new Error("特效引擎加载失败"));
-						return;
-					}
-					try {
-						AP = psLib(target.width, target.height, "#fff");
-						AP.ctx(function(ctx) {
-							ctx.drawImage(target, 0, 0);
-						});
-						result = name === "原图" ? AP : AP.ps(name);
-						data = result.save(false, type);
-						result.canvas.width = result.canvas.height = 0;
-						finish(data);
-					} catch (mainError) {
-						failOnce(mainError);
-					}
-				}
-
-				function fallback() {
-					var loader = window.ShearPhoto && window.ShearPhoto.loadEffects,
-						ready = loader ? loader(relativeUrl) : null;
-					if (typeof Promise !== "function" || !ready || typeof ready.then !== "function") {
-						runMain();
-						return;
-					}
-					ready.then(function() {
-						return new Promise(function(resolve) {
-							setTimeout(resolve, 0);
-						});
-					}).then(runMain, failOnce);
-				}
-
-				var worker = window.ShearPhoto && window.ShearPhoto.effectWorker,
-					task = null;
-				if (typeof Promise === "function" && worker && worker.supported()) {
-					try {
-						task = worker.apply(target, name, type, quality, relativeUrl);
-					} catch (workerError) {
-						task = null;
-					}
-				}
-				if (task && typeof task.then === "function") {
-					task.then(function(blob) {
-						finish(blob);
-					}, function(workerError) {
-						if (workerError && workerError.code === "EFFECT_TIMEOUT") {
-							failOnce(workerError);
-							return;
-						}
-						fallback();
-					}).then(null, failOnce);
-				} else {
-					fallback();
-				}
-			}
-
-			function draw(drawSend, sourceNode, sourceW, sourceH, applyEffectAtSave) {
-				var outputs = [],
-					index = 0,
-					plan = planOutputSizes(drawSend.IW, drawSend.IH, limits),
-					baseW = drawSend.IW,
-					baseH = drawSend.IH,
+			/*从指定源逐档生成输出 Blob；makeSend 提供该档裁剪参数，复用逻辑由 runOutputLimits 处理*/
+			function buildOutputBlobs(source, baseW, baseH, makeSend, ownsSource, sourceW, sourceH) {
+				/*sourceW / sourceH 用于旋转换算；未传时按 base 尺寸处理*/
+				var drawSourceW = typeof sourceW === "number" ? sourceW : baseW,
+					drawSourceH = typeof sourceH === "number" ? sourceH : baseH,
 					/*同一时间只有一张图在编码，画布可以反复复用，减少创建和回收*/
 					canvas = null,
 					ctx = null;
 
 				function release() {
 					if (canvas) {
-						canvas.width = canvas.height = 0;
+						releaseCanvas(canvas);
 						canvas = ctx = null;
+					}
+					if (ownsSource && source) {
+						releaseCanvas(source);
+						source = null;
 					}
 				}
 
-				function next() {
-					if (index >= limits.length) {
-						release();
-						success(outputs);
-						return;
-					}
-					var limit = safeParseFloat(limits[index]) || 0,
-						step = plan[index] || { reuse: false },
-						prev = outputs.length ? outputs[outputs.length - 1] : null;
-					if (step.reuse && prev && (!limit || (prev.width <= limit && prev.height <= limit))) {
-						outputs.push({
-							blob: prev.blob,
-							width: prev.width,
-							height: prev.height,
-							reused: true
-						});
-						index++;
-						next();
-						return;
-					}
+				runOutputLimits(limits, baseW, baseH, SendArry.P, function(target, done) {
+					var limit = target.limit;
 					if (!canvas) {
 						canvas = document.createElement("canvas");
 						ctx = canvas.getContext("2d");
 					}
-					/*只有真正缩小时才复制参数，CtxDrawImage 会把 IW/IH 改成输出尺寸*/
-					var send = limit > 0 && (limit < baseW || limit < baseH) ? shearClone(drawSend) : drawSend,
-						type = html5.ImagesType,
-						quality = this_.arg.HTML5Quality;
 					try {
-						html5.CtxDrawImage(ctx, send, canvas, this_, sourceNode, false, limit, sourceW, sourceH);
+						html5.CtxDrawImage(ctx, makeSend(limit), canvas, this_, source, false, limit, drawSourceW, drawSourceH);
 					} catch (error) {
 						release();
 						fail(error);
 						return;
 					}
-					var width = canvas.width,
-						height = canvas.height;
-
-					function finish(blob) {
-						if (!blob) {
-							release();
-							fail(new Error("图片生成失败"));
-							return;
-						}
-						outputs.push({
+					encodeCanvasBlob(html5, this_, canvas, function(blob, width, height) {
+						done({
 							blob: blob,
 							width: width,
 							height: height,
 							reused: false
 						});
-						index++;
-						next();
-					}
+					}, function(error) {
+						release();
+						fail(error);
+					});
+				}, function(outputs) {
+					release();
+					success(outputs);
+				});
+			}
 
-					function fallback() {
-						try {
-							finish(html5.FormBlob(canvas.toDataURL(type, quality)));
-						} catch (error) {
-							release();
-							fail(error);
-						}
-					}
+			/*从任意源裁出基准档，再逐档缩放；source 为 null 时使用当前预览图*/
+			function buildFromSource(source, sourceW, sourceH, send, ownsSource, baseLimit) {
+				var baseCanvas,
+					baseW,
+					baseH;
 
-					function encode() {
-						if (canvas.toBlob) {
-							try {
-								canvas.toBlob(function(blob) {
-									if (blob) {
-										finish(blob);
-									} else {
-										fallback();
-									}
-								}, type, quality);
-							} catch (error) {
-								release();
-								fail(error);
-							}
-						} else {
-							fallback();
-						}
-					}
-
-					if (applyEffectAtSave && effectName && sourceNode) {
-						applyEffectToCanvas(canvas, effectName, type, quality, finish, function(error) {
-							release();
-							fail(error);
-						});
-					} else {
-						encode();
+				function releaseSource() {
+					if (ownsSource && source) {
+						releaseCanvas(source);
+						source = null;
 					}
 				}
 
-				next();
+				try {
+					/*baseLimit = 0：按裁剪区原生像素输出；否则按最大输出上限缩放*/
+					baseCanvas = cropBaseCanvas(html5, this_, send, source, sourceW, sourceH, false, baseLimit);
+				} catch (error) {
+					releaseSource();
+					fail(error);
+					return;
+				}
+				baseW = baseCanvas.width;
+				baseH = baseCanvas.height;
+				if (!(baseW > 0 && baseH > 0)) {
+					releaseCanvas(baseCanvas);
+					releaseSource();
+					fail(new Error("图片生成失败"));
+					return;
+				}
+				/*基准档已经处理过旋转，后续只按上限缩放；每档都给一份新参数*/
+				buildOutputBlobs(baseCanvas, baseW, baseH, function() {
+					return {
+						X: 0,
+						Y: 0,
+						IW: baseW,
+						IH: baseH,
+						R: 0,
+						P: SendArry.P
+					};
+				}, true);
+				releaseSource();
 			}
 
 			if (!hasOriginal) {
-				draw(SendArry, null, 0, 0, false);
+				/*单图模式：预览图就是原图（可能已带特效），直接取原生最大档再缩放*/
+				buildFromSource(null, 0, 0, SendArry, false, baseLimit);
 				return;
 			}
-			/*把裁剪坐标从压缩预览图映射到原图像素空间，再从原图绘制 outputSizes*/
+			/*把裁剪坐标从压缩预览图映射到原图像素空间*/
 			var image = new Image();
 			image.onload = function() {
 				var width = image.naturalWidth || image.width,
 					height = image.naturalHeight || image.height,
 					scale, drawSend;
 				if (!(width > 0 && height > 0)) {
-					draw(SendArry, null, 0, 0, false);
+					buildFromSource(null, 0, 0, SendArry, false, baseLimit);
 					return;
 				}
 				/*压缩只等比缩小，按预览图宽度换算一个统一比例即可，避免旋转时横纵轴错位*/
@@ -2622,11 +2664,18 @@ window.ShearPhoto.prototype = {
 				drawSend.Y = Math.round(SendArry.Y * scale);
 				drawSend.IW = Math.max(1, Math.round(SendArry.IW * scale));
 				drawSend.IH = Math.max(1, Math.round(SendArry.IH * scale));
-				draw(drawSend, image, width, height, !!effectName);
+				/*有特效时先把特效应用到整张原图，再裁基准档*/
+				if (effectName) {
+					renderEffectOnImage(image, width, height, effectName, html5.ImagesType, this_.arg.HTML5Quality, this_.arg.relativeUrl, function(effectCanvas) {
+						buildFromSource(effectCanvas, width, height, drawSend, true, baseLimit);
+					}, fail);
+					return;
+				}
+				buildFromSource(image, width, height, drawSend, false, baseLimit);
 			};
 			image.onerror = function() {
 				/*原图解码失败时回退预览图；预览图可能已经带效果，不能再次应用特效*/
-				draw(SendArry, null, 0, 0, false);
+				buildFromSource(null, 0, 0, SendArry, false, baseLimit);
 			};
 			image.src = html5.originalSource;
 		},
@@ -4578,6 +4627,8 @@ window.ShearPhoto.prototype = {
 		}
 		arg.outputSizes = normalizeOutputSizes(arg.outputSizes);
 		arg.HTML5ZIP = normalizeHTML5ZIP(arg.HTML5ZIP, [1200, 1]);
+		/*最大档基准：只接受 native，其余值统一回退到默认 output*/
+		arg.baseTier = arg.baseTier === "native" ? "native" : "output";
 		arg.HTML5Quality = normalizeQuality(arg.HTML5Quality, 1);
 		arg.HTML5FilesSize = normalizePositiveNumber(arg.HTML5FilesSize, 50);
 		arg.proportional = normalizeProportional(arg.proportional, [1, 130, 130]);

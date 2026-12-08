@@ -521,9 +521,10 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import, such as `["jpg","png","heic"]`; the default is every type the plugin supports, and the `accept` of the built-in picker input follows automatically; `false` disables the custom extension allowlist, but the built-in picker and `loadFile` still validate image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (no limit; e.g. `[250, 100, 50, 40]` generates 4 images); for example, `[250, 100]` generates and uploads only 2 images; when the previous output already fits the current limit it is reused without redrawing or re-encoding; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (no limit; e.g. `[250, 100, 50, 40]` generates 4 images); for example, `[250, 100]` generates and uploads only 2 images; each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the same Blob; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width; see [Effects](#effects) |
 | `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
+| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
 | `selectImage` | `boolean` | `true` | Whether to show the “选择照片” (Choose Photo) entry; `false` hides local picking; see [selectImage and camera](#selectimage-and-camera) |
 | `camera` | `boolean` | `true` | Whether to show the “拍摄照片” (Take Photo) entry; `false` hides it completely. It is also hidden automatically on HTTP desktop browsers or when the browser does not support `getUserMedia`; see [selectImage and camera](#selectimage-and-camera) and [Camera Capture](#camera-capture) |
 
@@ -849,7 +850,7 @@ Rules:
 - Up to 3 items; extra items are ignored;
 - Scales proportionally and never upscales; redraws only when the image must become smaller;
 - When `proportional` is configured, output dimensions are aligned to that ratio, so 1:1 always produces a square (for example, `100×100`) and never `100×99`;
-- When the previous output already fits the current limit, its Blob is reused without redrawing or re-encoding;
+- Each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the previous Blob without redrawing or re-encoding;
 - GIF also produces the matching number of animated GIFs from this array;
 - With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here is still based on the original bitmap before compression, never upscaled from the preview;
 - Keep it consistent with PHP `upMaxWH`. With a non-square ratio, each limit caps both width and height, so height may hit the limit first; for example, a 3:4 image at 250 wide is about 333 high, so `upMaxWH` must also allow about 333.
@@ -1129,7 +1130,7 @@ Returns:
 Notes:
 
 - Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
-- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `HTML5Effects: false` hides the effects bar, `ApplyEffect` still works; saving crops from the original image first and then applies the effect;
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `HTML5Effects: false` hides the effects bar, `ApplyEffect` still works; saving applies the effect to the whole original image first, then crops the base tier according to `baseTier` (largest output by default, or the native crop size) and scales the other tiers from it;
 - The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
 - Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
 - Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
@@ -1772,7 +1773,7 @@ Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with
 <details>
 <summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
 
-Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing the previous output when it already fits. GIF does not use `HTML5ZIP`, effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
+Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing only identical output sizes. GIF does not use `HTML5ZIP`, effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
 
 </details>
 
