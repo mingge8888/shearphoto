@@ -74,6 +74,111 @@ function firstTouchPoint(event, clientXY) {
 	return touch[clientXY];
 }
 
+/*拖动/拉伸统一事件模型：触摸走 touch，鼠标走 mouse，避免两套逻辑行为不一致*/
+var DRAG_TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"],
+	DRAG_MOUSE_EVENTS = ["mousedown", "mousemove", "mouseup"];
+
+function dragMousePoint(event, clientXY) {
+	return event[clientXY];
+}
+
+function dragTouchPoint(event, clientXY) {
+	return firstTouchPoint(event, clientXY);
+}
+
+function dragEventMold(event) {
+	if (isTouchEvent(event)) {
+		return { touch: true, names: DRAG_TOUCH_EVENTS, point: dragTouchPoint };
+	}
+	return { touch: false, names: DRAG_MOUSE_EVENTS, point: dragMousePoint };
+}
+
+/*
+ * 拖动处理器：触摸移动按帧合并，鼠标即时生效；
+ * 拉伸手柄和移动截框共用同一套右键、双指屏蔽和结束逻辑。
+ */
+function createDragMove(this_, apply) {
+	var pendingEve = null,
+		rafId = 0;
+	function flush() {
+		if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+		rafId = 0;
+		var eve = pendingEve;
+		pendingEve = null;
+		if (eve) apply(eve);
+	}
+	var handler = function(eve) {
+		if (this_.pinchActive) return false;
+		if (eve.button > 1) {
+			this_.DomUp(this_)();
+			return false;
+		}
+		if (eve.touches) {
+			/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
+			if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
+			eve.cancelable && eve.preventDefault && eve.preventDefault();
+			pendingEve = eve;
+			if (rafId) return false;
+			if (typeof window.requestAnimationFrame === "function") {
+				rafId = window.requestAnimationFrame(function() {
+					rafId = 0;
+					var latest = pendingEve;
+					pendingEve = null;
+					if (latest) apply(latest);
+				});
+			} else {
+				flush();
+			}
+			return false;
+		}
+		if (typeof this_.selectionempty === "function") this_.selectionempty();
+		apply(eve);
+		return false;
+	};
+	handler.flush = flush;
+	handler.cancel = function() {
+		if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
+		rafId = 0;
+		pendingEve = null;
+	};
+	return handler;
+}
+
+/*绑定拖动结束事件：document / window 双绑，触摸同时锁页面手势*/
+function bindDragEnd(this_, dom) {
+	if (typeof this_.DomUpEve === "function") {
+		this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
+		this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
+		this_.delEvent(window, "blur", this_.DomUpEve);
+		/*上一轮触摸可能遗留 touchcancel，避免多次触发结束回调*/
+		this_.delEvent(document, "touchcancel", this_.DomUpEve);
+	}
+	this_.DomUpEve = this_.DomUp(dom);
+	this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
+	this_.addEvent(window, this_.eveMold[2], this_.DomUpEve);
+	this_.addEvent(window, "blur", this_.DomUpEve);
+	if (this_.eveMold[0] === "touchstart") {
+		lockPageGesture();
+		this_.addEvent(document, "touchcancel", this_.DomUpEve);
+	}
+}
+
+/*解绑拖动事件并解除触摸手势锁，结束后不再响应残留事件*/
+function unbindDrag(this_) {
+	if (this_.eveMold) {
+		if (typeof this_.DomMoveEve === "function") this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+		if (typeof this_.DomUpEve === "function") {
+			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
+			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
+			this_.delEvent(window, "blur", this_.DomUpEve);
+			this_.delEvent(document, "touchcancel", this_.DomUpEve);
+		}
+	}
+	this_.DomMoveEve = false;
+	this_.DomUpEve = false;
+	if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
+}
+
 function shearClone(source) {
 	var target = {},
 		key;
@@ -347,6 +452,45 @@ function runOutputLimits(limits, baseW, baseH, proportion, produce, done) {
 	step();
 }
 
+/*支持透明通道的图片格式：这些输出不能铺白底，否则 alpha 会被抹掉*/
+var ALPHA_IMAGE_TYPES = {
+	"image/png": true,
+	"image/apng": true,
+	"image/webp": true,
+	"image/gif": true,
+	"image/avif": true,
+	"image/avif-sequence": true,
+	"image/jxl": true,
+	"image/x-jxl": true,
+	"image/heic": true,
+	"image/heif": true,
+	"image/heic-sequence": true,
+	"image/heif-sequence": true,
+	/*32 位 BMP 可带 alpha；浏览器不支持编码时会回退成 PNG*/
+	"image/bmp": true,
+	"image/x-ms-bmp": true
+};
+
+/*输出格式是否支持透明通道：支持 alpha 的格式保留透明，其余（如 JPEG）必须铺白压平*/
+function outputKeepsAlpha(type) {
+	type = String(type || "").toLowerCase().split(";")[0].replace(/^\s+|\s+$/g, "");
+	return ALPHA_IMAGE_TYPES[type] === true;
+}
+
+/*不支持 alpha 的输出统一用白底压平；底色和绘制方式只在这里维护*/
+var OPAQUE_FILL = "#FFFFFF";
+
+function fillOpaqueBackground(ctx, width, height, keepAlpha) {
+	if (keepAlpha) return;
+	ctx.fillStyle = OPAQUE_FILL;
+	ctx.fillRect(0, 0, width, height);
+}
+
+/*当前实例的输出是否需要保留透明，调用方不再直接依赖 ImagesType 字段*/
+function outputAlphaEnabled(html5) {
+	return !!(html5 && outputKeepsAlpha(html5.ImagesType));
+}
+
 /*从源图/源帧裁出基准档画布；limit = 0 表示原生尺寸*/
 function cropBaseCanvas(html5, instance, send, source, sourceW, sourceH, keepAlpha, limit) {
 	var canvas = document.createElement("canvas"),
@@ -471,6 +615,73 @@ function releaseOriginalSource(html5) {
 	html5.originalWidth = 0;
 	html5.originalHeight = 0;
 	html5.originalPending = false;
+}
+
+/*
+ * 统一的图片导入流程：来源(Blob/File 或 data URL) → DataURL → HTML5ZIP → 记录原图基准。
+ * 本地文件、远端 URL、HEIC 解码出的 PNG、桌面拍照共用，避免各入口重复维护读取和基准写入逻辑。
+ * options:
+ *   html5        剪切实例的 HTML5 对象
+ *   source       待读取的 Blob/File 或字符串地址
+ *   zip          HTML5ZIP 参数
+ *   type         zipImg 使用的源 MIME
+ *   originalBlob 需要保留的原图对象；省略时使用压缩结果自带的 original.source
+ *   pending      压缩出原图后标记为“正在载入的预览”，避免 run 立刻释放
+ *   guard        返回 false 时中止（用于并发加载令牌校验）
+ *   success      function(previewUrl, original)
+ *   fail         function(reason)，reason 为 "read"（读取失败）或 "zip"（解码/压缩失败）
+ */
+function zipSourcePreview(options) {
+	var html5 = options.html5,
+		source = options.source,
+		guard = options.guard,
+		reader;
+	function blocked() {
+		return typeof guard === "function" && !guard();
+	}
+	function fail(reason) {
+		if (blocked()) return;
+		if (typeof options.fail === "function") options.fail(reason);
+	}
+	function handle(dataUrl) {
+		if (blocked()) return;
+		html5.zipImg(dataUrl, options.zip, options.type, function(previewUrl, original) {
+			if (blocked()) return;
+			if (original) {
+				setOriginalSource(html5, options.originalBlob === undefined ? original.source : options.originalBlob,
+					original.width, original.height, original.source);
+				if (options.pending) html5.originalPending = true;
+			} else {
+				releaseOriginalSource(html5);
+			}
+			if (typeof options.success === "function") options.success(previewUrl, original);
+		}, function() {
+			fail("zip");
+		});
+	}
+	if (!html5 || typeof html5.zipImg !== "function") {
+		fail("zip");
+		return;
+	}
+	if (typeof source === "string") {
+		handle(source);
+		return;
+	}
+	if (!window.FileReader) {
+		fail("read");
+		return;
+	}
+	reader = new window.FileReader();
+	reader.onload = function() {
+		var dataUrl = reader.result;
+		reader = null;
+		handle(dataUrl);
+	};
+	reader.onerror = function() {
+		reader = null;
+		fail("read");
+	};
+	reader.readAsDataURL(source);
 }
 
 /*载入压缩参数：[最大边, 质量]；false 表示不缩放，非法值回退默认*/
@@ -1132,11 +1343,12 @@ function applyGifFramesEffect(instance, frames, name, tokenCheck, success, fail)
 	next();
 }
 
-/*把处理后的帧重新编码成 GIF，保留帧延迟和循环*/
-function encodeGifFrameList(instance, meta, frames, width, height, success, fail) {
+/*把处理后的帧重新编码成 GIF，保留帧延迟和循环；maxColors 控制调色板大小*/
+function encodeGifFrameList(instance, meta, frames, width, height, success, fail, maxColors) {
 	loadGifLibrary(instance.arg.relativeUrl, function() {
 		var lib = window.modernGif,
 			out = [],
+			colors = maxColors > 0 ? Math.round(maxColors) : 255,
 			i,
 			item,
 			ctx;
@@ -1156,7 +1368,7 @@ function encodeGifFrameList(instance, meta, frames, width, height, success, fail
 				looped: meta.looped !== false,
 				loopCount: meta.loopCount || 0,
 				/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
-				maxColors: 255
+				maxColors: Math.min(255, Math.max(2, colors))
 			}).then(function(arrayBuffer) {
 				out = null;
 				success(arrayBuffer);
@@ -1169,6 +1381,106 @@ function encodeGifFrameList(instance, meta, frames, width, height, success, fail
 			fail(error);
 		}
 	}, fail);
+}
+
+/*
+ * GIF 导入压缩：按 HTML5ZIP 的最大边逐帧缩放后重新编码，
+ * 保留帧数、帧间隔和循环；已满足限制或处理失败时回退原图。
+ */
+function compressGifSource(instance, zip, done) {
+	var maxEdge = zip && isFinite(zip[0]) ? Math.round(zip[0]) : 0,
+		maxColors = zip && zip[1] < 1 ? 255 * zip[1] : 255,
+		finished = false,
+		sourceUrl = instance._gifUrl || instance._gifRemoteUrl,
+		probe;
+	if (!(maxEdge > 0) || !sourceUrl || typeof Image !== "function") {
+		done(false);
+		return;
+	}
+	function finish(blob) {
+		if (finished) return;
+		finished = true;
+		done(blob || false);
+	}
+	function encodeFrames() {
+		readGifFrameList(instance, function(data) {
+			var meta = data.meta || {},
+				frames = data.frames || [],
+				sourceW = meta.width || (frames[0] && frames[0].canvas.width) || 0,
+				sourceH = meta.height || (frames[0] && frames[0].canvas.height) || 0,
+				scaled = [],
+				outW,
+				outH,
+				ratio,
+				i,
+				frame,
+				canvas,
+				ctx;
+			if (!sourceW || !sourceH || !frames.length) {
+				releaseGifFrameList(frames);
+				finish(false);
+				return;
+			}
+			/*原图已经不超过限制：保留原文件，避免无意义的重编码和画质损失*/
+			if (sourceW <= maxEdge && sourceH <= maxEdge) {
+				releaseGifFrameList(frames);
+				finish(false);
+				return;
+			}
+			ratio = sourceW / sourceH;
+			outW = maxEdge;
+			outH = Math.max(1, Math.round(outW / ratio));
+			if (outH > maxEdge) {
+				outH = maxEdge;
+				outW = Math.max(1, Math.round(outH * ratio));
+			}
+			for (i = 0; i < frames.length; i++) {
+				frame = frames[i];
+				canvas = document.createElement("canvas");
+				canvas.width = outW;
+				canvas.height = outH;
+				ctx = canvas.getContext("2d");
+				useHighQualitySmoothing(ctx);
+				ctx.drawImage(frame.canvas, 0, 0, frame.canvas.width, frame.canvas.height, 0, 0, outW, outH);
+				scaled.push({
+					canvas: canvas,
+					delay: frame.delay
+				});
+			}
+			releaseGifFrameList(frames);
+			encodeGifFrameList(instance, meta, scaled, outW, outH, function(buffer) {
+				releaseGifFrameList(scaled);
+				finish(new Blob([buffer], {
+					type: "image/gif"
+				}));
+			}, function() {
+				releaseGifFrameList(scaled);
+				finish(false);
+			}, maxColors);
+		}, function() {
+			finish(false);
+		}, {
+			maxFrames: GIF_SAVE_MAX_FRAMES,
+			maxPixels: GIF_SAVE_MAX_PIXELS
+		});
+	}
+	/*先用图片尺寸做快速判断：已经在限制内的 GIF 不加载编解码库、不解码全部帧*/
+	probe = new Image();
+	probe.onload = function() {
+		var width = probe.width,
+			height = probe.height;
+		probe = null;
+		if (!(width > 0 && height > 0) || (width <= maxEdge && height <= maxEdge)) {
+			finish(false);
+			return;
+		}
+		encodeFrames();
+	};
+	probe.onerror = function() {
+		probe = null;
+		finish(false);
+	};
+	probe.src = sourceUrl;
 }
 
 /*生成带特效的 GIF 预览；处理后的帧缓存起来，切回同一特效时直接复用*/
@@ -1868,10 +2180,7 @@ window.ShearPhoto.prototype = {
 			newcanvas.width = SendArry.IW = W;
 			newcanvas.height = SendArry.IH = H;
 			useHighQualitySmoothing(ctx);
-			if (!keepAlpha) {
-				ctx.fillStyle = "#FFFFFF";
-				ctx.fillRect(0, 0, W, H);
-			}
+			fillOpaqueBackground(ctx, W, H, keepAlpha);
 			ctx.save();
 			/*把旋转后的整图坐标映射到最终画布：裁剪原点先移到 (0,0)，再按原逻辑旋转绘制，画布自动裁掉不可见部分*/
 			ctx.translate(-SendArry.X * p, -SendArry.Y * p);
@@ -1908,8 +2217,8 @@ window.ShearPhoto.prototype = {
 						}
 						DATA64 = null;
 					};
-				/*不缩放且保持原格式时直接使用原图，避免无意义的二次编码*/
-				if (sameType && (maxs === false || (quality === 1 && noResize))) {
+				/*不缩放且保持原格式时直接使用原图；PNG 无损，quality 不影响结果*/
+				if (sameType && (maxs === false || (noResize && (quality === 1 || type === "image/png")))) {
 					newcanvas.width = newcanvas.height = 0;
 					Image64 = null;
 					/*预览图就是原图，不需要额外保留副本*/
@@ -1945,8 +2254,8 @@ window.ShearPhoto.prototype = {
 				newcanvas.width = width;
 				newcanvas.height = height;
 				ctx = newcanvas.getContext("2d");
-				ctx.fillStyle = "#FFFFFF";
-				ctx.fillRect(0, 0, width, height);
+				/*PNG / WebP 缩放后仍要保留透明；JPEG 不支持 alpha，需先铺白*/
+				fillOpaqueBackground(ctx, width, height, outputKeepsAlpha(type));
 				ctx.drawImage(Image64, 0, 0, this.width, this.height, 0, 0, width, height);
 				/*优先用 toBlob，避免 toDataURL 生成大段 base64 字符串；不支持时回退*/
 				if (this_.URL && newcanvas.toBlob) {
@@ -2013,10 +2322,7 @@ window.ShearPhoto.prototype = {
 					newcanvas.width = SendArry.IW = W;
 					newcanvas.height = SendArry.IH = H;
 					useHighQualitySmoothing(ctx);
-					if (!keepAlpha) {
-						ctx.fillStyle = "#FFFFFF";
-						ctx.fillRect(0, 0, W, H);
-					}
+					fillOpaqueBackground(ctx, W, H, keepAlpha);
 					/*只绘制裁剪区，避免把裁剪框右侧/下方的整块图也交给画布裁剪*/
 					ctx.drawImage(sourceNode, SendArry.X, SendArry.Y, cropW, cropH, 0, 0, W, H);
 				} else {
@@ -2032,10 +2338,7 @@ window.ShearPhoto.prototype = {
 					newcanvas.width = SendArry.IW = W;
 					newcanvas.height = SendArry.IH = H;
 					useHighQualitySmoothing(ctx);
-					if (!keepAlpha) {
-						ctx.fillStyle = "#FFFFFF";
-						ctx.fillRect(0, 0, W, H);
-					}
+					fillOpaqueBackground(ctx, W, H, keepAlpha);
 					ctx.drawImage(sourceNode, SendArry.X, SendArry.Y, cropW, cropH, 0, 0, W, H);
 				} else {
 					this.HandleRotation(this_, MyR, SendArry, newcanvas, ctx, 1, W, H, sourceNode, keepAlpha, sourceW, sourceH);
@@ -2362,6 +2665,11 @@ window.ShearPhoto.prototype = {
 					/*基准档：output = 最大实际输出档（默认）；native = 原生尺寸*/
 					baseLimit = getBaseLimit(instance.arg, sizes),
 					baseFrames = [],
+					/*原始 GIF 帧尺寸：HTML5ZIP 压缩后预览更小，裁剪坐标要映射回原图*/
+					sourceW = meta.width || (sourceFrames[0] && sourceFrames[0].canvas.width) || 0,
+					sourceH = meta.height || (sourceFrames[0] && sourceFrames[0].canvas.height) || 0,
+					previewW = instance.ImgOWidth || 0,
+					coordScale = sourceW > 0 && previewW > 0 ? sourceW / previewW : 1,
 					cropW = SendArry.IW,
 					cropH = SendArry.IH,
 					cropSend = shearClone(SendArry),
@@ -2369,6 +2677,16 @@ window.ShearPhoto.prototype = {
 					baseHeight = 0,
 					targetCanvas = null,
 					targetCtx = null;
+
+				/*预览图被 HTML5ZIP 压缩时，把裁剪框坐标换算到原 GIF 像素空间*/
+				if (coordScale !== 1) {
+					cropW = Math.max(1, Math.round(SendArry.IW * coordScale));
+					cropH = Math.max(1, Math.round(SendArry.IH * coordScale));
+					cropSend.X = Math.round(SendArry.X * coordScale);
+					cropSend.Y = Math.round(SendArry.Y * coordScale);
+					cropSend.IW = cropW;
+					cropSend.IH = cropH;
+				}
 
 				function cleanup() {
 					releaseGifFrameList(baseFrames);
@@ -2385,7 +2703,7 @@ window.ShearPhoto.prototype = {
 					cropSend.IW = cropW;
 					cropSend.IH = cropH;
 					try {
-						baseCanvas = cropBaseCanvas(this_, instance, cropSend, sourceCanvas, 0, 0, true, baseLimit);
+						baseCanvas = cropBaseCanvas(this_, instance, cropSend, sourceCanvas, sourceW, sourceH, true, baseLimit);
 					} catch (error) {
 						cleanup();
 						fail(error);
@@ -2534,7 +2852,7 @@ window.ShearPhoto.prototype = {
 			var newcanvas = document.createElement("canvas"),
 				ctx, blob;
 			ctx = newcanvas.getContext("2d");
-			this.CtxDrawImage(ctx, SendArry, newcanvas, this_, null, false, outputMax);
+			this.CtxDrawImage(ctx, SendArry, newcanvas, this_, null, outputAlphaEnabled(this), outputMax);
 			blob = this.FormBlob(newcanvas.toDataURL(this.ImagesType, this_.arg.HTML5Quality));
 			ctx.clearRect(0, 0, newcanvas.width, newcanvas.height);
 			newcanvas.width = newcanvas.height = 0;
@@ -2546,6 +2864,8 @@ window.ShearPhoto.prototype = {
 				/*双图模式先把特效作用在整张原图上，再裁基准档；单图模式直接使用预览图*/
 				hasOriginal = !!(html5.originalSource && html5.originalWidth > 0 && html5.originalHeight > 0),
 				effectName = hasOriginal ? (html5._effectName || "") : "",
+				/*PNG / WebP 输出保留透明，JPEG 才铺白底*/
+				keepAlpha = outputAlphaEnabled(html5),
 				/*基准档：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸*/
 				baseLimit = getBaseLimit(this_.arg, limits);
 
@@ -2576,7 +2896,7 @@ window.ShearPhoto.prototype = {
 						ctx = canvas.getContext("2d");
 					}
 					try {
-						html5.CtxDrawImage(ctx, makeSend(limit), canvas, this_, source, false, limit, drawSourceW, drawSourceH);
+						html5.CtxDrawImage(ctx, makeSend(limit), canvas, this_, source, keepAlpha, limit, drawSourceW, drawSourceH);
 					} catch (error) {
 						release();
 						fail(error);
@@ -2614,7 +2934,7 @@ window.ShearPhoto.prototype = {
 
 				try {
 					/*baseLimit = 0：按裁剪区原生像素输出；否则按最大输出上限缩放*/
-					baseCanvas = cropBaseCanvas(html5, this_, send, source, sourceW, sourceH, false, baseLimit);
+					baseCanvas = cropBaseCanvas(html5, this_, send, source, sourceW, sourceH, keepAlpha, baseLimit);
 				} catch (error) {
 					releaseSource();
 					fail(error);
@@ -3123,7 +3443,8 @@ window.ShearPhoto.prototype = {
 			pointInDuration = Math.max(450, Math.min(900, (safeParseFloat(speed) || 1) * 55)),
 			pointOutDuration = Math.max(300, Math.min(650, Math.round(pointInDuration * .72))),
 			pointInEase = "cubic-bezier(.22,1,.36,1)",
-			pointOutEase = "cubic-bezier(.55,0,.85,.36)";
+			pointOutEase = "cubic-bezier(.55,0,.85,.36)",
+			entered = false;
 
 		function removePoint(runToken) {
 			if (this_._destroyed || !this_.arg || runToken !== this_._pointToken) return;
@@ -3186,18 +3507,10 @@ window.ShearPhoto.prototype = {
 			if (point.addEventListener) point.addEventListener("transitionend", finish);
 			setTimeout(finish, pointOutDuration + 80);
 		};
-		/*提示已显示时再次呼出：用轻微下落+淡入衔接新内容，避免文字直接跳变*/
+		/*提示已显示时再次呼出：交替播放两个等价 keyframes，避免强制重排*/
 		this._pointSwitch = function() {
-			if (this_._destroyed || !point.parentNode) return;
-			/*入场还没结束时只更新内容，避免两段过渡互相覆盖*/
-			if (Math.abs(currentOffset()) > .5) return;
-			point.style.transition = "none";
-			point.style.opacity = "0";
-			point.style.transform = "translate3d(0,-10px,0)";
-			if (point.offsetHeight) {}
-			point.style.transition = "opacity 160ms ease, transform 240ms " + pointInEase;
-			point.style.opacity = "1";
-			point.style.transform = "translate3d(0,0,0)";
+			if (this_._destroyed || !point.parentNode || !entered) return;
+			this_.switchPoint(point);
 		};
 		point.innerHTML = "<i></i>";
 		var pointText = document.createElement("span");
@@ -3215,6 +3528,7 @@ window.ShearPhoto.prototype = {
 		/*入场完成后再开始计时驻留，避免提示还没滑入就消费停留时间*/
 		entryTimer = setTimeout(function() {
 			delete pointTimers[entryTimer];
+			entered = true;
 			if (this_._destroyed || !this_.arg) return;
 			if (token !== this_._pointToken) {
 				/*提示被新的提示替换或收起，只影响外观；未执行的业务回调仍要补跑一次*/
@@ -3772,6 +4086,8 @@ window.ShearPhoto.prototype = {
 				src = result.src;
 			}
 			if (!src || src === image.src || src === url) return false;
+			/*替换成新图后释放旧图的原图基准，避免保存时按旧原图裁剪*/
+			releaseOriginalSource(this.HTML5);
 			return src;
 		} catch (error) {
 			window.console && window.console.error && window.console.error("ShearPhoto afterLoad 钩子执行失败：", error);
@@ -3977,10 +4293,117 @@ window.ShearPhoto.prototype = {
 		this.pointhandle(0, 1, "图片已加载，正在创建截图环境，请稍等........", 1, "#fbeb61", "#fff");
 		/*立即开始解码图片，不再等待提示动画的定时器，避免后台标签页被节流*/
 		if (loadToken !== this_._loadToken) return;
+		/*远端 GIF 同样按 HTML5ZIP 压缩，失败时回退原始地址*/
+		if (this._gifRemoteUrl) {
+			compressGifSource(this, this.arg.HTML5ZIP, function(blob) {
+				var URLFun, url;
+				if (loadToken !== this_._loadToken || this_._destroyed) return;
+				if (blob) {
+					URLFun = this_.HTML5.URL || window.URL;
+					if (URLFun && typeof URLFun.createObjectURL === "function") {
+						url = URLFun.createObjectURL(blob);
+						/*压缩图只用于编辑预览；_gifRemoteUrl 保留原地址，保存时仍读取原 GIF*/
+						this_._gifUrl = url;
+						this_.HTML5.BOLBID = url;
+						relatImgUrl = url;
+					}
+				}
+				image.src = relatImgUrl;
+			});
+			return true;
+		}
+		/*普通 URL 图片也按 HTML5ZIP 压缩；blob/data 预览、GIF、HEIC 不走这里*/
+		if (this.arg.HTML5ZIP && !isGifUrl(relatImgUrl) && !isHeicUrl(relatImgUrl) &&
+			!/^(blob|data):/i.test(String(relatImgUrl)) && typeof window.fetch === "function") {
+			var urlType = this.getImageType(relatImgUrl);
+			if (urlType !== "image/png" && urlType !== "image/webp") urlType = "image/jpeg";
+			this.zipRemoteImage(relatImgUrl, urlType, function(previewUrl) {
+				if (loadToken !== this_._loadToken || this_._destroyed) return;
+				this_.HTML5.ImagesType = urlType;
+				relatImgUrl = previewUrl;
+				this_.runImgUrl = [previewUrl, null, true];
+				image.src = previewUrl;
+			}, function() {
+				if (loadToken !== this_._loadToken || this_._destroyed) return;
+				image.src = relatImgUrl;
+			});
+			return true;
+		}
 		image.src = relatImgUrl;
 		return true;
 	},
-	/*按地址导入 HEIC / HEIF：先下载并转成 JPEG，再进入正常裁剪流程*/
+	/*桌面拍照结果按 HTML5ZIP 处理后再进入裁剪流程；原拍照图保留给保存*/
+	loadCapturedImage: function(dataUrl) {
+		var this_ = this,
+			zip = this.arg.HTML5ZIP;
+		this.HTML5.ImagesType = "image/jpeg";
+		if (!zip) {
+			this.run(dataUrl);
+			return;
+		}
+		zipSourcePreview({
+			html5: this.HTML5,
+			source: dataUrl,
+			zip: zip,
+			type: "image/jpeg",
+			pending: true,
+			guard: function() {
+				return !this_._destroyed;
+			},
+			success: function(preview) {
+				this_.run(preview);
+			},
+			fail: function() {
+				this_.run(dataUrl);
+			}
+		});
+	},
+	/*普通 URL 图片按 HTML5ZIP：下载 → Blob → DataURL → zipImg；失败交给调用方回退直连*/
+	zipRemoteImage: function(url, type, success, fail) {
+		var this_ = this;
+		if (typeof window.fetch !== "function" || !window.FileReader) {
+			fail();
+			return;
+		}
+		window.fetch(url).then(function(response) {
+			if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : ""));
+			return response.blob();
+		}).then(function(blob) {
+			zipSourcePreview({
+				html5: this_.HTML5,
+				source: blob,
+				zip: this_.arg.HTML5ZIP,
+				type: type,
+				originalBlob: blob,
+				success: success,
+				fail: fail
+			});
+		}).then(null, function() {
+			fail();
+		});
+	},
+	/*把 HEIC 解码出的 PNG 当成普通图片：按 HTML5ZIP 生成预览，并保留无损 PNG 基准*/
+	loadConvertedPng: function(instance, pngBlob, success, fail) {
+		var html5 = instance.HTML5;
+		/*PNG 只作为加载/裁剪基准，截图输出仍用 JPEG*/
+		html5.ImagesType = "image/jpeg";
+		if (!window.FileReader) {
+			fail(new Error("当前浏览器不支持读取 HEIC 图片"));
+			return;
+		}
+		zipSourcePreview({
+			html5: html5,
+			source: pngBlob,
+			zip: instance.arg.HTML5ZIP,
+			type: "image/png",
+			originalBlob: pngBlob,
+			success: success,
+			fail: function(reason) {
+				fail(new Error(reason === "read" ? "HEIC 图片读取失败" : "HEIC 图片转换失败"));
+			}
+		});
+	},
+	/*按地址导入 HEIC / HEIF：先下载并转成 PNG，再按普通图片走 HTML5ZIP 和裁剪流程*/
 	loadHeicUrl: function(url, loadToken, SetPro, skipAfterLoad, done) {
 		var this_ = this,
 			base = this.arg.relativeUrl;
@@ -3999,22 +4422,17 @@ window.ShearPhoto.prototype = {
 		}).then(function(blob) {
 			if (this_._destroyed || loadToken !== this_._loadToken) return;
 			convertHeic(blob, base, function(convertedBlob) {
-				var URLFun = this_.HTML5.URL || window.URL,
-					objectUrl;
 				if (this_._destroyed || loadToken !== this_._loadToken) return;
-				if (!URLFun || typeof URLFun.createObjectURL !== "function") {
-					this_.SendUserMsg("当前浏览器不支持 HEIC 图片转换", 5e3, 0, "#f4102b", "#fff", false);
-					this_.emitError("load", "HEIC_UNSUPPORTED", "当前浏览器不支持 HEIC 图片转换", {
-						url: url
-					});
+				this_.loadConvertedPng(this_, convertedBlob, function(DataUrl) {
+					if (this_._destroyed || loadToken !== this_._loadToken) return;
+					this_.run(DataUrl, done, SetPro, skipAfterLoad);
+				}, function() {
+					if (this_._destroyed || loadToken !== this_._loadToken) return;
+					this_.HTML5.Images = false;
+					this_.SendUserMsg("HEIC 图片转换失败，请改用 JPG / PNG 图片", 5e3, 0, "#f4102b", "#fff", false);
+					this_.emitError("load", "HEIC_DECODE_ERROR", "HEIC 图片转换失败，请改用 JPG / PNG 图片");
 					if (typeof done === "function") done(false);
-					return;
-				}
-				objectUrl = URLFun.createObjectURL(convertedBlob);
-				this_.HTML5.BOLBID = objectUrl;
-				/*HEIC 已转成 PNG，截图输出继续按 JPEG 编码，避免文件过大*/
-				this_.HTML5.ImagesType = "image/jpeg";
-				this_.run(objectUrl, done, SetPro, skipAfterLoad);
+				});
 			}, function(error) {
 				if (this_._destroyed || loadToken !== this_._loadToken) return;
 				this_.HTML5.Images = false;
@@ -4038,8 +4456,7 @@ window.ShearPhoto.prototype = {
 			heic,
 			type,
 			allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/jxl", "image/apng", "image/bmp"],
-			maxSize,
-			reader;
+			maxSize;
 		if (!this.arg || this._destroyed) {
 			if (typeof callback === "function") callback(false);
 			return false;
@@ -4056,44 +4473,28 @@ window.ShearPhoto.prototype = {
 		}
 
 		function readSource(source, originalBlob) {
-			reader = new window.FileReader();
-			reader.onload = function() {
-				if (loadToken !== this_._loadToken) {
-					reader = null;
-					return;
-				}
-				this_.HTML5.zipImg(reader.result, this_.arg.HTML5ZIP, type, function(DataUrl, original) {
-					if (loadToken !== this_._loadToken) {
-						reader = null;
-						return;
-					}
-					/*只有确认使用本次压缩结果时才更新原图基准，避免并发选择时旧结果覆盖新图*/
-					if (original) {
-						setOriginalSource(this_.HTML5, originalBlob, original.width, original.height, original.source);
-						this_.HTML5.originalPending = true;
-					} else {
-						releaseOriginalSource(this_.HTML5);
-					}
+			zipSourcePreview({
+				html5: this_.HTML5,
+				source: source,
+				zip: this_.arg.HTML5ZIP,
+				type: type,
+				originalBlob: originalBlob,
+				pending: true,
+				guard: function() {
+					/*并发选择时旧读取结果直接丢弃*/
+					return loadToken === this_._loadToken;
+				},
+				success: function(DataUrl) {
 					this_.run(DataUrl, callback);
-					reader = null;
-				}, function() {
-					if (loadToken !== this_._loadToken) {
-						reader = null;
-						return;
+				},
+				fail: function(reason) {
+					if (reason === "read") {
+						fail("图片读取失败，请重试", "READ_ERROR");
+					} else {
+						fail("图片解码失败，可能格式不受支持或文件已损坏，请改用 JPG / PNG", "DECODE_ERROR");
 					}
-					reader = null;
-					fail("图片解码失败，可能格式不受支持或文件已损坏，请改用 JPG / PNG", "DECODE_ERROR");
-				});
-			};
-			reader.onerror = function() {
-				if (loadToken !== this_._loadToken) {
-					reader = null;
-					return;
 				}
-				fail("图片读取失败，请重试", "READ_ERROR");
-				reader = null;
-			};
-			reader.readAsDataURL(source);
+			});
 		}
 
 		fileType === "image/jpg" && (fileType = "image/jpeg");
@@ -4104,8 +4505,8 @@ window.ShearPhoto.prototype = {
 			fileType = getImageTypeByName(file && file.name) || fileType;
 		}
 		heic = isHeicType(fileType) || isHeicName(file && file.name);
-		/*PNG / WebP / GIF 保留原格式；AVIF、JXL、APNG、BMP、HEIC 统一用 JPEG 输出*/
-		type = fileType === "image/png" || fileType === "image/webp" ? fileType : "image/jpeg";
+		/*HEIC 解码后就是 PNG，直接按 PNG 走正常图片流程；AVIF、JXL、APNG、BMP 用 JPEG 输出*/
+		type = heic || fileType === "image/png" || fileType === "image/webp" ? "image/png" : "image/jpeg";
 		if (!file || typeof file.size !== "number" || !isFinite(file.size)) {
 			return fail("请选择一个图片文件", "INVALID_FILE", file || null);
 		}
@@ -4143,10 +4544,11 @@ window.ShearPhoto.prototype = {
 		if (!window.FileReader) {
 			return fail("当前浏览器不支持读取本地图片", "READER_UNSUPPORTED");
 		}
-		/*GIF 保留原始文件，让编辑器直接播放动画，保存时再逐帧裁剪*/
+		/*GIF 保留动画，同时按 HTML5ZIP 压缩尺寸；处理失败时回退原文件*/
 		if (fileType === "image/gif") {
 			var URLFun = this.HTML5.URL || window.URL,
-				objectUrl;
+				objectUrl,
+				thisGif = this;
 			if (!URLFun || typeof URLFun.createObjectURL !== "function") {
 				return fail("当前浏览器不支持 GIF 动画", "GIF_UNSUPPORTED");
 			}
@@ -4162,10 +4564,21 @@ window.ShearPhoto.prototype = {
 			this._gifRemoteUrl = false;
 			this._gifFrames = null;
 			this.HTML5.BOLBID = objectUrl;
-			this.run(objectUrl, callback);
+			compressGifSource(this, this.arg.HTML5ZIP, function(blob) {
+				if (loadToken !== thisGif._loadToken || thisGif._destroyed) return;
+				if (blob) {
+					if (thisGif._gifUrl && URLFun.revokeObjectURL) URLFun.revokeObjectURL(thisGif._gifUrl);
+					objectUrl = URLFun.createObjectURL(blob);
+					/*压缩图只用于编辑预览；_gifSource 仍保留原文件，保存以原图为来源*/
+					thisGif._gifUrl = objectUrl;
+					thisGif.HTML5.BOLBID = objectUrl;
+				}
+				thisGif.run(objectUrl, callback);
+			});
 			return true;
 		}
-		this.HTML5.ImagesType = type;
+		/*HEIC 的 PNG 只作为加载/裁剪基准，截图输出仍用 JPEG*/
+		this.HTML5.ImagesType = heic ? "image/jpeg" : type;
 		if (heic) {
 			this.SendUserMsg("正在转换 HEIC 图片，请稍等...", 0, 1, "#fbeb61", "#fff", true, true);
 			convertHeic(file, this.arg.relativeUrl, function(convertedBlob) {
@@ -4570,7 +4983,7 @@ window.ShearPhoto.prototype = {
 				return;
 			}
 			this_.HTML5.ImagesType = "image/jpeg";
-			this_.run(shot.dataURL);
+			this_.loadCapturedImage(shot.dataURL);
 		};
 		dom.setCam.onclick = function() {
 			if (!this_.camera) return;
@@ -5196,6 +5609,15 @@ window.ShearPhoto.prototype = {
 		this.arg.scope.style.cursor = "";
 		this.arg.form.style.cursor = "move";
 	},
+	/*提示内容切换：交替两个等价 keyframes 重新触发动画，避免读取布局强制重排*/
+	switchPoint: function(point) {
+		if (!point) return;
+		var next = point._tipSwitch === "sp-point-switch-a" ? "sp-point-switch-b" : "sp-point-switch-a";
+		point._tipSwitch = next;
+		removeClass(point, "sp-point-switch-a");
+		removeClass(point, "sp-point-switch-b");
+		addClass(point, next);
+	},
 	ShearPhotoDown: function(obj, fun) {
 		this.addEvent(obj, "mousedown", fun);
 		this.addEvent(obj, "touchstart", fun);
@@ -5432,19 +5854,7 @@ window.ShearPhoto.prototype = {
 			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
 			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
 			this_.DelPointerShape();
-			if (this_.eveMold) {
-				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-				if (typeof this_.DomUpEve === "function") {
-					this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-					this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-					this_.delEvent(window, "blur", this_.DomUpEve);
-					this_.delEvent(document, "touchcancel", this_.DomUpEve);
-				}
-			}
-			/*清空引用，双指结束等后续逻辑不会再对已结束的拖动重复触发 UpFun*/
-			this_.DomMoveEve = false;
-			this_.DomUpEve = false;
-			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
+			unbindDrag(this_);
 			return false;
 		};
 	},
@@ -5531,58 +5941,37 @@ window.ShearPhoto.prototype = {
 		iW = Math.round(iH * proportional);
 		return this.CycleCalculation(iW, iH, proportional, MaxW, MaxH);
 	},
-	amend: function(iW, iH, formParent, strLL, strTT) {
-		var L = iW - this.formAllW,
-			T = iH - this.formAllH,
-			Left, Top, ImgLeft, ImgTop, this_ = this,
-			HTML5 = this.HTML5,
-			fun = {
-				LL: function() {
-					Left = Math.round(this_.formLeft - L);
-					this_.formLeft = Left;
-					HTML5.setL(formParent, Left + "px");
-				},
-				TT: function() {
-					Top = Math.round(this_.formTop - T);
-					this_.formTop = Top;
-					HTML5.setT(formParent, Top + "px");
-				},
-				ML: function() {
-					L *= .5;
-					Left = Math.round(this_.formLeft - L);
-					this_.formLeft = Left;
-					HTML5.setL(formParent, Left + "px");
-				},
-				MT: function() {
-					T *= .5;
-					Top = Math.round(this_.formTop - T);
-					this_.formTop = Top;
-					HTML5.setT(formParent, Top + "px");
-				},
-				NO: function() {}
-			};
-		fun[strLL](), fun[strTT]();
+	/*位置按本次拉伸开始时的锚点计算，避免逐帧取整累积导致中间点漂移*/
+	amend: function(iW, iH, formParent, strLL, strTT, startLeft, startTop, startW, startH) {
+		var Left, Top, HTML5 = this.HTML5;
+		if (strLL === "LL") {
+			Left = Math.round(startLeft + startW - iW);
+			this.formLeft = Left;
+			HTML5.setL(formParent, Left + "px");
+		} else if (strLL === "ML") {
+			/*中间点保持中心不动，位置允许半像素，避免取整让中心来回跳*/
+			Left = startLeft + (startW - iW) / 2;
+			this.formLeft = Left;
+			HTML5.setL(formParent, Left + "px");
+		}
+		if (strTT === "TT") {
+			Top = Math.round(startTop + startH - iH);
+			this.formTop = Top;
+			HTML5.setT(formParent, Top + "px");
+		} else if (strTT === "MT") {
+			Top = startTop + (startH - iH) / 2;
+			this.formTop = Top;
+			HTML5.setT(formParent, Top + "px");
+		}
 	},
 	DomMove: function(this_, dom, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT) {
 		var eveclientX, eveclientY, drawWH, iW, iH, argform, maxLeft, maxTop,
-			/*触摸移动合并到下一帧：一帧只算一次，高刷屏不重复重排，松手前补最后一帧*/
-			pendingEve = null,
-			rafId = 0;
-		if (typeof this_.DomUpEve === "function") {
-			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-			this_.delEvent(window, "blur", this_.DomUpEve);
-			/*上一轮触摸可能遗留 touchcancel，避免多次触发 UpFun */
-			this_.delEvent(document, "touchcancel", this_.DomUpEve);
-		}
-		this_.DomUpEve = this_.DomUp(dom);
-		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
-		this_.addEvent(window, this_.eveMold[2], this_.DomUpEve);
-		this_.addEvent(window, "blur", this_.DomUpEve);
-		if (this_.eveMold[0] === "touchstart") {
-			lockPageGesture();
-			this_.addEvent(document, "touchcancel", this_.DomUpEve);
-		}
+			/*拉伸开始时的位置和尺寸作为锚点，整段拉伸都按它计算，避免逐帧取整累积*/
+			startLeft = this_.formLeft,
+			startTop = this_.formTop,
+			startW = this_.formAllW,
+			startH = this_.formAllH;
+		bindDragEnd(this_, dom);
 		function apply(eve) {
 			if (this_.pinchActive) return false;
 			eveclientX = this_.eveMold[3](eve, "clientX"), eveclientY = this_.eveMold[3](eve, "clientY");
@@ -5595,7 +5984,7 @@ window.ShearPhoto.prototype = {
 			/*兜底：比例循环或半像素修正后，截框尺寸仍不能超过图片*/
 			iW > this_.relatW && (iW = this_.relatW);
 			iH > this_.relatH && (iH = this_.relatH);
-			this_.amend(iW, iH, formParent, strLL, strTT);
+			this_.amend(iW, iH, formParent, strLL, strTT, startLeft, startTop, startW, startH);
 			/*拉伸过程中位置可能被顶出图片，最后统一夹回图片范围*/
 			maxLeft = this_.relatW - iW;
 			maxTop = this_.relatH - iH;
@@ -5626,48 +6015,7 @@ window.ShearPhoto.prototype = {
 			this_.MovePhoto(true, 0, 0);
 			return false;
 		}
-		function flush() {
-			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-			rafId = 0;
-			var eve = pendingEve;
-			pendingEve = null;
-			if (eve) apply(eve);
-		}
-		var handler = function(eve) {
-			if (this_.pinchActive) return false;
-			if (eve.button > 1) {
-				this_.DomUp(this)();
-				return false;
-			}
-			if (eve.touches) {
-				/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
-				if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
-				eve.cancelable && eve.preventDefault && eve.preventDefault();
-				pendingEve = eve;
-				if (rafId) return false;
-				if (typeof window.requestAnimationFrame === "function") {
-					rafId = window.requestAnimationFrame(function() {
-						rafId = 0;
-						var latest = pendingEve;
-						pendingEve = null;
-						if (latest) apply(latest);
-					});
-				} else {
-					flush();
-				}
-				return false;
-			}
-			this_.selectionempty();
-			apply(eve);
-			return false;
-		};
-		handler.flush = flush;
-		handler.cancel = function() {
-			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-			rafId = 0;
-			pendingEve = null;
-		};
-		return handler;
+		return createDragMove(this_, apply);
 	},
 	defaultShear: function() {
 		this.cancelPinch();
@@ -6535,27 +6883,19 @@ window.ShearPhoto.prototype = {
 			strTT = "NO",
 			MaxW, MaxH, W, H, formParentoffsetLeft, formParent, formParentoffsetTop;
 		return function(event) {
-			var eventbutton = event.button,
-				touchMode = isTouchEvent(event),
+			var mold = dragEventMold(event),
+				eventbutton = event.button,
 				clientX, clientY;
 			event.preventDefault && event.preventDefault();
-			if (touchMode) {
+			if (mold.touch) {
 				/*双指手势交给 bindPinch，异常空触点直接忽略*/
 				if (!event.touches.length) return false;
 				if (event.touches.length > 1) return false;
-				this_.eveMold = ["touchstart", "touchmove", "touchend", function(events, clientXY) {
-					return firstTouchPoint(events, clientXY);
-				}];
-				clientX = firstTouchPoint(event, "clientX");
-				clientY = firstTouchPoint(event, "clientY");
-			} else {
-				this_.eveMold = ["mousedown", "mousemove", "mouseup", function(events, clientXY) {
-					return events[clientXY];
-				}];
-				clientX = event.clientX;
-				clientY = event.clientY;
 			}
-			if (eventbutton < 2 || touchMode) {
+			this_.eveMold = [mold.names[0], mold.names[1], mold.names[2], mold.point];
+			clientX = mold.point(event, "clientX");
+			clientY = mold.point(event, "clientY");
+			if (eventbutton < 2 || mold.touch) {
 				W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, formParentoffsetLeft = this_.formLeft,
 					formParentoffsetTop = this_.formTop;
 				switch (a) {
@@ -6712,18 +7052,7 @@ window.ShearPhoto.MoveDiv.prototype = {
 			done = true;
 			/*补上合并到下一帧的最后一次拖动，避免松手位置回跳*/
 			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
-			if (this_.eveMold) {
-				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-				if (typeof this_.DomUpEve === "function") {
-					this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-					this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-					this_.delEvent(window, "blur", this_.DomUpEve);
-					this_.delEvent(document, "touchcancel", this_.DomUpEve);
-				}
-			}
-			this_.DomMoveEve = false;
-			this_.DomUpEve = false;
-			if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
+			unbindDrag(this_);
 			return false;
 		};
 	},
@@ -6739,27 +7068,10 @@ window.ShearPhoto.MoveDiv.prototype = {
 			shifting = this_.arg.shifting = Object.prototype.toString.call(this_.arg.shifting) === "[object Array]" && this_.arg.shifting.length > 1 ? this_.arg.shifting : new Array(0, 0),
 			argMoveWidth = this_.arg.MoveWidth - shifting[0],
 			argMoveHeight = this_.arg.MoveHeight - shifting[1];
-		if (typeof this_.DomUpEve === "function") {
-			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
-			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
-			this_.delEvent(window, "blur", this_.DomUpEve);
-			/*上一轮触摸可能遗留 touchcancel，避免多次触发结束回调 */
-			this_.delEvent(document, "touchcancel", this_.DomUpEve);
-		}
-		this_.DomUpEve = this_.DomUp(dom);
-		this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
-		this_.addEvent(window, this_.eveMold[2], this_.DomUpEve);
-		this_.addEvent(window, "blur", this_.DomUpEve);
-		if (this_.eveMold[0] === "touchstart") {
-			lockPageGesture();
-			this_.addEvent(document, "touchcancel", this_.DomUpEve);
-		}
+		bindDragEnd(this_, dom);
 		var maxL = argMoveWidth - DivW,
 			maxT = argMoveHeight - DivH,
-			iL, iT, eveclientX, eveclientY,
-			/*触摸拖动合并到下一帧，避免高刷屏每个 touchmove 都写一次样式*/
-			pendingEve = null,
-			rafId = 0;
+			iL, iT, eveclientX, eveclientY;
 		/*截框比可移动区域还大时，不允许出现负坐标，避免整框被拖出图片*/
 		maxL < 0 && (maxL = 0);
 		maxT < 0 && (maxT = 0);
@@ -6778,73 +7090,24 @@ window.ShearPhoto.MoveDiv.prototype = {
 			MoveFun(iL, iT, MoveScale);
 			return false;
 		}
-		function flush() {
-			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-			rafId = 0;
-			var eve = pendingEve;
-			pendingEve = null;
-			if (eve) apply(eve);
-		}
-		var handler = function(eve) {
-			if (this_.pinchActive) return false;
-			if (eve.button > 1) {
-				this_.DomUp(this)();
-				return false;
-			}
-			if (eve.touches) {
-				/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
-				if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
-				eve.cancelable && eve.preventDefault && eve.preventDefault();
-				pendingEve = eve;
-				if (rafId) return false;
-				if (typeof window.requestAnimationFrame === "function") {
-					rafId = window.requestAnimationFrame(function() {
-						rafId = 0;
-						var latest = pendingEve;
-						pendingEve = null;
-						if (latest) apply(latest);
-					});
-				} else {
-					flush();
-				}
-				return false;
-			}
-			this_.selectionempty();
-			apply(eve);
-			return false;
-		};
-		handler.flush = flush;
-		handler.cancel = function() {
-			if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-			rafId = 0;
-			pendingEve = null;
-		};
-		return handler;
+		return createDragMove(this_, apply);
 	},
 	DivDown: function() {
 		var this_ = this;
 		return function(event) {
-			var eventbutton = event.button,
-				touchMode = isTouchEvent(event),
+			var mold = dragEventMold(event),
+				eventbutton = event.button,
 				clientX, clientY;
 			event.preventDefault && event.preventDefault();
-			if (touchMode) {
+			if (mold.touch) {
 				/*双指手势交给 bindPinch，异常空触点直接忽略*/
 				if (!event.touches.length) return false;
 				if (event.touches.length > 1) return false;
-				this_.eveMold = ["touchstart", "touchmove", "touchend", function(events, clientXY) {
-					return firstTouchPoint(events, clientXY);
-				}];
-				clientX = firstTouchPoint(event, "clientX");
-				clientY = firstTouchPoint(event, "clientY");
-			} else {
-				this_.eveMold = ["mousedown", "mousemove", "mouseup", function(events, clientXY) {
-					return events[clientXY];
-				}];
-				clientX = event.clientX;
-				clientY = event.clientY;
 			}
-			if (eventbutton < 2 || touchMode) {
+			this_.eveMold = [mold.names[0], mold.names[1], mold.names[2], mold.point];
+			clientX = mold.point(event, "clientX");
+			clientY = mold.point(event, "clientY");
+			if (eventbutton < 2 || mold.touch) {
 				var getLT = this_.HTML5.getLT(this_.arg.form),
 					formLeft = safeParseFloat(getLT[0]),
 					formTop = safeParseFloat(getLT[1]),
@@ -7242,23 +7505,20 @@ window.ShearPhoto.frameUpImg.prototype = {
 			}
 			var this_ = this;
 			typeof this.options.preced === "function" && this.options.preced(function() {
-				var reader = new FileReader();
-				reader.onload = function() {
-					this_.DelCreateUpfile();
-					this_.options.HTML5.zipImg(this.result, this_.options.HTML5ZIP, type, function(DataUrl, original) {
-						if (original) {
-							setOriginalSource(this_.options.HTML5, files, original.width, original.height, original.source);
-							this_.options.HTML5.originalPending = true;
-						} else {
-							releaseOriginalSource(this_.options.HTML5);
-						}
+				zipSourcePreview({
+					html5: this_.options.HTML5,
+					source: files,
+					zip: this_.options.HTML5ZIP,
+					type: type,
+					originalBlob: files,
+					pending: true,
+					success: function(DataUrl) {
+						this_.DelCreateUpfile();
 						typeof this_.fun === "function" && this_.fun({
 							success: DataUrl
 						}, true);
-						reader = null;
-					});
-				};
-				reader.readAsDataURL(files);
+					}
+				});
 			});
 
 		} catch (e) {
@@ -7451,8 +7711,47 @@ window.ShearPhoto.effectWorker = {
 	worker: false,
 	pending: {},
 	uid: 0,
+	idleTimer: false,
+	/*Worker 空闲多久后自动释放（毫秒），避免长页面一直占住线程和引擎内存；0 表示常驻*/
+	idleMs: 3e4,
 	supported: function() {
 		return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL);
+	},
+	/*没有排队任务时启动空闲计时；新任务进来会先清掉计时器*/
+	maybeIdle: function() {
+		var self_ = this,
+			key;
+		if (!this.idleMs || !this.worker) return;
+		for (key in this.pending) {
+			if (Object.prototype.hasOwnProperty.call(this.pending, key)) return;
+		}
+		if (this.idleTimer) clearTimeout(this.idleTimer);
+		this.idleTimer = setTimeout(function() {
+			self_.idleTimer = false;
+			self_.release();
+		}, this.idleMs);
+	},
+	/*终止 Worker 并让未完成任务失败，避免销毁后 Promise 一直悬挂*/
+	release: function() {
+		var worker = this.worker,
+			key,
+			error;
+		if (this.idleTimer) {
+			clearTimeout(this.idleTimer);
+			this.idleTimer = false;
+		}
+		if (!worker) return;
+		this.worker = false;
+		try {
+			worker.terminate();
+		} catch (e) {}
+		error = new Error("特效 Worker 已释放");
+		for (key in this.pending) {
+			if (Object.prototype.hasOwnProperty.call(this.pending, key)) {
+				this.pending[key].reject(error);
+			}
+		}
+		this.pending = {};
 	},
 	get: function(relativeUrl) {
 		if (!relativeUrl) return false;
@@ -7471,9 +7770,14 @@ window.ShearPhoto.effectWorker = {
 				} else {
 					task.resolve(data.buffer ? { width: data.width, height: data.height, data: new Uint8ClampedArray(data.buffer) } : data.blob);
 				}
+				self_.maybeIdle();
 			};
 			worker.onerror = function(event) {
 				var id;
+				if (self_.idleTimer) {
+					clearTimeout(self_.idleTimer);
+					self_.idleTimer = false;
+				}
 				for (id in self_.pending) {
 					self_.pending[id].reject(new Error(event.message || "特效 Worker 运行失败"));
 				}
@@ -7495,9 +7799,15 @@ window.ShearPhoto.effectWorker = {
 		if (!worker) return Promise.reject(new Error("Worker 不可用"));
 		var self_ = this,
 			id = ++this.uid;
+		if (this.idleTimer) {
+			clearTimeout(this.idleTimer);
+			this.idleTimer = false;
+		}
 		return createImageBitmap(image).then(function(bitmap) {
 			return new Promise(function(resolve, reject) {
 				if (self_.worker !== worker) {
+					/*Worker 在解码期间被释放时同步释放位图，避免占住解码内存*/
+					if (bitmap && typeof bitmap.close === "function") bitmap.close();
 					reject(new Error("Worker 已退出"));
 					return;
 				}
@@ -7522,10 +7832,12 @@ window.ShearPhoto.effectWorker = {
 					resolve: function(blob) {
 						clearTimeout(timer);
 						resolve(blob);
+						self_.maybeIdle();
 					},
 					reject: function(error) {
 						clearTimeout(timer);
 						reject(error);
+						self_.maybeIdle();
 					}
 				};
 				try {
@@ -7540,7 +7852,9 @@ window.ShearPhoto.effectWorker = {
 				} catch (error) {
 					delete self_.pending[id];
 					clearTimeout(timer);
+					if (bitmap && typeof bitmap.close === "function") bitmap.close();
 					reject(error);
+					self_.maybeIdle();
 				}
 			});
 		});

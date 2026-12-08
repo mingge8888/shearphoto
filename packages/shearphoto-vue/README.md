@@ -160,7 +160,7 @@ function onError(error) {
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
 | `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；各档目标尺寸独立计算，和顺序无关，只有尺寸完全相同时才复用；GIF 也按此数组生成对应数量的动画 GIF |
 | `HTML5Effects` | `boolean` | `true` | 是否显示特效栏；设为 `false` 仍可通过 `applyEffect` / `ApplyEffect` 外部调用特效，保存时先把特效应用到整张原图，再按 `baseTier` 裁基准档并缩放其他档位 |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入前压缩大图，仅影响编辑预览；截图输出仍以压缩前的原图为基准；`false` 表示不压缩 |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入前压缩大图，仅影响编辑预览；GIF 会逐帧缩放后重新编码并保留动画，但压缩图仅用于预览；截图输出仍以压缩前的原图为基准（GIF 读取原 GIF）；URL 导入和桌面 H5 拍照同样尝试压缩，失败回退直连；`false` 表示不压缩 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放 |
 | `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口 |
 | `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[摄像头拍照](#拍照入口) |

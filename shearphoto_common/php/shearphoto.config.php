@@ -24,12 +24,23 @@
  *   - 任意一张不合格都会整批拒绝，不会保存部分文件；
  *   - 不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留。
  *
- * 固定路径：
- *   保存目录：shearphoto_common/file/shearphoto_file/
- *   返回前缀：file/shearphoto_file/
+ * 可配置路径：
+ *   保存目录：saveDir，必填，未配置会直接报错
+ *   返回前缀：saveUrl，必填，未配置会直接报错
  */
 
 $ShearPhoto["config"] = array(
+
+	/*截图保存目录：必填，可写绝对路径，或相对 shearphoto_common 的路径
+	 *写成 /var/www/uploads 或 C:/uploads 这类绝对路径时按绝对路径使用
+	 *目录不存在时会自动递归创建，需要 PHP 有写权限
+	 */
+	"saveDir" => "file/shearphoto_file",
+
+	/*返回给前端的图片 URL 前缀：必填，未配置会直接报错
+	 *必须与 saveDir 对应的可访问地址一致，可填相对路径、根路径 /uploads/ 或 CDN 绝对地址
+	 */
+	"saveUrl" => "file/shearphoto_file/",
 
 	/*截框比例：所有图片都必须符合其中之一；支持 1 / 1、0.75、"3/4" 等写法；false / 0 表示不校验
 	 *数组即多种比例，例如 array(1 / 1, 3 / 4)：每张图片符合其中任意一种即可
@@ -41,9 +52,8 @@ $ShearPhoto["config"] = array(
 	"proportionalTolerance" => "auto",
 
 	/*允许接收的图片类型：jpg、jpeg、png、gif、webp
-	 * 默认全部支持；只允许 JPG / PNG / GIF 时改成 array("jpg", "jpeg", "png", "gif")
-	 * 前端 WebP 截图会按 WebP 上传，不需要 WebP 时可删掉 "webp"
-	 * 按上传文件的真实格式判断
+	 *只允许这里列出的类型，留空或类型不在列表时直接报错
+	 *jpg 也可以写成 jpeg；按上传文件的真实格式判断
 	 */
 	"imageTypes" => array("jpg", "png", "gif"),
 

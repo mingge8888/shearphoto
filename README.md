@@ -847,8 +847,10 @@ HTML5ZIP: [800, 1]   //更小的压缩尺寸
 HTML5ZIP: false      //不压缩，保留原图分辨率
 ```
 
-GIF 动画不走 `HTML5ZIP` 压缩，会保留完整帧和帧间隔；完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
-`HTML5ZIP` 只影响编辑区预览；保存时 `outputSizes` 仍以压缩前的原图为来源，基准档由 `baseTier` 决定，保存成功后才会释放原图。
+GIF 动画同样按 `HTML5ZIP` 压缩：逐帧缩放到最大边后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
+`HTML5ZIP` 只影响编辑区预览：保存时 `outputSizes` 仍以压缩前的原图为来源（GIF 读取压缩前的原 GIF），基准档由 `baseTier` 决定，保存成功后才会释放原图。
+按 URL 导入的图片同样会按 `HTML5ZIP` 压缩：需要同源或允许 CORS，下载/解码失败时会自动回退为直接加载原地址。
+桌面端 H5 拍照的结果同样按 `HTML5ZIP` 生成预览，并保留拍照原图作为保存基准；移动端拍照走本地文件流程，也受其控制。
 
 <a id="basetier"></a>
 ### `baseTier`
@@ -1060,13 +1062,13 @@ photoRef.value.loadFile(file, function (image) {
 
 - 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；
 - 大小上限由 `HTML5FilesSize` 控制，默认 50MB；
-- PNG / WebP / GIF 保持原格式；AVIF、JPEG XL、APNG、BMP 会转成 JPEG 后再压缩；
-- HEIC / HEIF 先无损转成 PNG，再按 `HTML5ZIP` 生成预览；截图输出仍以这张 PNG 原图为基准，避免二次 JPEG 损失；
+- PNG / WebP / GIF 保持原格式；GIF 还会按 `HTML5ZIP` 长边逐帧缩放后重新编码（保留动画）；AVIF、JPEG XL、APNG、BMP 会转成 JPEG 后再压缩；
+- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；
 - 压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
 >
-> **格式补充**：AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取；HEIC / HEIF（含 `.hif`）先无损转成 PNG 再压缩裁剪，`js/heic2any.min.js` 仅在首次导入时加载，部署需带上 `shearphoto_common/js/`，截图输出仍按 JPEG 提交；GIF 保留帧、帧间隔和循环，保存时逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF，特效上限 300 帧 / 约 2000 万像素、保存上限 500 帧 / 约 4000 万像素，首次使用按需加载 `js/modern-gif.min.js`（约 32KB），按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时会保留前面完整帧继续处理。
+> **格式补充**：AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取；HEIC / HEIF（含 `.hif`）先无损转成 PNG，再按普通 PNG 走 `HTML5ZIP`，PNG 仅作为预览和原图基准、截图输出为 JPEG，`js/heic2any.min.js` 仅在首次导入时加载，部署需带上 `shearphoto_common/js/`；GIF 保留帧、帧间隔和循环，载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码（原图已满足限制则不重编码），压缩图只用于编辑预览、保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF，特效上限 300 帧 / 约 2000 万像素、保存上限 500 帧 / 约 4000 万像素，首次使用按需加载 `js/modern-gif.min.js`（约 32KB），按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时会保留前面完整帧继续处理。
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`：放大、缩小已载入图片
@@ -1386,26 +1388,30 @@ photo.init({
 });
 ```
 
-服务器需要 PHP 和截图目录写权限，不依赖 GD；接口只接受 POST（跨域预检的 OPTIONS 除外）。保存目录固定为 `shearphoto_common/file/shearphoto_file/`，不存在时会自动创建。
+服务器需要 PHP 和截图目录写权限，不依赖 GD；接口通过 POST multipart/form-data 接收上传。保存目录由配置里的 `saveDir` 指定（示例为 `shearphoto_common/file/shearphoto_file/`），不存在时会自动创建，创建失败直接报错。
 
 > 前端按 `outputSizes` 生成任意张数（数组写几项就几张）：只有 1 张时发送 `upImg`，多张时发送 `upImg[]`，顺序与 `outputSizes` 一致；PHP 也兼容 `upImg1` / `upImg2` / … / `upImgN`。每张图按序号对应 `upMaxWH` 的对应项。
 >
 > PHP 只校验图片真实格式、大小、宽高和比例，然后原样保存，不压缩、不缩放、不加水印、不转格式；GIF 动画的帧、帧间隔和循环次数都会原样保留。
 >
-> PHP 会先校验全部图片：任意一张类型、大小、宽高或比例不符合要求，整批拒绝并返回是第几张图片、具体什么错误，不会保存部分文件；保存过程中失败也会回滚已保存文件。
+> PHP 会先校验全部图片：任意一张类型、大小、宽高或比例不符合要求，整批拒绝并返回是第几张图片、具体什么错误，不会保存任何文件。
 
 ### 2. 修改配置
 
-打开 `shearphoto_common/php/shearphoto.config.php`，只有下面 6 项：
+打开 `shearphoto_common/php/shearphoto.config.php`，主要配置项如下：
 
 ```php
 $ShearPhoto["config"] = array(
+  //截图保存目录：必填，可写绝对路径，或相对 shearphoto_common 的路径
+  "saveDir" => "file/shearphoto_file",
+  //返回给前端的图片 URL 前缀：必填，未配置会直接报错
+  "saveUrl" => "file/shearphoto_file/",
   //截图比例：支持 1 / 1、0.75、"3/4" 等写法；false / 0 表示不校验
   //数组表示多种比例，如 array(1 / 1, 3 / 4)，符合任意一种即可
   "proportional" => array(1 / 1, 3 / 4),
   //比例容差："auto" 自动；0 严格；数字为固定像素容差
   "proportionalTolerance" => "auto",
-  //允许接收的图片真实格式
+  //允许接收的图片真实格式：不在列表直接报错
   "imageTypes" => array("jpg", "png", "gif", "webp"),
   //每张图的宽高上限：数组长度就是单次最多上传数量，0 表示该张不限制
   "upMaxWH" => array(250, 100, 50),
@@ -1418,18 +1424,86 @@ $ShearPhoto["config"] = array(
 
 说明：
 
+- `saveDir` 是实际落盘目录，**必填**；填绝对路径（如 `/var/www/uploads`、`C:/uploads`）时按绝对路径使用，填相对路径时相对 `shearphoto_common/` 解析；目录不存在时会自动递归创建，需要 PHP 有写权限；未配置时接口直接返回错误提示；
+- `saveUrl` 是返回给前端的 `ImgUrl` 前缀，**必填**；必须和 `saveDir` 对应的可访问地址一致，未配置时接口直接返回错误提示；可以填相对路径、根路径（`/uploads/`）或 CDN 绝对地址（`https://cdn.example.com/avatar/`）；
 - `proportional` 是强制比例，支持 `1 / 1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验；也可以传数组，如默认的 `array(1 / 1, 3 / 4)`，此时每张图片符合其中任意一种即可；建议与前端 `proportional` 保持一致；
 - `proportionalTolerance` 控制比例容差：`"auto"`（推荐）按像素取整自动计算，规则是“至少 0.5px，宽高 ≥50px 时 1px，大图 1%”；设为 `0` 表示严格比例，`100x99` 也会拒绝（适合 1:1 等能保证整数比例的场景，3:4 等比例可能因整数取整被拒）；设为数字（如 `1`、`2`）表示固定像素容差；
-- `imageTypes` 按文件真实内容判断：`getimagesize` 读文件头，再用 `finfo` 交叉校验 MIME；把 txt 改成 `.jpg` 会被拒绝，PNG 改成 `.jpg` 会被识别为 PNG 并按 `.png` 保存；
+- `imageTypes` 按文件真实内容判断：`getimagesize` 读文件头，再用 `finfo` 交叉校验 MIME；只有这里列出的类型会被接收，未配置或类型不在列表时直接报错；把 txt 改成 `.jpg` 会被拒绝，PNG 改成 `.jpg` 会被识别为 PNG 并按 `.png` 保存；
 - `upMaxWH` **数组长度就是单次最多接收数量**，每一项只限制对应序号那张图的宽和高；某一项为 `0` 表示该张不限制；上传 1 到该数量都可以，少于上限不报错，**一张都没有或超过上限会直接返回错误**；建议与前端 `outputSizes` 保持一致，否则超过对应上限的图片会被拒绝；
 - `uploadMaxSize` 按单张输出图计算（原图不会上传），演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制的是选择原图的大小，两者作用对象不同，前端通过后仍会再经过后端校验；
 - `cors` 填具体域名或 `*`；填具体域名时会输出 `Vary: Origin`，并缓存 OPTIONS 预检结果。
 
-> 校验是全有或全无：先检查所有图片的类型、大小、宽高和比例，全部通过后才开始保存；任意一张不合格都会返回类似 `第2张图片：比例不符合要求，需要 1:1，当前为 80x60` 的错误，整批文件都不会落盘。
+> 校验是全有或全无：先检查所有图片的类型、大小、宽高和比例，全部通过后才开始保存；任意一张不合格都会返回类似 `第2张图片：与后端绑定的比例不一致` 的错误，整批文件都不会落盘。
 
-保存目录和返回 URL 前缀已固定，不需要再配置 `saveURL` / `saveURLWeb`。
+保存目录和返回 URL 前缀通过配置里的 `saveDir` / `saveUrl` 控制，详见下一节。
 
-### 3. 在哪里写自己的业务逻辑
+### 3. 保存文件与文件名
+
+演示接口默认把图片保存在：
+
+```text
+shearphoto_common/file/shearphoto_file/
+```
+
+文件名由服务端生成，不使用用户上传时的原始文件名：
+
+```php
+$name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($index + 1) . "." . $info["ext"];
+```
+
+- 扩展名来自 `getimagesize` 识别出的真实类型（jpg / png / gif / webp），不是用户文件名；
+- 使用 `move_uploaded_file` 落盘，不执行、不 include；
+- 目录不存在时自动创建，权限 0755；
+- 全部图片校验通过后才开始写入文件。
+
+保存目录和 URL 前缀通过 `saveDir` / `saveUrl` 配置；文件名规则改 `shearphoto_common/php/shearphoto.php` 里的 `saveFile()`。示例：按日期分目录 + 随机文件名：
+
+```php
+private function saveFile($file, $index, $info) {
+    $sub = date("Y/m/d");
+    $dir = $this->saveDir . $sub . DIRECTORY_SEPARATOR;
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return false;
+    }
+    $name = "avatar_" . date("YmdHis") . "_" . bin2hex(random_bytes(6)) . "_" . ($index + 1) . "." . $info["ext"];
+    $target = $dir . $name;
+    if (!@move_uploaded_file($file["tmp_name"], $target)) {
+        return false;
+    }
+    return array(
+        "ImgUrl" => $this->urlBase . $sub . "/" . $name,
+        "ImgName" => $sub . "/" . $name,
+        "ImgWidth" => (int) $info["width"],
+        "ImgHeight" => (int) $info["height"]
+    );
+}
+```
+
+命名建议：
+
+| 场景 | 建议 |
+| --- | --- |
+| 通用 | 随机字符串 + 序号 + 真实扩展名，避免重名和用户控制文件名 |
+| 按用户 | `userId + 时间 + 随机串`，不要直接用昵称 |
+| 按日期 | `Y/m/d` 子目录，避免单目录文件过多 |
+| 需要原始名 | 数据库单独保存 `original_name`，不要用于磁盘路径 |
+
+落盘后建议把元数据写入数据库：
+
+```php
+$pdo->prepare("INSERT INTO uploads (user_id, path, original_name, mime, size, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())")
+    ->execute(array($userId, $result[0]["ImgName"], $originalName, $mime, $size, $result[0]["ImgWidth"], $result[0]["ImgHeight"]));
+```
+
+安全建议：
+
+- 上传目录不要执行脚本，能放到 Web 根目录外更好；
+- 文件权限 0644、目录 0755，不要给执行位；
+- 返回图片时使用正确的 `Content-Type`，并加 `X-Content-Type-Options: nosniff`；
+- 不要用用户原始文件名拼路径；
+- 定期清理未引用的旧截图。
+
+### 4. 在哪里写自己的业务逻辑
 
 打开 `shearphoto_common/php/shearphoto.php`，拉到文件底部。`$result` 就是最终发送给前端的 JSON 数据，业务逻辑写在成功分支里：
 
@@ -1481,7 +1555,7 @@ photo.SendPHP({ userId: 1001 });
 - 不要在 `shearphoto_json()` 之前 `echo`、`var_dump` 或输出 HTML，否则会破坏 JSON；
 - 写库、上传 OSS 等逻辑建议自己 `try/catch` 并记录日志，不要影响已经保存成功的截图。
 
-### 4. 接口返回格式
+### 5. 接口返回格式
 
 按前端生成的数量返回对应项，每项对应一张输出图；GIF 的每个尺寸都是一个独立的动画 GIF 文件。
 
@@ -1783,7 +1857,7 @@ preview: false
 <details>
 <summary><b>Q14：GIF 截图后还是动画吗？</b></summary>
 
-是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画；保存时按 `outputSizes` 逐帧裁剪并生成对应数量的动画 GIF，能复用上一张时不重复编码。GIF 不走 `HTML5ZIP`，特效逐帧处理并保持动画；PHP 示例原样保存，不需要 Imagick 或 GD。完整规则见 [loadFile](#method-loadfile)。
+是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画；载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码（原图已满足限制则不重编码），压缩图只用于预览，保存仍以原 GIF 为来源，按 `outputSizes` 逐帧裁剪并生成对应数量的动画 GIF，能复用上一张时不重复编码。特效逐帧处理并保持动画；PHP 示例原样保存，不需要 Imagick 或 GD。完整规则见 [loadFile](#method-loadfile)。
 
 </details>
 

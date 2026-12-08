@@ -533,8 +533,39 @@
 	text-shadow:
 		0 1px 2px rgba(0, 0, 0, .75),
 		0 0 6px rgba(0, 0, 0, .5);
-	/*位移过渡交给合成器，提示滑动更顺滑*/
-	will-change: transform;
+	/*位移和透明度过渡交给合成器，提示滑动更顺滑*/
+	will-change: transform, opacity;
+}
+
+/*内容切换动画：交替两个等价 keyframes，重复触发时不需要强制重排*/
+.sp-widget .point.sp-point-switch-a {
+	animation: sp-point-switch-a 240ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.sp-widget .point.sp-point-switch-b {
+	animation: sp-point-switch-b 240ms cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes sp-point-switch-a {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -10px, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes sp-point-switch-b {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -10px, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
 }
 
 /*背景单独一层，0.4 透明度；文字和图标保持不透明*/

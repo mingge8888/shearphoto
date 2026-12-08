@@ -50,6 +50,10 @@ function createEnv() {
 							sourceW: source ? source.width : 0,
 							sourceH: source ? source.height : 0,
 							canvasId: canvas.id,
+							sx,
+							sy,
+							sw,
+							sh,
 							dw,
 							dh
 						});
@@ -1027,4 +1031,31 @@ test("静态：特效 Worker 失败时走兜底并结束，不会挂起", async 
 		}, [250, 100, 50]),
 		/relativeUrl 未配置|特效引擎加载失败|特效处理失败/
 	);
+});
+
+test("静态：HTML5ZIP 压缩后，裁剪坐标映射回原图再裁基准档", async () => {
+	const env = createEnv();
+	env.useDefaultWorker();
+	/*原图 2000x1500，压缩预览 1200x900*/
+	const html5 = env.makeHTML5("");
+	const instance = env.makeInstance(html5, 1200, 900);
+	const outputs = await runStatic(html5, instance, {
+		X: 100,
+		Y: 80,
+		IW: 600,
+		IH: 450,
+		R: 0,
+		P: 0
+	}, [0]);
+
+	assert.equal(outputs.length, 1);
+	const baseDraw = env.state.drawCalls.find(function(call) {
+		return call.sourceW === 2000 && call.sourceH === 1500;
+	});
+	assert.ok(baseDraw, "基准档应从原图裁剪");
+	/*2000 / 1200 = 1.6667，坐标和尺寸都要按原图放大*/
+	assert.equal(baseDraw.sx, 167);
+	assert.equal(baseDraw.sy, 133);
+	assert.equal(baseDraw.sw, 1000);
+	assert.equal(baseDraw.sh, 750);
 });

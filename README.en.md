@@ -847,8 +847,10 @@ HTML5ZIP: [800, 1]   //a smaller compression size
 HTML5ZIP: false      //no compression; keep the original resolution
 ```
 
-GIF animations are not compressed by `HTML5ZIP` and keep all frames and frame delays; see the GIF notes under [loadFile](#method-loadfile) for the full rules.
-`HTML5ZIP` only affects the editor preview; when saving, `outputSizes` still comes from the original bitmap before compression, the base tier is controlled by `baseTier`, and the original is released only after a successful save.
+GIF animations also follow `HTML5ZIP`: every frame is scaled to the longest-edge limit and re-encoded, keeping the frame count, delays and loop count; the original is kept as-is when it already fits. See the GIF notes under [loadFile](#method-loadfile) for the full rules.
+`HTML5ZIP` only affects the editor preview: when saving, `outputSizes` still comes from the original bitmap before compression (GIF reads the original GIF), the base tier is controlled by `baseTier`, and the original is released only after a successful save.
+Images imported by URL also follow `HTML5ZIP`: same-origin or CORS is required, and the plugin falls back to loading the original URL directly when the download or decode fails.
+Desktop H5 camera captures also build their preview through `HTML5ZIP` and keep the captured original as the save baseline; mobile camera captures use the local file flow and follow the same setting.
 
 <a id="basetier"></a>
 ### `baseTier`
@@ -1060,13 +1062,13 @@ Validation and processing rules:
 
 - Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`);
 - The size limit is controlled by `HTML5FilesSize`, 50MB by default;
-- PNG / WebP / GIF keep their original format; AVIF, JPEG XL, APNG and BMP are converted to JPEG before compression;
-- HEIC / HEIF is first converted losslessly to PNG, then `HTML5ZIP` builds the preview; screenshots are still drawn from that PNG original, avoiding a second JPEG loss;
+- PNG / WebP / GIF keep their original format; GIF is also scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded while keeping the animation; AVIF, JPEG XL, APNG and BMP are converted to JPEG before compression;
+- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG;
 - Compression is controlled by `HTML5ZIP`, `[1200, 1]` by default.
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
 >
-> **Format notes**: AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported; HEIC / HEIF (including `.hif`) is converted losslessly to PNG first, `js/heic2any.min.js` loads only on the first import, deploy `shearphoto_common/js/` with the project, and screenshots are still submitted as JPEG; GIF keeps frames, delays and looping, is cropped frame by frame on save into the corresponding number of animated GIFs per `outputSizes`, effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept.
+> **Format notes**: AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported; HEIC / HEIF (including `.hif`) is converted losslessly to PNG first, then treated as a normal PNG image through `HTML5ZIP`; the PNG is only the preview and original baseline while screenshots are output as JPEG, `js/heic2any.min.js` loads only on the first import and `shearphoto_common/js/` must be deployed with the project; GIF keeps frames, delays and looping, is scaled frame by frame to the `HTML5ZIP` longest edge on import and re-encoded (kept as-is when it already fits), the compressed animation is used for the editor preview only while saving still reads the original GIF, is cropped frame by frame on save into the corresponding number of animated GIFs per `outputSizes`, effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept.
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`: Enlarge or shrink the loaded image
@@ -1386,26 +1388,30 @@ photo.init({
 });
 ```
 
-The server needs PHP and a writable screenshot directory; GD is not required. The endpoint accepts POST only (except OPTIONS for CORS preflight). The save directory is fixed to `shearphoto_common/file/shearphoto_file/` and is created automatically when missing.
+The server needs PHP and a writable screenshot directory; GD is not required. Uploads are sent as POST multipart/form-data. The save directory is set by `saveDir` in the config (the sample uses `shearphoto_common/file/shearphoto_file/`); it is created automatically when missing, and a creation failure returns an error.
 
 > The frontend generates any number of images according to `outputSizes` (one per array entry): a single image is sent as `upImg`, while multiple images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / … / `upImgN`. Each image maps to the corresponding `upMaxWH` item by index.
 >
 > PHP only validates the real image format, file size, dimensions and ratio, then saves the uploaded bytes as-is: no compression, resizing, watermarking or format conversion. GIF frames, frame delays and loop count are preserved exactly.
 >
-> PHP validates every image first: if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved; if saving fails midway, already saved files are rolled back.
+> PHP validates every image first: if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no files are saved.
 
 ### 2. Edit the configuration
 
-Open `shearphoto_common/php/shearphoto.config.php`; it contains only these 6 items:
+Open `shearphoto_common/php/shearphoto.config.php`; the main options are:
 
 ```php
 $ShearPhoto["config"] = array(
+  //Save directory (required): an absolute path, or a path relative to shearphoto_common
+  "saveDir" => "file/shearphoto_file",
+  //URL prefix for returned images (required): missing configuration returns an error
+  "saveUrl" => "file/shearphoto_file/",
   //Crop ratio: supports 1 / 1, 0.75, "3/4", etc.; false / 0 disables the check
   //An array such as array(1 / 1, 3 / 4) accepts several ratios; any one match passes
   "proportional" => array(1 / 1, 3 / 4),
   //Ratio tolerance: "auto" for automatic, 0 for strict, a number for fixed pixel tolerance
   "proportionalTolerance" => "auto",
-  //Allowed real image formats
+  //Allowed real image formats: anything not listed returns an error
   "imageTypes" => array("jpg", "png", "gif", "webp"),
   //Width/height limit per image: the array length is the maximum upload count; 0 means that image is unlimited
   "upMaxWH" => array(250, 100, 50),
@@ -1418,18 +1424,86 @@ $ShearPhoto["config"] = array(
 
 Notes:
 
+- `saveDir` is the actual disk directory and is **required**; an absolute path such as `/var/www/uploads` or `C:/uploads` is used as-is, while a relative path is resolved against `shearphoto_common/`. Missing directories are created recursively and PHP must have write permission; if it is not configured the endpoint returns an error;
+- `saveUrl` is the `ImgUrl` prefix returned to the frontend and is **required**; it must match the public URL of `saveDir`, and a missing value makes the endpoint return an error. It can be a relative path, a root path (`/uploads/`) or an absolute CDN URL (`https://cdn.example.com/avatar/`);
 - `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; you can also pass an array, such as the default `array(1 / 1, 3 / 4)`, in which case each image only needs to match any one of them; keep it consistent with the frontend `proportional`;
 - `proportionalTolerance` controls the ratio tolerance: `"auto"` (recommended) uses pixel-rounding rules (at least 0.5px, 1px when width or height is ≥50px, 1% for large images); `0` means strict, so even 100x99 is rejected (best for 1:1 and other ratios that can be exact in integer pixels; ratios such as 3:4 may be rejected by integer rounding); a number such as `1` or `2` means a fixed pixel tolerance;
-- `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
+- `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. Only the types listed here are accepted; a missing configuration or a type outside the list returns an error. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
 - `upMaxWH` **array length is the maximum number of uploads**; each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
 - `uploadMaxSize` applies to each output image (the original is never uploaded) and is set to 5MB in the demo; the frontend `HTML5FilesSize` default is 50MB and limits the selected original, so the two limit different things and every upload is validated again after passing the frontend check;
 - `cors` accepts a specific origin or `*`; with a specific origin it also sends `Vary: Origin` and caches the OPTIONS preflight result.
 
-> Validation is all-or-nothing: every image is checked for type, size, dimensions and ratio first; files are saved only after all checks pass. If any image fails, the whole batch is rejected with an error such as `第2张图片：比例不符合要求，需要 1:1，当前为 80x60`, and nothing is written to disk.
+> Validation is all-or-nothing: every image is checked for type, size, dimensions and ratio first; files are saved only after all checks pass. If any image fails, the whole batch is rejected with an error such as `第2张图片：与后端绑定的比例不一致`, and nothing is written to disk.
 
-The save directory and returned URL prefix are fixed, so `saveURL` / `saveURLWeb` are no longer needed.
+The save directory and returned URL prefix are controlled by `saveDir` / `saveUrl`; see the next section.
 
-### 3. Where to put your business logic
+### 3. Saving files and filenames
+
+By default images are saved to:
+
+```text
+shearphoto_common/file/shearphoto_file/
+```
+
+The filename is generated by the server, never taken from the uploaded original filename:
+
+```php
+$name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($index + 1) . "." . $info["ext"];
+```
+
+- The extension comes from the real type detected by `getimagesize` (jpg / png / gif / webp), not from the user filename;
+- Files are written with `move_uploaded_file`, never executed or included;
+- The directory is created with `0755` when missing;
+- Files are written only after every image passes validation.
+
+The save directory and URL prefix are controlled by `saveDir` / `saveUrl`; to change the filename rule, edit `saveFile()` in `shearphoto_common/php/shearphoto.php`. Example: date subdirectory + random filename:
+
+```php
+private function saveFile($file, $index, $info) {
+    $sub = date("Y/m/d");
+    $dir = $this->saveDir . $sub . DIRECTORY_SEPARATOR;
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return false;
+    }
+    $name = "avatar_" . date("YmdHis") . "_" . bin2hex(random_bytes(6)) . "_" . ($index + 1) . "." . $info["ext"];
+    $target = $dir . $name;
+    if (!@move_uploaded_file($file["tmp_name"], $target)) {
+        return false;
+    }
+    return array(
+        "ImgUrl" => $this->urlBase . $sub . "/" . $name,
+        "ImgName" => $sub . "/" . $name,
+        "ImgWidth" => (int) $info["width"],
+        "ImgHeight" => (int) $info["height"]
+    );
+}
+```
+
+Naming guidance:
+
+| Case | Recommendation |
+| --- | --- |
+| General | Random string + index + real extension; avoid collisions and user-controlled names |
+| Per user | `userId + timestamp + random string`; never use a nickname directly |
+| By date | `Y/m/d` subdirectories to avoid too many files in one directory |
+| Original name needed | Store it in the database as `original_name`; never use it as a disk path |
+
+After saving, store the metadata in your database:
+
+```php
+$pdo->prepare("INSERT INTO uploads (user_id, path, original_name, mime, size, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())")
+    ->execute(array($userId, $result[0]["ImgName"], $originalName, $mime, $size, $result[0]["ImgWidth"], $result[0]["ImgHeight"]));
+```
+
+Security notes:
+
+- Do not allow script execution in the upload directory; keeping it outside the web root is even better;
+- Use `0644` for files and `0755` for directories; never add the execute bit;
+- Serve images with the correct `Content-Type` and `X-Content-Type-Options: nosniff`;
+- Never build paths from the original filename;
+- Clean up old screenshots that are no longer referenced.
+
+### 4. Where to put your business logic
 
 Open `shearphoto_common/php/shearphoto.php` and scroll to the bottom. `$result` is the JSON data that will be sent to the frontend; put your business logic in the success branch:
 
@@ -1481,7 +1555,7 @@ Notes:
 - Do not `echo`, `var_dump` or output HTML before `shearphoto_json()`, or the JSON will be corrupted;
 - For database writes, OSS uploads and similar operations, use your own `try/catch` and log errors so they do not affect the already-saved screenshot.
 
-### 4. Response format
+### 5. Response format
 
 Return the corresponding number of items according to the count generated by the frontend; each item corresponds to one output image, and each GIF size is a separate animated GIF file.
 
@@ -1783,7 +1857,7 @@ Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with
 <details>
 <summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
 
-Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing only identical output sizes. GIF does not use `HTML5ZIP`, effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
+Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on import it is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded (kept as-is when it already fits), the compressed animation is used for the preview only while saving still reads the original GIF, and on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing only identical output sizes. Effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
 
 </details>
 

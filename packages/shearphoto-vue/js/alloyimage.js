@@ -11,13 +11,8 @@ try {
 				module: function(a, b) {
 					this.lib[a] = b.call(null, this);
 				},
-				require: function(a) {
-					var b = this,
-						c = document.createElement("script");
-					document.body.appendChild(c), c.src = "./js/module/" + a + ".js", c.onload = c.onerror = function(a) {
-						b.handlerror(a);
-					};
-				},
+				/*模块已随引擎一起打包注册，不再动态注入 script，避免创建无用 DOM 节点*/
+				require: function() {},
 				handlerror: function() {},
 				destroySelf: function(b) {
 					throw delete ShearPhoto[a], Error(b);
@@ -44,8 +39,7 @@ try {
 						isNaN(imgWidth) ? f.drawImage(b, 0, 0) : f.drawImage(b, 0, 0, imgWidth, imgHeight)) : (e.width = b,
 						e.height = c, f.fillStyle = d || "#fff", f.fillRect(0, 0, b, c)), this.canvas = e,
 					this.context = f, this.imgData = f.getImageData(0, 0, e.width, e.height), this.name = a + "_" + Math.random(),
-					this.canvas.id = this.name, this.layers = [], b = document.createElement("canvas"),
-					b.width = e.width, b.height = e.height;
+					this.canvas.id = this.name, this.layers = [];
 			}, ShearPhoto[a].module = function(a, c) {
 				b.module(a, c);
 			}, ShearPhoto[a].dorsyMath = function() {
@@ -75,9 +69,10 @@ try {
 					for (h.add(this, "正常", 0, 0, c), this.tempPsLib = h, d = 0; d < this.layers.length; d++) e = this.layers[d],
 						f = e[0].layers, g = e[0], f[f.length - 1] && 1 == f[f.length - 1][0].type && (g = f[f.length - 1][0]),
 						h.add(g, e[1], e[2], e[3], c);
+					/*重复调用 show 时复用已插入的画布，避免每次追加一个 DOM 节点；组合用临时实例用完即释放*/
 					return this.context.clearRect(0, 0, this.canvas.width, this.canvas.height), this.context.putImageData(h.imgData, 0, 0),
-						b ? document.querySelector(b).appendChild(this.canvas) : document.body.appendChild(this.canvas),
-						this;
+						this.canvas.parentNode || (b ? document.querySelector(b).appendChild(this.canvas) : document.body.appendChild(this.canvas)),
+						this.tempPsLib = null, this;
 				},
 				replace: function(a) {
 					return a && (a.onload = function() {}, a.src = this.save()), this;
@@ -120,22 +115,24 @@ try {
 					for (var b = a.length - 1; b >= 0; b--) this.layers.splice(a[b], 1);
 				},
 				save: function(b, c) {
-					var d, e, f, g, h;
+					var d, e, f, g, h, out;
 					if (!this.layers.length) return c ? (this.context.putImageData(this.imgData, 0, 0),
 						this.canvas.toDataURL(c, .9)) : (this.context.putImageData(this.imgData, 0, 0), this.canvas.toDataURL());
 					for (d = new ShearPhoto[a](this.canvas.width, this.canvas.height), d.add(this, "正常", 0, 0, b),
 						this.tempPsLib = d, e = 0; e < this.layers.length; e++) f = this.layers[e], g = f[0].layers,
 						h = f[0], g[g.length - 1] && 1 == g[g.length - 1][0].type && (h = g[g.length - 1][0]),
 						d.add(h, f[1], f[2], f[3], b);
+					/*取完结果后释放合成用的整图副本，避免常驻一份全尺寸画布*/
 					return this.context.clearRect(0, 0, this.canvas.width, this.canvas.height), this.context.putImageData(d.imgData, 0, 0),
-						c ? this.canvas.toDataURL(c, .9) : this.canvas.toDataURL();
+						out = c ? this.canvas.toDataURL(c, .9) : this.canvas.toDataURL(),
+						this.tempPsLib = null, out;
 				},
 				drawRect: function() {
 					var a, b, c, d, e, f;
 					for ((a = document.getElementById("imgRect")) || (a = document.createElement("canvas"),
 							a.id = "imgRect", document.body.appendChild(a), a.width = parseInt(this.canvas.width),
 							a.height = parseInt(this.canvas.height)), b = a.getContext("2d"), b.clearRect(0, 0, a.width, a.height),
-						c = [], d = this.tempPsLib.imgData.data, e = 0, f = d.length; f > e; e++) c[d[e]] ? c[d[e]]++ : c[d[e]] = 1;
+						c = [], d = (this.tempPsLib || this).imgData.data, e = 0, f = d.length; f > e; e++) c[d[e]] ? c[d[e]]++ : c[d[e]] = 1;
 					for (b.beginPath(), b.moveTo(0, a.height), e = d = 0; 255 > e; e++) c[e] > d && (d = c[e]);
 					for (e = 0; 255 > e; e++) f = c[e] || 0, f = a.height - .8 * (f / d) * a.height,
 						b.lineTo(e / 256 * a.width, f, 1, 1);
@@ -442,24 +439,33 @@ try {
 							return e;
 						};
 					},
+					/*逐像素直接累加卷积，不再为每个像素创建 Matrix 和三维临时数组，显著降低大图 GC 压力*/
 					applyMatrix: function(c, d, e) {
-						var f, g, h, i, j, k, l, m, n, o, p, q, r, s, t;
-						for (e = e || 0, f = c.data, g = c.width, h = d.length, d = new b.Matrix(d, h, 1),
-							i = [], j = -(Math.sqrt(h) - 1) / 2, k = 0, l = f.length; l > k; k += 4)
-							if (m = k / 4,
-								n = m / g | 0, o = m % g, 0 != n && 0 != o) {
-								for (p = [
-										[],
-										[],
-										[]
-									], q = j; - j >= q; q++)
-									for (r = n + q, s = j; - j >= s; s++)
-										for (t = 4 * (r * g + (o + s)),
-											m = 0; 3 > m; m++) p[m].push(f[t + m]);
-								for (n = new a.lib.dorsyMath.Matrix(p, 3, h).mutiply(d), m = 0; 3 > m; m++) i[k + m] = n.data[m];
-								i[k + 4] = f[k + 4];
+						var f = c.data,
+							g = c.width,
+							l = c.height,
+							h = d.length,
+							half = (Math.sqrt(h) - 1) / 2 | 0,
+							out = [],
+							k, m, n, o, q, r, s, t, w, rr, gg, bb;
+						for (e = e || 0, k = 0; k < f.length; k += 4)
+							if (m = k / 4, n = m / g | 0, o = m % g, 0 != n && 0 != o) {
+								rr = gg = bb = 0, w = 0;
+								for (q = -half; q <= half; q++) {
+									/*越界像素按 0 参与卷积，与原来 Matrix 填充 0 的行为一致*/
+									if (r = n + q, r < 0 || r >= l) {
+										w += 2 * half + 1;
+										continue;
+									}
+									for (s = -half; s <= half; s++, w++)
+										if (t = o + s, t >= 0 && t < g) {
+											t = 4 * (r * g + t);
+											rr += f[t] * d[w], gg += f[t + 1] * d[w], bb += f[t + 2] * d[w];
+										}
+								}
+								out[k] = rr, out[k + 1] = gg, out[k + 2] = bb;
 							}
-						for (k = 0, l = f.length; l > k; k++) i[k] && (f[k] = i[k] < e ? i[k] : f[k]);
+						for (k = 0; k < f.length; k++) out[k] && out[k] < e && (f[k] = out[k]);
 						return c;
 					},
 					RGBToHSI: function(a, b, c) {
