@@ -1914,7 +1914,7 @@ preview: false
 ## 参与贡献
 
 - 问题反馈：通过 [GitHub Issues](https://github.com/mingge8888/shearphoto/issues) 提交，请附上运行环境、复现步骤和截图；
-- 代码贡献：欢迎提交 Pull Request，请保持现有代码风格并补充必要的测试；
+- 代码贡献：欢迎提交 Pull Request，请保持现有代码风格；
 - 仓库镜像：[GitHub](https://github.com/mingge8888/shearphoto) · [Gitee](https://gitee.com/mingge8888/shearphoto)；
 - 二次开发请保留源码内的版权与联系方式注释。
 

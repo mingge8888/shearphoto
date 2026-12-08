@@ -1914,7 +1914,7 @@ Implementation details:
 ## Contributing
 
 - Report issues via [GitHub Issues](https://github.com/mingge8888/shearphoto/issues); please include your environment, reproduction steps and screenshots;
-- Pull requests are welcome; keep the existing code style and add the necessary tests;
+- Pull requests are welcome; keep the existing code style;
 - Repository mirrors: [GitHub](https://github.com/mingge8888/shearphoto) · [Gitee](https://gitee.com/mingge8888/shearphoto);
 - For derivative work, please keep the copyright and contact notices in the source code.
 
