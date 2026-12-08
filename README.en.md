@@ -477,7 +477,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `scopeHeight` | `number \| string` | `500` | Editor height; a number means pixels, while `"100%"` makes it as tall as `scopeWidth` |
 | `proportional` | `number[]` | `[1, 130, 130]` | `[aspect ratio, initial crop box width, initial crop box height]`; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `Min` | `number` | `50` | Minimum size allowed for the crop box |
-| `Max` | `number` | `500` | Maximum width / height allowed when loading an image |
+| `Max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
 | `preview` | `number[] \| false` | `[150]` | Array of live preview widths; multiple values are allowed; `false` disables previews; see [preview](#preview) |
 | `album` | `array \| false` | `false` | Album data in the form `[{ src, url }]`, disabled by default; see [album](#album) |
 
@@ -494,6 +494,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 > Percentages for `scopeHeight` are relative to `scopeWidth`: with `scopeWidth: "100%"` and `scopeHeight: "100%"`, the editor becomes a square as wide as the available width. Percentages are resolved to pixels first, then participate in the mobile shrink calculation; the desktop layout subtracts the effects bar and previews, while the mobile layout subtracts the effects bar only.
 >
 > When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
+>
+> `Max` defaults to `"auto"`: the working image takes the largest size that fits inside the crop area (small images are upscaled proportionally) and is recalculated when the window / container size changes. Set a number to cap the longest edge instead, which never upscales.
 
 ### HTML5 and compression
 
@@ -913,7 +915,7 @@ window.ShearPhoto.MINGGE(function () {
     scopeHeight: 500,
     proportional: [1, 130, 130],
     Min: 50,
-    Max: 500,
+    Max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
     preview: [150, 300],
     outputSizes: [250, 100, 50], //required: generate 3 images in order, with 250 / 100 / 50 width and height limits; 0 means unlimited
     HTML5Quality: 1,

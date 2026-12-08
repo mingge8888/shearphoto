@@ -18,6 +18,7 @@
 		"build:playground": "npm run sync && npm run build -w shearphoto-playground",
 		"preview": "npm run preview -w shearphoto-playground",
 		"stop": "node tools/stop-servers.mjs",
+		"test": "node --test",
 		"sync": "npm run sync -w shearphoto-vue",
 		"publish:lib": "npm publish -w shearphoto-vue"
 	},

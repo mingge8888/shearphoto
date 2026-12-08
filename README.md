@@ -477,7 +477,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `scopeHeight` | `number \| string` | `500` | 编辑区高度；数字为像素，`"100%"` 表示与 `scopeWidth` 等高 |
 | `proportional` | `number[]` | `[1, 130, 130]` | `[宽高比, 截框初始宽, 截框初始高]`；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `Min` | `number` | `50` | 截框允许的最小尺寸 |
-| `Max` | `number` | `500` | 载入图片时允许的最大宽 / 高 |
+| `Max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比缩放到能取到的最大尺寸，并随视口 / 截图区变化自动调整 |
 | `preview` | `number[] \| false` | `[150]` | 即时预览图宽度数组，可传多个值，`false` 关闭；详细请看[preview](#preview) |
 | `album` | `array \| false` | `false` | 相册数据，格式 `[{ src, url }]`，默认关闭；详细请看[album](#album) |
 
@@ -494,6 +494,8 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 > `scopeHeight` 的百分比以 `scopeWidth` 为参照：若 `scopeWidth: "100%"`、`scopeHeight: "100%"`，编辑区就是可用宽度的正方形。百分比会先解析成像素，再参与移动端收缩计算；桌面端扣特效栏和预览，移动端只扣特效栏。
 >
 > 窗口尺寸变化时会自动重算布局并即时切换 PC / 移动端，已载入的图片、旋转和特效都会保留。
+>
+> `Max` 默认 `"auto"`：编辑工作图在不超过截图区的前提下取最大尺寸（小图会等比放大），并在窗口 / 容器尺寸变化时自动重算；设为数字时按最长边限制，且不会放大。
 
 ### HTML5 与压缩
 
@@ -913,7 +915,7 @@ window.ShearPhoto.MINGGE(function () {
     scopeHeight: 500,
     proportional: [1, 130, 130],
     Min: 50,
-    Max: 500,
+    Max: "auto", //默认：工作图不超出截图区并随视口调整；也可改为数字，如 500
     preview: [150, 300],
     outputSizes: [250, 100, 50], //必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制
     HTML5Quality: 1,

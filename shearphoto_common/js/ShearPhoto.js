@@ -22,6 +22,13 @@ var MOBILE_EFFECTS_WIDTH = 104;
 /*内置选图入口支持的图片扩展名与文件选择器过滤*/
 var DEFAULT_UP_TYPES = ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "avifs", "jxl", "apng", "bmp", "heic", "heif", "hif", "heics", "heifs"];
 var IMAGE_ACCEPT = "image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp";
+/*常用正则提升为模块级常量，避免每次调用重复创建（行为与原字面量完全一致）*/
+var RE_TRIM = /^\s+|\s+$/g;
+var RE_EXT = /\.([a-z0-9]+)$/;
+var RE_URL_SUFFIX = /[?#]/;
+var RE_HEIC_EXT = /\.(heic|heif)$/i;
+var RE_GIF_EXT = /\.gif$/i;
+var RE_HTML_ESCAPE = /[&<>"']/g;
 /*内置特效列表：[StrEvent, 显示文案]；关闭特效面板后外部接口仍可用这份列表解析名称*/
 var EFFECT_LIST = [
 	["原图", "原图"],
@@ -57,7 +64,7 @@ function unlockPageGesture() {
 	var root = document.documentElement;
 	if (gestureLockCount === 0 && root) {
 		if (root.classList) root.classList.remove("sp-touch-gesture");
-		else root.className = String(root.className || "").replace(/(^|\s)sp-touch-gesture(?=\s|$)/g, "").replace(/^\s+|\s+$/g, "");
+		else root.className = String(root.className || "").replace(/(^|\s)sp-touch-gesture(?=\s|$)/g, "").replace(RE_TRIM, "");
 	}
 }
 
@@ -207,7 +214,7 @@ function resolveUrl(base, url) {
 
 /*转义写入 HTML 属性的配置值，避免相册地址里的引号破坏结构或注入标签*/
 function escapeAttribute(value) {
-	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function(ch) {
+	return String(value === null || value === undefined ? "" : value).replace(RE_HTML_ESCAPE, function(ch) {
 		return {
 			"&": "&amp;",
 			"<": "&lt;",
@@ -235,7 +242,7 @@ function isHeicName(name) {
 
 /*根据扩展名推断 MIME；部分浏览器对 AVIF / JXL 等格式会返回空类型或 octet-stream*/
 function getImageTypeByName(name) {
-	var match = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/),
+	var match = String(name || "").toLowerCase().match(RE_EXT),
 		ext = match ? match[1] : "",
 		map = {
 			jpg: "image/jpeg",
@@ -260,7 +267,7 @@ function getImageTypeByName(name) {
 }
 
 function getImageExtension(name) {
-	var match = String(name || "").split(/[?#]/)[0].toLowerCase().match(/\.([a-z0-9]+)$/);
+	var match = String(name || "").split(RE_URL_SUFFIX)[0].toLowerCase().match(RE_EXT);
 	return match ? match[1] : "";
 }
 
@@ -298,7 +305,7 @@ function normalizeImageTypes(value) {
 	else if (Object.prototype.toString.call(value) === "[object Array]") list = value;
 	else return false;
 	for (i = 0; i < list.length; i++) {
-		item = String(list[i] === null || list[i] === undefined ? "" : list[i]).toLowerCase().replace(/^\s+|\s+$/g, "").replace(/^\./, "");
+		item = String(list[i] === null || list[i] === undefined ? "" : list[i]).toLowerCase().replace(RE_TRIM, "").replace(/^\./, "");
 		if (!item) continue;
 		if (item === "*" || item === "image/*") return false;
 		if (item.indexOf("image/") === 0) item = getExtensionByType(item) || item;
@@ -338,7 +345,7 @@ function normalizeOutputSizes(value) {
 		return isFinite(value) && value > 0 ? [Math.round(value)] : [0];
 	}
 	if (typeof value === "string") {
-		value = value.replace(/^\s+|\s+$/g, "");
+		value = value.replace(RE_TRIM, "");
 		if (value === "") return [250, 100, 50];
 		list = value.split(",");
 	} else if (Object.prototype.toString.call(value) === "[object Array]") {
@@ -473,7 +480,7 @@ var ALPHA_IMAGE_TYPES = {
 
 /*输出格式是否支持透明通道：支持 alpha 的格式保留透明，其余（如 JPEG）必须铺白压平*/
 function outputKeepsAlpha(type) {
-	type = String(type || "").toLowerCase().split(";")[0].replace(/^\s+|\s+$/g, "");
+	type = String(type || "").toLowerCase().split(";")[0].replace(RE_TRIM, "");
 	return ALPHA_IMAGE_TYPES[type] === true;
 }
 
@@ -714,6 +721,165 @@ function normalizePositiveNumber(value, fallback) {
 	return fallback;
 }
 
+/*Max 配置：正数表示工作图最长边上限；"auto" 表示跟随截图区宽高，非法值回退 auto*/
+function normalizeMaxValue(value) {
+	if (typeof value === "string" && value.toLowerCase().replace(/\s+/g, "") === "auto") return "auto";
+	var number = safeParseFloat(value);
+	return isFinite(number) && number > 0 ? Math.round(number) : "auto";
+}
+
+/*是否 Max="auto"（带空值保护）*/
+function isAutoMax(arg) {
+	return !!(arg && arg.Max === "auto");
+}
+
+/*是否 90 / 270 这类需要交换宽高的奇数倍旋转*/
+function isQuarterTurn(rotate) {
+	return !!(rotate && rotate % 180);
+}
+
+/*解析工作图最大宽高：auto 取截图区可用尺寸，旋转 90 / 270 时交换宽高限制*/
+function resolveMaxSize(instance) {
+	var arg = instance && instance.arg,
+		boxW = instance && instance.BoxW,
+		boxH = instance && instance.BoxH,
+		rotate = isQuarterTurn(instance && instance.rotate),
+		max;
+	if (isAutoMax(arg)) {
+		if (!(boxW > 0) && arg.scope) boxW = arg.scope.offsetWidth - 2;
+		if (!(boxH > 0) && arg.scope) boxH = arg.scope.offsetHeight - 2;
+		if (!(boxW > 0) || !(boxH > 0)) return null;
+		boxW = Math.round(boxW);
+		boxH = Math.round(boxH);
+		return rotate ? [boxH, boxW] : [boxW, boxH];
+	}
+	max = safeParseFloat(arg && arg.Max);
+	if (!isFinite(max) || max <= 0) max = 500;
+	return [Math.round(max), Math.round(max)];
+}
+
+/*按最大宽高与 Min 计算工作图显示尺寸：保持宽高比；fill=true 时允许放大以贴合截图区*/
+function computeWorkingSize(width, height, maxW, maxH, min, ratio, fill) {
+	var scale = Math.min(fill ? Infinity : 1, maxW / width, maxH / height),
+		w = Math.max(1, Math.round(width * scale)),
+		h = Math.max(1, Math.round(height * scale)),
+		minW, minH;
+	if (ratio) {
+		minH = min;
+		minW = Math.round(minH * ratio);
+		if (minW < min) {
+			minW = min;
+			minH = Math.round(minW / ratio);
+		}
+	} else {
+		minW = minH = min;
+	}
+	if (w < minW) {
+		w = minW;
+		h = Math.max(1, Math.round(w * height / width));
+	}
+	if (h < minH) {
+		h = minH;
+		w = Math.max(1, Math.round(h * width / height));
+	}
+	/*auto 的硬约束：Min 兜底后也不能超出截图区*/
+	if (fill) {
+		scale = Math.min(1, maxW / w, maxH / h);
+		w = Math.max(1, Math.round(w * scale));
+		h = Math.max(1, Math.round(h * scale));
+	}
+	return [w, h];
+}
+
+/*把 Max 计算结果写回工作图；preserveScale=true 时保留当前缩放比例*/
+function applyMaxWorkingSize(instance, naturalW, naturalH, preserveScale) {
+	var arg = instance.arg,
+		max = resolveMaxSize(instance),
+		oldW = instance.ImgWidth,
+		oldH = instance.ImgHeight,
+		size, scale = 1, rotate, dw, dh, w, h;
+	if (!max) max = [naturalW, naturalH];
+	if (preserveScale) scale = currentZoomScale(instance);
+	size = computeWorkingSize(naturalW, naturalH, max[0], max[1], instance.Min, arg.proportional[0], isAutoMax(arg));
+	instance.artworkW = size[0];
+	instance.artworkH = size[1];
+	/*dw / dh 是未旋转的显示尺寸；旋转 90 / 270 时逻辑宽高需要交换*/
+	rotate = isQuarterTurn(instance.rotate);
+	dw = Math.max(1, Math.round(size[0] * scale));
+	dh = Math.max(1, Math.round(size[1] * scale));
+	w = rotate ? dh : dw;
+	h = rotate ? dw : dh;
+	instance.ImgWidth = w;
+	instance.ImgHeight = h;
+	/*载入新图时必须写入样式；resize 时尺寸没变则跳过 DOM 写入*/
+	if (preserveScale && w === oldW && h === oldH) return false;
+	setImageSize(arg, dw, dh);
+	return true;
+}
+
+/*统一写入主图与截框内图片的尺寸，避免多处重复操作 DOM*/
+function setImageSize(arg, width, height) {
+	var mainStyle = arg && (arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style)),
+		domStyle = arg && (arg.ImgDomStyle || (arg.ImgDom && arg.ImgDom.style));
+	if (!mainStyle || !domStyle) return;
+	mainStyle.width = domStyle.width = width + "px";
+	mainStyle.height = domStyle.height = height + "px";
+}
+
+/*统一写入截框尺寸，复用缓存的 style 引用*/
+function setFormSize(instance, width, height) {
+	var arg = instance && instance.arg,
+		style = arg && (arg.FormStyle || (arg.form && arg.form.style));
+	if (!style) return;
+	style.width = width + "px";
+	style.height = height + "px";
+}
+
+/*统一写入截框位置并同步 saveL/saveT（left/top 为相对图片容器坐标），供缩放、比例切换等复用*/
+function setFormPosition(instance, left, top) {
+	var arg = instance && instance.arg;
+	if (!instance) return;
+	instance.formLeft = left;
+	instance.formTop = top;
+	instance.saveL = left + (instance.relatL || 0);
+	instance.saveT = top + (instance.relatT || 0);
+	if (instance.HTML5 && typeof instance.HTML5.setLT === "function") {
+		instance.HTML5.setLT(instance.formParent || (arg && arg.form), left + "px", top + "px");
+	}
+}
+
+/*当前缩放比例：显示宽度 / 基准宽度；style.width 始终是未旋转尺寸，旋转时同样适用*/
+function currentZoomScale(instance) {
+	var arg = instance && instance.arg,
+		style = arg && (arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style)),
+		width = style ? safeParseFloat(style.width) : 0,
+		scale;
+	if (!(width > 0) || !(instance.artworkW > 0)) return 1;
+	scale = width / instance.artworkW;
+	return scale > 0 && isFinite(scale) ? scale : 1;
+}
+
+/*读取截框相对截图区的真实中心（截图区坐标）；布局未完成或尺寸为 0 时返回 null。
+  优先测量实际定位的外层容器 formParent，避免与内层 smallbox 之间的 1px 偏差被累加*/
+function cropScreenCenter(instance, arg) {
+	var scope = arg && arg.scope,
+		form = (instance && instance.formParent) || (arg && arg.form),
+		scopeRect, formRect, originLeft, originTop;
+	if (!scope || !form || !scope.getBoundingClientRect || !form.getBoundingClientRect) return null;
+	try {
+		scopeRect = scope.getBoundingClientRect();
+		formRect = form.getBoundingClientRect();
+		if (formRect.width > 0 && formRect.height > 0) {
+			/*用截图区内容区原点（扣掉边框）换算，与 formLeft/formTop 的定位基准保持一致，
+			  否则每帧会把 1px 边框宽度累加进去造成漂移*/
+			originLeft = scopeRect.left + (scope.clientLeft || 0);
+			originTop = scopeRect.top + (scope.clientTop || 0);
+			return [formRect.left - originLeft + formRect.width * .5, formRect.top - originTop + formRect.height * .5];
+		}
+	} catch (error) {}
+	return null;
+}
+
 /*即时预览宽度数组：只保留正数，避免 NaNpx 破坏布局*/
 function normalizePreview(value) {
 	var list = [],
@@ -810,7 +976,7 @@ function getImageAccept(types) {
 }
 
 function isHeicUrl(url) {
-	return /\.(heic|heif)$/i.test(String(url || "").split(/[?#]/)[0]);
+	return RE_HEIC_EXT.test(String(url || "").split(RE_URL_SUFFIX)[0]);
 }
 
 var heicDecoderLoading = false,
@@ -903,7 +1069,7 @@ function isGifType(type) {
 }
 
 function isGifUrl(url) {
-	return /\.gif$/i.test(String(url || "").split(/[?#]/)[0]);
+	return RE_GIF_EXT.test(String(url || "").split(RE_URL_SUFFIX)[0]);
 }
 
 var gifLibLoading = false,
@@ -1700,7 +1866,7 @@ function addClass(el, name) {
 
 function removeClass(el, name) {
 	if (hasClass(el, name)) {
-		el.className = (" " + el.className + " ").replace(" " + name + " ", " ").replace(/^\s+|\s+$/g, "");
+		el.className = (" " + el.className + " ").replace(" " + name + " ", " ").replace(RE_TRIM, "");
 	}
 }
 
@@ -1743,7 +1909,7 @@ function setPointStyle(point, position, backgroundColor, color) {
 	/*错误提示用 alert/assertive，其余提示用 status/polite*/
 	point.setAttribute("role", position === 0 ? "alert" : "status");
 	point.setAttribute("aria-live", position === 0 ? "assertive" : "polite");
-	var icon = point.getElementsByTagName("i")[0];
+	var icon = point._spTipIcon || (point._spTipIcon = point.getElementsByTagName("i")[0]);
 	if (!icon) return;
 	var iconType = position === 0 ? "error" : position === 1 ? "wait" : position === 3 ? "success" : "info";
 	icon.setAttribute("data-tip-icon", iconType);
@@ -2044,7 +2210,8 @@ window.ShearPhoto.defaults = {
 	/*[宽高比, 截框初始宽, 截框初始高]；比例不为 0 时高度按宽度自动换算，第三项高度无效*/
 	proportional: [1, 130, 130],
 	Min: 50,
-	Max: 500,
+	/*工作图最大尺寸：数字为最长边上限；"auto" 跟随截图区宽高*/
+	Max: "auto",
 	backgroundColor: "#000",
 	backgroundOpacity: 0.6,
 	Border: 0,
@@ -3553,35 +3720,38 @@ window.ShearPhoto.prototype = {
 			ct = 0,
 			TrueTraverse = !arg.traverse,
 			HTML53D = this.HTML5,
+			relatStyle = arg.RelatStyle || arg.relat.style,
+			/*已有截框位置时，先记录它当前的屏幕中心；重排后放回同一位置，避免缩放时向左/右漂移*/
+			prevCenter = this.saveL ? cropScreenCenter(this, arg) : null,
 			RL, BL, RT, BT;
 		if (this.BoxW > this.ImgWidth) {
 			this.relatW = this.ImgWidth;
-			arg.relat.style.width = this.ImgWidth + "px";
+			relatStyle.width = this.ImgWidth + "px";
 			var BiW = Math.round((this.BoxW - this.ImgWidth) * .5);
 			RL = (this.relatL = BiW) + "px";
 			BL = -BiW + "px";
 		} else {
-			arg.relat.style.width = this.BoxW + "px";
+			relatStyle.width = this.BoxW + "px";
 			this.relatW = this.BoxW;
 			RL = BL = this.relatL = 0;
 			TrueTraverse && (cl = (this.BoxW - this.ImgWidth) * .5);
 		}
 		if (this.BoxH > this.ImgHeight) {
 			this.relatH = this.ImgHeight;
-			arg.relat.style.height = this.ImgHeight + "px";
+			relatStyle.height = this.ImgHeight + "px";
 			var BiH = Math.round((this.BoxH - this.ImgHeight) * .5);
 			this.relatT = BiH;
 			RT = BiH + "px";
 			BT = -BiH + "px";
 		} else {
 			this.relatH = this.BoxH;
-			arg.relat.style.height = this.BoxH + "px";
+			relatStyle.height = this.BoxH + "px";
 			RT = BT = this.relatT = 0;
 			TrueTraverse && (ct = (this.BoxH - this.ImgHeight) * .5);
 		}
 		HTML53D.setLT(arg.relat, RL, RT);
 		HTML53D.setLT(arg.black, BL, BT);
-		this.AmendOffset();
+		this.AmendOffset(prevCenter);
 		this.MovePhoto(TF, cl, ct, TrueTraverse);
 	},
 	MovePhoto: function(TF, cl, ct, True) {
@@ -3630,7 +3800,7 @@ window.ShearPhoto.prototype = {
 		previewArg.HTML3D = HTML3D;
 		this.preview.handle(previewArg);
 	},
-	AmendOffset: function() {
+	AmendOffset: function(prevCenter) {
 		var HTML53D = this.HTML5,
 			LT3D;
 		if (this.saveL) {
@@ -3711,39 +3881,37 @@ window.ShearPhoto.prototype = {
 			this.formW = W - this.Mdouble;
 			this.formH = H - this.Mdouble;
 			/*尺寸恢复后重新夹紧位置，避免右下角被顶出图片*/
-			this.formLeft = Math.max(0, Math.min(this.formLeft, this.relatW - W));
-			this.formTop = Math.max(0, Math.min(this.formTop, this.relatH - H));
-			this.saveL = this.formLeft + this.relatL;
-			this.saveT = this.formTop + this.relatT;
-			HTML53D.setLT(this.formParent, this.formLeft + "px", this.formTop + "px");
+			setFormPosition(this,
+				Math.max(0, Math.min(this.formLeft, this.relatW - W)),
+				Math.max(0, Math.min(this.formTop, this.relatH - H)));
 		}
-		this.arg.form.style.width = this.formW + "px", this.arg.form.style.height = this.formH + "px";
+		/*按进入前记录的真实中心重新定位截框：缩放使图片变化时截框保持原位，缩小时仍居中。
+		  这里不取整，保留亚像素，避免宽高为奇数时反复四舍五入累积成可见偏移*/
+		if (prevCenter && isFinite(prevCenter[0]) && isFinite(prevCenter[1])) {
+			setFormPosition(this,
+				Math.max(0, Math.min(prevCenter[0] - this.relatL - this.formAllW * .5, this.relatW - this.formAllW)),
+				Math.max(0, Math.min(prevCenter[1] - this.relatT - this.formAllH * .5, this.relatH - this.formAllH)));
+		}
+		setFormSize(this, this.formW, this.formH);
 		/*布局修正结束后记录最终位置，后续缩放图片时不会恢复到旧坐标*/
 		this.saveL = this.formLeft + this.relatL;
 		this.saveT = this.formTop + this.relatT;
 
 	},
 	MaxMinLimit: function(this_) {
-		this_.ImgWidth = this_.ImgOWidth = this.width;
-		this_.ImgHeight = this_.ImgOHeight = this.height;
-		if (typeof this_.arg.Max === "number") {
-			this_.ImgWidth > this_.arg.Max && (this_.ImgWidth = this_.arg.Max, this_.ImgHeight = Math.round(this_.ImgWidth / this_.ImgScales));
-			this_.ImgHeight > this_.arg.Max && (this_.ImgHeight = this_.arg.Max, this_.ImgWidth = Math.round(this_.ImgHeight * this_.ImgScales));
-		}
-		var MH, MW;
-		if (this_.arg.proportional[0]) {
-			MH = this_.Min;
-			MW = Math.round(MH * this_.arg.proportional[0]);
-			if (MW < this_.Min) {
-				MW = this_.Min;
-				MH = Math.round(MW / this_.arg.proportional[0]);
-			}
-		} else {
-			MW = MH = this_.Min;
-		}
-		this_.ImgWidth < MW && (this_.ImgWidth = MW, this_.ImgHeight = Math.round(this_.ImgWidth / this_.ImgScales));
-		this_.ImgHeight < MH && (this_.ImgHeight = MH, this_.ImgWidth = Math.round(this_.ImgHeight * this_.ImgScales));
-		this_.artworkW = this_.ImgWidth, this_.artworkH = this_.ImgHeight;
+		var width = Math.max(1, Math.round(safeParseFloat(this.width) || 0)),
+			height = Math.max(1, Math.round(safeParseFloat(this.height) || 0));
+		this_.ImgOWidth = width;
+		this_.ImgOHeight = height;
+		/*auto 且截图区尚未布局时，先按原图尺寸工作，布局完成后由 refreshMaxLimit 修正*/
+		applyMaxWorkingSize(this_, width, height, false);
+	},
+	/*Max="auto" 时截图区尺寸 / 旋转变化后重新计算工作图尺寸，并保留当前缩放比例；返回是否已重算*/
+	refreshMaxLimit: function() {
+		if (!this.arg || this.arg.Max !== "auto" || !(this.ImgOWidth > 0) || !(this.ImgOHeight > 0)) return false;
+		if (!(this.BoxW > 0) || !(this.BoxH > 0)) return false;
+		applyMaxWorkingSize(this, this.ImgOWidth, this.ImgOHeight, true);
+		return true;
 	},
 	/*图片已载入时原地切换截框比例：只调整截框尺寸和位置，不重新载入图片*/
 	applyProportionalInPlace: function(pro) {
@@ -3799,13 +3967,8 @@ window.ShearPhoto.prototype = {
 		this.formAllH = h;
 		this.formW = Math.max(1, w - (this.Mdouble || 0));
 		this.formH = Math.max(1, h - (this.Mdouble || 0));
-		this.formLeft = left;
-		this.formTop = top;
-		this.saveL = left + (this.relatL || 0);
-		this.saveT = top + (this.relatT || 0);
-		this.HTML5.setLT(this.formParent, left + "px", top + "px");
-		arg.form.style.width = this.formW + "px";
-		arg.form.style.height = this.formH + "px";
+		setFormPosition(this, left, top);
+		setFormSize(this, this.formW, this.formH);
 		if (this.preview && typeof this.preview.SetPreview === "function") this.preview.SetPreview(ratio);
 		oldTraverse = arg.traverse;
 		arg.traverse = false;
@@ -3839,7 +4002,7 @@ window.ShearPhoto.prototype = {
 	/*调用截图特效：name 支持“美肤”或“美肤效果”；关闭特效面板后也能直接调用*/
 	ApplyEffect: function(name) {
 		if (!this.canEdit()) return false;
-		var target = String(name == null ? "" : name).replace(/^\s+|\s+$/g, ""),
+		var target = String(name == null ? "" : name).replace(RE_TRIM, ""),
 			resolved = "",
 			effects = this.arg.Effects,
 			links, link, eventName, label, item, i;
@@ -3862,7 +4025,7 @@ window.ShearPhoto.prototype = {
 			for (i = 0; i < links.length; i++) {
 				link = links[i];
 				eventName = link.getAttribute("StrEvent") || "";
-				label = String(link.textContent || "").replace(/^\s+|\s+$/g, "");
+				label = String(link.textContent || "").replace(RE_TRIM, "");
 				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase())) {
 					if (typeof link.click === "function") {
 						link.click();
@@ -4008,9 +4171,8 @@ window.ShearPhoto.prototype = {
 			return false;
 		}
 		var arg = this.arg,
-			ImgMain = arg.ImgMain,
-			ImgDom = arg.ImgDom,
-			W = safeParseFloat(ImgMain.style.width) || this.artworkW,
+			mainStyle = arg.ImgMainStyle || arg.ImgMain.style,
+			W = safeParseFloat(mainStyle.width) || this.artworkW,
 			MW, MH, IMGWH, scale;
 		W *= factor;
 		/*高度由宽度按原图比例推导，避免连续缩放时宽高分别取整造成图片比例漂移*/
@@ -4047,8 +4209,7 @@ window.ShearPhoto.prototype = {
 		IMGWH = this.ImgRotateFun(W, H);
 		this.ImgWidth = IMGWH[0];
 		this.ImgHeight = IMGWH[1];
-		ImgMain.style.width = ImgDom.style.width = W + "px";
-		ImgMain.style.height = ImgDom.style.height = H + "px";
+		setImageSize(arg, W, H);
 		this.preview.WH = [W, H];
 		this.setinitial(arg, true);
 		scale = W / this.artworkW;
@@ -4121,6 +4282,8 @@ window.ShearPhoto.prototype = {
 		this.cancelSave();
 		this.clearComplete();
 		this._cropRestore = false;
+		/*换图后清空上一张图的截框记录位置，避免新图沿用旧中心*/
+		this.saveL = this.saveT = false;
 		this._loadToken = (this._loadToken || 0) + 1;
 		var loadToken = this._loadToken;
 		this.runImgUrl = [ImgUrl, null, true];
@@ -4191,10 +4354,9 @@ window.ShearPhoto.prototype = {
 			arg.black.style.zIndex = 99;
 			this_.ImgScales = this.width / this.height;
 			this_.Min = arg.Min;
-			this_.MaxMinLimit.call(this, this_);
-			arg.ImgMain.style.width = arg.ImgDom.style.width = this_.artworkW + "px", arg.ImgMain.style.height = arg.ImgDom.style.height = this_.artworkH + "px";
 			this_.BoxW = arg.scope.offsetWidth - 2;
 			this_.BoxH = arg.scope.offsetHeight - 2;
+			this_.MaxMinLimit.call(this, this_);
 			this_.Border = arg.Border;
 			this_.Mdouble = arg.Border * 2;
 			var W, H;
@@ -4452,7 +4614,7 @@ window.ShearPhoto.prototype = {
 	loadFile: function(file, callback) {
 		var this_ = this,
 			loadToken,
-			fileType = file && file.type ? String(file.type).toLowerCase().split(";")[0].replace(/^\s+|\s+$/g, "") : "",
+			fileType = file && file.type ? String(file.type).toLowerCase().split(";")[0].replace(RE_TRIM, "") : "",
 			heic,
 			type,
 			allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/jxl", "image/apng", "image/bmp"],
@@ -4792,6 +4954,12 @@ window.ShearPhoto.prototype = {
 		arg.form = dom.smallbox;
 		arg.ImgDom = dom.ImgDom;
 		arg.ImgMain = dom.ImgMain;
+		/*常用节点的 style 引用只取一次，拖动/缩放时直接复用*/
+		arg.ImgDomStyle = dom.ImgDom.style;
+		arg.ImgMainStyle = dom.ImgMain.style;
+		arg.FormStyle = dom.smallbox.style;
+		arg.RelatStyle = dom.relat.style;
+		arg.BlackStyle = dom.black.style;
 		arg.ZoomDist = dom.ZoomDist;
 		arg.ZoomBar = dom.ZoomBar;
 		arg.to = dom.to;
@@ -5033,7 +5201,7 @@ window.ShearPhoto.prototype = {
 		/*outputSizes 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
 		if (arg.outputSizes === undefined || arg.outputSizes === null || arg.outputSizes === false ||
 			(typeof arg.outputSizes === "number" && (!isFinite(arg.outputSizes) || arg.outputSizes < 0)) ||
-			(typeof arg.outputSizes === "string" && arg.outputSizes.replace(/^\s+|\s+$/g, "") === "") ||
+			(typeof arg.outputSizes === "string" && arg.outputSizes.replace(RE_TRIM, "") === "") ||
 			(Object.prototype.toString.call(arg.outputSizes) === "[object Array]" && arg.outputSizes.length === 0) ||
 			(typeof arg.outputSizes !== "number" && typeof arg.outputSizes !== "string" && Object.prototype.toString.call(arg.outputSizes) !== "[object Array]")) {
 			throw new Error("ShearPhoto: init 必须配置 outputSizes（输出尺寸上限数组，例如 [250, 100, 50]）");
@@ -5047,8 +5215,8 @@ window.ShearPhoto.prototype = {
 		arg.proportional = normalizeProportional(arg.proportional, [1, 130, 130]);
 		arg.preview = normalizePreview(arg.preview);
 		arg.Min = normalizePositiveNumber(arg.Min, 50);
-		arg.Max = normalizePositiveNumber(arg.Max, 500);
-		if (arg.Max < arg.Min) arg.Max = arg.Min;
+		arg.Max = normalizeMaxValue(arg.Max);
+		if (typeof arg.Max === "number" && arg.Max < arg.Min) arg.Max = arg.Min;
 		arg.mobileBreakpoint = normalizePositiveNumber(arg.mobileBreakpoint, 760);
 		arg.mobileScopeWidth = normalizeNonNegativeNumber(arg.mobileScopeWidth, 500);
 		arg.mobileEffectsHeight = normalizeNonNegativeNumber(arg.mobileEffectsHeight, 500);
@@ -5069,11 +5237,11 @@ window.ShearPhoto.prototype = {
 		resolveScopeSize(arg, containerWidth);
 		mobileUI = fitViewport(arg, containerWidth);
 		arg.mobileUI = mobileUI;
-		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(/^\s+|\s+$/g, "") : "";
+		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(RE_TRIM, "") : "";
 		/*relativeUrl 必填，避免自动推断导致资源路径在不同部署环境出错*/
 		if (!relativeUrl) throw new Error("ShearPhoto: relativeUrl 为必填项，请传入静态资源目录，例如 \"shearphoto_common/\"");
 		arg.relativeUrl = relativeUrl.charAt(relativeUrl.length - 1) === "/" ? relativeUrl : relativeUrl + "/";
-		arg.uploadUrl = typeof arg.uploadUrl === "string" ? arg.uploadUrl.replace(/^\s+|\s+$/g, "") : "";
+		arg.uploadUrl = typeof arg.uploadUrl === "string" ? arg.uploadUrl.replace(RE_TRIM, "") : "";
 		arg.localSave = !!arg.localSave;
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true);
@@ -5331,6 +5499,8 @@ window.ShearPhoto.prototype = {
 		/*按新的编辑区尺寸重新摆放图片和截框*/
 		this.BoxW = scope.offsetWidth - 2;
 		this.BoxH = scope.offsetHeight - 2;
+		/*Max="auto" 时工作图上限跟随截图区尺寸，先重算再还原截框*/
+		this.refreshMaxLimit();
 		this.saveL = this.saveT = false;
 		this.formLeft = this.formTop = false;
 		var newScopeW = this.BoxW + 2,
@@ -5373,7 +5543,7 @@ window.ShearPhoto.prototype = {
 			this.MoveDiv.SetCenter(this.MoveDiv.arg);
 		}
 		/*缩放条宽度变了，重建拖动映射，并把滑块放回当前缩放位置*/
-		scale = this.rotate && this.rotate % 180 ? this.ImgHeight / this.artworkH : this.ImgWidth / this.artworkW;
+		scale = currentZoomScale(this);
 		if (typeof this.zoomEve === "function") this.zoomEve();
 		this.zoom();
 		this.restoreZoom(scale);
@@ -5389,7 +5559,7 @@ window.ShearPhoto.prototype = {
 		maxL = Math.max(0, track.offsetWidth - bar.offsetWidth);
 		/*宽度没变时保留当前位置，避免每次 resize 都把滑块重置*/
 		if (Math.abs(maxL - (this._zoomMaxL || 0)) <= 1) return;
-		scale = this.rotate && this.rotate % 180 ? this.ImgHeight / this.artworkH : this.ImgWidth / this.artworkW;
+		scale = currentZoomScale(this);
 		if (!(scale > 0) || !isFinite(scale)) scale = 1;
 		if (typeof this.zoomEve === "function") this.zoomEve();
 		this.zoom();
@@ -5438,13 +5608,13 @@ window.ShearPhoto.prototype = {
 			maxL, bisect, L, top;
 		if (!track || !bar || !track.clientWidth) return;
 		/*优先使用拖动时的实际可移动距离，避免轨道边框造成几个像素的偏差*/
-		maxL = this._zoomMaxL > 0 ? this._zoomMaxL : Math.max(0, track.clientWidth - bar.offsetWidth);
+		maxL = this._zoomMaxL > 0 ? this._zoomMaxL : Math.max(0, track.clientWidth - (this._zoomBarWidth || bar.offsetWidth));
 		bisect = this._zoomBisect > 0 ? this._zoomBisect : maxL / 2;
 		if (!(scale > 0)) scale = 1;
 		/*与 zoomMoveFun 的比例映射保持一致：0.1~1 对应左半段，1~3 对应右半段*/
 		L = scale <= 1 ? (scale * 100 - 10) * bisect / 90 : (scale + 1) * bisect / 2;
 		L = Math.max(0, Math.min(maxL, L));
-		top = Math.max(0, Math.round((track.clientHeight - bar.offsetHeight) / 2));
+		top = typeof this._zoomBarTop === "number" ? this._zoomBarTop : Math.max(0, Math.round((track.clientHeight - bar.offsetHeight) / 2));
 		this.HTML5.setLT(bar, L + "px", top + "px");
 	},
 	zoom: function() {
@@ -5482,8 +5652,7 @@ window.ShearPhoto.prototype = {
 			var IMGWH = this_.ImgRotateFun(W, H);
 			this_.ImgWidth = IMGWH[0];
 			this_.ImgHeight = IMGWH[1];
-			this_.arg.ImgMain.style.width = this_.arg.ImgDom.style.width = W + "px";
-			this_.arg.ImgMain.style.height = this_.arg.ImgDom.style.height = H + "px";
+			setImageSize(this_.arg, W, H);
 			this_.preview.WH = [W, H];
 			this_.setinitial(this_.arg, true);
 			/*移动端轨道加高到 40px 后，拖动仍只允许横向；纵向强制居中，
@@ -5515,15 +5684,20 @@ window.ShearPhoto.prototype = {
 		/*记录本次布局的可移动距离，resize 还原滑块时与拖动映射保持一致*/
 		this._zoomMaxL = zoomMAx;
 		this._zoomBisect = bisect;
+		/*缓存滑块尺寸和纵向位置，拖动过程中不再反复读取布局*/
+		var barWidth = Draggable.offsetWidth,
+			barTop = Math.max(0, Math.round((track.clientHeight - Draggable.offsetHeight) / 2));
+		this._zoomBarWidth = barWidth;
+		this._zoomBarTop = barTop;
 		/*进度条支持点击 / 拖动跳转；触摸事件使用 passive:false，并由 track 接管整段拖动*/
 		var trackDrag = null,
 			trackLast = 0,
 			/*缓存轨道位置：拖动过程中页面不会移动，避免每个 touchmove 都强制重排*/
 			trackRect = null;
 
-		/*滑块纵向位置：移动端轨道 40px、滑块 20px，居中后上下各留 10px 热区*/
+		/*滑块纵向位置：移动端轨道加高后仍保持居中，使用本次布局的缓存值*/
 		function zoomBarTop() {
-			return Math.max(0, Math.round((track.clientHeight - Draggable.offsetHeight) / 2));
+			return barTop;
 		}
 		function zoomPoint(event) {
 			if (event && event.touches) return event.touches.length ? event.touches[0] : null;
@@ -5531,9 +5705,8 @@ window.ShearPhoto.prototype = {
 		}
 		function applyTrackPoint(point) {
 			var rect = trackRect || track.getBoundingClientRect(),
-				barW = Draggable.offsetWidth,
-				maxL = Math.max(0, zoom.ReckonWH.W - barW),
-				L = point.clientX - rect.left - barW / 2,
+				maxL = Math.max(0, zoom.ReckonWH.W - barWidth),
+				L = point.clientX - rect.left - barWidth / 2,
 				top = zoomBarTop();
 			L = L < 0 ? 0 : (L > maxL ? maxL : L);
 			/*走统一的位置写入，兼容 translate3d 与 left 两种模式，避免直接改 left 造成偏移叠加*/
@@ -5758,8 +5931,7 @@ window.ShearPhoto.prototype = {
 			this_.saveT = T + this_.relatT;
 			/*尺寸加在小图上，位置移动外层的截框容器，和拉伸手柄的布局方式保持一致*/
 			this_.HTML5.setLT(this_.formParent, L + "px", T + "px");
-			this_.arg.form.style.width = this_.formW + "px";
-			this_.arg.form.style.height = this_.formH + "px";
+			setFormSize(this_, this_.formW, this_.formH);
 			/*缩放截框时临时冻结大图，避免 traverse 跟随计算导致图片抖动*/
 			var traverse = this_.arg.traverse;
 			this_.arg.traverse = false;
@@ -6193,12 +6365,12 @@ window.ShearPhoto.prototype = {
 			background, color, visible, customBackground, customColor;
 		if (!arg || !arg.scope || this._destroyed) return false;
 		text = text === null || text === undefined ? "" : String(text);
-		if (!text.replace(/^\s+|\s+$/g, "")) return false;
+		if (!text.replace(RE_TRIM, "")) return false;
 		if (typeof options === "number") options = { duration: options };
 		options = options && typeof options === "object" ? options : {};
 		duration = safeParseFloat(options.duration);
 		if (!isFinite(duration) || duration < 0) duration = 0;
-		type = typeof options.type === "string" ? options.type.toLowerCase().replace(/^\s+|\s+$/g, "") : "";
+		type = typeof options.type === "string" ? options.type.toLowerCase().replace(RE_TRIM, "") : "";
 		if (type === "warn" || type === "warning") type = "wait";
 		visible = !!(this._tipNode && this._tipTextNode && tipNodeInDom(this, this._tipNode));
 
@@ -6210,8 +6382,8 @@ window.ShearPhoto.prototype = {
 		} else {
 			preset = getTipStyle("info");
 		}
-		customBackground = typeof options.background === "string" ? options.background.replace(/^\s+|\s+$/g, "") : "";
-		customColor = typeof options.color === "string" ? options.color.replace(/^\s+|\s+$/g, "") : "";
+		customBackground = typeof options.background === "string" ? options.background.replace(RE_TRIM, "") : "";
+		customColor = typeof options.color === "string" ? options.color.replace(RE_TRIM, "") : "";
 		background = customBackground || preset.background;
 		color = customColor || preset.color;
 		var previousStyle = this._tipStyle,

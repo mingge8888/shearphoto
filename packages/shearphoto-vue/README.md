@@ -143,7 +143,7 @@ function onError(error) {
 | `scopeHeight` | `number \| string` | `500` | 可拖动区域高，传 `"100%"` 表示与 `scopeWidth` 等高 |
 | `proportional` | `number[]` | `[1, 130, 130]` | `[宽高比例, 截框初始宽, 截框初始高]`；设置比例后高度按宽度自动换算，第三项高度无效 |
 | `Min` | `number` | `50` | 截框最小尺寸 |
-| `Max` | `number` | `500` | 载入图片的最大初始尺寸 |
+| `Max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字为最长边上限（不放大）；`"auto"` 在不超过截图区的前提下取最大尺寸，并随视口变化自动调整 |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局 |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的宽度阈值 |
 | `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 不限制 |

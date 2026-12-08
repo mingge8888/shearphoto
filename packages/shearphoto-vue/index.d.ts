@@ -56,7 +56,7 @@ export interface ShearPhotoOptions {
 	/** [宽高比, 截框初始宽, 截框初始高]；设置比例后高度按宽度自动换算，第三项高度无效 */
 	proportional?: number[];
 	Min?: number;
-	Max?: number;
+	Max?: number | "auto";
 	mobile?: boolean;
 	mobileBreakpoint?: number;
 	mobileScopeWidth?: number;

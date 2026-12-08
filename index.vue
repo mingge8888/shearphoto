@@ -159,9 +159,9 @@ const options = {
 	//[宽高比, 截框初始宽, 截框初始高]
 	proportional: [1, 130, 130],
 
-	//截框最小 / 图片最大尺寸
+	//截框最小尺寸 / 工作图最大尺寸（auto：跟随截图区宽高自动调整）
 	Min: 50,
-	Max: 500,
+	Max: "auto",
 
 	//遮罩与边框
 	backgroundColor: "#000",
