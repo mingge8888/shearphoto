@@ -811,6 +811,9 @@ function applyMaxWorkingSize(instance, naturalW, naturalH, preserveScale) {
 	h = rotate ? dw : dh;
 	instance.ImgWidth = w;
 	instance.ImgHeight = h;
+	/*工作图尺寸变化后同步预览基准：preview.WH 始终是未旋转的显示尺寸，
+	  否则视口/截图区变化后预览仍按旧尺寸映射，会显示错误区域*/
+	if (instance.preview) instance.preview.WH = [dw, dh];
 	/*载入新图时必须写入样式；resize 时尺寸没变则跳过 DOM 写入*/
 	if (preserveScale && w === oldW && h === oldH) return false;
 	setImageSize(arg, dw, dh);
