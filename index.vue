@@ -153,8 +153,8 @@ const options = {
 	},
 
 	//编辑区尺寸
-	scopeWidth: 500,
-	scopeHeight: 500,
+	scopeWidth: '500',
+	scopeHeight: '500',
 
 	//[宽高比, 截框初始宽, 截框初始高]
 	proportional: [1, 130, 130],
