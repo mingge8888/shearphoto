@@ -144,18 +144,26 @@
 	content: "";
 	position: absolute;
 	left: 50%;
-	top: 52%;
+	top: 50%;
 	width: 300px;
-	height: 380px;
+	height: 320px;
 	width: min(300px, calc(100% - 32px));
-	/*高度随截图区增长，保证 25% / 79% 位置的三个入口始终在面板内*/
-	height: min(calc(100% - 32px), max(380px, calc(54% + 110px)));
+	/*面板高度按入口数量收紧，按钮由弹性布局居中且间距封顶*/
+	height: min(320px, calc(100% - 32px));
 	transform: translate(-50%, -50%);
 	border: 1px solid rgba(255, 255, 255, .6);
 	border-radius: 18px;
 	background: rgba(255, 255, 255, .22);
 	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
 	pointer-events: none;
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-1::before {
+	height: min(130px, calc(100% - 32px));
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-2::before {
+	height: min(220px, calc(100% - 32px));
 }
 
 .sp-selectbox .sp-selectimage input {
@@ -207,6 +215,29 @@
 	/*用 outline 做悬停高亮，不占布局，避免鼠标移入时按钮位移*/
 	outline: 3px solid #666;
 	outline-offset: -3px;
+}
+
+/*桌面端入口改为弹性竖排：按钮间距封顶，不随截图区高度无限拉开*/
+.sp-widget:not(.sp-mobile) .sp-selectbox {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(14px, 3.5vmin, 32px);
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox form {
+	display: contents;
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox .sp-selectimage,
+.sp-widget:not(.sp-mobile) .sp-selectbox .sp-photoloading,
+.sp-widget:not(.sp-mobile) .sp-selectbox .sp-camerasimage {
+	position: relative;
+	left: auto;
+	top: auto !important;
+	margin: 0;
+	flex: 0 0 74px;
 }
 
 

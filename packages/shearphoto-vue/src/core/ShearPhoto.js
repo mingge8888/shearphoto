@@ -5007,7 +5007,7 @@ window.ShearPhoto.prototype = {
 		var this_ = this,
 			arg = this.arg,
 			dom = this.dom,
-			up, albumLis, i, entries, tops, upfileInput;
+			up, albumLis, i, entries, upfileInput;
 		this._bindUIStep = "start";
 		arg.UpFun || (arg.UpFun = function() {
 			this_.MoveDiv && this_.MoveDiv.DivWHFun();
@@ -5130,13 +5130,10 @@ window.ShearPhoto.prototype = {
 		if (dom.selectImage.style.display !== "none") entries.push(dom.selectImage);
 		if (albumLis.length) entries.push(dom.PhotoLoading);
 		if (dom.camerasImage.style.display !== "none") entries.push(dom.camerasImage);
-		/*记录实际入口数量，移动端半透明面板据此调整高度*/
+		/*记录实际入口数量，半透明面板据此调整高度；桌面端由 CSS 弹性布局统一间距*/
 		addClass(dom.SelectBox, "sp-select-count-" + entries.length);
 		if (!arg.mobileUI) {
-			tops = entries.length === 3 ? ["25%", "52%", "79%"] : entries.length === 2 ? ["37%", "63%"] : ["50%"];
-			for (i = 0; i < entries.length; i++) {
-				entries[i].style.top = tops[i];
-			}
+			for (i = 0; i < entries.length; i++) entries[i].style.top = "";
 		}
 		if (!entries.length) dom.SelectBox.style.display = "none";
 		this._bindUIStep = "handlers";
