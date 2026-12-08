@@ -31,7 +31,7 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | 特性 | 说明 |
 | --- | --- |
 | **GIF 动画** | 支持 GIF 导入与导出，保留帧、帧间隔和循环次数；裁剪、缩放、特效后仍输出动画。 |
-| **多格式支持** | 支持 JPEG、PNG、GIF、WebP、AVIF、JPEG XL、APNG、BMP、HEIC / HEIF。 |
+| **多格式支持** | 支持 JPEG、PNG、GIF、WebP、AVIF、JPEG XL、APNG、BMP、HEIC / HEIF；PNG / WebP 截图保留透明通道。 |
 | **桌面 / 移动端** | 桌面支持鼠标拖动、截框拉伸和缩放条；移动端宽度 ≤ 760px 自动切换布局，支持双指缩放、单指拖动和八向拉伸。 |
 | **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效，优先在 Worker 中处理。 |
 | **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
@@ -501,7 +501,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
-| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1` |
+| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
 | `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
@@ -879,6 +879,25 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 
 > 照片场景两种基准的差异很小（PSNR 约 47–51 dB，锐度差约 1%）；文字、线条等高频内容在 50px 左右的小档，`"native"` 会更锐一些。
 
+<a id="output-alpha"></a>
+### 输出格式与透明通道
+
+截图输出格式跟随导入图片类型，透明能力也随之不同：
+
+| 导入格式 | 截图输出 | 透明 |
+| --- | --- | :---: |
+| JPG / JPEG | JPEG | 否，自动铺白 |
+| PNG | PNG | 是 |
+| WebP | WebP | 是 |
+| GIF | 动画 GIF | — |
+| AVIF / JPEG XL / APNG / BMP | JPEG | 否，自动铺白 |
+| HEIC / HEIF | JPEG | 否，自动铺白 |
+
+- PNG / WebP 输出会保留 alpha；JPEG 以及强制转成 JPEG 的格式统一铺白，避免透明区域变黑或出现杂色。
+- GIF 保留动画帧、帧间隔和循环；透明像素的处理取决于 GIF 编码器。
+- `HTML5Quality` 只影响 JPEG / WebP 的有损压缩；PNG 无损，会忽略该参数。
+- 需要透明头像、图标或贴纸时，请导入 PNG / WebP。
+
 ### 完整配置示例
 
 ```js
@@ -1002,7 +1021,7 @@ photoRef.value.load("https://example.com/photo.jpg", function (image) {
 - 失败时 `callback(false)`，具体错误通过 `onError` 获取（如 `LOAD_ERROR`）；
 - 导入新图前会自动取消上一次未完成的保存、关闭上一次的截图完成界面；
 - 连续快速调用时只有最后一次生效，旧图片迟到的加载结果会被丢弃；
-- 地址以 `.heic` / `.heif` 结尾时会自动下载并转成 PNG 后裁剪；跨域地址需要图片服务器允许 CORS，如果保存时仍提示画布被污染，请改用同源地址或由后端代理；
+- 地址以 `.heic` / `.heif` 结尾时会自动下载并转成 PNG 后裁剪；`.hif` / `.heics` / `.heifs` 等变体请改用 `loadFile`；跨域地址需要图片服务器允许 CORS，如果保存时仍提示画布被污染，请改用同源地址或由后端代理；
 - 图片无法访问时会提示“无法读取图片…”，请检查图片地址；
 - `run` 只接收字符串地址；本地 `File` / `Blob` 请用 `loadFile` 导入。
 
@@ -1060,15 +1079,14 @@ photoRef.value.loadFile(file, function (image) {
 
 校验与处理规则：
 
-- 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`）；
-- 大小上限由 `HTML5FilesSize` 控制，默认 50MB；
-- PNG / WebP / GIF 保持原格式；GIF 还会按 `HTML5ZIP` 长边逐帧缩放后重新编码（保留动画）；AVIF、JPEG XL、APNG、BMP 会转成 JPEG 后再压缩；
-- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；
-- 压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`。
+- 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`、`.heics`、`.heifs`）；
+- 大小上限由 `HTML5FilesSize` 控制，默认 50MB；压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`；
+- 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / APNG / BMP / HEIC / HEIF 强制转成 JPEG。PNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
+- GIF 载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 2000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/modern-gif.min.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
+- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/heic2any.min.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/js/`；
+- AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
->
-> **格式补充**：AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取；HEIC / HEIF（含 `.hif`）先无损转成 PNG，再按普通 PNG 走 `HTML5ZIP`，PNG 仅作为预览和原图基准、截图输出为 JPEG，`js/heic2any.min.js` 仅在首次导入时加载，部署需带上 `shearphoto_common/js/`；GIF 保留帧、帧间隔和循环，载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码（原图已满足限制则不重编码），压缩图只用于编辑预览、保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF，特效上限 300 帧 / 约 2000 万像素、保存上限 500 帧 / 约 4000 万像素，首次使用按需加载 `js/modern-gif.min.js`（约 32KB），按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时会保留前面完整帧继续处理。
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`：放大、缩小已载入图片
@@ -1841,7 +1859,7 @@ preview: false
 <details>
 <summary><b>Q12：iPhone 的 HEIC 照片能导入吗？</b></summary>
 
-可以。`loadFile` 支持 HEIC / HEIF 及 `.hif`，会在浏览器里无损转成 PNG 后再裁剪、压缩和保存；`run` 只自动转换以 `.heic` / `.heif` 结尾的地址，`.hif` 请改用 `loadFile`。
+可以。`loadFile` 支持 HEIC / HEIF 及 `.hif`，会在浏览器里无损转成 PNG 后再裁剪、压缩和保存；`run` 只自动转换以 `.heic` / `.heif` 结尾的地址，`.hif` 请改用 `loadFile`；转换与输出规则见 [loadFile](#method-loadfile)。
 
 解码器 `shearphoto_common/js/heic2any.min.js`（约 1.3MB）在首次导入时按需加载，之后复用。转换失败时依次检查：解码器是否随 `relativeUrl` 正确部署、页面是否通过 HTTP(S) 打开、跨域地址是否允许 CORS、CSP 是否放行 WebAssembly 与 `blob:` Worker。转换后按 JPEG 提交，PHP 接口无需适配。
 
@@ -1857,7 +1875,14 @@ preview: false
 <details>
 <summary><b>Q14：GIF 截图后还是动画吗？</b></summary>
 
-是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画；载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码（原图已满足限制则不重编码），压缩图只用于预览，保存仍以原 GIF 为来源，按 `outputSizes` 逐帧裁剪并生成对应数量的动画 GIF，能复用上一张时不重复编码。特效逐帧处理并保持动画；PHP 示例原样保存，不需要 Imagick 或 GD。完整规则见 [loadFile](#method-loadfile)。
+是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画，保存时按 `outputSizes` 生成对应数量的动画 GIF；导入压缩、特效和保存上限等完整规则见 [loadFile](#method-loadfile)。
+
+</details>
+
+<details>
+<summary><b>Q15：PNG 截图后透明通道没了？</b></summary>
+
+先确认导入的是 PNG / WebP。JPG 以及 AVIF / JPEG XL / APNG / BMP / HEIC 会被强制转成 JPEG，JPEG 不支持透明，透明区域会自动铺白；PNG / WebP 输出会保留 alpha。详见[输出格式与透明通道](#output-alpha)。
 
 </details>
 

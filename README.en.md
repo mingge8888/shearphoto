@@ -31,7 +31,7 @@ ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for de
 | Feature | Details |
 | --- | --- |
 | **GIF animation** | Imports and exports GIF while preserving frames, frame delays and loop count; cropping, scaling and effects keep the animation. |
-| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF. |
+| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF; PNG / WebP screenshots keep their alpha channel. |
 | **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
 | **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
 | **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
@@ -501,7 +501,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
-| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1` |
+| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
@@ -879,6 +879,25 @@ Example: native crop 500×500, `outputSizes: [250, 100, 50]`
 
 > On photos the difference is tiny (PSNR about 47–51 dB, sharpness difference about 1%); for text and line art around 50px, `"native"` is slightly sharper.
 
+<a id="output-alpha"></a>
+### Output format and transparency
+
+The screenshot format follows the imported image type, and transparency support follows the format:
+
+| Imported format | Output | Transparent |
+| --- | --- | :---: |
+| JPG / JPEG | JPEG | No, flattened onto white |
+| PNG | PNG | Yes |
+| WebP | WebP | Yes |
+| GIF | Animated GIF | — |
+| AVIF / JPEG XL / APNG / BMP | JPEG | No, flattened onto white |
+| HEIC / HEIF | JPEG | No, flattened onto white |
+
+- PNG / WebP outputs keep the alpha channel; JPEG and formats forced to JPEG are flattened onto white so transparent areas do not turn black.
+- GIF keeps its animation frames, delays and loop count; transparent-pixel handling depends on the GIF encoder.
+- `HTML5Quality` only affects lossy JPEG / WebP compression; PNG is lossless and ignores it.
+- Use PNG / WebP when you need transparent avatars, icons or stickers.
+
 ### Full configuration example
 
 ```js
@@ -1002,7 +1021,7 @@ Notes:
 - On failure, `callback(false)` is called and the specific error is available through `onError` (such as `LOAD_ERROR`);
 - Before importing a new image, any unfinished save is cancelled and the previous completion screen is closed automatically;
 - With rapid consecutive calls only the last one wins; late results from older images are discarded;
-- URLs ending in `.heic` / `.heif` are downloaded and converted to PNG before cropping; cross-origin URLs need CORS on the image server, and if saving still reports a tainted canvas, switch to a same-origin URL or proxy it through your backend;
+- URLs ending in `.heic` / `.heif` are downloaded and converted to PNG before cropping; use `loadFile` for variants such as `.hif` / `.heics` / `.heifs`; cross-origin URLs need CORS on the image server, and if saving still reports a tainted canvas, switch to a same-origin URL or proxy it through your backend;
 - If the image is unreachable, the tip “无法读取图片…” (cannot read the image) appears; check the image URL;
 - `run` only accepts string URLs; use `loadFile` for local `File` / `Blob` objects.
 
@@ -1060,15 +1079,14 @@ Notes:
 
 Validation and processing rules:
 
-- Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`);
-- The size limit is controlled by `HTML5FilesSize`, 50MB by default;
-- PNG / WebP / GIF keep their original format; GIF is also scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded while keeping the animation; AVIF, JPEG XL, APNG and BMP are converted to JPEG before compression;
-- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG;
-- Compression is controlled by `HTML5ZIP`, `[1200, 1]` by default.
+- Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`, `.heics` and `.heifs`);
+- The size limit is controlled by `HTML5FilesSize`, 50MB by default; compression is controlled by `HTML5ZIP`, `[1200, 1]` by default;
+- The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
+- GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
+- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/heic2any.min.js` (about 1.3MB) loads on the first import, and `shearphoto_common/js/` must be deployed with the project;
+- AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
->
-> **Format notes**: AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported; HEIC / HEIF (including `.hif`) is converted losslessly to PNG first, then treated as a normal PNG image through `HTML5ZIP`; the PNG is only the preview and original baseline while screenshots are output as JPEG, `js/heic2any.min.js` loads only on the first import and `shearphoto_common/js/` must be deployed with the project; GIF keeps frames, delays and looping, is scaled frame by frame to the `HTML5ZIP` longest edge on import and re-encoded (kept as-is when it already fits), the compressed animation is used for the editor preview only while saving still reads the original GIF, is cropped frame by frame on save into the corresponding number of animated GIFs per `outputSizes`, effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept.
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`: Enlarge or shrink the loaded image
@@ -1841,7 +1859,7 @@ When loading cross-origin album or `run` images, the image server must return `A
 <details>
 <summary><b>Q12: Can iPhone HEIC photos be imported?</b></summary>
 
-Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs.
+Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs; see [loadFile](#method-loadfile) for conversion and output rules.
 
 The decoder `shearphoto_common/js/heic2any.min.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `relativeUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and a `blob:` Worker. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
 
@@ -1857,7 +1875,14 @@ Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with
 <details>
 <summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
 
-Yes. GIF keeps the original frames, frame delays and loop count, and plays directly in the editor; on import it is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded (kept as-is when it already fits), the compressed animation is used for the preview only while saving still reads the original GIF, and on save it is cropped frame by frame into the corresponding number of animated GIFs per `outputSizes`, reusing only identical output sizes. Effects are applied frame by frame while keeping the animation, and the PHP example saves the result as-is without Imagick or GD. For the full rules, see [loadFile](#method-loadfile).
+Yes. GIF keeps the original frames, frame delays and loop count, plays directly in the editor, and is saved as the corresponding number of animated GIFs per `outputSizes`; see [loadFile](#method-loadfile) for import compression, effects and save limits.
+
+</details>
+
+<details>
+<summary><b>Q15: Why did my PNG screenshot lose transparency?</b></summary>
+
+Make sure the imported image is PNG / WebP. JPG and AVIF / JPEG XL / APNG / BMP / HEIC are forced to JPEG, which has no alpha channel, so transparent areas are flattened onto white. PNG / WebP outputs keep the alpha channel. See [Output format and transparency](#output-alpha).
 
 </details>
 

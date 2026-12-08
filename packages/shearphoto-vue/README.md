@@ -154,7 +154,7 @@ function onError(error) {
 | `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
 | `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
 | `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
-| `HTML5Quality` | `number` | `1` | 截图质量，`0-1` |
+| `HTML5Quality` | `number` | `1` | 截图质量，`0-1`；仅 JPEG / WebP 生效，PNG 无损忽略；PNG / WebP 输出保留透明通道，JPEG 及强制转 JPEG 的格式自动铺白 |
 | `HTML5FilesSize` | `number` | `50` | 选择图片最大多少 M |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 `accept` 自动跟随；`false` 表示不启用自定义扩展名白名单，但仍会校验图片类型 |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
