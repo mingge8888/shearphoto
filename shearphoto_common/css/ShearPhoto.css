@@ -166,6 +166,18 @@
 	height: min(250px, calc(100% - 32px));
 }
 
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-4::before {
+	height: min(460px, calc(100% - 32px));
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-5::before {
+	height: min(540px, calc(100% - 32px));
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-6::before {
+	height: min(660px, calc(100% - 32px));
+}
+
 .sp-selectbox .sp-selectimage input {
 	height: 74px;
 	width: 224px;
@@ -224,6 +236,18 @@
 	align-items: center;
 	justify-content: center;
 	gap: clamp(28px, 5vmin, 48px);
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-4 {
+	gap: clamp(20px, 4vmin, 40px);
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-5 {
+	gap: clamp(14px, 3vmin, 32px);
+}
+
+.sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-6 {
+	gap: clamp(10px, 2.5vmin, 28px);
 }
 
 .sp-widget:not(.sp-mobile) .sp-selectbox form {
