@@ -5919,8 +5919,9 @@ window.ShearPhoto.prototype = {
 			/*兜底：四舍五入后仍不能超出图片*/
 			iW > maxW && (iW = maxW);
 			iH > maxH && (iH = maxH);
-			L = Math.round(state.cx - iW / 2);
-			T = Math.round(state.cy - iH / 2);
+			/*位置保留亚像素：尺寸取整后中心可能落在 .5px，四舍五入会让连续双指缩放每次偏移 0.5px*/
+			L = state.cx - iW / 2;
+			T = state.cy - iH / 2;
 			L = Math.min(Math.max(L, 0), maxW - iW);
 			T = Math.min(Math.max(T, 0), maxH - iH);
 			this_._cropRestore = false;
