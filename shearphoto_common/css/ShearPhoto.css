@@ -149,7 +149,7 @@
 	height: 320px;
 	width: min(300px, calc(100% - 32px));
 	/*面板高度按入口数量收紧，按钮由弹性布局居中且间距封顶*/
-	height: min(320px, calc(100% - 32px));
+	height: min(360px, calc(100% - 32px));
 	transform: translate(-50%, -50%);
 	border: 1px solid rgba(255, 255, 255, .6);
 	border-radius: 18px;
@@ -159,11 +159,11 @@
 }
 
 .sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-1::before {
-	height: min(130px, calc(100% - 32px));
+	height: min(140px, calc(100% - 32px));
 }
 
 .sp-widget:not(.sp-mobile) .sp-selectbox.sp-select-count-2::before {
-	height: min(220px, calc(100% - 32px));
+	height: min(250px, calc(100% - 32px));
 }
 
 .sp-selectbox .sp-selectimage input {
@@ -223,7 +223,7 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: clamp(14px, 3.5vmin, 32px);
+	gap: clamp(28px, 5vmin, 48px);
 }
 
 .sp-widget:not(.sp-mobile) .sp-selectbox form {
