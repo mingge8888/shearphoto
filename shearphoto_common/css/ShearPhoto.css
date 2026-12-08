@@ -40,6 +40,9 @@
 
 .sp-root {
 	visibility: hidden;
+	/*插件宽度由 scopeWidth 决定，容器更宽时保持水平居中*/
+	margin-left: auto;
+	margin-right: auto;
 }
 
 .sp-loading {
