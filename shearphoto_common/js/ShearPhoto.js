@@ -816,6 +816,13 @@ function applyMaxWorkingSize(instance, naturalW, naturalH, preserveScale) {
 	if (instance.preview) instance.preview.WH = [dw, dh];
 	/*载入新图时必须写入样式；resize 时尺寸没变则跳过 DOM 写入*/
 	if (preserveScale && w === oldW && h === oldH) return false;
+	/*旋转 90 / 270 时，旋转补偿位移跟工作图尺寸绑定；重算尺寸后必须按新尺寸更新，
+	  否则从小视口切回 PC 时大图会偏离截图区正中*/
+	if (rotate && typeof instance.ImgRotateFun === "function") {
+		size = instance.ImgRotateFun(dw, dh);
+		instance.ImgWidth = size[0];
+		instance.ImgHeight = size[1];
+	}
 	setImageSize(arg, dw, dh);
 	return true;
 }

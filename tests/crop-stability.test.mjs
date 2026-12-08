@@ -383,6 +383,38 @@ test("旋转与视口、缩小组合：截框不出图，四次旋转复位，�
 	assert.deepEqual(violations, [], violations.join("\n"));
 });
 
+test("视口先缩到 300、导入后旋转、再回 PC：截图区大图始终居中", function () {
+	const flows = [
+		{ small: [300, 200], big: [600, 400] },
+		{ small: [280, 420], big: [900, 600] },
+		{ small: [320, 240], big: [700, 500] }
+	];
+	flows.forEach(function (flow) {
+		["left", "right"].forEach(function (direction) {
+			const world = createWorld(SP, {
+				relatW: flow.big[0],
+				relatH: flow.big[1],
+				cropW: 130,
+				ratio: 1
+			});
+			world.resizeViewport(flow.small[0], flow.small[1]);
+			let center = world.imageCenter();
+			assert.ok(Math.abs(center.x - flow.small[0] / 2) <= 1 && Math.abs(center.y - flow.small[1] / 2) <= 1,
+				"小视口导入后大图未居中：" + JSON.stringify({ flow, center }));
+
+			world.rotate(direction);
+			center = world.imageCenter();
+			assert.ok(Math.abs(center.x - flow.small[0] / 2) <= 1 && Math.abs(center.y - flow.small[1] / 2) <= 1,
+				"小视口旋转后大图未居中：" + JSON.stringify({ flow, direction, center }));
+
+			world.resizeViewport(flow.big[0], flow.big[1]);
+			center = world.imageCenter();
+			assert.ok(Math.abs(center.x - flow.big[0] / 2) <= 1 && Math.abs(center.y - flow.big[1] / 2) <= 1,
+				"回到 PC 后大图未居中：" + JSON.stringify({ flow, direction, center }));
+		});
+	});
+});
+
 test("频繁混合操作随机压力：拖动/八点拉伸/工具栏缩放/双指/旋转/视口", function () {
 	const configs = [
 		{ relatW: 600, relatH: 400, cropW: 130, ratio: 1, min: 50 },

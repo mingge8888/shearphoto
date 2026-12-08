@@ -71,12 +71,18 @@ export function createWorld(SP, config) {
 			const p = pos(el);
 			p.left = parseFloat(l);
 			p.top = parseFloat(t);
+			if (el.style) {
+				el.style.left = l;
+				el.style.top = t;
+			}
 		},
 		setL(el, l) {
 			pos(el).left = parseFloat(l);
+			if (el.style) el.style.left = l;
 		},
 		setT(el, t) {
 			pos(el).top = parseFloat(t);
+			if (el.style) el.style.top = t;
 		}
 	};
 
@@ -180,7 +186,6 @@ export function createWorld(SP, config) {
 		selectionempty() {},
 		PointerShape() {},
 		DelPointerShape() {},
-		MovePhoto() {},
 		layoutComplete() {},
 		canEdit() { return true; }
 	});
@@ -455,6 +460,48 @@ export function createWorld(SP, config) {
 		};
 	}
 
+	/* 大图可视中心：CSS 尺寸 + translate3d 位置 + 旋转补偿 translate */
+	function imageCenter() {
+		const style = inst.arg.ImgMain.style;
+		const dw = parseFloat(style.width) || 0;
+		const dh = parseFloat(style.height) || 0;
+		const transform = style.transform || "";
+		/* translate3d 未启用时位置写在 left/top 上 */
+		let left = parseFloat(style.left) || 0;
+		let top = parseFloat(style.top) || 0;
+		let tx = 0;
+		let ty = 0;
+		const positioned = /translate3d\(([^)]*)\)/i.exec(transform);
+		if (positioned) {
+			const parts = positioned[1].split(",");
+			left = parseFloat(parts[0]) || 0;
+			top = parseFloat(parts[1]) || 0;
+		}
+		const rotated = /translate\(([^)]*)\)/i.exec(transform);
+		if (rotated) {
+			const parts = rotated[1].split(",");
+			tx = parseFloat(parts[0]) || 0;
+			ty = parseFloat(parts[1]) || 0;
+		}
+		const angle = ((inst.rotate % 360) + 360) % 360;
+		let offsetX = 0;
+		let offsetY = 0;
+		if (angle === 90) {
+			offsetX = -ty;
+			offsetY = tx;
+		} else if (angle === 270) {
+			offsetX = ty;
+			offsetY = -tx;
+		}
+		return {
+			x: inst.relatL + left + dw / 2 + offsetX,
+			y: inst.relatT + top + dh / 2 + offsetY,
+			dw: dw,
+			dh: dh,
+			transform: transform
+		};
+	}
+
 	return {
 		inst,
 		scope,
@@ -472,6 +519,7 @@ export function createWorld(SP, config) {
 		slideZoomTo,
 		snap,
 		center,
+		imageCenter,
 		HANDLES
 	};
 }
