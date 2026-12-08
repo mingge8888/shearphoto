@@ -10,7 +10,7 @@
 
 零依赖的浏览器端图片裁剪组件，支持 PC / 移动端、GIF 动画、HEIC / HEIF、双指缩放与 14 种特效，并提供 Vue 3 组件封装与 TypeScript 类型声明。
 
-![npm](https://img.shields.io/npm/v/shearphoto-vue?logo=npm&label=npm)
+![npm](https://img.shields.io/npm/v/shearphoto?logo=npm&label=npm)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
@@ -46,12 +46,12 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 | 方式 | 适用场景 | 安装 |
 | --- | --- | --- |
-| npm 包 | Vue 3 / Vite / Webpack 项目 | `npm install shearphoto-vue`，详见 [Vue 3 用法](#vue-3-用法) |
+| npm 包 | Vue 3 / Vite / Webpack 项目 | `npm install shearphoto`，详见 [Vue 3 用法](#vue-3-用法) |
 | 静态文件 | 原生 HTML / 传统页面 | 复制 `shearphoto_common/`，引入 CSS 与 JS，详见 [快速开始](#快速开始) |
 | 源码运行 | 本地体验与二次开发 | `npm ci && npm run dev`，详见 [本地运行](#本地运行) |
 
 ```bash
-npm install shearphoto-vue
+npm install shearphoto
 ```
 
 > 包内附带 TypeScript 类型声明（`index.d.ts`），无需额外安装类型包。本地开发需要 Node.js >= 22.12，运行时没有 Node 依赖。
@@ -332,7 +332,7 @@ import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
 ### 安装
 
 ```bash
-npm install shearphoto-vue
+npm install shearphoto
 ```
 
 组件要求 Vue 3，peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`）；项目里已有满足范围的 Vue 3 就不用重复安装。当前演示项目使用 Vue 3.5.47。包内已包含核心 JS、效果引擎、样式、图片和 TypeScript 类型声明（`index.d.ts`），不需要另外下载或安装类型包。
@@ -341,8 +341,8 @@ npm install shearphoto-vue
 
 ```bash
 mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
-cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+cp -R node_modules/shearphoto/images public/shearphoto_common/
+cp -R node_modules/shearphoto/js public/shearphoto_common/
 ```
 
 对应的参数：
@@ -362,8 +362,8 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto-vue";
-import "shearphoto-vue/style.css";
+import ShearPhotoPlugin from "shearphoto";
+import "shearphoto/style.css";
 import App from "./App.vue";
 
 createApp(App).use(ShearPhotoPlugin).mount("#app");
@@ -1926,7 +1926,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：ShearPhoto 3.0.4
+- 版本：ShearPhoto 3.0.3
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，

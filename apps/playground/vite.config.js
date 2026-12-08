@@ -212,11 +212,11 @@ export default defineConfig({
 				replacement: path.resolve(repoRoot, "shearphoto_common")
 			},
 			{
-				find: /^shearphoto-vue\/style\.css$/,
+				find: /^shearphoto\/style\.css$/,
 				replacement: path.resolve(repoRoot, "packages/shearphoto-vue/src/style.css")
 			},
 			{
-				find: /^shearphoto-vue$/,
+				find: /^shearphoto$/,
 				replacement: path.resolve(repoRoot, "packages/shearphoto-vue/src/index.js")
 			}
 		],

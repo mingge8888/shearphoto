@@ -10,7 +10,7 @@
 
 A zero-dependency, browser-side image cropping component with desktop and mobile support, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects, plus a Vue 3 wrapper and TypeScript type definitions.
 
-![npm](https://img.shields.io/npm/v/shearphoto-vue?logo=npm&label=npm)
+![npm](https://img.shields.io/npm/v/shearphoto?logo=npm&label=npm)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES5+-F7DF1E?logo=javascript&logoColor=black)
 ![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
@@ -46,12 +46,12 @@ No runtime dependencies. Pick the integration that fits your project:
 
 | Method | Use case | Install |
 | --- | --- | --- |
-| npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto-vue`, see [Vue 3 Usage](#vue-3-usage) |
+| npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto`, see [Vue 3 Usage](#vue-3-usage) |
 | Static files | Plain HTML / traditional pages | Copy `shearphoto_common/`, include the CSS and JS, see [Quick Start](#quick-start) |
 | Source | Local preview and development | `npm ci && npm run dev`, see [Local Development](#local-development) |
 
 ```bash
-npm install shearphoto-vue
+npm install shearphoto
 ```
 
 > The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
@@ -332,7 +332,7 @@ Notes:
 ### Installation
 
 ```bash
-npm install shearphoto-vue
+npm install shearphoto
 ```
 
 The component requires Vue 3, with a peer dependency range of `^3.2.0` (that is, `>=3.2.0 <4.0.0`); if your project already has a matching Vue 3, you do not need to install it again. The current demo project uses Vue 3.5.47. The package already bundles the core JS, effects engine, styles, images and TypeScript definitions (`index.d.ts`), so nothing else needs to be downloaded or installed.
@@ -341,8 +341,8 @@ After installation, copy the static assets into your project's `public` director
 
 ```bash
 mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
-cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+cp -R node_modules/shearphoto/images public/shearphoto_common/
+cp -R node_modules/shearphoto/js public/shearphoto_common/
 ```
 
 The corresponding options:
@@ -362,8 +362,8 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto-vue";
-import "shearphoto-vue/style.css";
+import ShearPhotoPlugin from "shearphoto";
+import "shearphoto/style.css";
 import App from "./App.vue";
 
 createApp(App).use(ShearPhotoPlugin).mount("#app");
@@ -1926,7 +1926,7 @@ Implementation details:
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: ShearPhoto 3.0.4
+- Version: ShearPhoto 3.0.3
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

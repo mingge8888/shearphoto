@@ -29,7 +29,7 @@ function run(args) {
 	await run(["run", "sync"]);
 	console.log("[build] 并行构建 npm 包和演示站");
 	await Promise.all([
-		run(["run", "build:only", "-w", "shearphoto-vue"]),
+		run(["run", "build:only", "-w", "shearphoto"]),
 		run(["run", "build", "-w", "shearphoto-playground"])
 	]);
 	console.log("[build] 全部完成");

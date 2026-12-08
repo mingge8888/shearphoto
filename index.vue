@@ -92,11 +92,11 @@
 <script setup>
 /*
  * 脚手架接入
- * 1. 安装：npm install shearphoto-vue
+ * 1. 安装：npm install shearphoto
  * 2. 注册插件（也可以像本文件一样按需 import 组件）：
  *      import { createApp } from "vue";
- *      import ShearPhotoPlugin from "shearphoto-vue";
- *      import "shearphoto-vue/style.css";
+ *      import ShearPhotoPlugin from "shearphoto";
+ *      import "shearphoto/style.css";
  *      import App from "./App.vue";
  *      createApp(App).use(ShearPhotoPlugin).mount("#app");
  * 3. 把 shearphoto_common 复制到 public/ 下（js、images、css、php）
@@ -107,7 +107,7 @@
  * 版权所有 © 2026 ShearPhoto
  */
 import { computed, ref } from "vue";
-import { ShearPhoto } from "shearphoto-vue";
+import { ShearPhoto } from "shearphoto";
 // 如果已在 main.js 中 app.use(ShearPhotoPlugin)，可以删掉上面这行 import
 
 const photoRef = ref(null);

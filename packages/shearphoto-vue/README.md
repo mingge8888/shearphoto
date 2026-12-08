@@ -1,4 +1,4 @@
-# shearphoto-vue
+# shearphoto
 
 ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图、压缩和上传。
 
@@ -28,7 +28,7 @@ ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、H
 ## 安装
 
 ```bash
-npm install shearphoto-vue
+npm install shearphoto
 ```
 
 `vue` 不随包内置，项目需要提供 Vue 3；peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`），当前演示项目使用 3.5.47。npm 7+ 通常会自动安装 peer 依赖。
@@ -41,8 +41,8 @@ npm install shearphoto-vue
 
 ```bash
 mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto-vue/images public/shearphoto_common/
-cp -R node_modules/shearphoto-vue/js public/shearphoto_common/
+cp -R node_modules/shearphoto/images public/shearphoto_common/
+cp -R node_modules/shearphoto/js public/shearphoto_common/
 ```
 
 然后设置：
@@ -76,8 +76,8 @@ shearphoto_common/
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto-vue";
-import "shearphoto-vue/style.css";
+import ShearPhotoPlugin from "shearphoto";
+import "shearphoto/style.css";
 import App from "./App.vue";
 
 createApp(App).use(ShearPhotoPlugin).mount("#app");
@@ -339,6 +339,6 @@ MIT License，Copyright (c) 2026 明哥（大头仔）。
 
 - 开发：明哥（大头仔）
 - 联系方式：QQ 399195513
-- 版本：shearphoto-vue 3.0.4
+- 版本：shearphoto 3.0.3
 
 二次开发请保留源码内的版权注释。
