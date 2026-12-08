@@ -415,6 +415,35 @@ test("视口先缩到 300、导入后旋转、再回 PC：截图区大图始终�
 	});
 });
 
+test("预览基准尺寸复用同一数组，视口/旋转/缩放后仍同步", function () {
+	const world = createWorld(SP, { relatW: 600, relatH: 400, cropW: 130, ratio: 1 });
+	const wh = world.inst.preview.WH;
+	const violations = [];
+	assert.ok(Array.isArray(wh), "preview.WH 应为数组");
+	previewMatchesImage(world, "初始", violations);
+
+	world.resizeViewport(300, 200);
+	assert.equal(world.inst.preview.WH, wh, "视口变化后不应重新分配 preview.WH");
+	previewMatchesImage(world, "视口变化后", violations);
+
+	world.rotate("right");
+	assert.equal(world.inst.preview.WH, wh, "旋转后不应重新分配 preview.WH");
+	previewMatchesImage(world, "旋转后", violations);
+
+	world.slideZoomTo(world.zoomLForScale(0.8));
+	assert.equal(world.inst.preview.WH, wh, "缩小时不应重新分配 preview.WH");
+	previewMatchesImage(world, "缩小时", violations);
+
+	world.slideZoomTo(world.zoomLForScale(1.2));
+	assert.equal(world.inst.preview.WH, wh, "放大时不应重新分配 preview.WH");
+	previewMatchesImage(world, "放大时", violations);
+
+	world.resizeViewport(600, 400);
+	assert.equal(world.inst.preview.WH, wh, "恢复视口后不应重新分配 preview.WH");
+	previewMatchesImage(world, "恢复视口后", violations);
+	assert.deepEqual(violations, [], violations.join("\n"));
+});
+
 test("频繁混合操作随机压力：拖动/八点拉伸/工具栏缩放/双指/旋转/视口", function () {
 	const configs = [
 		{ relatW: 600, relatH: 400, cropW: 130, ratio: 1, min: 50 },

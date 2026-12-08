@@ -738,6 +738,21 @@ function isQuarterTurn(rotate) {
 	return !!(rotate && rotate % 180);
 }
 
+/*更新预览基准尺寸：复用同一个数组，避免 resize / 缩放时反复分配*/
+function setPreviewWH(instance, width, height) {
+	var preview = instance && instance.preview,
+		wh;
+	if (!preview) return;
+	wh = preview.WH;
+	if (Object.prototype.toString.call(wh) !== "[object Array]") {
+		preview.WH = [width, height];
+		return;
+	}
+	if (wh[0] === width && wh[1] === height) return;
+	wh[0] = width;
+	wh[1] = height;
+}
+
 /*解析工作图最大宽高：auto 取截图区可用尺寸，旋转 90 / 270 时交换宽高限制*/
 function resolveMaxSize(instance) {
 	var arg = instance && instance.arg,
@@ -809,40 +824,46 @@ function applyMaxWorkingSize(instance, naturalW, naturalH, preserveScale) {
 	dh = Math.max(1, Math.round(size[1] * scale));
 	w = rotate ? dh : dw;
 	h = rotate ? dw : dh;
-	instance.ImgWidth = w;
-	instance.ImgHeight = h;
 	/*工作图尺寸变化后同步预览基准：preview.WH 始终是未旋转的显示尺寸，
 	  否则视口/截图区变化后预览仍按旧尺寸映射，会显示错误区域*/
-	if (instance.preview) instance.preview.WH = [dw, dh];
+	setPreviewWH(instance, dw, dh);
 	/*载入新图时必须写入样式；resize 时尺寸没变则跳过 DOM 写入*/
 	if (preserveScale && w === oldW && h === oldH) return false;
 	/*旋转 90 / 270 时，旋转补偿位移跟工作图尺寸绑定；重算尺寸后必须按新尺寸更新，
 	  否则从小视口切回 PC 时大图会偏离截图区正中*/
 	if (rotate && typeof instance.ImgRotateFun === "function") {
 		size = instance.ImgRotateFun(dw, dh);
-		instance.ImgWidth = size[0];
-		instance.ImgHeight = size[1];
+		w = size[0];
+		h = size[1];
 	}
+	instance.ImgWidth = w;
+	instance.ImgHeight = h;
 	setImageSize(arg, dw, dh);
 	return true;
 }
 
-/*统一写入主图与截框内图片的尺寸，避免多处重复操作 DOM*/
+/*统一写入主图与截框内图片的尺寸，避免多处重复操作 DOM；值没变时跳过写入*/
 function setImageSize(arg, width, height) {
 	var mainStyle = arg && (arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style)),
-		domStyle = arg && (arg.ImgDomStyle || (arg.ImgDom && arg.ImgDom.style));
+		domStyle = arg && (arg.ImgDomStyle || (arg.ImgDom && arg.ImgDom.style)),
+		w = width + "px",
+		h = height + "px";
 	if (!mainStyle || !domStyle) return;
-	mainStyle.width = domStyle.width = width + "px";
-	mainStyle.height = domStyle.height = height + "px";
+	if (mainStyle.width !== w) mainStyle.width = w;
+	if (mainStyle.height !== h) mainStyle.height = h;
+	if (domStyle.width !== w) domStyle.width = w;
+	if (domStyle.height !== h) domStyle.height = h;
 }
 
-/*统一写入截框尺寸，复用缓存的 style 引用*/
+/*统一写入截框尺寸，复用缓存的 style 引用；值没变时跳过写入*/
 function setFormSize(instance, width, height) {
 	var arg = instance && instance.arg,
-		style = arg && (arg.FormStyle || (arg.form && arg.form.style));
+		style = arg && (arg.FormStyle || (arg.form && arg.form.style)),
+		w = width + "px",
+		h = height + "px";
 	if (!style) return;
-	style.width = width + "px";
-	style.height = height + "px";
+	if (style.width !== w) style.width = w;
+	if (style.height !== h) style.height = h;
 }
 
 /*统一写入截框位置并同步 saveL/saveT（left/top 为相对图片容器坐标），供缩放、比例切换等复用*/
@@ -3276,9 +3297,9 @@ window.ShearPhoto.prototype = {
 				ImgDom.style[this_.transform] = this_.SetRote.run(ImgDom, this_.transform, rotate, str);
 				return slate;
 			};
-			this.preview.WH = [this_.ImgHeight, this_.ImgWidth];
+			setPreviewWH(this_, this_.ImgHeight, this_.ImgWidth);
 		} else {
-			this.preview.WH = [this_.ImgWidth, this_.ImgHeight];
+			setPreviewWH(this_, this_.ImgWidth, this_.ImgHeight);
 			this.ImgRotateFun = function(W, H) {
 				return [W, H];
 			};
@@ -4220,7 +4241,7 @@ window.ShearPhoto.prototype = {
 		this.ImgWidth = IMGWH[0];
 		this.ImgHeight = IMGWH[1];
 		setImageSize(arg, W, H);
-		this.preview.WH = [W, H];
+		setPreviewWH(this, W, H);
 		this.setinitial(arg, true);
 		scale = W / this.artworkW;
 		this.restoreZoom(scale);
@@ -4381,7 +4402,7 @@ window.ShearPhoto.prototype = {
 			this_.formH = H = Math.round(H);
 			this_.formAllW = W + this_.Mdouble;
 			this_.formAllH = H + this_.Mdouble;
-			this_.preview.WH = [this_.artworkW, this_.artworkH];
+			setPreviewWH(this_, this_.artworkW, this_.artworkH);
 			this_.formParent = arg.form.offsetParent;
 			this_.et();
 			this_.setinitial(arg);
@@ -5663,7 +5684,7 @@ window.ShearPhoto.prototype = {
 			this_.ImgWidth = IMGWH[0];
 			this_.ImgHeight = IMGWH[1];
 			setImageSize(this_.arg, W, H);
-			this_.preview.WH = [W, H];
+			setPreviewWH(this_, W, H);
 			this_.setinitial(this_.arg, true);
 			/*移动端轨道加高到 40px 后，拖动仍只允许横向；纵向强制居中，
 			  否则手指上下滑动会把蓝色滑块拖离轨道*/
