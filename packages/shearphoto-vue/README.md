@@ -169,6 +169,15 @@ function onError(error) {
 | `translate3d` | `boolean` | `false` | 是否使用 `translate3d` 移动 |
 | `album` | `array \| false` | `false` | 相册数据，格式 `[{ src, url }]`；默认关闭，需要时传入 |
 
+### 最大档基准 `baseTier`
+
+`baseTier` 控制其他档位从哪个尺寸缩放，默认 `"output"`：
+
+- `"output"`：原图裁剪区先缩到最大的实际输出档，再输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
+- `"native"`：原图裁剪区先裁到原生尺寸，再输出其他档；小档少一次重采样，清晰度略高，但大图和 GIF 多帧更耗内存。
+
+有特效时先对整张原图应用特效，再按 `baseTier` 裁基准档。输出顺序和复用规则不受该参数影响。
+
 ## 移动端与拍照
 
 ### 移动端布局

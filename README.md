@@ -26,18 +26,17 @@
 
 ## 核心特性
 
-ShearPhoto 3.0 是一套零依赖的浏览器端图片裁剪组件：从 iPhone 拍摄的 HEIC 原图到动态 GIF，从 4K 大图的本地压缩到移动端双指缩放，都可以在浏览器内完成，无需上传原图。
+ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
 
 | 特性 | 说明 |
 | --- | --- |
-| **GIF 动画** | 完整支持 GIF 导入与导出，保留每一帧、帧间隔和循环次数；裁剪、缩放后依然输出会动的 GIF，不会变成静态首帧；支持逐帧应用特效，应用后仍是动图。表情包、动图头像、产品演示都能直接裁。 |
-| **多格式支持** | JPEG（.jpg / .jpeg / .jpe / .jfif）、PNG、GIF、WebP、AVIF（.avif / .avifs）、JPEG XL（.jxl）、APNG、BMP、iPhone HEIC / HEIF（.heic / .heif / .hif / .heics / .heifs）全部支持，浏览器里直接解码、旋转、裁剪。 |
-| **PC / 移动端适配** | 桌面端支持鼠标精准拖动、截框拉伸与缩放条微调；移动端宽度 ≤ 760px 自动切换布局，双指捏合、单指拖动、八向拉伸精准跟手。 |
-| **14 种内置特效** | 美肤、素描、自然增强、紫调、柔焦、复古、黑白、仿 lomo、亮白增强、灰白、灰色、暖秋、木雕、粗糙，一键切换；优先在 Worker 中处理，界面不卡顿。 |
-| **本地处理，性能可控** | 大图在浏览器本地完成压缩与裁剪，原图不必上传；图片特效优先交给 Worker，切换效果依然顺滑。 |
-| **完整的能力矩阵** | 旋转、动态比例、实时预览、相册选图、摄像头拍照、多实例并行、Vue 3 组件封装，一个都不少。 |
-| **零依赖** | 不依赖 jQuery，不绑定任何框架；ES5 语法兼容老内核，现代浏览器与旧设备都能稳定运行。 |
-| **图片不出设备** | 选图、压缩、裁剪、特效全部在本地完成；支持 `localSave` 脱机保存，截图不上传后端也能直接生成并显示。 |
+| **GIF 动画** | 支持 GIF 导入与导出，保留帧、帧间隔和循环次数；裁剪、缩放、特效后仍输出动画。 |
+| **多格式支持** | 支持 JPEG、PNG、GIF、WebP、AVIF、JPEG XL、APNG、BMP、HEIC / HEIF。 |
+| **桌面 / 移动端** | 桌面支持鼠标拖动、截框拉伸和缩放条；移动端宽度 ≤ 760px 自动切换布局，支持双指缩放、单指拖动和八向拉伸。 |
+| **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效，优先在 Worker 中处理。 |
+| **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
+| **完整能力** | 旋转、动态比例、即时预览、相册、拍照、多实例和 Vue 3 封装。 |
+| **零依赖** | 不依赖 jQuery 或框架，ES5 语法兼容旧内核。 |
 
 ---
 
@@ -61,23 +60,22 @@ npm install shearphoto-vue
 
 ## 在线演示
 
-全部示例已部署到 GitHub Pages，按引入方式分类：
+全部示例已部署到 GitHub Pages；本地启动方式见[本地运行](#本地运行)。
 
-| 分类 | 示例 | 说明 | 地址 |
-| --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
-| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
-| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
-| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建，作为演示应用示例 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+| 分类 | 示例 | 说明 | 在线 | 本地地址 |
+| --- | --- | --- | --- | --- |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | `http://127.0.0.1:8765/index.html` |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | `http://127.0.0.1:8765/index-module.html` |
+| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | `http://127.0.0.1:8765/index-vue.html` |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:5173/` |
 
-> 在线演示部署在 GitHub Pages，只能体验选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[本地运行](#本地运行)。
-> 想在本地运行 `index.vue`，见[本地运行](#本地运行)。
+> 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[本地运行](#本地运行)。
 
 ---
 
 ## 本地运行
 
-想先看效果，只要 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
+快速体验只需 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
 
 ```bash
 npm ci
@@ -236,7 +234,7 @@ shearphoto/
 | 场景 | 推荐入口 |
 | --- | --- |
 | Vue 3 项目 | [Vue 3 用法](#vue-3-用法) |
-| 原生 HTML / 传统页面 | 下面的 1～5 步（ESM 见第 6 步） |
+| 原生 HTML / 传统页面 | 下面的 1～4 步（ESM 见第 5 步） |
 | 只想先看效果 | 回到开头[本地运行](#本地运行) |
 
 ### 1. 引入资源
@@ -274,31 +272,17 @@ shearphoto/
 > `ShearPhoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
 > `alloyimage.js` 和 `effects-worker.js` 不需要首屏引入，首次使用特效时会自动加载。
 > `heic2any.min.js` 同样不需要首屏引入，只有第一次导入 HEIC / HEIF 图片时才会加载。
+> 若不需要等待 DOM 就绪，可省略 `MINGGE`，直接 `new ShearPhoto` 后调用 `init`。
 
-### 4. 最简写法（可替代第 3 步）
+`relativeUrl` 必填，指向静态资源目录（不自动推断）；`uploadUrl` 在保存时必填，是截图接口地址（不自动拼接），不配置也能初始化和裁剪，但点击保存会提示。`run` / `load` 的图片地址不拼接 `relativeUrl`。
 
-如果不需要等 DOM 就绪，可以直接初始化：
-
-```js
-var photo = new ShearPhoto;
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  //输出尺寸上限：必填
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/api/crop"
-});
-```
-
-`relativeUrl` 是必填项，指向静态资源目录（不自动推断）；`uploadUrl` 在保存截图时必填，是截图接口地址（不自动拼接），不配置也能初始化和裁剪，但点击保存会提示。`run` / `load` 的图片地址不再拼接 `relativeUrl`。
-
-### 5. 直接载入图片
+### 4. 直接载入图片
 
 ```js
 photo.run("shearphoto_common/file/photo/1.jpg");
 ```
 
-### 6. 模块化 / ESM 引入
+### 5. 模块化 / ESM 引入
 
 原生 `<script src>` 与 ESM 使用同一个核心，参数、回调和方法完全一致。
 
@@ -480,7 +464,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化，但点击保存会提示；`localSave: true` 时不需要；详细请看[接口约定](#api-contract) |
 | `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址并触发 `complete`；详细请看[localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
-| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子，签名 `(postData, instance)`；直接修改 `postData` 即生效，`upImg` 可替换为 `Blob`、`File` 或 Blob 数组，返回 `false` 取消本次提交；详细请看[beforeSubmit](#beforesubmit) |
+| `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子 `(postData, instance)`；修改 `postData` 即生效，返回 `false` 取消提交；详细请看[beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；配置后需调用 `this.renderComplete(serverdata)` 才会显示内置完成界面；详细请看[complete](#complete) |
@@ -519,14 +503,14 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1` |
 | `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
-| `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 input 的 `accept` 会自动跟随；`false` 表示不启用自定义扩展名白名单，但内置选图和 `loadFile` 仍会校验图片类型；详细请看[imageTypes](#imagetypes) |
+| `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；各档目标尺寸独立计算，和数组顺序无关；只有目标尺寸完全相同时才复用 Blob；GIF 也按此数组生成对应数量的动画 GIF；详细请看[outputSizes](#outputsizes) |
+| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度；详细请看[特效说明](#特效说明) |
 | `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
 | `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口，`false` 隐藏本地选图；详细请看[选图与拍照](#selectimage-与-camera) |
-| `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[选图与拍照](#selectimage-与-camera)和[摄像头拍照](#摄像头拍照) |
+| `camera` | `boolean` | `true` | 是否显示拍照入口；`false` 隐藏；HTTP 或浏览器不支持 `getUserMedia` 时自动隐藏；详细请看[摄像头拍照](#摄像头拍照) |
 
 ### 外观与交互
 
@@ -852,7 +836,7 @@ outputSizes: [0]             //1 张，不限制宽高
 - 配置了 `proportional` 时会按比例对齐输出宽高，1:1 始终输出正方形（例如 `100×100`），不会出现 `100×99`；
 - 各档目标尺寸独立计算，和数组顺序无关；只有目标尺寸完全相同时才复用上一张 Blob，不重复绘制和编码；
 - GIF 同样按数组生成对应数量的动画 GIF；
-- 开启 `HTML5ZIP` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为画布基准，不会把压缩图放大；
+- 开启 `HTML5ZIP` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为来源，不会把压缩图放大；基准档由 `baseTier` 决定；
 - 建议与 PHP 的 `upMaxWH` 保持一致。非正方形比例时，每项上限同时限制宽和高，高度可能先达到上限；例如 3:4 图片想输出 250 宽，高度约 333，`upMaxWH` 也要允许约 333 的高度。
 
 ### `HTML5ZIP`
@@ -864,7 +848,34 @@ HTML5ZIP: false      //不压缩，保留原图分辨率
 ```
 
 GIF 动画不走 `HTML5ZIP` 压缩，会保留完整帧和帧间隔；完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
-`HTML5ZIP` 只影响编辑区预览；保存时 `outputSizes` 仍以压缩前的原图为画布基准，保存成功后才会释放原图。
+`HTML5ZIP` 只影响编辑区预览；保存时 `outputSizes` 仍以压缩前的原图为来源，基准档由 `baseTier` 决定，保存成功后才会释放原图。
+
+<a id="basetier"></a>
+### `baseTier`
+
+控制“基准档”用哪个尺寸，影响其他档位的缩放来源，默认 `"output"`。
+
+```js
+baseTier: "output"  //默认：以最大实际输出档为基准
+baseTier: "native"  //以原图裁剪区原生尺寸为基准
+```
+
+规则：
+
+- `"output"`：先把原图裁剪区缩到 `outputSizes` 中最大的实际输出档（原生不足时不放大），再以它为准输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
+- `"native"`：先把原图裁剪区裁到原生尺寸，再以它为准输出其他档；小档少一次重采样，清晰度略高，但中间画布更大，大图和 GIF 多帧更耗内存。
+- 有特效时：先把特效应用到整张原图（GIF 为整帧），再按 `baseTier` 裁基准档，其他档从基准档缩放。
+- 输出上限超过原生尺寸时仍然不会放大，基准档会自动回退到原生尺寸。
+- 输出顺序和复用规则与 `baseTier` 无关：始终按 `outputSizes` 顺序输出，目标尺寸相同才复用。
+
+示例：原生裁剪区 500×500，`outputSizes: [250, 100, 50]`
+
+| baseTier | 基准档 | 100 / 50 的来源 |
+| --- | --- | --- |
+| `"output"` | 250×250 | 250 → 100、250 → 50 |
+| `"native"` | 500×500 | 500 → 100、500 → 50 |
+
+> 照片场景两种基准的差异很小（PSNR 约 47–51 dB，锐度差约 1%）；文字、线条等高频内容在 50px 左右的小档，`"native"` 会更锐一些。
 
 ### 完整配置示例
 
@@ -1622,6 +1633,14 @@ photo.init({
 > 超时说明计算量已超出预期，此时不会回退主线程，避免界面长时间卡死。
 > 极旧浏览器没有 `Promise` 时，会直接在主线程同步处理，不会报错。
 
+### 保存时的特效顺序
+
+有特效时，保存会先把特效应用到**整张原图**（GIF 为整帧），再按 [`baseTier`](#basetier) 裁基准档，最后把其他档位从基准档缩放。
+
+- 默认 `baseTier: "output"`：整图特效 → 最大实际输出档 → 其他档缩放。
+- `baseTier: "native"`：整图特效 → 原生最大档 → 其他档缩放。
+- GIF 如果已有整帧特效缓存，会直接复用，不重复计算。
+
 ### 相关文件
 
 | 文件 | 作用 |
@@ -1638,16 +1657,7 @@ photo.init({
 
 ## 本地示例与排查
 
-> 一键运行见文档开头的[本地运行](#本地运行)。这里只列示例地址和排查方法，不涉及后端实现。
-
-### 示例地址
-
-| 文件 | 说明 | 本地地址 |
-| --- | --- | --- |
-| `index.html` | 原生 `<script>` 引入，含完整参数注释和双实例演示 | `http://127.0.0.1:8765/index.html` |
-| `index-module.html` | ESM `import` 引入 | `http://127.0.0.1:8765/index-module.html` |
-| `index-vue.html` | Vue 3 组件（浏览器 ESM 方式） | `http://127.0.0.1:8765/index-vue.html` |
-| `index.vue` | Vue 3 单文件组件示例 | `http://127.0.0.1:5173/` |
+> 一键运行见[本地运行](#本地运行)；示例及本地地址见[在线演示](#在线演示)。本节只列常见问题排查。
 
 `localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
 

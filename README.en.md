@@ -26,18 +26,17 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 
 ## Highlights
 
-ShearPhoto 3.0 is a zero-dependency, browser-side image cropping component: HEIC photos straight from an iPhone, animated GIFs, local compression of 4K images and pinch-to-zoom on mobile all work in the browser without uploading the original.
+ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
 
 | Feature | Details |
 | --- | --- |
-| **GIF animation** | Full GIF import and export, preserving every frame, frame delay and loop count; after cropping and scaling the output is still an animated GIF, never a frozen first frame; effects are applied frame by frame and the result stays animated. Suitable for stickers, animated avatars and product demos. |
-| **Broad format support** | JPEG (`.jpg` / `.jpeg` / `.jpe` / `.jfif`), PNG, GIF, WebP, AVIF (`.avif` / `.avifs`), JPEG XL (`.jxl`), APNG, BMP and iPhone HEIC / HEIF (`.heic` / `.heif` / `.hif` / `.heics` / `.heifs`) are all supported, and can be decoded, rotated and cropped right in the browser. |
-| **Desktop and mobile** | Use precise mouse dragging, crop-box resizing and a fine-tuning zoom bar on desktop; at ≤ 760px wide the layout switches to mobile automatically, with pinch-to-zoom, one-finger drag and eight-direction resizing that stay precise under your thumb. |
-| **14 built-in effects** | Beauty, sketch, natural boost, purple tone, soft focus, vintage, black & white, lomo, bright white, grey-white, grey, warm autumn, woodcut and rough grain — switchable in one tap and processed in a Worker whenever possible. |
-| **Local processing, predictable performance** | Large images are compressed and cropped locally in the browser without uploading the original; effects run in a Worker whenever possible, so switching them stays smooth. |
-| **Complete feature set** | Rotation, dynamic ratios, live preview, album picking, camera capture, multiple instances and a Vue 3 component wrapper are all included. |
-| **Zero dependencies** | No jQuery and no framework lock-in; ES5 syntax for older engines, stable on modern browsers and legacy devices alike. |
-| **Images stay on-device** | Picking, compression, cropping and effects all happen locally; `localSave` can generate and display screenshots without uploading to a backend. |
+| **GIF animation** | Imports and exports GIF while preserving frames, frame delays and loop count; cropping, scaling and effects keep the animation. |
+| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF. |
+| **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
+| **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
+| **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
+| **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multiple instances and a Vue 3 wrapper. |
+| **Zero dependencies** | No jQuery or framework lock-in; ES5 syntax for older engines. |
 
 ---
 
@@ -61,23 +60,22 @@ npm install shearphoto-vue
 
 ## Live Demos
 
-All examples are deployed to GitHub Pages, grouped by integration style:
+All examples are deployed to GitHub Pages; see [Local Development](#local-development) for local startup.
 
-| Category | Example | Description | Link |
-| --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) |
-| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) |
-| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) |
-| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build; serves as a demo app example | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
+| Category | Example | Description | Online | Local URL |
+| --- | --- | --- | --- | --- |
+| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | `http://127.0.0.1:8765/index.html` |
+| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | `http://127.0.0.1:8765/index-module.html` |
+| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | `http://127.0.0.1:8765/index-vue.html` |
+| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:5173/` |
 
-> The live demos are hosted on GitHub Pages and only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
-> To run `index.vue` locally, see [Local Development](#local-development).
+> The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
 
 ---
 
 ## Local Development
 
-Just want to see it working? Three steps. Requirements: Node.js >= 22.12 (check with `node -v`).
+Getting started takes three steps. Requirements: Node.js >= 22.12 (check with `node -v`).
 
 ```bash
 npm ci
@@ -236,7 +234,7 @@ First pick your integration style:
 | Scenario | Recommended entry point |
 | --- | --- |
 | Vue 3 project | [Vue 3 Usage](#vue-3-usage) |
-| Plain HTML / traditional pages | Steps 1–5 below (see step 6 for ESM) |
+| Plain HTML / traditional pages | Steps 1–4 below (see step 5 for ESM) |
 | Just want to see it working | Go back to [Local Development](#local-development) |
 
 ### 1. Include the assets
@@ -274,31 +272,17 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 > `ShearPhoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
 > `alloyimage.js` and `effects-worker.js` do not need to be loaded up front; they load automatically the first time effects are used.
 > `heic2any.min.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
+> If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new ShearPhoto`.
 
-### 4. Minimal form (alternative to step 3)
+`relativeUrl` is required and points to the static asset directory (it is not inferred). `uploadUrl` is required when saving screenshots and is the screenshot endpoint URL (it is not concatenated automatically). Without it you can still initialize and crop, but clicking save shows a tip. The image URLs passed to `run` / `load` are not joined with `relativeUrl`.
 
-If you do not need to wait for DOM readiness, initialize directly:
-
-```js
-var photo = new ShearPhoto;
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  //Output size limits: required
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/api/crop"
-});
-```
-
-`relativeUrl` is required and points to the static asset directory (it is not inferred). `uploadUrl` is required when saving screenshots and is the screenshot endpoint URL (it is not concatenated automatically). Without it you can still initialize and crop, but clicking save shows a tip. The image URLs passed to `run` / `load` are no longer joined with `relativeUrl`.
-
-### 5. Load an image directly
+### 4. Load an image directly
 
 ```js
 photo.run("shearphoto_common/file/photo/1.jpg");
 ```
 
-### 6. Module / ESM import
+### 5. Module / ESM import
 
 The native `<script src>` and ESM entry share the same core, so options, callbacks and methods are identical.
 
@@ -480,7 +464,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `uploadUrl` | `string` | required when saving | Screenshot endpoint URL; the plugin does not join paths automatically. Initialization works without it, but clicking save shows a tip; not needed when `localSave: true`; see [API contract](#api-contract) |
 | `localSave` | `boolean` | `false` | Detach from the backend: when `true`, screenshots are not uploaded; local Blob URLs are generated and `complete` still fires; see [localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | Extra business fields submitted to the backend; `false` means nothing is attached. Used automatically by the built-in save button only; see [extraParams](#extraparams) |
-| `beforeSubmit` | `function \| false` | `false` | Hook before submitting to the backend, signature `(postData, instance)`. Modify `postData` directly to take effect; `upImg` can be replaced with a `Blob`, a `File` or an array of them; returning `false` cancels the submission; see [beforeSubmit](#beforesubmit) |
+| `beforeSubmit` | `function \| false` | `false` | Hook before submitting `(postData, instance)`; modify `postData` directly to take effect; return `false` to cancel; see [beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
 | `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
 | `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. Once configured, call `this.renderComplete(serverdata)` to show the built-in completion screen; see [complete](#complete) |
@@ -519,14 +503,14 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1` |
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
-| `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import, such as `["jpg","png","heic"]`; the default is every type the plugin supports, and the `accept` of the built-in picker input follows automatically; `false` disables the custom extension allowlist, but the built-in picker and `loadFile` still validate image types; see [imageTypes](#imagetypes) |
+| `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits: each item caps the width and height of one image, `0` means that image is unlimited, and the array length is the output count (no limit; e.g. `[250, 100, 50, 40]` generates 4 images); for example, `[250, 100]` generates and uploads only 2 images; each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the same Blob; GIF also produces the matching number of animated GIFs from this array; see [outputSizes](#outputsizes) |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width; see [Effects](#effects) |
 | `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
 | `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
 | `selectImage` | `boolean` | `true` | Whether to show the “选择照片” (Choose Photo) entry; `false` hides local picking; see [selectImage and camera](#selectimage-and-camera) |
-| `camera` | `boolean` | `true` | Whether to show the “拍摄照片” (Take Photo) entry; `false` hides it completely. It is also hidden automatically on HTTP desktop browsers or when the browser does not support `getUserMedia`; see [selectImage and camera](#selectimage-and-camera) and [Camera Capture](#camera-capture) |
+| `camera` | `boolean` | `true` | Whether to show the camera entry; `false` hides it; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
 
 ### Appearance and interaction
 
@@ -847,12 +831,12 @@ Rules:
 
 - Required; missing, an empty array or an invalid type makes init fail;
 - A plain number is shorthand for a single image, so `outputSizes: 200` equals `[200]`;
-- Up to 3 items; extra items are ignored;
+- No limit on the number of items; the array length is the output count;
 - Scales proportionally and never upscales; redraws only when the image must become smaller;
 - When `proportional` is configured, output dimensions are aligned to that ratio, so 1:1 always produces a square (for example, `100×100`) and never `100×99`;
 - Each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the previous Blob without redrawing or re-encoding;
 - GIF also produces the matching number of animated GIFs from this array;
-- With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here is still based on the original bitmap before compression, never upscaled from the preview;
+- With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here still comes from the original bitmap before compression, never upscaled from the preview; the base tier is controlled by `baseTier`;
 - Keep it consistent with PHP `upMaxWH`. With a non-square ratio, each limit caps both width and height, so height may hit the limit first; for example, a 3:4 image at 250 wide is about 333 high, so `upMaxWH` must also allow about 333.
 
 ### `HTML5ZIP`
@@ -864,7 +848,34 @@ HTML5ZIP: false      //no compression; keep the original resolution
 ```
 
 GIF animations are not compressed by `HTML5ZIP` and keep all frames and frame delays; see the GIF notes under [loadFile](#method-loadfile) for the full rules.
-`HTML5ZIP` only affects the editor preview; when saving, `outputSizes` is still based on the original bitmap before compression, and the original is released only after a successful save.
+`HTML5ZIP` only affects the editor preview; when saving, `outputSizes` still comes from the original bitmap before compression, the base tier is controlled by `baseTier`, and the original is released only after a successful save.
+
+<a id="basetier"></a>
+### `baseTier`
+
+Controls which size is used as the **base tier**, which determines where the other tiers are scaled from. Default: `"output"`.
+
+```js
+baseTier: "output"  //default: use the largest actual output as the base
+baseTier: "native"  //use the native crop size as the base
+```
+
+Rules:
+
+- `"output"`: first scale the original crop region down to the largest actual output in `outputSizes` (never upscale), then produce the other tiers from it. Lower memory and CPU cost; best for avatars, thumbnails and GIF.
+- `"native"`: first crop the original to its native size, then produce the other tiers from it. Smaller tiers skip one resample and are slightly sharper, but the intermediate canvas is larger and costs more memory on large images and multi-frame GIF.
+- With effects: apply the effect to the whole original image first (whole frame for GIF), then crop the base tier according to `baseTier`, and scale the other tiers from it.
+- Limits larger than the native size still never upscale; the base tier falls back to the native size automatically.
+- Output order and reuse do not depend on `baseTier`: output always follows the `outputSizes` order, and only identical target sizes reuse a Blob.
+
+Example: native crop 500×500, `outputSizes: [250, 100, 50]`
+
+| baseTier | Base tier | Where 100 / 50 come from |
+| --- | --- | --- |
+| `"output"` | 250×250 | 250 → 100, 250 → 50 |
+| `"native"` | 500×500 | 500 → 100, 500 → 50 |
+
+> On photos the difference is tiny (PSNR about 47–51 dB, sharpness difference about 1%); for text and line art around 50px, `"native"` is slightly sharper.
 
 ### Full configuration example
 
@@ -1622,6 +1633,14 @@ Hand off to a Web Worker first
 > A timeout means the workload exceeded expectations; in that case the plugin does not fall back to the main thread, to avoid freezing the UI for a long time.
 > On very old browsers without `Promise`, processing happens synchronously on the main thread without errors.
 
+### Save-time effect order
+
+When an effect is active, saving first applies the effect to the **whole original image** (the whole frame for GIF), then crops the base tier according to [`baseTier`](#basetier), and finally scales the other tiers from it.
+
+- Default `baseTier: "output"`: whole-image effect → largest actual output → scale other tiers.
+- `baseTier: "native"`: whole-image effect → native max tier → scale other tiers.
+- If GIF already has whole-frame effect frames cached, they are reused directly without recomputing.
+
 ### Related files
 
 | File | Purpose |
@@ -1638,16 +1657,7 @@ Hand off to a Web Worker first
 
 ## Local Examples and Troubleshooting
 
-> For local development, see [Local Development](#local-development) at the beginning of this document. This section only lists example URLs and troubleshooting steps, with no backend implementation details.
-
-### Example URLs
-
-| File | Description | Local URL |
-| --- | --- | --- |
-| `index.html` | Native `<script>` inclusion, with full option comments and a two-instance demo | `http://127.0.0.1:8765/index.html` |
-| `index-module.html` | ESM `import` inclusion | `http://127.0.0.1:8765/index-module.html` |
-| `index-vue.html` | Vue 3 component (browser ESM) | `http://127.0.0.1:8765/index-vue.html` |
-| `index.vue` | Vue 3 single-file component example | `http://127.0.0.1:5173/` |
+> For local development, see [Local Development](#local-development); for examples and local URLs, see [Live Demos](#live-demos). This section only lists troubleshooting steps.
 
 `localhost` is a secure context, so the in-page camera can be tested directly; when a phone accesses the site via a LAN IP, the camera falls back automatically according to the rules in [Camera Capture](#camera-capture).
 
