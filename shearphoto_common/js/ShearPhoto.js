@@ -3443,6 +3443,7 @@ window.ShearPhoto.prototype = {
 					this.dom.innerHTML = HTML;
 					this.dom.parentNode.style.width = arg.scopeWidth + 2 + "px";
 					var domimg = [this.dom.getElementsByTagName("img"), this.dom.getElementsByTagName("a")],
+						/*预览格子只在初始化时创建，缓存节点数组供 resize 复用，避免每次重建 live 集合*/
 						imgUrlFun = function(d, u) {
 							d.src = u;
 						},
@@ -3467,6 +3468,7 @@ window.ShearPhoto.prototype = {
 						},
 						funone, funtwo, funthree, domimgA = domimg[0],
 						pro, leftBorder, topBorder, domimgi;
+					this.tileNodes = Array.prototype.slice.call(domimg[1]);
 					this.domimg = [domimg[0], leng], this.close_ = function() {
 						for (var i = 0; i < leng; i++) {
 							domimgi = domimgA[i];
@@ -3644,13 +3646,24 @@ window.ShearPhoto.prototype = {
 		if (!arg || !arg.scope || !widget) return;
 		clip = clip || this._pointClip;
 		if (!clip || clip.parentNode !== widget) return;
+		/*边框宽度只随 class/布局切换变化，缓存四元组，避免逐帧对齐时重复 getComputedStyle*/
+		var borders = this._scopeBorders,
+			scopeStyle;
+		if (!borders) {
+			scopeStyle = window.getComputedStyle ? window.getComputedStyle(arg.scope) : null;
+			borders = this._scopeBorders = [
+				scopeStyle ? safeParseFloat(scopeStyle.borderLeftWidth) || 0 : 0,
+				scopeStyle ? safeParseFloat(scopeStyle.borderTopWidth) || 0 : 0,
+				scopeStyle ? safeParseFloat(scopeStyle.borderRightWidth) || 0 : 0,
+				scopeStyle ? safeParseFloat(scopeStyle.borderBottomWidth) || 0 : 0
+			];
+		}
 		var scopeRect = arg.scope.getBoundingClientRect(),
 			widgetRect = widget.getBoundingClientRect(),
-			scopeStyle = window.getComputedStyle ? window.getComputedStyle(arg.scope) : null,
-			borderLeft = scopeStyle ? safeParseFloat(scopeStyle.borderLeftWidth) || 0 : 0,
-			borderTop = scopeStyle ? safeParseFloat(scopeStyle.borderTopWidth) || 0 : 0,
-			borderRight = scopeStyle ? safeParseFloat(scopeStyle.borderRightWidth) || 0 : 0,
-			borderBottom = scopeStyle ? safeParseFloat(scopeStyle.borderBottomWidth) || 0 : 0,
+			borderLeft = borders[0],
+			borderTop = borders[1],
+			borderRight = borders[2],
+			borderBottom = borders[3],
 			left = scopeRect.left - widgetRect.left + borderLeft,
 			top = scopeRect.top - widgetRect.top + borderTop,
 			width = Math.max(0, scopeRect.width - borderLeft - borderRight),
@@ -5563,6 +5576,8 @@ window.ShearPhoto.prototype = {
 		var arg = this.arg,
 			widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		if (!widget) return;
+		/*class 切换可能改变截图区边框/盒模型，失效边框缓存*/
+		this._scopeBorders = null;
 		/*完成界面跨断点切换时，同步隐藏 / 显示编辑区*/
 		if (this._completed) {
 			mobile ? addClass(widget, "sp-completed") : removeClass(widget, "sp-completed");
@@ -5612,6 +5627,8 @@ window.ShearPhoto.prototype = {
 	},
 	/*只调整尺寸和位置，不重建 DOM，图片、旋转和特效都保留*/
 	resizeLayout: function() {
+		/*尺寸变化 pass 失效边框缓存，下一次对齐重读一次*/
+		this._scopeBorders = null;
 		var arg = this.arg,
 			scope = arg.scope,
 			oldScopeW = scope.offsetWidth,
@@ -5734,7 +5751,7 @@ window.ShearPhoto.prototype = {
 			proportional = arg.proportional[0],
 			nodes, width, i;
 		if (!preview.dom || Object.prototype.toString.call(widths) !== "[object Array]") return;
-		nodes = preview.dom.getElementsByTagName("a");
+		nodes = preview.tileNodes || preview.dom.getElementsByTagName("a");
 		if (!nodes.length) return;
 		preview.domWidth = 0;
 		for (i = 0; i < nodes.length && i < widths.length; i++) {
@@ -5986,8 +6003,12 @@ window.ShearPhoto.prototype = {
 				min: 0,
 				max: 0,
 				raf: 0,
-				last: null
+				last: null,
+				p0: { clientX: 0, clientY: 0 },
+				p1: { clientX: 0, clientY: 0 }
 			};
+		/*坐标对象与数组全程复用，避免高刷屏每个 touchmove 分配小对象*/
+		state.lastArr = [state.p0, state.p1];
 		if (!scope || !scope.addEventListener) return;
 		function distance(touches) {
 			var dx = touches[0].clientX - touches[1].clientX,
@@ -6095,10 +6116,11 @@ window.ShearPhoto.prototype = {
 			}
 			e.cancelable && e.preventDefault();
 			/*只记录最新坐标，每帧最多更新一次 DOM，降低高刷屏上的重排次数*/
-			state.last = [
-				{ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY },
-				{ clientX: e.touches[1].clientX, clientY: e.touches[1].clientY }
-			];
+			state.p0.clientX = e.touches[0].clientX;
+			state.p0.clientY = e.touches[0].clientY;
+			state.p1.clientX = e.touches[1].clientX;
+			state.p1.clientY = e.touches[1].clientY;
+			state.last = state.lastArr;
 			if (state.raf) return;
 			if (typeof window.requestAnimationFrame !== "function") {
 				apply(state.last);
@@ -6685,6 +6707,7 @@ window.ShearPhoto.prototype = {
 		if (this.preview) {
 			this.preview.dom = false;
 			this.preview.domimg = false;
+			this.preview.tileNodes = false;
 			this.preview.parentNodes = false;
 			this.preview.arg = false;
 			this.preview.WH = [];
