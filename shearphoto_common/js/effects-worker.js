@@ -38,19 +38,26 @@ function processEffect(data) {
 		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();
 	}
 	var result = data.name === "原图" ? AP : AP.ps(data.name),
-		imgData = result.imgData;
+		imgData = result.imgData,
+		width = imgData.width,
+		height = imgData.height;
 	/*GIF 逐帧处理走 raw 模式，直接返回 RGBA，避免每帧再编码 PNG 和解码*/
 	if (data.raw) {
 		return Promise.resolve({
 			id: data.id,
-			width: imgData.width,
-			height: imgData.height,
+			width: width,
+			height: height,
 			buffer: imgData.data.buffer
 		});
 	}
-	var canvas = new OffscreenCanvas(imgData.width, imgData.height),
-		ctx = canvas.getContext("2d");
-	ctx.putImageData(imgData, 0, 0);
+	/*复用实例自带的离屏画布编码，不再额外分配一张全尺寸 OffscreenCanvas，峰值内存约减半*/
+	var canvas = result.canvas,
+		ctx = result.context;
+	/*原图时画布已是源像素，无需回写；特效处理后画布是旧的，需要 putImageData*/
+	if (result !== AP) ctx.putImageData(imgData, 0, 0);
+	/*像素已进画布，提前释放整图 ImageData，异步编码期间不再多占一份 RGBA*/
+	result.imgData = null;
+	imgData = null;
 	return canvas.convertToBlob({
 		type: data.type || "image/jpeg",
 		quality: typeof data.quality === "number" ? data.quality : 0.9
@@ -58,8 +65,8 @@ function processEffect(data) {
 		return {
 			id: data.id,
 			blob: blob,
-			width: imgData.width,
-			height: imgData.height
+			width: width,
+			height: height
 		};
 	});
 }

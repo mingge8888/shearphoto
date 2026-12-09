@@ -1003,27 +1003,6 @@ function currentZoomScale(instance) {
 	return scale > 0 && isFinite(scale) ? scale : 1;
 }
 
-/*读取截框相对截图区的真实中心（截图区坐标）；布局未完成或尺寸为 0 时返回 null。
-  优先测量实际定位的外层容器 formParent，避免与内层 smallbox 之间的 1px 偏差被累加*/
-function cropScreenCenter(instance, arg) {
-	var scope = arg && arg.scope,
-		form = (instance && instance.formParent) || (arg && arg.form),
-		scopeRect, formRect, originLeft, originTop;
-	if (!scope || !form || !scope.getBoundingClientRect || !form.getBoundingClientRect) return null;
-	try {
-		scopeRect = scope.getBoundingClientRect();
-		formRect = form.getBoundingClientRect();
-		if (formRect.width > 0 && formRect.height > 0) {
-			/*用截图区内容区原点（扣掉边框）换算，与 formLeft/formTop 的定位基准保持一致，
-			  否则每帧会把 1px 边框宽度累加进去造成漂移*/
-			originLeft = scopeRect.left + (scope.clientLeft || 0);
-			originTop = scopeRect.top + (scope.clientTop || 0);
-			return [formRect.left - originLeft + formRect.width * .5, formRect.top - originTop + formRect.height * .5];
-		}
-	} catch (error) {}
-	return null;
-}
-
 /*即时预览宽度数组：只保留正数，避免 NaNpx 破坏布局*/
 function normalizePreview(value) {
 	var list = [],
@@ -2078,8 +2057,10 @@ function isMobileLayout(arg, containerWidth) {
 	return viewportHeight > 0 && viewportHeight <= 520 && width <= 1024;
 }
 
-/*特效栏当前是否真正显示；未显示时不占用移动端宽度，避免右侧留白*/
-function effectsVisible(arg) {
+/*特效栏当前是否真正显示；未显示时不占用移动端宽度，避免右侧留白。
+  同一次布局 pass 内可由调用方传入已算好的结果，避免重复 getComputedStyle 强制样式计算*/
+function effectsVisible(arg, visible) {
+	if (visible !== undefined) return visible;
 	var effects = arg.Effects;
 	if (arg.HTML5Effects === false || !effects || !effects.ownerDocument) return false;
 	return window.getComputedStyle(effects, null).display !== "none";
@@ -2095,14 +2076,14 @@ function setMobileVar(widget, name, value) {
 }
 
 /*移动端工具条宽度：跟随特效栏 + 编辑区的实际宽度，避免宽屏时旋转按钮飞出编辑区*/
-function syncMobileRowWidth(arg, widget) {
+function syncMobileRowWidth(arg, widget, visible) {
 	var width;
 	if (!arg || !widget) return;
 	if (!arg.mobileUI) {
 		setMobileVar(widget, "--sp-mobile-row-width", null);
 		return;
 	}
-	width = (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0) + (safeParseFloat(arg.scopeWidth) || 0);
+	width = (effectsVisible(arg, visible) ? MOBILE_EFFECTS_WIDTH : 0) + (safeParseFloat(arg.scopeWidth) || 0);
 	if (width > 0) setMobileVar(widget, "--sp-mobile-row-width", Math.round(width) + "px");
 }
 
@@ -2176,7 +2157,7 @@ function resolveScopeSize(arg, containerWidth) {
 }
 
 /*小屏自适应：按挂载容器宽度收缩编辑区，保持宽高比例*/
-function fitViewport(arg, containerWidth) {
+function fitViewport(arg, containerWidth, visible) {
 	var maxWidth, ratio, i;
 	containerWidth = containerWidth || getContainerWidth(arg.container);
 	/*容器尚未布局（例如外层 flex 宽度为 0）时用视口宽度兜底，避免极窄视口被误判成桌面端*/
@@ -2185,7 +2166,7 @@ function fitViewport(arg, containerWidth) {
 	if (!containerWidth) return false;
 	if (!isMobileLayout(arg, containerWidth)) return false;
 	/*移动端截图效果面板固定在左侧，预留一列宽度，避免挤压溢出*/
-	maxWidth = Math.max(1, containerWidth - (effectsVisible(arg) ? MOBILE_EFFECTS_WIDTH : 0));
+	maxWidth = Math.max(1, containerWidth - (effectsVisible(arg, visible) ? MOBILE_EFFECTS_WIDTH : 0));
 	if (arg.mobileScopeWidth > 0 && maxWidth > arg.mobileScopeWidth) {
 		maxWidth = arg.mobileScopeWidth;
 	}
@@ -2283,8 +2264,10 @@ window.ShearPhoto = function() {
 	/*随机后缀，避免与用户页面已有 id 冲突*/
 	this.idPrefix = "shearphoto" + this.uid + "_" + Math.random().toString(36).slice(2, 7) + "_";
 	this.transformFun();
+	/*Selection 对象每个 window 唯一，构造时缓存；没有选区时不做清除操作，避免每帧 mousemove 空跑 API*/
+	var selection = window.getSelection ? window.getSelection() : null;
 	this.selectionempty = function() {
-		window.getSelection().removeAllRanges();
+		if (selection && selection.rangeCount) selection.removeAllRanges();
 	};
 	this.MyAjax = new window.ShearPhoto.MyAjax();
 	/*每个实例独占 HTML5 / preview，避免多实例共享状态*/
@@ -3870,34 +3853,38 @@ window.ShearPhoto.prototype = {
 			TrueTraverse = !arg.traverse,
 			HTML53D = this.HTML5,
 			relatStyle = arg.RelatStyle || arg.relat.style,
-			/*已有截框位置时，先记录它当前的屏幕中心；重排后放回同一位置，避免缩放时向左/右漂移*/
-			prevCenter = this.saveL ? cropScreenCenter(this, arg) : null,
+			/*已有截框位置时，先记录它当前的屏幕中心；重排后放回同一位置，避免缩放时向左/右漂移。
+			  中心用定位链算术得出（relat 偏移 + 截框偏移 + 外框半宽），
+			  避免缩放每帧 getBoundingClientRect 强制同步重排；截图区隐藏时不取值*/
+			prevCenter = (this.saveL && this.formAllW > 0 && this.formAllH > 0 && !this._completed) ?
+				[this.relatL + this.formLeft + this.formAllW * .5, this.relatT + this.formTop + this.formAllH * .5] : null,
 			RL, BL, RT, BT;
 		if (this.BoxW > this.ImgWidth) {
 			this.relatW = this.ImgWidth;
-			relatStyle.width = this.ImgWidth + "px";
 			var BiW = Math.round((this.BoxW - this.ImgWidth) * .5);
 			RL = (this.relatL = BiW) + "px";
 			BL = -BiW + "px";
 		} else {
-			relatStyle.width = this.BoxW + "px";
 			this.relatW = this.BoxW;
 			RL = BL = this.relatL = 0;
 			TrueTraverse && (cl = (this.BoxW - this.ImgWidth) * .5);
 		}
 		if (this.BoxH > this.ImgHeight) {
 			this.relatH = this.ImgHeight;
-			relatStyle.height = this.ImgHeight + "px";
 			var BiH = Math.round((this.BoxH - this.ImgHeight) * .5);
 			this.relatT = BiH;
 			RT = BiH + "px";
 			BT = -BiH + "px";
 		} else {
 			this.relatH = this.BoxH;
-			relatStyle.height = this.BoxH + "px";
 			RT = BT = this.relatT = 0;
 			TrueTraverse && (ct = (this.BoxH - this.ImgHeight) * .5);
 		}
+		/*值没变时跳过写入：缩放夹住后尺寸不再变化，避免每帧无效样式失效*/
+		var rw = this.relatW + "px",
+			rh = this.relatH + "px";
+		if (relatStyle.width !== rw) relatStyle.width = rw;
+		if (relatStyle.height !== rh) relatStyle.height = rh;
 		HTML53D.setLT(arg.relat, RL, RT);
 		HTML53D.setLT(arg.black, BL, BT);
 		this.AmendOffset(prevCenter);
@@ -5383,9 +5370,11 @@ window.ShearPhoto.prototype = {
 		}
 		/*容器宽度只读一次，避免重复触发样式计算*/
 		containerWidth = getContainerWidth(arg.container);
+		/*特效栏显隐一次 pass 只算一次，向下复用*/
+		var effectsShown = effectsVisible(arg);
 		/*先解析百分比尺寸，再按容器做移动端收缩*/
 		resolveScopeSize(arg, containerWidth);
-		mobileUI = fitViewport(arg, containerWidth);
+		mobileUI = fitViewport(arg, containerWidth, effectsShown);
 		arg.mobileUI = mobileUI;
 		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(RE_TRIM, "") : "";
 		/*relativeUrl 必填，避免自动推断导致资源路径在不同部署环境出错*/
@@ -5409,12 +5398,12 @@ window.ShearPhoto.prototype = {
 			var widget = this.dom.root.parentNode;
 			addClass(widget, "sp-widget");
 			addClass(widget, "sp-mobile");
-			if (effectsVisible(arg)) addClass(widget, "sp-mobile-effects");
+			if (effectsShown) addClass(widget, "sp-mobile-effects");
 			if (arg.mobilePreview) addClass(widget, "sp-mobile-preview");
 			if (widget && arg.mobileEffectsHeight > 0) {
 				widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
 			}
-			syncMobileRowWidth(arg, widget);
+			syncMobileRowWidth(arg, widget, effectsShown);
 			syncMobileSelectSize(arg, widget);
 		}
 		if (!arg.scope) throw new Error("ShearPhoto: 缺少 container 或 scope 对象");
@@ -5543,11 +5532,13 @@ window.ShearPhoto.prototype = {
 		};
 		/*容器宽度只读一次，resolve 和 fit 共用，减少 resize 时的强制布局*/
 		containerWidth = typeof containerWidth === "number" ? containerWidth : getContainerWidth(arg.container);
+		/*特效栏显隐一次 pass 只算一次，向下复用*/
+		var effectsShown = effectsVisible(arg);
 		resolveScopeSize(next, containerWidth);
-		next.mobileUI = fitViewport(next, containerWidth);
+		next.mobileUI = fitViewport(next, containerWidth, effectsShown);
 		if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) {
 			/*尺寸没变但特效栏可能刚显示/隐藏，工具条宽度仍需同步*/
-			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false, effectsShown);
 			syncMobileSelectSize(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
 			/*截图区尺寸没变，但工具栏可能随视口变宽/变窄，滑块要重新对齐*/
 			this.refreshZoomBar();
@@ -5563,7 +5554,7 @@ window.ShearPhoto.prototype = {
 			arg.mobileUI = next.mobileUI;
 			this.applyMobile(next.mobileUI);
 		}
-		syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+		syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false, effectsShown);
 		this.resizeLayout();
 		this.positionPoint();
 	},
@@ -5577,13 +5568,14 @@ window.ShearPhoto.prototype = {
 			mobile ? addClass(widget, "sp-completed") : removeClass(widget, "sp-completed");
 		}
 		if (mobile) {
+			var visible = effectsVisible(arg);
 			addClass(widget, "sp-mobile");
-			effectsVisible(arg) ? addClass(widget, "sp-mobile-effects") : removeClass(widget, "sp-mobile-effects");
+			visible ? addClass(widget, "sp-mobile-effects") : removeClass(widget, "sp-mobile-effects");
 			arg.mobilePreview ? addClass(widget, "sp-mobile-preview") : removeClass(widget, "sp-mobile-preview");
 			if (arg.mobileEffectsHeight > 0) {
 				widget.style.setProperty("--sp-mobile-effects-height", arg.mobileEffectsHeight + "px");
 			}
-			syncMobileRowWidth(arg, widget);
+			syncMobileRowWidth(arg, widget, visible);
 			syncMobileSelectSize(arg, widget);
 			if (arg.SelectBox && arg.SelectBox.parentNode !== this.dom.root) {
 				this.dom.root.appendChild(arg.SelectBox);

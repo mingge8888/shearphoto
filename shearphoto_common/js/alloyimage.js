@@ -5,17 +5,8 @@ try {
 	function(a) {
 			var b = {
 				lib: [],
-				init: function() {
-					this.require("config");
-				},
 				module: function(a, b) {
 					this.lib[a] = b.call(null, this);
-				},
-				/*模块已随引擎一起打包注册，不再动态注入 script，避免创建无用 DOM 节点*/
-				require: function() {},
-				handlerror: function() {},
-				destroySelf: function(b) {
-					throw delete ShearPhoto[a], Error(b);
 				},
 				reflect: function(a, b, c) {
 					return a = this.lib.config.getModuleName(a), this.lib[a].process(b, c);
@@ -25,29 +16,46 @@ try {
 				},
 				add: function(a, b, c, d, e, f, g, h) {
 					return this.lib.addLayer.add(a, b, c, d, e, f, g, h);
-				},
-				applyMatrix: function() {}
+				}
 			};
-			ShearPhoto[a] = function(b, c, d) {
-				if (!(this instanceof ShearPhoto[a])) return new ShearPhoto[a](b, c, d);
-				this.startTime = +new Date();
+			/*skipInit：内部克隆等随后会整块覆盖像素的场景，跳过填色与整图回读，省一次全尺寸 getImageData*/
+			ShearPhoto[a] = function(b, c, d, skipInit) {
+				if (!(this instanceof ShearPhoto[a])) return new ShearPhoto[a](b, c, d, skipInit);
+				this.startTime = Date.now();
 				var e = document.createElement("canvas"),
 					f = e.getContext("2d", { willReadFrequently: true }),
 					imgWidth, imgHeight;
-				isNaN(b) ? (e.width = parseInt(b.width), e.height = parseInt(b.height), c = getComputedStyle(b),
-						imgWidth = parseInt(c.getPropertyValue("width")), imgHeight = parseInt(c.getPropertyValue("height")),
-						isNaN(imgWidth) ? f.drawImage(b, 0, 0) : f.drawImage(b, 0, 0, imgWidth, imgHeight)) : (e.width = b,
-						e.height = c, f.fillStyle = d || "#fff", f.fillRect(0, 0, b, c)), this.canvas = e,
-					this.context = f, this.imgData = f.getImageData(0, 0, e.width, e.height), this.name = a + "_" + Math.random(),
-					this.canvas.id = this.name, this.layers = [];
+				if (isNaN(b)) {
+					e.width = parseInt(b.width);
+					e.height = parseInt(b.height);
+					c = getComputedStyle(b);
+					imgWidth = parseInt(c.getPropertyValue("width"));
+					imgHeight = parseInt(c.getPropertyValue("height"));
+					isNaN(imgWidth) ? f.drawImage(b, 0, 0) : f.drawImage(b, 0, 0, imgWidth, imgHeight);
+					this.imgData = f.getImageData(0, 0, e.width, e.height);
+				} else {
+					e.width = b;
+					e.height = c;
+					if (skipInit && typeof ImageData === "function") {
+						this.imgData = new ImageData(e.width, e.height);
+					} else {
+						f.fillStyle = d || "#fff";
+						f.fillRect(0, 0, e.width, e.height);
+						this.imgData = f.getImageData(0, 0, e.width, e.height);
+					}
+				}
+				this.canvas = e;
+				this.context = f;
+				this.name = a + "_" + Math.random();
+				this.canvas.id = this.name;
+				this.layers = [];
 			}, ShearPhoto[a].module = function(a, c) {
 				b.module(a, c);
 			}, ShearPhoto[a].dorsyMath = function() {
 				return b.lib.dorsyMath;
 			}, ShearPhoto[a].prototype = {
 				act: function(a) {
-					var c = [],
-						c = Array.prototype.slice.call(arguments, 1);
+					var c = Array.prototype.slice.call(arguments, 1);
 					return b.reflect(a, this.imgData, c), this;
 				},
 				view: function(a, b, c, d, e) {
@@ -99,7 +107,7 @@ try {
 					return this.layers.push([a, b, c, d]), this;
 				},
 				clone: function() {
-					var b = new ShearPhoto[a](this.canvas.width, this.canvas.height);
+					var b = new ShearPhoto[a](this.canvas.width, this.canvas.height, null, true);
 					/*直接复制像素缓冲，避免 putImageData + getImageData 的两次整图拷贝*/
 					b.imgData.data.set(this.imgData.data);
 					return b;
@@ -154,8 +162,8 @@ try {
 		function(a) {
 			ShearPhoto[a].module("ImageEnhance", function() {
 				return {
+					/*恒等变换：无需遍历像素*/
 					process: function(a) {
-						for (var b = a.data, c = 0, d = b.length; d > c; c += 4);
 						return a;
 					}
 				};
@@ -163,93 +171,64 @@ try {
 		}("psLib"),
 		function(a) {
 			ShearPhoto[a].module("addLayer", function() {
+				/*混合模式在循环外解析成函数一次，避免逐像素逐通道做字符串 switch*/
+				var BLENDS = {
+					"正常": function(x, y) { return y; },
+					"颜色减淡": function(x, y) { return x + x * y / (255 - y); },
+					"变暗": function(x, y) { return x < y ? x : y; },
+					"变亮": function(x, y) { return x > y ? x : y; },
+					"正片叠底": function(x, y) { return x * y / 255 | 0; },
+					"滤色": function(x, y) { return 255 - (255 - x) * (255 - y) / 255 | 0; },
+					"叠加": function(x, y) { return 127.5 >= x ? x * y / 127.5 : 255 - (255 - x) * (255 - y) / 127.5; },
+					"强光": function(x, y) { return 127.5 >= y ? x * y / 127.5 : x + (255 - x) * (y - 127.5) / 127.5; },
+					"差值": function(x, y) { return x > y ? x - y : y - x; },
+					"排除": function(x, y) { return x + y - x * y / 127.5; },
+					"点光": function(x, y) { return x < 2 * y - 255 ? 2 * y - 255 : x < 2 * y ? x : 2 * y; },
+					"颜色加深": function(x, y) { return 255 - 255 * (255 - x) / y; },
+					"线性加深": function(x, y) { var j = x + y; return j > 255 ? j - 255 : 0; },
+					"线性减淡": function(x, y) { var j = x + y; return j > 255 ? 255 : j; },
+					"柔光": function(x, y) { return 127.5 > y ? ((2 * y - 255) * (255 - x) / 65025 + 1) * x : (2 * y - 255) * (Math.sqrt(x / 255) - x / 255) + x; },
+					"亮光": function(x, y) { return 127.5 > y ? 255 * (1 - (255 - x) / (2 * y)) : x / (2 * (1 - y / 255)); },
+					"线性光": function(x, y) { var j = x + 2 * y - 255; return j > 255 ? 255 : j; },
+					"实色混合": function(x, y) { return y < 255 - x ? 0 : 255; }
+				};
 				return {
 					add: function(a, b, c, d, e, f, g, h) {
-						var i, j, k, l, m, n, o, p;
-						for (g = a.data, i = b.data, e = e || 0, f = f || 0, d = d || 1, h = h || "RGB",
-							/[RGB]+/.test(h) || (h = "RGB"), k = h.replace("R", "0").replace("G", "1").replace("B", "2"),
-							h = a.width, l = i.length, b = b.width, k = [-1 < k.indexOf("0"), -1 < k.indexOf("1"), -1 < k.indexOf("2")],
-							o = 0, p = g.length; p > o; o += 4)
-							if (m = o / 4, n = m / h | 0, m %= h,
-								n -= f, m -= e, n = n * b + m, n *= 4, n >= 0 && l - 4 > n && b > m && m >= 0)
-								for (m = 0; 3 > m && 0 != i[n + 3]; m++) switch (g[o + 3] = i[n + 3],
-									c) {
-									case "颜色减淡":
-										k[m] && (j = g[o + m] + g[o + m] * i[n + m] / (255 - i[n + m]), g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "变暗":
-										k[m] && (j = g[o + m] < i[n + m] ? g[o + m] : i[n + m], g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "变亮":
-										k[m] && (j = g[o + m] > i[n + m] ? g[o + m] : i[n + m], g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "正片叠底":
-										k[m] && (j = g[o + m] * i[n + m] / 255 | 0, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "滤色":
-										k[m] && (j = 255 - (255 - g[o + m]) * (255 - i[n + m]) / 255 | 0, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "叠加":
-										k[m] && (j = 127.5 >= g[o + m] ? g[o + m] * i[n + m] / 127.5 : 255 - (255 - g[o + m]) * (255 - i[n + m]) / 127.5,
-											g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "强光":
-										k[m] && (j = 127.5 >= i[n + m] ? g[o + m] * i[n + m] / 127.5 : g[o + m] + (255 - g[o + m]) * (i[n + m] - 127.5) / 127.5,
-											g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "差值":
-										k[m] && (j = g[o + m] > i[n + m] ? g[o + m] - i[n + m] : i[n + m] - g[o + m], g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "排除":
-										k[m] && (j = g[o + m] + i[n + m] - g[o + m] * i[n + m] / 127.5, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "点光":
-										k[m] && (j = g[o + m] < 2 * i[n + m] - 255 ? 2 * i[n + m] - 255 : g[o + m] < 2 * i[n + m] ? g[o + m] : 2 * i[n + m],
-											g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "颜色加深":
-										k[m] && (j = 255 - 255 * (255 - g[o + m]) / i[n + m], g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "线性加深":
-										k[m] && (j = g[o + m] + i[n + m], j = j > 255 ? j - 255 : 0, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "线性减淡":
-										k[m] && (j = g[o + m] + i[n + m], j = j > 255 ? 255 : j, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "柔光":
-										k[m] && (j = 127.5 > i[n + m] ? ((2 * i[n + m] - 255) * (255 - g[o + m]) / 65025 + 1) * g[o + m] : (2 * i[n + m] - 255) * (Math.sqrt(g[o + m] / 255) - g[o + m] / 255) + g[o + m],
-											g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "亮光":
-										k[m] && (j = 127.5 > i[n + m] ? 255 * (1 - (255 - g[o + m]) / (2 * i[n + m])) : g[o + m] / (2 * (1 - i[n + m] / 255)),
-											g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "线性光":
-										k[m] && (j = g[o + m] + 2 * i[n + m] - 255, j = j > 255 ? 255 : j, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									case "实色混合":
-										k[m] && (j = i[n + m] < 255 - g[o + m] ? 0 : 255, g[o + m] = (1 - d) * g[o + m] + d * j);
-										break;
-
-									default:
-										k[m] && (j = i[n + m], g[o + m] = (1 - d) * g[o + m] + d * j);
+						var dst = a.data, src = b.data,
+							dw = a.width, sw = b.width,
+							len = src.length, total = dst.length,
+							blend = BLENDS[c] || BLENDS["正常"],
+							inv, k0, k1, k2, mask, o, n, m, lim;
+						e = e || 0; f = f || 0; d = d || 1; h = h || "RGB";
+						/[RGB]+/.test(h) || (h = "RGB");
+						mask = h.replace("R", "0").replace("G", "1").replace("B", "2");
+						k0 = -1 < mask.indexOf("0"); k1 = -1 < mask.indexOf("1"); k2 = -1 < mask.indexOf("2");
+						inv = 1 - d;
+						if (e === 0 && f === 0 && sw === dw) {
+							/*同尺寸无偏移：源索引即目标索引，省掉逐像素除法/取模；保留 l-4>n 的原有边界语义*/
+							lim = total < len - 4 ? total : len - 4;
+							for (o = 0; o < lim; o += 4) {
+								if (src[o + 3] === 0) continue;
+								dst[o + 3] = src[o + 3];
+								if (k0) dst[o] = inv * dst[o] + d * blend(dst[o], src[o]);
+								if (k1) dst[o + 1] = inv * dst[o + 1] + d * blend(dst[o + 1], src[o + 1]);
+								if (k2) dst[o + 2] = inv * dst[o + 2] + d * blend(dst[o + 2], src[o + 2]);
+							}
+						} else {
+							for (o = 0; o < total; o += 4) {
+								m = o / 4;
+								n = ((m / dw | 0) - f) * sw + (m % dw - e);
+								n *= 4;
+								m = m % dw - e;
+								if (n >= 0 && len - 4 > n && sw > m && m >= 0) {
+									if (src[n + 3] === 0) continue;
+									dst[o + 3] = src[n + 3];
+									if (k0) dst[o] = inv * dst[o] + d * blend(dst[o], src[n]);
+									if (k1) dst[o + 1] = inv * dst[o + 1] + d * blend(dst[o + 1], src[n + 1]);
+									if (k2) dst[o + 2] = inv * dst[o + 2] + d * blend(dst[o + 2], src[n + 2]);
 								}
+							}
+						}
 						return a;
 					}
 				};
@@ -259,10 +238,17 @@ try {
 			ShearPhoto[a].module("brightness", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h;
-						for (c = a.data, d = b[0] / 50, e = Math.tan((45 + 44 * ((b[1] || 0) / 50)) * Math.PI / 180),
-							f = 0, g = c.length; g > f; f += 4)
-							for (h = 0; 3 > h; h++) c[f + h] = (c[f + h] - 127.5 * (1 - d)) * e + 127.5 * (1 + d);
+						var c = a.data,
+							d = b[0] / 50,
+							e = Math.tan((45 + 44 * ((b[1] || 0) / 50)) * Math.PI / 180),
+							sub = 127.5 * (1 - d),
+							add = 127.5 * (1 + d),
+							f, g;
+						for (f = 0, g = c.length; f < g; f += 4) {
+							c[f] = (c[f] - sub) * e + add;
+							c[f + 1] = (c[f + 1] - sub) * e + add;
+							c[f + 2] = (c[f + 2] - sub) * e + add;
+						}
 						return a;
 					}
 				};
@@ -344,12 +330,20 @@ try {
 			ShearPhoto[a].module("corrode", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h, i, j, k;
-						for (c = parseInt(b[0]) || 3, d = a.data, e = a.width, f = a.height, g = 0; e > g; g++)
-							for (h = 0; f > h; h++)
-								for (i = ((2 * Math.random() * c) | 0) - c,
-									j = ((2 * Math.random() * c) | 0) - c, k = h * e + g, i = (h + i) * e + g + j,
-									j = 0; 3 > j; j++) d[4 * k + j] = d[4 * i + j];
+						var c = parseInt(b[0]) || 3,
+							d = a.data, e = a.width, f = a.height,
+							g, h, di, dj, src, dst;
+						/*保持原有 x 外层 / y 内层遍历：腐蚀会读已写像素，顺序影响结果*/
+						for (g = 0; g < e; g++)
+							for (h = 0; h < f; h++) {
+								di = ((2 * Math.random() * c) | 0) - c;
+								dj = ((2 * Math.random() * c) | 0) - c;
+								dst = 4 * (h * e + g);
+								src = 4 * ((h + di) * e + g + dj);
+								d[dst] = d[src];
+								d[dst + 1] = d[src + 1];
+								d[dst + 2] = d[src + 2];
+							}
 						return a;
 					}
 				};
@@ -359,11 +353,16 @@ try {
 			ShearPhoto[a].module("curve", function(a) {
 				return {
 					process: function(b, c) {
-						var d, e, f, g, h, i, j, k;
-						for (d = a.lib.dorsyMath.lagrange(c[0], c[1]), e = b.data, f = b.width, g = b.height,
-							h = 0; f > h; h++)
-							for (i = 0; g > i; i++)
-								for (j = i * f + h, k = 0; 3 > k; k++) e[4 * j + k] = d(e[4 * j + k]);
+						var fn = a.lib.dorsyMath.lagrange(c[0], c[1]),
+							lut = new Float64Array(256),
+							e = b.data, n, v;
+						/*插值只依赖 0~255 的输入：先建查找表，避免逐像素重复做 O(控制点²) 的拉格朗日求值*/
+						for (v = 0; v < 256; v++) lut[v] = fn(v);
+						for (n = 0; n < e.length; n += 4) {
+							e[n] = lut[e[n]];
+							e[n + 1] = lut[e[n + 1]];
+							e[n + 2] = lut[e[n + 2]];
+						}
 						return b;
 					}
 				};
@@ -373,15 +372,26 @@ try {
 			ShearPhoto[a].module("darkCorner", function(a) {
 				return {
 					process: function(b, c) {
-						var d, e, f, g, h, i, j, k, l, m, n, o, p, q;
-						for (d = parseInt(c[0]) || 3, e = c[1] || 30, f = b.data, g = b.width, h = b.height,
-							i = 2 * g / 3, j = 1 * h / 2, k = a.lib.dorsyMath.distance([i, j]), d = k * (1 - d / 10),
-							l = 0; g > l; l++)
-							for (m = 0; h > m; m++)
-								for (n = m * g + l, o = 0; 3 > o; o++) p = f[4 * n + o],
-									q = (a.lib.dorsyMath.distance([l, m], [i, j]) - d) / (k - d), 0 > q && (q = 0),
-									p = (0 * Math.pow(1 - q, 3) + .06 * q * Math.pow(1 - q, 2) + 3 * .3 * q * q * (1 - q) + 1 * Math.pow(q, 3)) * p * e / 255,
-									f[4 * n + o] -= p;
+						var d = parseInt(c[0]) || 3,
+							e = c[1] || 30,
+							f = b.data, g = b.width, h = b.height,
+							i = 2 * g / 3, j = h / 2,
+							k = Math.sqrt(i * i + j * j),
+							l, m, n, q, u, bez, dx, dy;
+						d = k * (1 - d / 10);
+						for (l = 0; l < g; l++)
+							for (m = 0; m < h; m++) {
+								/*距离与贝塞尔权重每像素只算一次，三通道共用；不再逐通道创建复数对象*/
+								dx = l - i; dy = m - j;
+								q = (Math.sqrt(dx * dx + dy * dy) - d) / (k - d);
+								0 > q && (q = 0);
+								u = 1 - q;
+								bez = 0 * Math.pow(u, 3) + .06 * q * Math.pow(u, 2) + 3 * .3 * q * q * u + 1 * Math.pow(q, 3);
+								n = 4 * (m * g + l);
+								f[n] -= bez * f[n] * e / 255;
+								f[n + 1] -= bez * f[n + 1] * e / 255;
+								f[n + 2] -= bez * f[n + 2] * e / 255;
+							}
 						return b;
 					}
 				};
@@ -444,63 +454,74 @@ try {
 						var f = c.data,
 							g = c.width,
 							l = c.height,
-							h = d.length,
-							half = (Math.sqrt(h) - 1) / 2 | 0,
-							out = [],
+							half = (Math.sqrt(d.length) - 1) / 2 | 0,
+							/*用一份等尺寸快照代替稀疏 out 数组：大图下稀疏数组会膨胀成字典模式占用数倍内存*/
+							src = f.slice(),
 							k, m, n, o, q, r, s, t, w, rr, gg, bb;
-						for (e = e || 0, k = 0; k < f.length; k += 4)
-							if (m = k / 4, n = m / g | 0, o = m % g, 0 != n && 0 != o) {
-								rr = gg = bb = 0, w = 0;
-								for (q = -half; q <= half; q++) {
-									/*越界像素按 0 参与卷积，与原来 Matrix 填充 0 的行为一致*/
-									if (r = n + q, r < 0 || r >= l) {
-										w += 2 * half + 1;
-										continue;
-									}
-									for (s = -half; s <= half; s++, w++)
-										if (t = o + s, t >= 0 && t < g) {
-											t = 4 * (r * g + t);
-											rr += f[t] * d[w], gg += f[t + 1] * d[w], bb += f[t + 2] * d[w];
-										}
+						e = e || 0;
+						for (k = 0; k < f.length; k += 4) {
+							m = k / 4; n = m / g | 0; o = m % g;
+							if (0 == n || 0 == o) continue;
+							rr = gg = bb = 0; w = 0;
+							for (q = -half; q <= half; q++) {
+								/*越界像素按 0 参与卷积，与原来 Matrix 填充 0 的行为一致*/
+								r = n + q;
+								if (r < 0 || r >= l) {
+									w += 2 * half + 1;
+									continue;
 								}
-								out[k] = rr, out[k + 1] = gg, out[k + 2] = bb;
+								for (s = -half; s <= half; s++, w++)
+									if (t = o + s, t >= 0 && t < g) {
+										t = 4 * (r * g + t);
+										rr += src[t] * d[w], gg += src[t + 1] * d[w], bb += src[t + 2] * d[w];
+									}
 							}
-						for (k = 0; k < f.length; k++) out[k] && out[k] < e && (f[k] = out[k]);
+							/*读快照写原图，等价于原先“先算 out 再统一回写”，且无需第二遍全量遍历*/
+							if (rr && rr < e) f[k] = rr;
+							if (gg && gg < e) f[k + 1] = gg;
+							if (bb && bb < e) f[k + 2] = bb;
+						}
 						return c;
 					},
-					RGBToHSI: function(a, b, c) {
+					/*out 可选：传入复用对象可避免逐像素新建结果对象（applyInHSI 热路径）*/
+					RGBToHSI: function(a, b, c, out) {
 						var d = (a - b + a - c) / 2 / Math.sqrt((a - b) * (a - b) + (a - c) * (b - c)) || 0,
 							d = Math.acos(d),
 							d = c > b ? 2 * Math.PI - d : d,
 							e = 1 - 3 * Math.min(a, b, c) / (a + b + c);
-						return d > 2 * Math.PI && (d = 2 * Math.PI), 0 > d && (d = 0), {
-							H: d,
-							S: e,
-							I: (a + b + c) / 3
-						};
+						d > 2 * Math.PI && (d = 2 * Math.PI); 0 > d && (d = 0);
+						out = out || {};
+						out.H = d; out.S = e; out.I = (a + b + c) / 3;
+						return out;
 					},
-					HSIToRGB: function(a, b, c) {
-						if (0 > a ? (a %= 2 * Math.PI, a += 2 * Math.PI) : a %= 2 * Math.PI, a <= 2 * Math.PI / 3) var d = c * (1 - b),
+					HSIToRGB: function(a, b, c, out) {
+						var d, e, f;
+						if (0 > a ? (a %= 2 * Math.PI, a += 2 * Math.PI) : a %= 2 * Math.PI, a <= 2 * Math.PI / 3) d = c * (1 - b),
 							e = c * (1 + b * Math.cos(a) / Math.cos(Math.PI / 3 - a)),
 							f = 3 * c - (e + d);
 						else a <= 4 * Math.PI / 3 ? (a -= 2 * Math.PI / 3,
 							e = c * (1 - b), f = c * (1 + b * Math.cos(a) / Math.cos(Math.PI / 3 - a)), d = 3 * c - (f + e)) : (a -= 4 * Math.PI / 3,
 							f = c * (1 - b), d = c * (1 + b * Math.cos(a) / Math.cos(Math.PI / 3 - a)), e = 3 * c - (f + d));
-						return {
-							R: e,
-							G: f,
-							B: d
-						};
+						out = out || {};
+						out.R = e; out.G = f; out.B = d;
+						return out;
 					},
 					applyInHSI: function(a, b) {
-						var c, d, e, f;
-						for (c = a.data, d = 0, e = c.length; e > d; d += 4) f = this.RGBToHSI(c[d], c[d + 1], c[d + 2]),
-							b(f), 1 < f.S && (f.S = 1), 0 > f.S && (f.S = 0), f = this.HSIToRGB(f.H, f.S, f.I),
-							c[d] = f.R, c[d + 1] = f.G, c[d + 2] = f.B;
+						var c = a.data, d, hsi = {}, rgb = {}, f;
+						/*复用两个结果对象，消除逐像素两次对象分配的 GC 压力*/
+						for (d = 0; d < c.length; d += 4) {
+							f = this.RGBToHSI(c[d], c[d + 1], c[d + 2], hsi);
+							b(f);
+							1 < f.S && (f.S = 1); 0 > f.S && (f.S = 0);
+							f = this.HSIToRGB(f.H, f.S, f.I, rgb);
+							c[d] = f.R; c[d + 1] = f.G; c[d + 2] = f.B;
+						}
 					},
 					applyInCoordinate: function() {},
 					distance: function(a, c) {
-						return c = c || [0, 0], a = new b.C(a[0], a[1]), c = new b.C(c[0], c[1]), a.minus(c).distance();
+						c = c || [0, 0];
+						var dx = a[0] - c[0], dy = a[1] - c[1];
+						return Math.sqrt(dx * dx + dy * dy);
 					},
 					xyToIFun: function(a) {
 						return function(b, c, d) {
@@ -569,16 +590,24 @@ try {
 			ShearPhoto[a].module("dotted", function(a) {
 				return {
 					process: function(b, c) {
-						var d, e, f, g, h, i, j, k, l, m, n, o, p, q;
-						for (d = parseInt(c[0]) || 1, e = parseInt(c[1]) || 1, f = b.data, g = b.width,
-							h = b.height, i = 2 * d + 1, j = [], k = e * e, e = -d; d > e; e++)
-							for (l = -d; d > l; l++) e * e + l * l > k && j.push([e, l]);
-						for (d = a.lib.dorsyMath.xyToIFun(g), e = 0, g = parseInt(g / i); g > e; e++)
-							for (l = 0,
-								k = parseInt(h / i); k > l; l++)
-								for (m = parseInt((e + .5) * i), n = parseInt((l + .5) * i),
-									o = 0; o < j.length; o++) p = m + j[o][0], q = n + j[o][1], f[d(p, q, 3)] = 225,
-									f[d(p, q, 2)] = 225, f[d(p, q, 0)] = 225, f[d(p, q, 1)] = 225;
+						var d = parseInt(c[0]) || 1,
+							e = parseInt(c[1]) || 1,
+							f = b.data, g = b.width, h = b.height,
+							i = 2 * d + 1,
+							/*偏移表拍平成一维，内联索引计算，去掉每点 4 次闭包调用*/
+							j = [], k = e * e, ex, ey, bx, by, cx, cy, m, n, o, idx;
+						for (ex = -d; ex < d; ex++)
+							for (ey = -d; ey < d; ey++)
+								ex * ex + ey * ey > k && j.push(ex, ey);
+						cx = parseInt(g / i); cy = parseInt(h / i);
+						for (bx = 0; bx < cx; bx++)
+							for (by = 0; by < cy; by++) {
+								m = parseInt((bx + .5) * i); n = parseInt((by + .5) * i);
+								for (o = 0; o < j.length; o += 2) {
+									idx = 4 * ((n + j[o + 1]) * g + (m + j[o]));
+									f[idx + 3] = 225; f[idx + 2] = 225; f[idx] = 225; f[idx + 1] = 225;
+								}
+							}
 						return b;
 					}
 				};
@@ -586,9 +615,8 @@ try {
 		}("psLib"),
 		function(a) {
 			ShearPhoto[a].module("easy", function() {
-				return {
-					getFun: function(b) {
-						return {
+				/*特效函数表只构建一次，避免每次 ps() 重建 14 个闭包*/
+				var fns = {
 							softenFace: function() {
 								return this.clone().add(this.act("高斯模糊", 10), "滤色").act("亮度", -10, 5);
 							},
@@ -636,7 +664,10 @@ try {
 							rough: function() {
 								return this.add(ShearPhoto[a](this.canvas.width, this.canvas.height, "#000").act("喷点").act("反色").act("浮雕效果"), "叠加");
 							}
-						}[b];
+				};
+				return {
+					getFun: function(b) {
+						return fns[b];
 					}
 				};
 			});
@@ -645,15 +676,18 @@ try {
 			ShearPhoto[a].module("embossment", function() {
 				return {
 					process: function(a) {
-						var b, c, d, e, f, g, h, i, j;
-						for (b = a.data, c = a.width, d = [], e = 0, f = b.length; f > e; e += 4)
-							if (g = e / 4,
-								h = g / c | 0, i = g % c, g = 4 * ((h - 1) * c + (i - 1)), j = 4 * (h + 1) * c + 4 * (i + 1),
-								0 != h && 0 != i) {
-								for (h = 0; 3 > h; h++) d[e + h] = b[g + h] - b[j + h] + 127.5;
-								d[e + 4] = b[e + 4];
-							}
-						for (e = 0, f = b.length; f > e; e++) b[e] = d[e] || b[e];
+						var b = a.data, c = a.width,
+							/*等尺寸快照代替稀疏 d 数组，避免大图下字典模式内存膨胀*/
+							src = b.slice(),
+							e, f, g, h, i, j, v;
+						for (e = 0, f = b.length; e < f; e += 4) {
+							g = e / 4; h = g / c | 0; i = g % c;
+							if (0 == h || 0 == i) continue;
+							g = 4 * ((h - 1) * c + (i - 1)); j = 4 * (h + 1) * c + 4 * (i + 1);
+							v = src[g] - src[j] + 127.5; if (v) b[e] = v;
+							v = src[g + 1] - src[j + 1] + 127.5; if (v) b[e + 1] = v;
+							v = src[g + 2] - src[j + 2] + 127.5; if (v) b[e + 2] = v;
+						}
 						return a;
 					}
 				};
@@ -667,23 +701,44 @@ try {
 							k = a.width,
 							l = a.height,
 							m = [],
-							n = 0;
+							n = 0, lo, row, w;
 						for (b = Math.floor(b) || 3, c = c || b / 3, d = 1 / (Math.sqrt(2 * Math.PI) * c),
 							g = -1 / (2 * c * c), h = 0, c = -b; b >= c; c++, h++) f = d * Math.exp(g * c * c),
 							m[h] = f, n += f;
 						for (h = 0, c = m.length; c > h; h++) m[h] /= n;
-						for (d = 0; l > d; d++)
+						/*固定 tap 数保持循环可预测；行/列基址与核权重提到内层外，每 tap 只查一次权重*/
+						for (d = 0; l > d; d++) {
+							row = 4 * d * k;
 							for (c = 0; k > c; c++) {
-								for (n = e = f = g = 0, i = -b; b >= i; i++) h = c + i, h >= 0 && k > h && (h = 4 * (d * k + h),
-									e += j[h] * m[i + b], f += j[h + 1] * m[i + b], g += j[h + 2] * m[i + b], n += m[i + b]);
-								h = 4 * (d * k + c), j[h] = e / n, j[h + 1] = f / n, j[h + 2] = g / n;
+								n = e = f = g = 0;
+								for (i = -b; b >= i; i++) {
+									h = c + i;
+									if (h >= 0 && k > h) {
+										h = row + 4 * h;
+										w = m[i + b];
+										e += j[h] * w; f += j[h + 1] * w; g += j[h + 2] * w; n += w;
+									}
+								}
+								h = row + 4 * c;
+								j[h] = e / n; j[h + 1] = f / n; j[h + 2] = g / n;
 							}
-						for (c = 0; k > c; c++)
+						}
+						for (c = 0; k > c; c++) {
+							lo = 4 * c;
 							for (d = 0; l > d; d++) {
-								for (n = e = f = g = 0, i = -b; b >= i; i++) h = d + i, h >= 0 && l > h && (h = 4 * (h * k + c),
-									e += j[h] * m[i + b], f += j[h + 1] * m[i + b], g += j[h + 2] * m[i + b], n += m[i + b]);
-								h = 4 * (d * k + c), j[h] = e / n, j[h + 1] = f / n, j[h + 2] = g / n;
+								n = e = f = g = 0;
+								for (i = -b; b >= i; i++) {
+									h = d + i;
+									if (h >= 0 && l > h) {
+										h = 4 * h * k + lo;
+										w = m[i + b];
+										e += j[h] * w; f += j[h + 1] * w; g += j[h + 2] * w; n += w;
+									}
+								}
+								h = 4 * d * k + lo;
+								j[h] = e / n; j[h + 1] = f / n; j[h + 2] = g / n;
 							}
+						}
 						return a;
 					}
 				};
@@ -702,16 +757,26 @@ try {
 			ShearPhoto[a].module("mosaic", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h, i, j, k, l, m, n, o;
-						for (c = parseInt(b[0]) || 3, d = a.data, e = a.width, f = a.height, c = 2 * c + 1,
-							g = 0, h = parseInt(e / c); h > g; g++)
-							for (i = 0, j = parseInt(f / c); j > i; i++) {
-								for (k = [], l = [0, 0, 0], m = 0; c > m; m++)
-									for (n = 0; c > n; n++) o = (i * c + m) * e + g * c + n,
-										l[0] += d[4 * o], l[1] += d[4 * o + 1], l[2] += d[4 * o + 2];
-								for (k[0] = l[0] / (c * c), k[1] = l[1] / (c * c), k[2] = l[2] / (c * c), m = 0; c > m; m++)
-									for (n = 0; c > n; n++) o = (i * c + m) * e + g * c + n,
-										d[4 * o] = k[0], d[4 * o + 1] = k[1], d[4 * o + 2] = k[2];
+						var c = parseInt(b[0]) || 3,
+							d = a.data, e = a.width, f = a.height,
+							size = 2 * c + 1, area = size * size,
+							cols = parseInt(e / size), rows = parseInt(f / size),
+							gx, gy, m, n, o, r, gg, bb;
+						for (gx = 0; gx < cols; gx++)
+							for (gy = 0; gy < rows; gy++) {
+								/*块均值用标量累加，去掉每块两个临时数组*/
+								r = gg = bb = 0;
+								for (m = 0; m < size; m++)
+									for (n = 0; n < size; n++) {
+										o = 4 * ((gy * size + m) * e + gx * size + n);
+										r += d[o]; gg += d[o + 1]; bb += d[o + 2];
+									}
+								r /= area; gg /= area; bb /= area;
+								for (m = 0; m < size; m++)
+									for (n = 0; n < size; n++) {
+										o = 4 * ((gy * size + m) * e + gx * size + n);
+										d[o] = r; d[o + 1] = gg; d[o + 2] = bb;
+									}
 							}
 						return a;
 					}
@@ -722,11 +787,14 @@ try {
 			ShearPhoto[a].module("noise", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h, i, j, k;
-						for (c = parseInt(b[0]) || 100, d = a.data, e = a.width, f = a.height, g = 0; e > g; g++)
-							for (h = 0; f > h; h++)
-								for (i = h * e + g,
-									j = 0; 3 > j; j++) k = parseInt(2 * Math.random() * c) - c, d[4 * i + j] += k;
+						var c = parseInt(b[0]) || 100,
+							d = a.data, n, k;
+						/*各像素独立：线性遍历缓存友好；|0 代替 parseInt 避免数字转字符串*/
+						for (n = 0; n < d.length; n += 4) {
+							k = (2 * Math.random() * c | 0) - c; d[n] += k;
+							k = (2 * Math.random() * c | 0) - c; d[n + 1] += k;
+							k = (2 * Math.random() * c | 0) - c; d[n + 2] += k;
+						}
 						return a;
 					}
 				};
@@ -736,12 +804,13 @@ try {
 			ShearPhoto[a].module("oilPainting", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h, i, j, k;
-						for (c = parseInt(b[0]) || 16, d = a.data, e = a.width, f = a.height, g = 0; e > g; g++)
-							for (h = 0; f > h; h++) {
-								for (i = h * e + g, j = 0, k = 0; 3 > k; k++) j += d[4 * i + k];
-								for (j /= 3, j = parseInt(j / c) * c, k = 0; 3 > k; k++) d[4 * i + k] = j;
-							}
+						var c = parseInt(b[0]) || 16,
+							d = a.data, n, j;
+						for (n = 0; n < d.length; n += 4) {
+							j = (d[n] + d[n + 1] + d[n + 2]) / 3;
+							j = (j / c | 0) * c;
+							d[n] = j; d[n + 1] = j; d[n + 2] = j;
+						}
 						return a;
 					}
 				};
@@ -763,12 +832,19 @@ try {
 			ShearPhoto[a].module("sharp", function() {
 				return {
 					process: function(a, b) {
-						var c, d, e, f, g, h, i, j, k;
-						for (c = b[0] || .6, d = a.data, e = a.width, f = 0, g = d.length; g > f; f += 4)
-							if (h = f / 4,
-								i = h / e | 0, j = h % e, 0 != i && 0 != j)
-								for (k = 4 * ((i - 1) * e + (j - 1)),
-									i = 4 * ((i - 1) * e + j), h = 4 * (h - 1), j = 0; 3 > j; j++) d[f + j] += (d[f + j] - (d[i + j] + d[h + j] + d[k + j]) / 3) * c;
+						var c = b[0] || .6, d = a.data, e = a.width,
+							f, g, h, i, j, up, left, diag;
+						for (f = 0, g = d.length; f < g; f += 4) {
+							h = f / 4; i = h / e | 0; j = h % e;
+							if (0 == i || 0 == j) continue;
+							diag = 4 * ((i - 1) * e + (j - 1));
+							up = 4 * ((i - 1) * e + j);
+							left = 4 * (h - 1);
+							/*保持原位读写（读已处理邻居），与原有锐化结果一致*/
+							d[f] += (d[f] - (d[up] + d[left] + d[diag]) / 3) * c;
+							d[f + 1] += (d[f + 1] - (d[up + 1] + d[left + 1] + d[diag + 1]) / 3) * c;
+							d[f + 2] += (d[f + 2] - (d[up + 2] + d[left + 2] + d[diag + 2]) / 3) * c;
+						}
 						return a;
 					}
 				};
@@ -801,8 +877,15 @@ try {
 			ShearPhoto[a].module("toThresh", function(a) {
 				return {
 					process: function(b, c) {
-						var d, e, f;
-						for (b = a.lib.toGray.process(b), d = b.data, c = c[0] || 128, e = 0, f = d.length; f > e; e++)(e + 1) % 4 && (d[e] = d[e] > c ? 255 : 0);
+						var d, e, t;
+						b = a.lib.toGray.process(b);
+						d = b.data; t = c[0] || 128;
+						/*按像素步进，跳过 alpha，去掉逐字节取模*/
+						for (e = 0; e < d.length; e += 4) {
+							d[e] = d[e] > t ? 255 : 0;
+							d[e + 1] = d[e + 1] > t ? 255 : 0;
+							d[e + 2] = d[e + 2] > t ? 255 : 0;
+						}
 						return b;
 					}
 				};
