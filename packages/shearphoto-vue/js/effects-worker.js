@@ -53,8 +53,8 @@ function processEffect(data) {
 	/*复用实例自带的离屏画布编码，不再额外分配一张全尺寸 OffscreenCanvas，峰值内存约减半*/
 	var canvas = result.canvas,
 		ctx = result.context;
-	/*原图时画布已是源像素，无需回写；特效处理后画布是旧的，需要 putImageData*/
-	if (result !== AP) ctx.putImageData(imgData, 0, 0);
+	/*只有"原图"画布才已是源像素；其余特效无论返回 this 还是克隆，画布都是旧的，必须回写*/
+	if (data.name !== "原图") ctx.putImageData(imgData, 0, 0);
 	/*像素已进画布，提前释放整图 ImageData，异步编码期间不再多占一份 RGBA*/
 	result.imgData = null;
 	imgData = null;
