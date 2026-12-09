@@ -173,7 +173,11 @@ function bindDragEnd(this_, dom) {
 /*解绑拖动事件并解除触摸手势锁，结束后不再响应残留事件*/
 function unbindDrag(this_) {
 	if (this_.eveMold) {
-		if (typeof this_.DomMoveEve === "function") this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+		if (typeof this_.DomMoveEve === "function") {
+			/*取消合并到下一帧的残留移动，避免解绑后旧坐标仍写回 DOM*/
+			typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
+			this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+		}
 		if (typeof this_.DomUpEve === "function") {
 			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
@@ -184,6 +188,115 @@ function unbindDrag(this_) {
 	this_.DomMoveEve = false;
 	this_.DomUpEve = false;
 	if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
+}
+
+/*统一事件绑定：触摸事件必须显式 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动*/
+function addEventSafe(obj, evetype, fun) {
+	if (evetype === "touchmove" || evetype === "touchstart") {
+		try {
+			obj.addEventListener(evetype, fun, { passive: false });
+			return;
+		} catch (e) {}
+	}
+	obj.addEventListener(evetype, fun, false);
+}
+
+function delEventSafe(obj, evetype, fun) {
+	obj.removeEventListener(evetype, fun, false);
+}
+
+/*按下事件统一双绑鼠标/触摸，两套拖拽原型共用*/
+function bindDownEvents(obj, fun) {
+	addEventSafe(obj, "mousedown", fun);
+	addEventSafe(obj, "touchstart", fun);
+}
+
+function unbindDownEvents(obj, fun) {
+	delEventSafe(obj, "mousedown", fun);
+	delEventSafe(obj, "touchstart", fun);
+}
+
+/*拖拽按下公共前导：阻止默认行为、过滤双指/空触点、记录事件模式与起点坐标。
+  返回 null 表示本次按下应忽略；active=false 表示非左键需走结束流程*/
+function dragGestureStart(this_, event) {
+	var mold = dragEventMold(event);
+	event.preventDefault && event.preventDefault();
+	if (mold.touch) {
+		/*双指手势交给 bindPinch，异常空触点直接忽略*/
+		if (!event.touches.length) return null;
+		if (event.touches.length > 1) return null;
+	}
+	this_.eveMold = [mold.names[0], mold.names[1], mold.names[2], mold.point];
+	return {
+		clientX: mold.point(event, "clientX"),
+		clientY: mold.point(event, "clientY"),
+		active: event.button < 2 || mold.touch
+	};
+}
+
+/*拖拽结束回调工厂：先补最后一帧，再执行可选清理，最后解绑；document/window 双绑只生效一次*/
+function createDomUp(this_, afterFlush) {
+	var done = false;
+	return function() {
+		if (done) return false;
+		done = true;
+		/*先把合并到下一帧、还没执行的最后一次移动补上，避免松手停在上一帧*/
+		if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
+		if (afterFlush) afterFlush();
+		unbindDrag(this_);
+		return false;
+	};
+}
+
+/*区间夹紧统一入口：上限优先，与各处原有夹紧身序一致*/
+function clampRange(value, min, max) {
+	return Math.min(Math.max(value, min), max);
+}
+
+/*尺寸夹紧：最小值不能突破当前方向可用空间，否则截框会被顶出图片*/
+function clampSize(value, min, max) {
+	var floor = min < max ? min : max;
+	return value > max ? max : value < floor ? floor : value;
+}
+
+/*拉伸时把截框位置夹回图片范围，值没变时不写 DOM*/
+function clampFormPosition(instance, w, h) {
+	var left = clampRange(instance.formLeft, 0, instance.relatW - w),
+		top = clampRange(instance.formTop, 0, instance.relatH - h);
+	if (left !== instance.formLeft) {
+		instance.formLeft = left;
+		instance.HTML5.setL(instance.formParent, left + "px");
+	}
+	if (top !== instance.formTop) {
+		instance.formTop = top;
+		instance.HTML5.setT(instance.formParent, top + "px");
+	}
+}
+
+/*八向拉伸手柄配置：新增方向只需加一行。
+  pnw/pnh 坐标方向；ll/tt 锚点模式（NO 固定、LL/TT 对边锚定、ML/MT 中心锚定）；
+  maxW/maxH 可用空间算法；axis 比例模式主驱动边；free 自由模式尺寸函数；cursor 指针样式*/
+var RESIZE_HANDLES = {
+	BottomRight: { pnw: 1, pnh: 1, ll: "NO", tt: "NO", maxW: "right", maxH: "bottom", axis: "H", free: "WH", cursor: "nw-resize" },
+	TopRight: { pnw: 1, pnh: -1, ll: "NO", tt: "TT", maxW: "right", maxH: "top", axis: "H", free: "WH", cursor: "ne-resize" },
+	Bottomleft: { pnw: -1, pnh: 1, ll: "LL", tt: "NO", maxW: "left", maxH: "bottom", axis: "H", free: "WH", cursor: "ne-resize" },
+	Topleft: { pnw: -1, pnh: -1, ll: "LL", tt: "TT", maxW: "left", maxH: "top", axis: "H", free: "WH", cursor: "nw-resize" },
+	Topmiddle: { pnw: 1, pnh: -1, ll: "ML", tt: "TT", maxW: "centerW", maxH: "top", axis: "H", free: "H", cursor: "n-resize" },
+	leftmiddle: { pnw: -1, pnh: -1, ll: "LL", tt: "MT", maxW: "left", maxH: "centerH", axis: "W", free: "W", cursor: "e-resize" },
+	Rightmiddle: { pnw: 1, pnh: 1, ll: "NO", tt: "MT", maxW: "right", maxH: "centerH", axis: "W", free: "W", cursor: "e-resize" },
+	Bottommiddle: { pnw: 1, pnh: 1, ll: "ML", tt: "NO", maxW: "centerW", maxH: "bottom", axis: "H", free: "H", cursor: "n-resize" }
+};
+
+/*按锚点模式计算该方向可用空间：边距 / 对边距离 / 中心对称扩展*/
+function resizeMaxSpace(mode, left, top, w, h, relatW, relatH) {
+	switch (mode) {
+		case "right": return relatW - left;
+		case "left": return left + w;
+		case "centerW": return Math.min(left, relatW - left - w) * 2 + w;
+		case "bottom": return relatH - top;
+		case "top": return top + h;
+		case "centerH": return Math.min(top, relatH - top - h) * 2 + h;
+	}
 }
 
 function shearClone(source) {
@@ -2289,6 +2402,7 @@ window.ShearPhoto.prototype = {
 						return [0, 0];
 					}
 				};
+				/*值没变时跳过 CSSOM 写入：拖动/拉伸每帧都会调用，避免无效样式失效*/
 				this.setLT = function(dom, L, T) {
 					var domstyle = dom.style,
 						RegTrue = true,
@@ -2297,8 +2411,9 @@ window.ShearPhoto.prototype = {
 						str = domstyleTransform.replace(this.Reg, function(a) {
 							RegTrue = false;
 							return txt;
-						});
-					domstyle[Transform] = RegTrue ? domstyleTransform + " " + txt : str;
+						}),
+						next = RegTrue ? domstyleTransform + " " + txt : str;
+					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 				this.setL = function(dom, L) {
 					var domstyle = dom.style,
@@ -2308,8 +2423,9 @@ window.ShearPhoto.prototype = {
 							RegTrue = false;
 							var T = b.split(",", 2)[1];
 							return "translate3d(" + L + "," + T + ",0)";
-						});
-					domstyle[Transform] = RegTrue ? domstyleTransform + " " + "translate3d(" + L + ",0,0)" : str;
+						}),
+						next = RegTrue ? domstyleTransform + " " + "translate3d(" + L + ",0,0)" : str;
+					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 				this.setT = function(dom, T) {
 					var domstyle = dom.style,
@@ -2319,8 +2435,9 @@ window.ShearPhoto.prototype = {
 							RegTrue = false;
 							var L = b.split(",", 2)[0];
 							return "translate3d(" + L + "," + T + ",0)";
-						});
-					domstyle[Transform] = RegTrue ? domstyleTransform + " " + "translate3d(0," + T + ",0)" : str;
+						}),
+						next = RegTrue ? domstyleTransform + " " + "translate3d(0," + T + ",0)" : str;
+					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 			} else {
 				this.getLT = function(dom) {
@@ -2329,13 +2446,14 @@ window.ShearPhoto.prototype = {
 				};
 				this.setLT = function(dom, L, T) {
 					var domstyle = dom.style;
-					domstyle.left = L, domstyle.top = T;
+					if (domstyle.left !== L) domstyle.left = L;
+					if (domstyle.top !== T) domstyle.top = T;
 				};
 				this.setL = function(dom, L) {
-					dom.style.left = L;
+					if (dom.style.left !== L) dom.style.left = L;
 				};
 				this.setT = function(dom, T) {
-					dom.style.top = T;
+					if (dom.style.top !== T) dom.style.top = T;
 				};
 			}
 		},
@@ -3913,15 +4031,15 @@ window.ShearPhoto.prototype = {
 			this.formH = H - this.Mdouble;
 			/*尺寸恢复后重新夹紧位置，避免右下角被顶出图片*/
 			setFormPosition(this,
-				Math.max(0, Math.min(this.formLeft, this.relatW - W)),
-				Math.max(0, Math.min(this.formTop, this.relatH - H)));
+				clampRange(this.formLeft, 0, this.relatW - W),
+				clampRange(this.formTop, 0, this.relatH - H));
 		}
 		/*按进入前记录的真实中心重新定位截框：缩放使图片变化时截框保持原位，缩小时仍居中。
 		  这里不取整，保留亚像素，避免宽高为奇数时反复四舍五入累积成可见偏移*/
 		if (prevCenter && isFinite(prevCenter[0]) && isFinite(prevCenter[1])) {
 			setFormPosition(this,
-				Math.max(0, Math.min(prevCenter[0] - this.relatL - this.formAllW * .5, this.relatW - this.formAllW)),
-				Math.max(0, Math.min(prevCenter[1] - this.relatT - this.formAllH * .5, this.relatH - this.formAllH)));
+				clampRange(prevCenter[0] - this.relatL - this.formAllW * .5, 0, this.relatW - this.formAllW),
+				clampRange(prevCenter[1] - this.relatT - this.formAllH * .5, 0, this.relatH - this.formAllH));
 		}
 		setFormSize(this, this.formW, this.formH);
 		/*布局修正结束后记录最终位置，后续缩放图片时不会恢复到旧坐标*/
@@ -5612,8 +5730,10 @@ window.ShearPhoto.prototype = {
 			if (arg.mobileUI) root.appendChild(complete);
 			else scope.insertBefore(complete, scope.childNodes[0]);
 		}
-		complete.style.height = arg.scopeHeight + "px";
-		complete.style.minHeight = arg.scopeHeight + "px";
+		/*值没变时跳过写入，避免每次布局通知都触发样式失效*/
+		var height = arg.scopeHeight + "px";
+		if (complete.style.height !== height) complete.style.height = height;
+		if (complete.style.minHeight !== height) complete.style.minHeight = height;
 	},
 	/*按当前预览宽度重设预览框，窗口收缩时预览不会超出可用宽度*/
 	syncPreviewSize: function(arg) {
@@ -5627,8 +5747,10 @@ window.ShearPhoto.prototype = {
 		preview.domWidth = 0;
 		for (i = 0; i < nodes.length && i < widths.length; i++) {
 			width = widths[i];
-			nodes[i].style.width = width + "px";
-			nodes[i].style.height = proportional > 0 ? Math.round(width / proportional) + "px" : "auto";
+			var w = width + "px",
+				h = proportional > 0 ? Math.round(width / proportional) + "px" : "auto";
+			if (nodes[i].style.width !== w) nodes[i].style.width = w;
+			if (nodes[i].style.height !== h) nodes[i].style.height = h;
 			preview.domWidth += width + 20;
 		}
 	},
@@ -5645,7 +5767,7 @@ window.ShearPhoto.prototype = {
 		if (!(scale > 0)) scale = 1;
 		/*与 zoomMoveFun 的比例映射保持一致：0.1~1 对应左半段，1~3 对应右半段*/
 		L = scale <= 1 ? (scale * 100 - 10) * bisect / 90 : (scale + 1) * bisect / 2;
-		L = Math.max(0, Math.min(maxL, L));
+		L = clampRange(L, 0, maxL);
 		top = typeof this._zoomBarTop === "number" ? this._zoomBarTop : Math.max(0, Math.round((track.clientHeight - bar.offsetHeight) / 2));
 		this.HTML5.setLT(bar, L + "px", top + "px");
 	},
@@ -5824,12 +5946,10 @@ window.ShearPhoto.prototype = {
 		addClass(point, next);
 	},
 	ShearPhotoDown: function(obj, fun) {
-		this.addEvent(obj, "mousedown", fun);
-		this.addEvent(obj, "touchstart", fun);
+		bindDownEvents(obj, fun);
 	},
 	delShearPhotoDown: function(obj, fun) {
-		this.delEvent(obj, "mousedown", fun);
-		this.delEvent(obj, "touchstart", fun);
+		unbindDownEvents(obj, fun);
 	},
 	et: function() {
 		for (var a in this.arg.to) {
@@ -5951,8 +6071,8 @@ window.ShearPhoto.prototype = {
 			/*位置保留亚像素：尺寸取整后中心可能落在 .5px，四舍五入会让连续双指缩放每次偏移 0.5px*/
 			L = state.cx - iW / 2;
 			T = state.cy - iH / 2;
-			L = Math.min(Math.max(L, 0), maxW - iW);
-			T = Math.min(Math.max(T, 0), maxH - iH);
+			L = clampRange(L, 0, maxW - iW);
+			T = clampRange(T, 0, maxH - iH);
 			this_._cropRestore = false;
 			this_.formAllW = iW;
 			this_.formAllH = iH;
@@ -6036,54 +6156,26 @@ window.ShearPhoto.prototype = {
 		}, { passive: false });
 	},
 	addEvent: function(obj, evetype, fun) {
-		/*触摸事件必须显式 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动*/
-		if (evetype === "touchmove" || evetype === "touchstart") {
-			try {
-				obj.addEventListener(evetype, fun, { passive: false });
-				return;
-			} catch (e) {}
-		}
-		obj.addEventListener(evetype, fun, false);
+		addEventSafe(obj, evetype, fun);
 	},
 	delEvent: function(obj, evetype, fun) {
-		obj.removeEventListener(evetype, fun, false);
+		delEventSafe(obj, evetype, fun);
 	},
 	DomUp: function(dom) {
-		var this_ = this,
-			done = false;
-		return function() {
-			/*document / window 同时绑定时可能被调用两次，结束逻辑只能执行一次*/
-			if (done) return false;
-			done = true;
-			/*先把合并到下一帧、还没执行的最后一次移动补上，避免松手停在上一帧*/
-			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
+		var this_ = this;
+		return createDomUp(this_, function() {
 			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
 			this_.DelPointerShape();
-			unbindDrag(this_);
-			return false;
-		};
+		});
 	},
 	setWHfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
-		/*最小尺寸不能突破当前方向可用空间，否则截框会被顶出图片*/
-		var minW = this.Min < MaxW ? this.Min : MaxW,
-			minH = this.Min < MaxH ? this.Min : MaxH;
-		iW > MaxW && (iW = MaxW);
-		iH > MaxH && (iH = MaxH);
-		iW < minW && (iW = minW);
-		iH < minH && (iH = minH);
-		return [iW, iH];
+		return [clampSize(iW, this.Min, MaxW), clampSize(iH, this.Min, MaxH)];
 	},
 	setWfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
-		var minW = this.Min < MaxW ? this.Min : MaxW;
-		iW > MaxW && (iW = MaxW);
-		iW < minW && (iW = minW);
-		return [iW, this.formAllH];
+		return [clampSize(iW, this.Min, MaxW), this.formAllH];
 	},
 	setHfalse: function(argform, iW, iH, proportional, MaxW, MaxH) {
-		var minH = this.Min < MaxH ? this.Min : MaxH;
-		iH > MaxH && (iH = MaxH);
-		iH < minH && (iH = minH);
-		return [this.formAllW, iH];
+		return [this.formAllW, clampSize(iH, this.Min, MaxH)];
 	},
 	CycleCalculation: function(iW, iH, proportional, MaxW, MaxH) {
 		/*最大边界取整，避免半像素位置把截框尺寸带成小数*/
@@ -6092,13 +6184,7 @@ window.ShearPhoto.prototype = {
 		var minW = this.Min < MaxW ? this.Min : MaxW,
 			minH = this.Min < MaxH ? this.Min : MaxH,
 			guard;
-		if (!proportional) {
-			iW > MaxW && (iW = MaxW);
-			iH > MaxH && (iH = MaxH);
-			iW < minW && (iW = minW);
-			iH < minH && (iH = minH);
-			return [iW, iH];
-		}
+		if (!proportional) return this.setWHfalse(null, iW, iH, 0, MaxW, MaxH);
 		/*最小尺寸也要受另一条边的可用空间限制，否则比例与边界会来回拉扯*/
 		minH = Math.min(minH, Math.max(1, Math.floor(MaxW / proportional)));
 		minW = Math.min(minW, Math.max(1, Math.floor(MaxH * proportional)));
@@ -6127,11 +6213,7 @@ window.ShearPhoto.prototype = {
 			}
 		}
 		/*比例和最小/最大尺寸互相冲突时，最后再做一次独立边界限制*/
-		iW > MaxW && (iW = MaxW);
-		iH > MaxH && (iH = MaxH);
-		iW < minW && (iW = minW);
-		iH < minH && (iH = minH);
-		return [iW, iH];
+		return [clampSize(iW, minW, MaxW), clampSize(iH, minH, MaxH)];
 	},
 	setHtrue: function(argform, iW, iH, proportional, MaxW, MaxH) {
 		/*先取整，再用另一条边回算，避免 99×50 这类像素取整造成的比例漂移*/
@@ -6149,28 +6231,22 @@ window.ShearPhoto.prototype = {
 	/*位置按本次拉伸开始时的锚点计算，避免逐帧取整累积导致中间点漂移*/
 	amend: function(iW, iH, formParent, strLL, strTT, startLeft, startTop, startW, startH) {
 		var Left, Top, HTML5 = this.HTML5;
-		if (strLL === "LL") {
-			Left = Math.round(startLeft + startW - iW);
-			this.formLeft = Left;
-			HTML5.setL(formParent, Left + "px");
-		} else if (strLL === "ML") {
-			/*中间点保持中心不动，位置允许半像素，避免取整让中心来回跳*/
-			Left = startLeft + (startW - iW) / 2;
+		if (strLL === "LL") Left = Math.round(startLeft + startW - iW);
+		/*中间点保持中心不动，位置允许半像素，避免取整让中心来回跳*/
+		else if (strLL === "ML") Left = startLeft + (startW - iW) / 2;
+		if (strTT === "TT") Top = Math.round(startTop + startH - iH);
+		else if (strTT === "MT") Top = startTop + (startH - iH) / 2;
+		if (Left !== undefined) {
 			this.formLeft = Left;
 			HTML5.setL(formParent, Left + "px");
 		}
-		if (strTT === "TT") {
-			Top = Math.round(startTop + startH - iH);
-			this.formTop = Top;
-			HTML5.setT(formParent, Top + "px");
-		} else if (strTT === "MT") {
-			Top = startTop + (startH - iH) / 2;
+		if (Top !== undefined) {
 			this.formTop = Top;
 			HTML5.setT(formParent, Top + "px");
 		}
 	},
 	DomMove: function(this_, dom, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT) {
-		var eveclientX, eveclientY, drawWH, iW, iH, argform, maxLeft, maxTop,
+		var eveclientX, eveclientY, drawWH, iW, iH, argform,
 			/*拉伸开始时的位置和尺寸作为锚点，整段拉伸都按它计算，避免逐帧取整累积*/
 			startLeft = this_.formLeft,
 			startTop = this_.formTop,
@@ -6191,22 +6267,7 @@ window.ShearPhoto.prototype = {
 			iH > this_.relatH && (iH = this_.relatH);
 			this_.amend(iW, iH, formParent, strLL, strTT, startLeft, startTop, startW, startH);
 			/*拉伸过程中位置可能被顶出图片，最后统一夹回图片范围*/
-			maxLeft = this_.relatW - iW;
-			maxTop = this_.relatH - iH;
-			if (this_.formLeft > maxLeft) {
-				this_.formLeft = maxLeft;
-				this_.HTML5.setL(formParent, maxLeft + "px");
-			} else if (this_.formLeft < 0) {
-				this_.formLeft = 0;
-				this_.HTML5.setL(formParent, 0 + "px");
-			}
-			if (this_.formTop > maxTop) {
-				this_.formTop = maxTop;
-				this_.HTML5.setT(formParent, maxTop + "px");
-			} else if (this_.formTop < 0) {
-				this_.formTop = 0;
-				this_.HTML5.setT(formParent, 0 + "px");
-			}
+			clampFormPosition(this_, iW, iH);
 			/*位置已被拉伸修改，同步记录，避免下次缩放跳回旧位置*/
 			this_.saveL = this_.formLeft + this_.relatL;
 			this_.saveT = this_.formTop + this_.relatT;
@@ -6215,7 +6276,7 @@ window.ShearPhoto.prototype = {
 			this_.formAllH = iH;
 			iW = this_.formW = iW - this_.Mdouble;
 			iH = this_.formH = iH - this_.Mdouble;
-			argform.style.width = iW + "px", argform.style.height = iH + "px";
+			setFormSize(this_, iW, iH);
 
 			this_.MovePhoto(true, 0, 0);
 			return false;
@@ -7082,112 +7143,30 @@ window.ShearPhoto.prototype = {
 	},
 	DivDown: function(a) {
 		var this_ = this,
-			PNW = 1,
-			PNH = 1,
-			strLL = "NO",
-			strTT = "NO",
-			MaxW, MaxH, W, H, formParentoffsetLeft, formParent, formParentoffsetTop;
+			cfg = RESIZE_HANDLES[a];
 		return function(event) {
-			var mold = dragEventMold(event),
-				eventbutton = event.button,
-				clientX, clientY;
-			event.preventDefault && event.preventDefault();
-			if (mold.touch) {
-				/*双指手势交给 bindPinch，异常空触点直接忽略*/
-				if (!event.touches.length) return false;
-				if (event.touches.length > 1) return false;
-			}
-			this_.eveMold = [mold.names[0], mold.names[1], mold.names[2], mold.point];
-			clientX = mold.point(event, "clientX");
-			clientY = mold.point(event, "clientY");
-			if (eventbutton < 2 || mold.touch) {
-				W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, formParentoffsetLeft = this_.formLeft,
-					formParentoffsetTop = this_.formTop;
-				switch (a) {
-					case "BottomRight":
-						MaxW = this_.relatW - formParentoffsetLeft, MaxH = this_.relatH - formParentoffsetTop;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setWHfalse;
-						this_.PointerShape("nw-resize");
-						break;
-
-					case "TopRight":
-						PNH = -1;
-						strTT = "TT";
-						MaxW = this_.relatW - formParentoffsetLeft, MaxH = formParentoffsetTop + this_.formAllH;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setWHfalse;
-						this_.PointerShape("ne-resize");
-						break;
-
-					case "Bottomleft":
-						PNW = -1;
-						strLL = "LL";
-						MaxW = formParentoffsetLeft + this_.formAllW;
-						MaxH = this_.relatH - formParentoffsetTop;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setWHfalse;
-						this_.PointerShape("ne-resize");
-						break;
-
-					case "Topleft":
-						PNH = PNW = -1;
-						strLL = "LL";
-						strTT = "TT";
-						MaxW = formParentoffsetLeft + this_.formAllW;
-						MaxH = formParentoffsetTop + this_.formAllH;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setWHfalse;
-						this_.PointerShape("nw-resize");
-						break;
-
-					case "Topmiddle":
-						strLL = "ML";
-						var MaxWA = formParentoffsetLeft,
-							MaxWB = this_.relatW - MaxWA - this_.formAllW;
-						MaxW = Math.min(MaxWA, MaxWB) * 2 + this_.formAllW;
-						strTT = "TT";
-						MaxH = formParentoffsetTop + this_.formAllH;
-						PNH = -1;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setHfalse;
-						this_.PointerShape("n-resize");
-						break;
-
-					case "leftmiddle":
-						PNH = PNW = -1;
-						MaxW = formParentoffsetLeft + this_.formAllW;
-						var MaxHA = formParentoffsetTop,
-							MaxHB = this_.relatH - MaxHA - this_.formAllH;
-						MaxH = Math.min(MaxHA, MaxHB) * 2 + this_.formAllH;
-						strTT = "MT";
-						strLL = "LL";
-						this_.arg.proportional[0] ? this_.drawfun = this_.setWtrue : this_.drawfun = this_.setWfalse;
-						this_.PointerShape("e-resize");
-						break;
-
-					case "Rightmiddle":
-						MaxW = this_.relatW - formParentoffsetLeft;
-						var MaxHA = formParentoffsetTop,
-							MaxHB = this_.relatH - MaxHA - this_.formAllH;
-						MaxH = Math.min(MaxHA, MaxHB) * 2 + this_.formAllH;
-						strTT = "MT";
-						this_.arg.proportional[0] ? this_.drawfun = this_.setWtrue : this_.drawfun = this_.setWfalse;
-						this_.PointerShape("e-resize");
-						break;
-
-					case "Bottommiddle":
-						var MaxWA = formParentoffsetLeft,
-							MaxWB = this_.relatW - MaxWA - this_.formAllW;
-						MaxW = Math.min(MaxWA, MaxWB) * 2 + this_.formAllW;
-						MaxH = this_.relatH - formParentoffsetTop;
-						this_.arg.proportional[0] ? this_.drawfun = this_.setHtrue : this_.drawfun = this_.setHfalse;
-						strLL = "ML";
-						this_.PointerShape("n-resize");
-						break;
-
-					default:
-						break;
+			var gesture = dragGestureStart(this_, event),
+				PNW = 1, PNH = 1, strLL = "NO", strTT = "NO", MaxW, MaxH, W, H, formParent, left, top, disX, disY;
+			if (!gesture) return false;
+			if (gesture.active) {
+				W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, left = this_.formLeft, top = this_.formTop;
+				if (cfg) {
+					PNW = cfg.pnw, PNH = cfg.pnh, strLL = cfg.ll, strTT = cfg.tt;
+					MaxW = resizeMaxSpace(cfg.maxW, left, top, W, H, this_.relatW, this_.relatH);
+					MaxH = resizeMaxSpace(cfg.maxH, left, top, W, H, this_.relatW, this_.relatH);
+					this_.drawfun = this_.arg.proportional[0] ?
+						(cfg.axis === "W" ? this_.setWtrue : this_.setHtrue) :
+						(cfg.free === "H" ? this_.setHfalse : cfg.free === "W" ? this_.setWfalse : this_.setWHfalse);
+					this_.PointerShape(cfg.cursor);
 				}
-				var disX = clientX - PNW * W,
-					disY = clientY - PNH * H;
+				disX = gesture.clientX - PNW * W;
+				disY = gesture.clientY - PNH * H;
 
-				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+				if (typeof this_.DomMoveEve === "function") {
+					/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
+					typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
+					this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+				}
 				this_.DomMoveEve = this_.DomMove(this_, this, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT);
 				this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
 			} else {
@@ -7249,23 +7228,13 @@ window.ShearPhoto.MoveDiv.prototype = {
 		this.ReckonWH = ReckonWH;
 	},
 	DomUp: function(dom) {
-		var this_ = this,
-			done = false;
-		return function() {
-			/*document / window 同时绑定时可能被调用两次，结束逻辑只能执行一次*/
-			if (done) return false;
-			done = true;
-			/*补上合并到下一帧的最后一次拖动，避免松手位置回跳*/
-			if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
-			unbindDrag(this_);
-			return false;
-		};
+		return createDomUp(this);
 	},
 	DivWHFun: function() {
 		this.DivW = this.arg.form.offsetWidth;
 		this.DivH = this.arg.form.offsetHeight;
 	},
-	DomMove: function(this_, dom, disX, disY, formLeft, formTop) {
+	DomMove: function(this_, dom, disX, disY) {
 		var argform = this_.arg.form,
 			DivW = this_.DivW,
 			DivH = this_.DivH,
@@ -7285,12 +7254,8 @@ window.ShearPhoto.MoveDiv.prototype = {
 		function apply(eve) {
 			if (this_.pinchActive) return false;
 			eveclientX = this_.eveMold[3](eve, "clientX"), eveclientY = this_.eveMold[3](eve, "clientY");
-			iL = eveclientX - disX;
-			iT = eveclientY - disY;
-			iL = iL < -shifting[0] ? -shifting[0] : iL;
-			iL = iL > maxL ? maxL : iL;
-			iT = iT < -shifting[1] ? -shifting[1] : iT;
-			iT = iT > maxT ? maxT : iT;
+			iL = clampRange(eveclientX - disX, -shifting[0], maxL);
+			iT = clampRange(eveclientY - disY, -shifting[1], maxT);
 			this_.HTML5.setLT(argform, iL + "px", iT + "px");
 			MoveFun(iL, iT, MoveScale);
 			return false;
@@ -7300,28 +7265,22 @@ window.ShearPhoto.MoveDiv.prototype = {
 	DivDown: function() {
 		var this_ = this;
 		return function(event) {
-			var mold = dragEventMold(event),
-				eventbutton = event.button,
-				clientX, clientY;
-			event.preventDefault && event.preventDefault();
-			if (mold.touch) {
-				/*双指手势交给 bindPinch，异常空触点直接忽略*/
-				if (!event.touches.length) return false;
-				if (event.touches.length > 1) return false;
-			}
-			this_.eveMold = [mold.names[0], mold.names[1], mold.names[2], mold.point];
-			clientX = mold.point(event, "clientX");
-			clientY = mold.point(event, "clientY");
-			if (eventbutton < 2 || mold.touch) {
+			var gesture = dragGestureStart(this_, event);
+			if (!gesture) return false;
+			if (gesture.active) {
 				var getLT = this_.HTML5.getLT(this_.arg.form),
 					formLeft = safeParseFloat(getLT[0]),
 					formTop = safeParseFloat(getLT[1]),
-					disX = clientX - formLeft,
-					disY = clientY - formTop;
+					disX = gesture.clientX - formLeft,
+					disY = gesture.clientY - formTop;
 
 				typeof this_.arg.DivDownFun === "function" && this_.arg.DivDownFun(this_);
-				typeof this_.DomMoveEve === "function" && this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-				this_.DomMoveEve = this_.DomMove(this_, this, disX, disY, formLeft, formTop);
+				if (typeof this_.DomMoveEve === "function") {
+					/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
+					typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
+					this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+				}
+				this_.DomMoveEve = this_.DomMove(this_, this, disX, disY);
 				this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
 			} else {
 				this_.DomUp(this)();
@@ -7330,12 +7289,10 @@ window.ShearPhoto.MoveDiv.prototype = {
 		};
 	},
 	ShearPhotoDown: function(obj, fun) {
-		this.addEvent(obj, "mousedown", fun);
-		this.addEvent(obj, "touchstart", fun);
+		bindDownEvents(obj, fun);
 	},
 	delShearPhotoDown: function(obj, fun) {
-		this.delEvent(obj, "mousedown", fun);
-		this.delEvent(obj, "touchstart", fun);
+		unbindDownEvents(obj, fun);
 	},
 	et: function() {
 		var cursor = this.arg.cursor || "move";
@@ -7370,17 +7327,10 @@ window.ShearPhoto.MoveDiv.prototype = {
 		typeof arg.centerfun === "function" && arg.centerfun(DivL, DivT, this);
 	},
 	addEvent: function(obj, evetype, fun) {
-		/*触摸事件必须显式 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动*/
-		if (evetype === "touchmove" || evetype === "touchstart") {
-			try {
-				obj.addEventListener(evetype, fun, { passive: false });
-				return;
-			} catch (e) {}
-		}
-		obj.addEventListener(evetype, fun, false);
+		addEventSafe(obj, evetype, fun);
 	},
 	delEvent: function(obj, evetype, fun) {
-		obj.removeEventListener(evetype, fun, false);
+		delEventSafe(obj, evetype, fun);
 	},
 	SetCenter: function(arg) {
 		if (arg.center) {
