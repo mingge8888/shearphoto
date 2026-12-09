@@ -203,7 +203,7 @@ export function createWorld(SP, config) {
 	scope.getBoundingClientRect = function () {
 		return { left: 0, top: 0, width: inst.BoxW, height: inst.BoxH };
 	};
-	/* cropScreenCenter 读取 movebox 的屏幕位置：相对位置 + relat 偏移 */
+	/* movebox 屏幕位置：相对位置 + relat 偏移（与核心算术中心保持同一套语义） */
 	formParent.getBoundingClientRect = function () {
 		const p = pos(formParent);
 		return { left: p.left + inst.relatL, top: p.top + inst.relatT, width: inst.formAllW, height: inst.formAllH };
