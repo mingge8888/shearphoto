@@ -14,6 +14,11 @@
 /*所有选择器都限定在 .sp-widget 内，避免影响用户页面原有元素*/
 .sp-widget {
 	position: relative;
+	/*消除 iOS 双击工具栏/按钮触发的页面缩放与双击等待，保留正常滚动*/
+	touch-action: manipulation;
+	/*禁止 iOS 横屏自动放大文字撑破布局*/
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 .sp-widget * {
@@ -73,6 +78,8 @@
 
 .sp-root .sp-preview a img {
 	position: relative;
+	/*预览每帧更新走合成层，避免逐帧重绘*/
+	will-change: transform;
 }
 
 
@@ -1011,6 +1018,8 @@
 	overflow: hidden;
 	background: #000;
 	aspect-ratio: 4 / 3;
+	/*视频区双指不缩放页面*/
+	touch-action: none;
 }
 
 /*横屏 / 矮窗口：压低预览区高度，保证底部拍照按钮仍在弹窗内*/

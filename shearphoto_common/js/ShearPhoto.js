@@ -2044,10 +2044,10 @@ function setPointStyle(point, position, backgroundColor, color) {
 }
 
 /*是否处于移动端布局：按视口和挂载容器中较小的宽度判断，等于断点也算移动端*/
-function isMobileLayout(arg, containerWidth) {
+function isMobileLayout(arg, containerWidth, viewportSize) {
 	var breakpoint = arg.mobileBreakpoint > 0 ? arg.mobileBreakpoint : 760,
-		viewport = document.documentElement.clientWidth || window.innerWidth || 0,
-		viewportHeight = document.documentElement.clientHeight || window.innerHeight || 0,
+		viewport = viewportSize ? viewportSize[0] : (document.documentElement.clientWidth || window.innerWidth || 0),
+		viewportHeight = viewportSize ? viewportSize[1] : (document.documentElement.clientHeight || window.innerHeight || 0),
 		width;
 	if (arg.mobile === false) return false;
 	width = containerWidth > 0 && viewport > 0 ? Math.min(containerWidth, viewport) : (containerWidth || viewport);
@@ -2120,7 +2120,7 @@ function pluginChromeWidth(arg) {
 }
 
 /*支持 scopeWidth / scopeHeight 传百分比；scopeHeight 的百分比以 scopeWidth 为参照*/
-function resolveScopeSize(arg, containerWidth) {
+function resolveScopeSize(arg, containerWidth, viewportSize) {
 	var width = NaN,
 		height = NaN,
 		shrink = 0,
@@ -2137,7 +2137,7 @@ function resolveScopeSize(arg, containerWidth) {
 	if (!isFinite(width) || width <= 0) width = 500;
 	/*桌面端不超过可用编辑宽度，避免特效栏和预览把截图区挤到下一行*/
 	if (!containerWidth) containerWidth = getContainerWidth(arg.container);
-	if (!isMobileLayout(arg, containerWidth)) {
+	if (!isMobileLayout(arg, containerWidth, viewportSize)) {
 		limit = containerWidth - pluginChromeWidth(arg);
 		if (limit > 0 && limit < width) {
 			shrink = limit / width;
@@ -2157,14 +2157,14 @@ function resolveScopeSize(arg, containerWidth) {
 }
 
 /*小屏自适应：按挂载容器宽度收缩编辑区，保持宽高比例*/
-function fitViewport(arg, containerWidth, visible) {
+function fitViewport(arg, containerWidth, visible, viewportSize) {
 	var maxWidth, ratio, i;
 	containerWidth = containerWidth || getContainerWidth(arg.container);
 	/*容器尚未布局（例如外层 flex 宽度为 0）时用视口宽度兜底，避免极窄视口被误判成桌面端*/
-	if (!containerWidth) containerWidth = document.documentElement.clientWidth || window.innerWidth || 0;
+	if (!containerWidth) containerWidth = viewportSize ? viewportSize[0] : (document.documentElement.clientWidth || window.innerWidth || 0);
 	/*容器隐藏或尚未布局时宽度为 0，不要按 1px 收缩；等容器显示后由 ResizeObserver 重新排版*/
 	if (!containerWidth) return false;
-	if (!isMobileLayout(arg, containerWidth)) return false;
+	if (!isMobileLayout(arg, containerWidth, viewportSize)) return false;
 	/*移动端截图效果面板固定在左侧，预留一列宽度，避免挤压溢出*/
 	maxWidth = Math.max(1, containerWidth - (effectsVisible(arg, visible) ? MOBILE_EFFECTS_WIDTH : 0));
 	if (arg.mobileScopeWidth > 0 && maxWidth > arg.mobileScopeWidth) {
@@ -2178,7 +2178,7 @@ function fitViewport(arg, containerWidth, visible) {
 		arg.scopeHeight = Math.max(1, Math.round(maxWidth * ratio));
 	}
 	/*横屏/矮视口：限制编辑区高度，避免工具栏被推到屏幕外*/
-	var viewportHeight = document.documentElement.clientHeight || window.innerHeight || 0;
+	var viewportHeight = viewportSize ? viewportSize[1] : (document.documentElement.clientHeight || window.innerHeight || 0);
 	if (viewportHeight > 0) {
 		var maxHeight = Math.max(140, viewportHeight - 190);
 		if (arg.scopeHeight > maxHeight) arg.scopeHeight = Math.round(maxHeight);
@@ -5384,10 +5384,15 @@ window.ShearPhoto.prototype = {
 		/*容器宽度只读一次，避免重复触发样式计算*/
 		containerWidth = getContainerWidth(arg.container);
 		/*特效栏显隐一次 pass 只算一次，向下复用*/
-		var effectsShown = effectsVisible(arg);
+		var effectsShown = effectsVisible(arg),
+			/*视口尺寸一次 pass 只读一次，resolve/fit/isMobile 共用*/
+			viewportSize = [
+				document.documentElement.clientWidth || window.innerWidth || 0,
+				document.documentElement.clientHeight || window.innerHeight || 0
+			];
 		/*先解析百分比尺寸，再按容器做移动端收缩*/
-		resolveScopeSize(arg, containerWidth);
-		mobileUI = fitViewport(arg, containerWidth, effectsShown);
+		resolveScopeSize(arg, containerWidth, viewportSize);
+		mobileUI = fitViewport(arg, containerWidth, effectsShown, viewportSize);
 		arg.mobileUI = mobileUI;
 		relativeUrl = typeof arg.relativeUrl === "string" ? arg.relativeUrl.replace(RE_TRIM, "") : "";
 		/*relativeUrl 必填，避免自动推断导致资源路径在不同部署环境出错*/
@@ -5546,9 +5551,14 @@ window.ShearPhoto.prototype = {
 		/*容器宽度只读一次，resolve 和 fit 共用，减少 resize 时的强制布局*/
 		containerWidth = typeof containerWidth === "number" ? containerWidth : getContainerWidth(arg.container);
 		/*特效栏显隐一次 pass 只算一次，向下复用*/
-		var effectsShown = effectsVisible(arg);
-		resolveScopeSize(next, containerWidth);
-		next.mobileUI = fitViewport(next, containerWidth, effectsShown);
+		var effectsShown = effectsVisible(arg),
+			/*视口尺寸一次 pass 只读一次，resolve/fit/isMobile 共用*/
+			viewportSize = [
+				document.documentElement.clientWidth || window.innerWidth || 0,
+				document.documentElement.clientHeight || window.innerHeight || 0
+			];
+		resolveScopeSize(next, containerWidth, viewportSize);
+		next.mobileUI = fitViewport(next, containerWidth, effectsShown, viewportSize);
 		if (next.scopeWidth === arg.scopeWidth && next.scopeHeight === arg.scopeHeight && next.mobileUI === arg.mobileUI) {
 			/*尺寸没变但特效栏可能刚显示/隐藏，工具条宽度仍需同步*/
 			syncMobileRowWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false, effectsShown);
@@ -6162,11 +6172,12 @@ window.ShearPhoto.prototype = {
 		scope.addEventListener("touchmove", move, { passive: false });
 		scope.addEventListener("touchend", end, false);
 		scope.addEventListener("touchcancel", end, false);
+		/*未载图时也要拦截，否则双指捏合会把整个页面缩放、布局错乱*/
 		scope.addEventListener("gesturestart", function(e) {
-			if (this_.formAllW && e.cancelable) e.preventDefault();
+			if (e.cancelable) e.preventDefault();
 		}, { passive: false });
 		scope.addEventListener("gesturechange", function(e) {
-			if (this_.formAllW && e.cancelable) e.preventDefault();
+			if (e.cancelable) e.preventDefault();
 		}, { passive: false });
 	},
 	addEvent: function(obj, evetype, fun) {
@@ -7741,6 +7752,11 @@ window.ShearPhoto.Camera.prototype = {
 			video,
 			token;
 		callback = typeof callback === "function" ? callback : function() {};
+		/*getUserMedia 要求安全上下文：http 局域网 IP 下真机不可用，明确提示便于自查*/
+		if (window.isSecureContext === false) {
+			callback(new Error("H5 拍照需要安全上下文：请改用 HTTPS 或 localhost 访问"));
+			return;
+		}
 		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
 			callback(new Error("当前浏览器不支持 H5 拍照，请升级浏览器"));
 			return;
