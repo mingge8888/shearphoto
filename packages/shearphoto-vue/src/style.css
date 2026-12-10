@@ -2023,6 +2023,12 @@
 	}
 }
 
+/*插件切换选图/编辑布局时临时关闭页面滚动锚定，避免高度变化导致浏览器自动滚动页面*/
+html.sp-anchor-off,
+html.sp-anchor-off body {
+	overflow-anchor: none;
+}
+
 /*触摸手势期间禁用页面下拉刷新与左右边缘滑动，避免 iOS / 微信 / 安卓把拖动识别成系统手势后取消触摸*/
 html.sp-touch-gesture,
 html.sp-touch-gesture body {

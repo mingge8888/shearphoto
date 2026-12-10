@@ -2299,6 +2299,26 @@ function releaseSaveSource(instance) {
 	}
 }
 
+/*执行会改变插件高度的布局切换；期间临时关闭页面滚动锚定并保持滚动位置，
+  避免选图界面与编辑界面高度不同时浏览器自动滚动页面*/
+function runWithoutPageScroll(fn) {
+	var root = document.documentElement,
+		x = window.pageXOffset || 0,
+		y = window.pageYOffset || 0;
+	addClass(root, "sp-anchor-off");
+	try {
+		fn();
+	} finally {
+		/*先禁用锚定完成一次布局，再恢复，避免恢复后浏览器再补偿一次*/
+		if (document.body) document.body.offsetHeight;
+		removeClass(root, "sp-anchor-off");
+		if (typeof window.scrollTo === "function" &&
+			((window.pageXOffset || 0) !== x || (window.pageYOffset || 0) !== y)) {
+			window.scrollTo(x, y);
+		}
+	}
+}
+
 /*缩放条放大镜图标：plus=true 加号放大，false 减号缩小*/
 function zoomButtonIcon(plus) {
 	return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -5440,13 +5460,15 @@ window.ShearPhoto.prototype = {
 				str.delDownEve();
 			};
 			/*交给 CSS 决定布局：桌面 flex、移动端 grid*/
-			arg.Shearbar.style.display = "";
-			arg.SelectBox.style.visibility = "hidden";
-			/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
-			removeClass(arg.scope, "sp-select-mode");
-			this_.zoom();
-			/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
-			this_.ResponsiveLayout(getContainerWidth(arg.container));
+			runWithoutPageScroll(function() {
+				arg.Shearbar.style.display = "";
+				arg.SelectBox.style.visibility = "hidden";
+				/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
+				removeClass(arg.scope, "sp-select-mode");
+				this_.zoom();
+				/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
+				this_.ResponsiveLayout(getContainerWidth(arg.container));
+			});
 			if (arg.loadTip) {
 				this_.pointhandle(2e3, 10, "可以拖动或拉伸蓝边框进行截图", 3, TIP_COLORS.success, "#fff");
 			} else {
@@ -7472,9 +7494,12 @@ window.ShearPhoto.prototype = {
 		this._gifUrl = false;
 		this._gifRemoteUrl = false;
 		this._gifFrames = null;
-		this.reset();
-		/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
-		this.ResponsiveLayout(getContainerWidth(this.arg.container));
+		var instance = this;
+		runWithoutPageScroll(function() {
+			instance.reset();
+			/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
+			instance.ResponsiveLayout(getContainerWidth(instance.arg.container));
+		});
 		/*释放旧图引用，避免大图常驻内存*/
 		this.HTML5.Images = false;
 		/*外部直接调用 again() 时同步回到选图提示；初始界面调用不再提示*/
