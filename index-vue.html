@@ -19,285 +19,7 @@
 			}
 		}
 	</script>
-	<style>
-		body {
-			margin: 0;
-			background: #f3f5f9;
-			color: #303642;
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-		}
-
-		.vue-demo {
-			width: 98%;
-			max-width: none;
-			box-sizing: border-box;
-			margin: 0 auto;
-			padding: 24px 16px 40px;
-		}
-
-		.vue-demo-head {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
-			gap: 16px 24px;
-			margin-bottom: 18px;
-		}
-
-		.vue-demo-head-main {
-			flex: 1 1 560px;
-			min-width: 0;
-		}
-
-		.vue-demo-head h1 {
-			margin: 0 0 6px;
-			font-size: 20px;
-		}
-
-		.vue-demo-head p {
-			margin: 0;
-			color: #6b7280;
-			font-size: 13px;
-		}
-
-		.vue-demo-head p.vue-demo-meta {
-			margin-bottom: 4px;
-			color: #1677ff;
-			font-size: 12px;
-		}
-
-		.vue-demo-head-main a {
-			color: #1677ff;
-			font-size: 13px;
-			text-decoration: none;
-			border-bottom: 1px dotted rgba(22, 119, 255, .45);
-		}
-
-		.vue-demo-head-main a:hover {
-			border-bottom-color: #1677ff;
-		}
-
-		.vue-demo-manual {
-			position: relative;
-			display: inline-flex;
-			flex: 0 0 auto;
-			align-items: center;
-			gap: 12px;
-			box-sizing: border-box;
-			padding: 11px 18px 11px 13px;
-			border: 1px solid rgba(255, 255, 255, .55);
-			border-radius: 999px;
-			background: linear-gradient(135deg, #4FC3F7 0%, #2563EB 100%);
-			box-shadow: 0 12px 28px rgba(37, 99, 235, .3), inset 0 1px 0 rgba(255, 255, 255, .3);
-			color: #fff;
-			text-decoration: none;
-			transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
-		}
-
-		.vue-demo-manual:hover {
-			transform: translateY(-2px);
-			box-shadow: 0 16px 34px rgba(37, 99, 235, .4), inset 0 1px 0 rgba(255, 255, 255, .34);
-			filter: brightness(1.04);
-		}
-
-		.vue-demo-manual:focus-visible {
-			outline: 3px solid rgba(22, 119, 255, .35);
-			outline-offset: 3px;
-		}
-
-		.vue-demo-manual-icon {
-			display: flex;
-			flex: none;
-			align-items: center;
-			justify-content: center;
-			width: 34px;
-			height: 34px;
-			border-radius: 50%;
-			background: rgba(255, 255, 255, .18);
-		}
-
-		.vue-demo-manual-text {
-			display: flex;
-			flex-direction: column;
-			line-height: 1.25;
-		}
-
-		.vue-demo-manual-text strong {
-			font-size: 15px;
-			font-weight: 700;
-			letter-spacing: .3px;
-		}
-
-		.vue-demo-manual-text small {
-			margin-top: 2px;
-			color: rgba(255, 255, 255, .85);
-			font-size: 11px;
-			letter-spacing: .3px;
-		}
-
-		.vue-demo-manual-arrow {
-			flex: none;
-			opacity: .9;
-			transition: transform .2s ease;
-		}
-
-		.vue-demo-manual:hover .vue-demo-manual-arrow {
-			transform: translate(2px, -2px);
-		}
-
-
-		.vue-demo-stage {
-			display: flex;
-			justify-content: center;
-		}
-
-		/*挂载容器作为 flex 子项时允许收缩到可用宽度，插件据此做移动端自适应*/
-		.vue-demo-stage > * {
-			min-width: 0;
-			max-width: 100%;
-		}
-
-		.vue-demo-card {
-			background: #fff;
-			border-radius: 10px;
-			padding: 18px;
-			box-shadow: 0 8px 24px rgba(31, 45, 61, .08);
-			overflow: auto;
-		}
-
-		/*外部接口示例面板：一个大 box 内按用途分成四个小组*/
-		.vue-demo-panel {
-			margin-bottom: 14px;
-			padding: 12px;
-			border: 1px solid #E5EAF1;
-			border-radius: 14px;
-			background: #F8FAFC;
-		}
-
-		.vue-demo-panel-head {
-			display: flex;
-			align-items: baseline;
-			justify-content: space-between;
-			gap: 12px;
-			margin-bottom: 10px;
-		}
-
-		.vue-demo-panel-head strong {
-			color: #374151;
-			font-size: 13px;
-		}
-
-		.vue-demo-panel-head span {
-			color: #8A95A5;
-			font-size: 12px;
-		}
-
-		.vue-demo-panel-head span.vue-demo-status {
-			color: #047857;
-		}
-
-		.vue-demo-toolbar {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 10px;
-		}
-
-		.vue-demo-group {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			gap: 8px;
-			padding: 10px 12px;
-			border: 1px solid #E5EAF1;
-			border-radius: 10px;
-			background: #FFF;
-		}
-
-		.vue-demo-group-label {
-			flex: 0 0 100%;
-			color: #94A3B8;
-			font-size: 12px;
-			letter-spacing: .5px;
-		}
-
-		.vue-demo-toolbar button {
-			padding: 7px 13px;
-			border: 1px solid #D5DCE6;
-			border-radius: 8px;
-			background: #FFF;
-			color: #374151;
-			font-size: 13px;
-			line-height: 1;
-			cursor: pointer;
-			transition: border-color .2s, color .2s, background-color .2s;
-		}
-
-		.vue-demo-toolbar button:hover {
-			border-color: #1677ff;
-			background: #F0F7FF;
-			color: #1677ff;
-		}
-
-
-		.vue-demo-toolbar select {
-			padding: 7px 10px;
-			border: 1px solid #D5DCE6;
-			border-radius: 8px;
-			background: #FFF;
-			color: #374151;
-			font-size: 13px;
-			line-height: 1;
-			cursor: pointer;
-		}
-
-		.vue-demo-toolbar select:hover {
-			border-color: #1677ff;
-		}
-
-		.vue-demo-json {
-			margin: 16px 0 0;
-			padding: 14px;
-			border-radius: 8px;
-			background: #1f2430;
-			color: #d7dae0;
-			font-size: 12px;
-			line-height: 1.6;
-			overflow: auto;
-		}
-
-		@media (max-width: 760px) {
-			html,
-			body {
-				overflow-x: hidden;
-			}
-			.vue-demo {
-				padding: 16px 4px 30px;
-			}
-			.vue-demo-head {
-				flex-wrap: wrap;
-				align-items: flex-start;
-			}
-			.vue-demo-manual {
-				width: 100%;
-				justify-content: flex-start;
-				padding: 10px 16px 10px 12px;
-			}
-			.vue-demo-manual-arrow {
-				margin-left: auto;
-			}
-			.vue-demo-card {
-				padding: 6px;
-			}
-			.vue-demo-panel-head {
-				flex-direction: column;
-				align-items: flex-start;
-				gap: 2px;
-			}
-			.vue-demo-toolbar {
-				grid-template-columns: 1fr;
-			}
-		}
-	</style>
+	<style>body{color:#303642;background:#f3f5f9;margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif}.vue-demo{box-sizing:border-box;width:98%;max-width:none;margin:0 auto;padding:24px 16px 40px}.vue-demo-head{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px 24px;margin-bottom:18px;display:flex}.vue-demo-head-main{flex:560px;min-width:0}.vue-demo-head h1{margin:0 0 6px;font-size:20px}.vue-demo-head p{color:#6b7280;margin:0;font-size:13px}.vue-demo-head p.vue-demo-meta{color:#1677ff;margin-bottom:4px;font-size:12px}.vue-demo-head-main a{color:#1677ff;border-bottom:1px dotted #1677ff73;font-size:13px;text-decoration:none}.vue-demo-head-main a:hover{border-bottom-color:#1677ff}.vue-demo-manual{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7 0%,#2563eb 100%);border:1px solid #ffffff8c;border-radius:999px;flex:none;align-items:center;gap:12px;padding:11px 18px 11px 13px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 12px 28px #2563eb4d,inset 0 1px #ffffff4d}.vue-demo-manual:hover{filter:brightness(1.04);transform:translateY(-2px);box-shadow:0 16px 34px #2563eb66,inset 0 1px #ffffff57}.vue-demo-manual:focus-visible{outline-offset:3px;outline:3px solid #1677ff59}.vue-demo-manual-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:34px;height:34px;display:flex}.vue-demo-manual-text{flex-direction:column;line-height:1.25;display:flex}.vue-demo-manual-text strong{letter-spacing:.3px;font-size:15px;font-weight:700}.vue-demo-manual-text small{color:#ffffffd9;letter-spacing:.3px;margin-top:2px;font-size:11px}.vue-demo-manual-arrow{opacity:.9;flex:none;transition:transform .2s}.vue-demo-manual:hover .vue-demo-manual-arrow{transform:translate(2px,-2px)}.vue-demo-stage{justify-content:center;display:flex}.vue-demo-stage>*{min-width:0;max-width:100%}.vue-demo-card{background:#fff;border-radius:10px;padding:18px;overflow:auto;box-shadow:0 8px 24px #1f2d3d14}.vue-demo-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:14px;margin-bottom:14px;padding:12px}.vue-demo-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.vue-demo-panel-head strong{color:#374151;font-size:13px}.vue-demo-panel-head span{color:#8a95a5;font-size:12px}.vue-demo-panel-head span.vue-demo-status{color:#047857}.vue-demo-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;display:grid}.vue-demo-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.vue-demo-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}.vue-demo-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 13px;font-size:13px;line-height:1;transition:border-color .2s,color .2s,background-color .2s}.vue-demo-toolbar button:hover{color:#1677ff;background:#f0f7ff;border-color:#1677ff}.vue-demo-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 10px;font-size:13px;line-height:1}.vue-demo-toolbar select:hover{border-color:#1677ff}.vue-demo-json{color:#d7dae0;background:#1f2430;border-radius:8px;margin:16px 0 0;padding:14px;font-size:12px;line-height:1.6;overflow:auto}@media (max-width:760px){html,body{overflow-x:hidden}.vue-demo{padding:16px 4px 30px}.vue-demo-head{flex-wrap:wrap;align-items:flex-start}.vue-demo-manual{justify-content:flex-start;width:100%;padding:10px 16px 10px 12px}.vue-demo-manual-arrow{margin-left:auto}.vue-demo-card{padding:6px}.vue-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.vue-demo-toolbar{grid-template-columns:1fr}}</style>
 </head>
 
 <body>
@@ -339,26 +61,27 @@
 							return true;
 						},
 
-						//截图完成回调：接管内置完成界面，需要手动调用 renderComplete
+						//截图完成回调：内置完成界面默认显示，这里只做额外通知
 						complete: function (serverdata) {
 							console.log("complete:", serverdata);
-							this.renderComplete(serverdata);
 						},
 
 						//编辑器尺寸与截框比例
 						// scopeWidth: 500,
 						// scopeHeight: 500,
-						// proportional: [1, 130, 130],
+						proportional: [1, "35%", "35%"],
 
 						//预览与相册
 						// preview: [150],
 						translate3d: true,
+						//导入成功后不显示顶部提示
+						loadTip: false,
 						album: [
 							{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
 							{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
 							{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
 							{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
-							{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+							{ src: "shearphoto_common/file/photo/5s.gif", url: "file/photo/5.gif" },
 							{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
 							{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
 							{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
@@ -385,7 +108,7 @@
 				}
 
 				function load() {
-					//直接按图片地址导入，不经过 input 选图；地址原样加载，不再拼接 relativeUrl
+					//直接按图片地址导入，不经过 input 选图；地址原样加载，不拼接 relativeUrl
 					photoRef.value && photoRef.value.load("shearphoto_common/file/photo/3.jpg");
 				}
 

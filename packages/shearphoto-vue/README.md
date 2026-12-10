@@ -137,37 +137,49 @@ function onError(error) {
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传 |
 | `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，只包含你的 `extraParams` 字段和 `upImg`（单张为 Blob，多张为 Blob 数组，按 `outputSizes` 顺序）；返回 `false` 取消提交 |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续 |
-| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；Vue 中通常直接用 `@complete` 事件 |
+| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；内置完成界面默认显示，返回 `false` 可跳过并保留底部工具栏；Vue 中通常直接用 `@complete` 事件 |
 | `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时触发 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`，错误码与示例见主项目 README 的“onError”章节 |
 | `scopeWidth` | `number \| string` | `500` | 可拖动区域宽，传 `"100%"` 占满可用宽度（自动扣除特效栏与预览） |
 | `scopeHeight` | `number \| string` | `500` | 可拖动区域高，传 `"100%"` 表示与 `scopeWidth` 等高 |
-| `proportional` | `number[]` | `[1, 130, 130]` | `[宽高比例, 截框初始宽, 截框初始高]`；设置比例后高度按宽度自动换算，第三项高度无效 |
+| `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比例, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；设置比例后高度按宽度自动换算，第三项高度无效 |
 | `Min` | `number` | `50` | 截框最小尺寸 |
 | `Max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字为最长边上限（不放大）；`"auto"` 在不超过截图区的前提下取最大尺寸，并随视口变化自动调整 |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局 |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的宽度阈值 |
-| `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 不限制 |
+| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | 移动端是否允许拉伸截框；默认 `"auto"` 跟随全局 `allowResize`，显式 `true` / `false` 时移动端优先 |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
+| `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放 |
+| `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 不限制 |
+| `mobileScopeHeight` | `number` | `0` | 移动端编辑区最大高度，`0` 只受视口高度限制 |
 | `mobileEffectsHeight` | `number` | `500` | 移动端效果栏最大高度，`0` 与编辑区等高 |
 | `mobilePreview` | `boolean` | `false` | 移动端是否显示即时预览，默认隐藏 |
 | `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
-| `backgroundOpacity` | `number` | `0.6` | 遮罩透明度 |
+| `backgroundOpacity` | `number` | `0.7` | 遮罩透明度 |
 | `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
 | `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
 | `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
 | `HTML5Quality` | `number` | `1` | 截图质量，`0-1`；仅 JPEG / WebP 生效，PNG 无损忽略；PNG / WebP 输出保留透明通道，JPEG 及强制转 JPEG 的格式自动铺白 |
 | `HTML5FilesSize` | `number` | `50` | 选择图片最大多少 M |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 `accept` 自动跟随；`false` 表示不启用自定义扩展名白名单，但仍会校验图片类型 |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
 | `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；各档目标尺寸独立计算，和顺序无关，只有尺寸完全相同时才复用；GIF 也按此数组生成对应数量的动画 GIF |
 | `HTML5Effects` | `boolean` | `true` | 是否显示特效栏；设为 `false` 仍可通过 `applyEffect` / `ApplyEffect` 外部调用特效，保存时先把特效应用到整张原图，再按 `baseTier` 裁基准档并缩放其他档位 |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入前压缩大图，仅影响编辑预览；GIF 会逐帧缩放后重新编码并保留动画，但压缩图仅用于预览；截图输出仍以压缩前的原图为基准（GIF 读取原 GIF）；URL 导入和桌面 H5 拍照同样尝试压缩，失败回退直连；`false` 表示不压缩 |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入前压缩大图，仅影响编辑预览；GIF 会逐帧缩放后重新编码并保留动画，但压缩图仅用于预览；截图输出仍以压缩前的原图为基准（GIF 读取原 GIF）；URL 导入和桌面 H5 拍照同样尝试压缩，失败回退直连；只有实际压缩 / 重编码时才生成 `blob:` 预览，未压缩保留原地址；`false` 表示不压缩 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放 |
-| `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口 |
-| `camera` | `boolean` | `true` | 是否显示“拍摄照片”入口；`false` 完全隐藏。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[摄像头拍照](#拍照入口) |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | 选择图片入口：`false` 隐藏；字符串只改按钮文案；对象可同时设置 `show`（显隐）和 `text`（文案） |
+| `camera` | `boolean \| string \| { show, text }` | `true` | 拍摄照片入口：`false` 隐藏；字符串只改按钮文案；对象可同时设置 `show` 和 `text`。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[摄像头拍照](#拍照入口) |
+| `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点，适合由外部界面接管保存 / 重选 |
+| `hideRotateAndZoom` | `boolean` | `false` | 初始化时移除底部工具栏的左右旋转按钮和整组缩放条（含两侧放大镜），适合由外部界面接管旋转 / 缩放 |
 | `preview` | `number[] \| false` | `[150]` | 预览图宽度数组 |
+| `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示 |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
+| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时隐藏 8 个拉伸手柄，截框仍可整体拖动 |
+| `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
+| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示 |
 | `traverse` | `boolean` | `true` | 拖动截框时大图是否跟随移动 |
 | `translate3d` | `boolean` | `false` | 是否使用 `translate3d` 移动 |
-| `album` | `array \| false` | `false` | 相册数据，格式 `[{ src, url }]`；默认关闭，需要时传入 |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | 相册数据，格式 `[{ src, url }]`；也可用 `{ list, text, title, show }` 把相册数据、按钮文案、弹窗标题和显隐放在同一个参数里；默认关闭，需要时传入 |
 
 ### 最大档基准 `baseTier`
 

@@ -498,7 +498,7 @@ $shearPhoto = new ShearPhoto($shearConfig);
  * ----------------------------------------------------------------------------
  * 接收（POST multipart/form-data）
  *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
- *   $_POST                       业务参数，字段由 extraParams 或 SendPHP(postData) 提交
+ *   $_POST                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
  *
  * 成功：HTTP 200，返回数组，顺序与上传一致
  *   [{"ImgUrl":"uploads/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]

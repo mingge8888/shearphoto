@@ -9,8 +9,8 @@
 		<title>ShearPhoto3.0正式版_支持HTML5头像截取工具_JS截图_切图插件_数码照片压缩截图插件_商品图片编辑_在线拍照截图</title>
 		<link rel="icon" href="favicon.ico" sizes="any" />
 		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-		<link href="shearphoto_common/css/ShearPhoto.css?v=20261209many1" rel="stylesheet" type="text/css" media="all">
-		<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261209many1"></script>
+		<link href="shearphoto_common/css/ShearPhoto.css?v=20261210many43" rel="stylesheet" type="text/css" media="all">
+		<script type="text/javascript" src="shearphoto_common/js/ShearPhoto.js?v=20261210many43"></script>
 		<!--
 		  ShearPhoto 3.0 原生引入示例
 		  作者：明哥（大头仔） · 联系QQ：399195513
@@ -25,7 +25,7 @@
  * 3. 创建并挂载实例：
  *      var photo = new ShearPhoto;
  *      photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
- * 4. 图片在浏览器本地压缩、截图后提交，强制使用 HTML5，没有旧版上传流程
+ * 4. 图片在浏览器本地压缩、截图后提交，上传流程统一使用 HTML5
  * 5. 插件节点全部位于 .sp-widget 内，同一页面可创建多个实例，互不影响
  *
  * 参数说明请参考根目录下：官方开发手册.html
@@ -48,7 +48,18 @@ window.ShearPhoto.MINGGE(function () {
 		localSave: true,
 		//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
 		outputSizes: [250, 100, 50],
-		proportional:[1,130,130],
+		//截框比例：1:1，宽度为截图区宽度的 35%，随截图区响应式变化
+		proportional: [1, "35%" ],
+		//是否允许拉伸截框（true 显示 8 个拉伸手点）
+		allowResize: true,
+		previewRound: true,
+		//截框圆形显示
+		roundCrop: true,
+
+		//demo 导入成功后不显示顶部提示
+		loadTip: false,
+		scopeWidth: '500',
+		scopeHeight: '500',
 		//启用 translate3d 移动（本 demo 开启）
 		translate3d: true,
 		//后端截图提交地址：必填，插件不做自动拼接；localSave: true 时不会请求
@@ -62,7 +73,23 @@ window.ShearPhoto.MINGGE(function () {
 			{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
 			{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
 			{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
-			{ src: "shearphoto_common/file/photo/5.jpg", url: "file/photo/5.jpg" },
+			{ src: "shearphoto_common/file/photo/5s.gif", url: "file/photo/5.gif" },
+			{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+			{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+			{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" },
+				{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+			{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+			{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+			{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+			{ src: "shearphoto_common/file/photo/5s.gif", url: "file/photo/5.gif" },
+			{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
+			{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
+			{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" },
+			{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
+			{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
+			{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
+			{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
+			{ src: "shearphoto_common/file/photo/5s.gif", url: "file/photo/5.gif" },
 			{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
 			{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
 			{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
@@ -81,7 +108,7 @@ window.ShearPhoto.MINGGE(function () {
 			return true;
 			//return false; //需要拦截提交时返回 false
 		},
-		//截图完成回调：把保存返回的数据输出到控制台，方便调试
+		//截图完成回调：内置结果界面默认显示，这里只做额外通知，方便调试
 		complete: function (serverdata) {
 			console.log("ShearPhoto 截图完成，返回：", serverdata);
 			for (var i = 0; i < serverdata.length; i++) {
@@ -93,15 +120,15 @@ window.ShearPhoto.MINGGE(function () {
 					"完整地址：" + url
 				);
 			}
-			//调用插件内置的结果界面；如果只想自己处理，可以删掉这一行
-			this.renderComplete(serverdata);
+			//返回 false 可跳过内置完成界面
+
 		}
 	});
 
 	//常用方法演示：实例 1 的按钮和插件内置工具条调用同一套 API
 	var demoActions = {
 		load: function () {
-			//直接按图片地址导入，不经过 input 选图；地址原样加载，不再拼接 relativeUrl
+			//直接按图片地址导入，不经过 input 选图；地址原样加载，不拼接 relativeUrl
 			photo1.run("shearphoto_common/file/photo/3.jpg");
 		},
 		"external-file": function () {
@@ -117,8 +144,8 @@ window.ShearPhoto.MINGGE(function () {
 			photo1.Zoom(1 / 1.2);
 		},
 		save: function () {
-			//extraParams 要显式传入，和插件内置“保存截图”保持一致
-			photo1.SendPHP(photo1.arg.extraParams);
+			//extraParams 要显式传入，和插件内置“保存截图”保持一致；第二个参数可临时覆盖发送地址
+			photo1.SendServer(photo1.arg.extraParams /*, "your/save/api" */);
 		},
 		"rotate-left": function () {
 			photo1.Rotate("left");
@@ -177,9 +204,10 @@ window.ShearPhoto.MINGGE(function () {
 		outputSizes: [250, 100, 50],
 		//后端截图提交地址：必填，插件不做自动拼接
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
-		//截框比例：3:4
-		proportional: [3 / 4, 100, 100],
-		translate3d: true
+		//截框比例：1:1，宽度为截图区宽度的 35%
+		proportional: [1, "35%", "35%"],
+		translate3d: true,
+		loadTip: false
 		// scopeWidth: 420,
 		// scopeHeight: 420,
 		// preview: [120],
@@ -187,7 +215,7 @@ window.ShearPhoto.MINGGE(function () {
 		// album: false
 	});
 
-	//实例 3：自由比例，初始截框 133×133
+	//实例 3：1:1，宽高均为截图区宽度的 35%
 	var photo3 = new ShearPhoto;
 	photo3.init({
 		container: "shearphoto_demo3",
@@ -195,303 +223,14 @@ window.ShearPhoto.MINGGE(function () {
 		//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
 		outputSizes: [250, 100, 50],
 		uploadUrl: "shearphoto_common/php/shearphoto.php",
-		proportional: [0, 133, 133],
-		translate3d: true
+		proportional: [0, "35%", "35%"],
+		translate3d: true,
+		loadTip: false,
+
 	});
 });
 		</script>
-		<style>
-			/*以下只是本示例页面的样式，不属于插件，用户页面无需引入*/
-			.demo-header {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 14px 20px;
-				min-height: 84px;
-				width: 100%;
-				margin-bottom: 10px;
-				padding: 12px 20px;
-				box-sizing: border-box;
-				background: url(shearphoto_common/images/bg_headLine1.png) no-repeat 290px center #505153;
-			}
-			.demo-header img {
-				float: none;
-				flex: 0 0 auto;
-				margin-left: 0;
-			}
-			.demo-brand {
-				flex: 1 1 320px;
-				min-width: 0;
-				margin-left: auto;
-				text-align: right;
-				line-height: 1.5;
-			}
-			.demo-brand strong {
-				display: block;
-				color: #FFF;
-				font-size: 15px;
-				font-weight: 600;
-			}
-			.demo-brand span {
-				display: block;
-				margin-top: 2px;
-				color: #D6DAE1;
-				font-size: 12px;
-			}
-			.demo-manual {
-				position: relative;
-				display: inline-flex;
-				flex: 0 0 auto;
-				align-items: center;
-				gap: 12px;
-				box-sizing: border-box;
-				padding: 11px 18px 11px 13px;
-				border: 1px solid rgba(255, 255, 255, .4);
-				border-radius: 999px;
-				background: linear-gradient(135deg, #4FC3F7 0%, #2563EB 100%);
-				box-shadow: 0 12px 28px rgba(21, 78, 190, .38), inset 0 1px 0 rgba(255, 255, 255, .28);
-				color: #FFF;
-				text-decoration: none;
-				transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
-			}
-			.demo-manual:hover {
-				transform: translateY(-2px);
-				box-shadow: 0 16px 34px rgba(21, 78, 190, .48), inset 0 1px 0 rgba(255, 255, 255, .32);
-				filter: brightness(1.06);
-			}
-			.demo-manual:focus-visible {
-				outline: 3px solid rgba(255, 255, 255, .7);
-				outline-offset: 3px;
-			}
-			.demo-manual-icon {
-				display: flex;
-				flex: none;
-				align-items: center;
-				justify-content: center;
-				width: 34px;
-				height: 34px;
-				border-radius: 50%;
-				background: rgba(255, 255, 255, .18);
-			}
-			.demo-manual-text {
-				display: flex;
-				flex-direction: column;
-				line-height: 1.25;
-			}
-			.demo-manual-text strong {
-				font-size: 15px;
-				font-weight: 700;
-				letter-spacing: .3px;
-			}
-			.demo-manual-text small {
-				margin-top: 2px;
-				color: rgba(255, 255, 255, .82);
-				font-size: 11px;
-				letter-spacing: .3px;
-			}
-			.demo-manual-arrow {
-				flex: none;
-				opacity: .9;
-				transition: transform .2s ease;
-			}
-			.demo-manual:hover .demo-manual-arrow {
-				transform: translate(2px, -2px);
-			}
-			.demo {
-				width: 1000px;
-				max-width: 100%;
-				margin: 0 auto 30px;
-				clear: both;
-			}
-			.demo h2 {
-				font-size: 16px;
-				line-height: 32px;
-				color: #333;
-			}
-			/*外部接口示例面板：一个大 box 内按用途分成四个小组*/
-			.demo-panel {
-				margin-bottom: 14px;
-				padding: 12px;
-				border: 1px solid #E5EAF1;
-				border-radius: 14px;
-				background: #F8FAFC;
-			}
-			.demo-panel-head {
-				display: flex;
-				align-items: baseline;
-				justify-content: space-between;
-				gap: 12px;
-				margin-bottom: 10px;
-			}
-			.demo-panel-head strong {
-				color: #374151;
-				font-size: 13px;
-			}
-			.demo-panel-head span {
-				color: #8A95A5;
-				font-size: 12px;
-			}
-			.demo-toolbar {
-				display: grid;
-				grid-template-columns: repeat(2, minmax(0, 1fr));
-				gap: 10px;
-			}
-			.demo-group {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 8px;
-				padding: 10px 12px;
-				border: 1px solid #E5EAF1;
-				border-radius: 10px;
-				background: #FFF;
-			}
-			.demo-group-label {
-				flex: 0 0 100%;
-				color: #94A3B8;
-				font-size: 12px;
-				letter-spacing: .5px;
-			}
-			@media (max-width: 760px) {
-				.demo-panel-head {
-					flex-direction: column;
-					align-items: flex-start;
-					gap: 2px;
-				}
-				.demo-toolbar {
-					grid-template-columns: 1fr;
-				}
-			}
-			.demo-toolbar button {
-				padding: 7px 13px;
-				border: 1px solid #D5DCE6;
-				border-radius: 8px;
-				background: #FFF;
-				color: #374151;
-				font-size: 13px;
-				line-height: 1;
-				cursor: pointer;
-				transition: border-color .2s, color .2s, background-color .2s;
-			}
-			.demo-toolbar button:hover {
-				border-color: #2563EB;
-				background: #EFF6FF;
-				color: #1D4ED8;
-			}
-			.demo-toolbar select {
-				padding: 7px 10px;
-				border: 1px solid #D5DCE6;
-				border-radius: 8px;
-				background: #FFF;
-				color: #374151;
-				font-size: 13px;
-				line-height: 1;
-				cursor: pointer;
-			}
-			.demo-toolbar select:hover {
-				border-color: #2563EB;
-			}
-			.demo .demo-mount {
-				position: relative;
-				display: flex;
-				justify-content: center;
-			}
-			.demo-bottom {
-				width: 1000px;
-				max-width: 100%;
-				box-sizing: border-box;
-				display: flex;
-				align-items: center;
-				gap: 14px;
-				clear: both;
-				margin: 0 auto 30px;
-				padding: 18px 24px;
-				text-align: left;
-				color: #555;
-				background: linear-gradient(180deg, #FFF 0%, #F4F6F9 100%);
-				border: 1px solid #E2E7EE;
-				border-radius: 12px;
-				box-shadow: 0 6px 18px rgba(27, 41, 61, .06);
-			}
-			.demo-bottom .author-avatar {
-				width: 48px;
-				height: 48px;
-				flex: 0 0 48px;
-				border-radius: 50%;
-				border: 2px solid #FFF;
-				box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
-				object-fit: cover;
-			}
-			.demo-bottom .author-info {
-				flex: 1 1 auto;
-				min-width: 0;
-				line-height: 1.7;
-			}
-			.demo-bottom .author-info strong {
-				display: block;
-				color: #2B3442;
-				font-size: 14px;
-			}
-			.demo-bottom .author-info span {
-				display: block;
-				color: #7A8595;
-				font-size: 12px;
-			}
-			.demo-bottom .copyright {
-				flex: 0 0 auto;
-				color: #9AA4B2;
-				font-size: 12px;
-				white-space: nowrap;
-			}
-			@media (max-width: 760px) {
-				html,
-				body {
-					overflow-x: hidden;
-				}
-				.demo {
-					width: auto;
-					max-width: 1000px;
-					padding: 0 12px;
-					box-sizing: border-box;
-				}
-				.demo-header {
-					min-height: 0;
-					padding: 12px;
-					background-position: 0 0;
-					box-sizing: border-box;
-				}
-				.demo-header img {
-					margin-left: 0;
-				}
-				.demo-brand {
-					flex: 1 1 100%;
-					margin: 8px 0 0;
-					text-align: left;
-				}
-				.demo-manual {
-					width: 100%;
-					justify-content: flex-start;
-					padding: 10px 16px 10px 12px;
-				}
-				.demo-manual-arrow {
-					margin-left: auto;
-				}
-				.demo-bottom {
-					width: auto;
-					max-width: 100%;
-					padding: 16px;
-					box-sizing: border-box;
-					flex-wrap: wrap;
-					gap: 10px 12px;
-				}
-				.demo-bottom .copyright {
-					flex: 1 1 100%;
-					white-space: normal;
-					padding-top: 10px;
-					border-top: 1px dashed #E3E8EF;
-				}
-			}
-		</style>
+		<style>.demo-header{box-sizing:border-box;background:#505153 url(shearphoto_common/images/bg_headLine1.png) 290px no-repeat;flex-wrap:wrap;align-items:center;gap:14px 20px;width:100%;min-height:84px;margin-bottom:10px;padding:12px 20px;display:flex}.demo-header img{float:none;flex:none;margin-left:0}.demo-brand{text-align:right;flex:320px;min-width:0;margin-left:auto;line-height:1.5}.demo-brand strong{color:#fff;font-size:15px;font-weight:600;display:block}.demo-brand span{color:#d6dae1;margin-top:2px;font-size:12px;display:block}.demo-manual{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7 0%,#2563eb 100%);border:1px solid #fff6;border-radius:999px;flex:none;align-items:center;gap:12px;padding:11px 18px 11px 13px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 12px 28px #154ebe61,inset 0 1px #ffffff47}.demo-manual:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 16px 34px #154ebe7a,inset 0 1px #ffffff52}.demo-manual:focus-visible{outline-offset:3px;outline:3px solid #ffffffb3}.demo-manual-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:34px;height:34px;display:flex}.demo-manual-text{flex-direction:column;line-height:1.25;display:flex}.demo-manual-text strong{letter-spacing:.3px;font-size:15px;font-weight:700}.demo-manual-text small{color:#ffffffd1;letter-spacing:.3px;margin-top:2px;font-size:11px}.demo-manual-arrow{opacity:.9;flex:none;transition:transform .2s}.demo-manual:hover .demo-manual-arrow{transform:translate(2px,-2px)}.demo{clear:both;width:1000px;max-width:100%;margin:0 auto 30px}.demo h2{color:#333;font-size:16px;line-height:32px}.demo-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:14px;margin-bottom:14px;padding:12px}.demo-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.demo-panel-head strong{color:#374151;font-size:13px}.demo-panel-head span{color:#8a95a5;font-size:12px}.demo-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;display:grid}.demo-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.demo-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}@media (max-width:760px){.demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.demo-toolbar{grid-template-columns:1fr}}.demo-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 13px;font-size:13px;line-height:1;transition:border-color .2s,color .2s,background-color .2s}.demo-toolbar button:hover{color:#1d4ed8;background:#eff6ff;border-color:#2563eb}.demo-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 10px;font-size:13px;line-height:1}.demo-toolbar select:hover{border-color:#2563eb}.demo .demo-mount{justify-content:center;display:flex;position:relative}.demo-bottom{box-sizing:border-box;clear:both;text-align:left;color:#555;background:linear-gradient(#fff 0%,#f4f6f9 100%);border:1px solid #e2e7ee;border-radius:12px;align-items:center;gap:14px;width:1000px;max-width:100%;margin:0 auto 30px;padding:18px 24px;display:flex;box-shadow:0 6px 18px #1b293d0f}.demo-bottom .author-avatar{object-fit:cover;border:2px solid #fff;border-radius:50%;flex:0 0 48px;width:48px;height:48px;box-shadow:0 2px 8px #00000026}.demo-bottom .author-info{flex:auto;min-width:0;line-height:1.7}.demo-bottom .author-info strong{color:#2b3442;font-size:14px;display:block}.demo-bottom .author-info span{color:#7a8595;font-size:12px;display:block}.demo-bottom .copyright{color:#9aa4b2;white-space:nowrap;flex:none;font-size:12px}@media (max-width:760px){html,body{overflow-x:hidden}.demo{box-sizing:border-box;width:auto;max-width:1000px;padding:0 12px}.demo-header{box-sizing:border-box;background-position:0 0;min-height:0;padding:12px}.demo-header img{margin-left:0}.demo-brand{text-align:left;flex:100%;margin:8px 0 0}.demo-manual{justify-content:flex-start;width:100%;padding:10px 16px 10px 12px}.demo-manual-arrow{margin-left:auto}.demo-bottom{box-sizing:border-box;flex-wrap:wrap;gap:10px 12px;width:auto;max-width:100%;padding:16px}.demo-bottom .copyright{white-space:normal;border-top:1px dashed #e3e8ef;flex:100%;padding-top:10px}}</style>
 	</head>
 
 	<body>
@@ -525,7 +264,7 @@ window.ShearPhoto.MINGGE(function () {
 		<!--头部结束-->
 		<!--多实例演示：每个容器对应一个独立实例，DOM 由插件自动生成-->
 		<div class="demo">
-			<h2>实例 1（1:1，脱离服务端）</h2>
+			<h2>实例 1（圆形截框演试）</h2>
 			<p style="margin:8px 0 0;color:#595959;">本实例开启 <code>localSave: true</code>：保存截图不请求后端，直接本地生成并显示；实例 2、3 未开启，仍使用后端保存。</p>
 			<!-- 常用方法演示：一个大 box 内按用途分组，按钮直接调用实例 API -->
 			<div class="demo-panel">
@@ -579,11 +318,11 @@ window.ShearPhoto.MINGGE(function () {
 			<div class="demo-mount" id="shearphoto_demo1"></div>
 		</div>
 		<div class="demo">
-			<h2>实例 2（3:4）</h2>
+			<h2>实例 2（方形截框演试）</h2>
 			<div class="demo-mount" id="shearphoto_demo2"></div>
 		</div>
 		<div class="demo">
-			<h2>实例 3（自由比例，初始 133×133）</h2>
+			<h2>实例 3（截框自由比例）</h2>
 			<div class="demo-mount" id="shearphoto_demo3"></div>
 		</div>
 		<!--底部：保留作者肖像与版权信息-->
@@ -596,17 +335,6 @@ window.ShearPhoto.MINGGE(function () {
 			<div class="copyright">Copyright &copy; 2026 明哥（大头仔） All Rights Reserved</div>
 		</div>
 
-		<!--这里可以删走，纯粹给文盲看的-->
-		<script>
-			if (window.location.host === "") //没有域名，肯定是SB直接点开index.html
-			{
-				document.body.innerHTML = ""; //清除那些SB的页面，不让他看
-				alert("有病是吧！\n\n你直接点开index.html，程序是不可用的。我已经说过无数遍。\n\n必须要后端环境，后端环境！什么叫后端环境，PHP，JAVA等等后端环境！清楚了吗？");
-				//给SB弹出提示，让他改过自身！摆脱文盲
-				window.close(); //关了SB的页面
-			}
-		</script>
-		<!--这里可以删走，纯粹给文盲看的-->
 	</body>
 
 </html>

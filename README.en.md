@@ -35,6 +35,7 @@ ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for de
 | **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
 | **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
 | **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
+| **Product image magnifier** | Use `preview` for a live enlarged view, combined with dragging and `Zoom` to inspect product details; hide the save buttons when saving is not needed and use it as a display-only component. |
 | **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multiple instances and a Vue 3 wrapper. |
 | **Zero dependencies** | No jQuery or framework lock-in; ES5 syntax for older engines. |
 
@@ -391,7 +392,7 @@ const options = {
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
-  proportional: [1, 130, 130],
+  proportional: [1, "35%", "35%"],
   preview: [150]
 };
 
@@ -443,7 +444,7 @@ photoRef.value.instance;                //Raw ShearPhoto instance
 ### Notes
 
 1. `options` is only read when the component mounts; changing `options` does not rebuild the instance. Remount the component (for example by changing its `key`) when the whole configuration must take effect. Note that `extraParams` is passed by object reference: modifying its fields in place after mounting is picked up by the built-in save button on the next submission;
-2. Use the `@complete` event when cropping finishes; if you configure `complete` in `options`, it takes over the built-in completion screen. To show the built-in screen from the hook, call `this.renderComplete(serverdata)`, see [`complete`](#complete);
+2. Use the `@complete` event when cropping finishes; if you configure `complete` in `options`, the hook runs before the built-in completion screen and can return `false` to skip it, see [`complete`](#complete);
 3. The package only publishes an ESM entry, so `import` is recommended. Node 22.12+ as required by the project can load it via `require()`, but that returns the module namespace; older Node versions and some bundlers are not guaranteed, so CommonJS is not a supported usage;
 4. `vue` is not bundled; your project must provide Vue 3. The peer dependency range is `^3.2.0` (that is, `>=3.2.0 <4.0.0`), and the current demo project uses 3.5.47. npm 7+ usually installs peer dependencies automatically.
 
@@ -454,6 +455,8 @@ photoRef.value.instance;                //Raw ShearPhoto instance
 Native usage passes options through `photo.init(options)`; Vue passes them through the component's `:options`. Options you omit fall back to the defaults in `window.ShearPhoto.defaults`. An instance can only be initialized once; to reinitialize, call `destroy()` first, then `new ShearPhoto`.
 
 > For brevity, the examples in this document may omit `container`, `relativeUrl` and `uploadUrl`. In real usage, add them as described in [Quick Start](#quick-start): the first two are required for `init`, and `uploadUrl` is required when saving (not needed when `localSave: true`).
+>
+> Documentation conventions: `|` in a type means any one of the listed forms; the Default column matches `window.ShearPhoto.defaults`; **Required** options must be provided to `init`; `false` usually disables the corresponding feature, as stated in each option's description.
 
 ### Basic options
 
@@ -467,7 +470,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `beforeSubmit` | `function \| false` | `false` | Hook before submitting `(postData, instance)`; modify `postData` directly to take effect; return `false` to cancel; see [beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
 | `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
-| `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. Once configured, call `this.renderComplete(serverdata)` to show the built-in completion screen; see [complete](#complete) |
+| `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. It runs before the built-in completion screen; return `false` to skip that screen; see [complete](#complete) |
 
 ### Size and ratio
 
@@ -475,11 +478,13 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `scopeWidth` | `number \| string` | `500` | Editor width; a number means pixels, while `"100%"` fills the available width (the effects bar and live preview are subtracted automatically) |
 | `scopeHeight` | `number \| string` | `500` | Editor height; a number means pixels, while `"100%"` makes it as tall as `scopeWidth` |
-| `proportional` | `number[]` | `[1, 130, 130]` | `[aspect ratio, initial crop box width, initial crop box height]`; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
+| `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `Min` | `number` | `50` | Minimum size allowed for the crop box |
 | `Max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
 | `preview` | `number[] \| false` | `[150]` | Array of live preview widths; multiple values are allowed; `false` disables previews; see [preview](#preview) |
-| `album` | `array \| false` | `false` | Album data in the form `[{ src, url }]`, disabled by default; see [album](#album) |
+| `previewRound` | `boolean` | `false` | Whether previews are displayed as circles; a true circle at 1:1, an ellipse for other ratios; the saved result screen follows the same style; see [preview](#preview) |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | Album data in the form `[{ src, url }]`; you can also use `{ list, text, title, show }` to configure the data, button text, dialog title and visibility together; disabled by default; see [album](#album) |
 
 ### Mobile options
 
@@ -487,7 +492,11 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | Whether to enable the responsive mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileBreakpoint` | `number` | `760` | Viewport / container width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
-| `mobileScopeWidth` | `number` | `500` | Maximum editor width on mobile; `0` means no extra limit; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | Whether resizing is allowed on mobile; defaults to `"auto"`, which follows the global `allowResize`; an explicit `true` / `false` takes priority on mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
+| `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeWidth` | `number` | `0` | Maximum editor width on mobile; `0` means no extra limit; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeHeight` | `number` | `0` | Maximum editor height on mobile; `0` means only the viewport height limits it; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileEffectsHeight` | `number` | `500` | Maximum effects bar height on mobile; `0` means the same height as the editor; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreview` | `boolean` | `false` | Whether to show live previews on mobile; hidden by default; see [Mobile Adaptation](#mobile-adaptation) |
 
@@ -505,26 +514,32 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
 | `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
 | `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width; see [Effects](#effects) |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
 | `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
-| `selectImage` | `boolean` | `true` | Whether to show the “选择照片” (Choose Photo) entry; `false` hides local picking; see [selectImage and camera](#selectimage-and-camera) |
-| `camera` | `boolean` | `true` | Whether to show the camera entry; `false` hides it; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | Choose Photo entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; see [selectImage and camera](#selectimage-and-camera) |
+| `camera` | `boolean \| string \| { show, text }` | `true` | Camera entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
 
 ### Appearance and interaction
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `backgroundColor` | `string` | `"#000"` | Mask color |
-| `backgroundOpacity` | `number` | `0.6` | Mask opacity |
+| `backgroundOpacity` | `number` | `0.7` | Mask opacity |
 | `Border` | `number` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness |
 | `BorderStyle` | `string` | `"solid"` | Static border style |
 | `BorderColor` | `string` | `"#09F"` | Static border color |
+| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 handles are hidden and the box can still be dragged as a whole |
+| `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
+| `loadTip` | `boolean` | `true` | Whether to show the “可以拖动或拉伸蓝边框进行截图” tip after an image loads; when `false`, the tip is skipped and any loading tip is dismissed as well |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
 | `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
+| `hideSaveAndAgain` | `boolean` | `false` | At initialization, remove the “重新选择” (reselect) and “保存截图” (save) button nodes (including their wrapper) from the bottom toolbar, suitable when an external UI handles saving / reselecting |
+| `hideRotateAndZoom` | `boolean` | `false` | At initialization, remove the left/right rotate buttons and the whole zoom bar (including both magnifier buttons) from the bottom toolbar, suitable when an external UI handles rotating / zooming |
 
 ---
 
@@ -634,16 +649,30 @@ Return HTTP 200 with this body:
 
 The plugin displays the content of `erro` directly in the UI. For cross-origin endpoints the server must allow CORS; when using cross-origin images in the album or via `run`, the image server must also return `Access-Control-Allow-Origin`. If saving still reports a tainted canvas, switch to a same-origin URL or proxy the image through your backend.
 
+When saving fails, the UI distinguishes two cases:
+
+| Case | UI message |
+| --- | --- |
+| No response at all: offline, connection refused, timeout, or a static server returning an empty response to POST | 无法连接服务器 (Cannot reach the server) |
+| The backend responded, but the body cannot be parsed, contains `erro`, or an HTTP error carries a response body | 截图保存失败 (Screenshot save failed) |
+
+To inspect the exact cause, read `detail` from [`onError`](#events-and-hooks-overview) (network error code, HTTP status code, or the raw backend response).
+
 ### `proportional`
 
 Format: `[aspect ratio, initial crop box width, initial crop box height]`
 
 > When the first value is not `0`, the height is derived from the width and the third value “initial crop box height” is ignored; the third value only takes effect when the first value is `0`.
 
+Numeric width/height values keep the original fixed-pixel behavior. Percentage strings are relative to the **crop-area width** and update responsively when that width changes (PC follows `scopeWidth`; mobile follows the actual crop-area width, including the `mobileScopeWidth` cap). Height percentages are also based on the crop-area width, not its height.
+
 ```js
-proportional: [1, 130, 130]      // 1:1
-proportional: [3 / 4, 100, 100]  // 3:4
-proportional: [0, 100, 100]      // no ratio limit
+proportional: [1, "35%", "35%"]    // default: 1:1, width = 35% of crop-area width
+proportional: [1, 130, 130]        // 1:1, fixed 130px
+proportional: [3 / 4, 100, 100]    // 3:4, fixed 100px
+proportional: [0, 100, 100]        // no ratio limit
+proportional: [1, "37%", "37%"]    // 1:1, width = 37% of crop-area width
+proportional: [0, "50%", "25%"]    // free ratio, width = 50%, height = 25% of crop-area width
 ```
 
 It can also be changed at runtime:
@@ -654,17 +683,25 @@ photo.SetProportional(3 / 4);
 
 ### `selectImage` and `camera`
 
-These control the “选择照片” (Choose Photo) and “拍摄照片” (Take Photo) entries respectively:
+These control the “选择照片” (Choose Photo) and “拍摄照片” (Take Photo) entries respectively. Configure the button text in these same options instead of adding extra text parameters:
 
 ```js
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  selectImage: true,   // show local picking
-  camera: false        // hide the camera entry
+  // Boolean: visibility only, default text
+  selectImage: true,
+  // String: show the entry and use this as the button text
+  // camera: "Take a photo",
+  // Object: set visibility and text together
+  camera: { show: true, text: "Take a photo" }
 });
 ```
+
+The album entry works the same way: `album` still accepts the array form, or `{ list, text, show }` to keep the data, text and visibility in one option (see [album](#album)).
+
+The three entries default to “选择图片”, “相册选取” and “拍摄照片”; passing an empty string as `text` shows the icon only.
 
 The remaining entries reflow automatically: three are spaced as before, two are centered vertically, and one is vertically centered; when all are disabled the whole picker layer is hidden.
 
@@ -676,7 +713,10 @@ The remaining entries reflow automatically: three are spaced as before, two are 
 preview: [150]        // one preview
 preview: [150, 300]   // two previews with different widths
 preview: false        // disable previews
+previewRound: true    // circular previews (a true circle at 1:1)
 ```
+
+To use the plugin as a product image magnifier, set `preview` to a larger width such as `[240]`. Dragging the image or calling `Zoom` updates the enlarged preview in real time; when saving is not needed, combine it with `hideSaveAndAgain: true` to hide the “重新选择 / 保存截图” buttons and use it as a display-only component.
 
 ### `album`
 
@@ -685,6 +725,16 @@ album: [
   { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
   { src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" }
 ]
+
+// Keep the album entry text, dialog title, visibility and image data in one option
+album: {
+  list: [
+    { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" }
+  ],
+  text: "Albums",                    // button text, defaults to “相册选取”
+  title: "点击图片即可载入截图",      // dialog title, defaults to “点击图片即可载入截图”; pass an empty string to leave it blank
+  show: true                         // whether to show the album entry, defaults to true
+}
 ```
 
 `src` is the image URL shown on the page, while `url` is the image URL loaded when an album item is clicked; a relative `url` is resolved against `relativeUrl`. The default is `false` (album disabled).
@@ -713,7 +763,7 @@ extraParams: {
 }
 ```
 
-`extraParams` is only used by the plugin's built-in save button; if you use your own button and call [SendPHP / save](#method-sendphp), pass business fields through `postData` instead.
+`extraParams` is only used by the plugin's built-in save button; if you use your own button and call [SendServer / save](#method-sendserver), pass business fields through `postData` instead.
 
 ### `beforeSubmit`
 
@@ -746,16 +796,16 @@ Fired after a successful backend save, or after a local save when `localSave: tr
 complete: function (serverdata) {
   console.log(serverdata);
 
-  //Show the plugin's built-in "已截图成功" screen; remove this line if you don't need it
-  this.renderComplete(serverdata);
+  //The built-in completion screen is shown by default; return false to take over
+  //return false;
 }
 ```
 
-- Configuring `complete` takes over the built-in completion screen; if you do not call `this.renderComplete(serverdata)`, only your logic runs and no result screen is shown, the editor stays editable and you can keep applying effects or save again;
+- `complete` does not take over the built-in completion screen: the hook runs first, then the built-in result screen is shown by default;
+- Return `false` from the hook to skip the built-in screen; the editor and bottom toolbar stay available, and you can keep applying effects or save again;
 - `this` points to the current ShearPhoto instance;
 - It can also be assigned after initialization: `photo.complete = function (serverdata) {...}`;
-- `photo.on("complete", fn)` is an event subscription that does not take over the built-in completion screen; without a `complete` option the built-in screen is still shown automatically;
-- `complete` and `photo.on("complete", fn)` can be used together;
+- `photo.on("complete", fn)` is an event subscription that can be used together with the `complete` hook; the built-in completion screen is shown by default;
 - Saving failures do not trigger it; failures go through `onError`.
 
 ### `imageTypes`
@@ -913,7 +963,7 @@ window.ShearPhoto.MINGGE(function () {
     localSave: false, //optional: when true, screenshots are generated locally and shown without a backend
     scopeWidth: 500,
     scopeHeight: 500,
-    proportional: [1, 130, 130],
+    proportional: [1, "35%", "35%"],
     Min: 50,
     Max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
     preview: [150, 300],
@@ -955,6 +1005,35 @@ If `afterLoad` calls `run` / `again` / `destroy` again, the old loading flow is 
 
 For `onError`, `type` is `"load"` (image load failure) or `"save"` (screenshot save failure).
 
+<a id="onerror-codes"></a>
+
+#### `onError` error codes
+
+| `type` | `code` | Meaning |
+| --- | --- | --- |
+| `load` | `INVALID_URL` | Invalid image URL (`run` received an empty or non-string value) |
+| `load` | `INVALID_FILE` | `loadFile` did not receive a valid file |
+| `load` | `UNSUPPORTED_TYPE` | The browser cannot recognize or does not support the image type |
+| `load` | `TYPE_NOT_ALLOWED` | The image is not allowed by `imageTypes` |
+| `load` | `GIF_UNSUPPORTED` | GIF animation is not supported by the current browser |
+| `load` | `HEIC_UNSUPPORTED` | HEIC / HEIF is not supported by the current browser |
+| `load` | `HEIC_DECODE_ERROR` | Failed to decode the HEIC / HEIF image |
+| `load` | `HEIC_LOAD_ERROR` | Failed to read the HEIC / HEIF image (URL or CORS) |
+| `load` | `LOAD_ERROR` | Other loading failures (network, decode, size, etc.) |
+| `save` | `SAVE_BUSY` | A save operation is already running |
+| `save` | `SAVE_NO_IMAGE` | No image has been loaded yet |
+| `save` | `SAVE_COMPLETED` | The completion screen is still open |
+| `save` | `SAVE_LOCKED` | An effect is being processed |
+| `save` | `SAVE_NO_UPLOAD_URL` | `uploadUrl` is not configured |
+| `save` | `SAVE_PROCESS_ERROR` | Cropping / processing failed |
+| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` threw an error |
+| `save` | `SAVE_LOCAL_ERROR` | Local `localSave` generation failed |
+| `save` | `SAVE_BAD_RESPONSE` | The backend response cannot be parsed or has an invalid structure |
+| `save` | `SAVE_BACKEND_ERROR` | The backend returned `erro` |
+| `save` | `SAVE_NETWORK_ERROR` | Network error, no response, or HTTP error |
+| `save` | `SAVE_SEND_ERROR` | The request could not be created or sent |
+| `save` | `GIF_ENCODE_ERROR` | Failed to generate the GIF animation |
+
 ---
 
 ## External API
@@ -972,7 +1051,7 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Apply an effect | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | Accepts an effect key or display name; see [ApplyEffect / applyEffect](#method-applyeffect) |
 | Rotate the image | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | none | `"left"` / `"right"`; see [Rotate / rotate](#method-rotate) |
 | Change the crop box ratio | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | none | Such as `1`, `3 / 4`, `0`; see [SetProportional / setProportional](#method-setproportional) |
-| Save the screenshot | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | none | Asynchronous save; the result goes through `complete`; works with the backend or `localSave`; see [SendPHP / save](#method-sendphp) |
+| Save the screenshot | `photo.SendServer(postData, uploadUrl?)` | `photoRef.value.save(postData, uploadUrl?)` | none | Asynchronous save; the result goes through `complete`; works with the backend or `localSave`; `uploadUrl` overrides the endpoint for this call; see [SendServer / save](#method-sendserver) |
 | Choose again | `photo.again()` | `photoRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
 | Show the top tip | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
 | Hide the top tip | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | Hides a tip shown by `showTip` using the original animation; see [showTip / hideTip](#method-showtip) |
@@ -1084,7 +1163,7 @@ Validation and processing rules:
 - Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`, `.heics` and `.heifs`);
 - The size limit is controlled by `HTML5FilesSize`, 50MB by default; compression is controlled by `HTML5ZIP`, `[1200, 1]` by default;
 - The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
-- GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 20 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
+- GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
 - HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/heic2any.min.js` (about 1.3MB) loads on the first import, and `shearphoto_common/js/` must be deployed with the project;
 - AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
 
@@ -1107,13 +1186,14 @@ photoRef.value.zoom(1 / 1.2);
 | --- | --- | :---: | --- |
 | `factor` | `number` | yes | A multiplier greater than 0; `1.2` means zoom in by 20% |
 
-Returns: `true` when zoomed; `false` when no image is loaded, the completion screen is still open, an effect is being processed, or `factor` is invalid.
+Returns: `true` when zoomed; `false` when no image is loaded (the initial screen shows no tip), the completion screen is still open, an effect is being processed, or `factor` is invalid.
 
 Limits:
 
 - The minimum size is limited by the `Min` option;
 - The maximum is 3× the original image, consistent with the plugin's built-in zoom bar;
-- After a 90° rotation, scaling still follows the correct width/height ratio.
+- After a 90° rotation, scaling still follows the correct width/height ratio;
+- The magnifier buttons on both sides of the toolbar zoom bar are equivalent to `Zoom(1 / 1.2)` and `Zoom(1.2)`.
 
 <a id="method-applyeffect"></a>
 ### `ApplyEffect` / `applyEffect`: Apply an effect
@@ -1158,7 +1238,7 @@ Available effects:
 Returns:
 
 - `true`: the effect was found and applied;
-- `false`: no image is loaded, the completion screen is still open, an effect is being processed, the name is empty or does not exist; the UI shows the corresponding tip.
+- `false`: no image is loaded (the initial screen shows no tip), the completion screen is still open, an effect is being processed, the name is empty or does not exist; except for the no-image case, the UI shows the corresponding tip.
 
 Notes:
 
@@ -1187,7 +1267,7 @@ Notes:
 
 - Each call rotates 90°, and calls can be chained;
 - Rotation updates the live preview and the final screenshot together;
-- If no image is loaded, the completion screen is still open, or an effect is being processed, only a tip is shown and no rotation happens.
+- On the initial screen the call returns without a tip; if the completion screen is still open or an effect is being processed, only a tip is shown and no rotation happens.
 
 <a id="method-setproportional"></a>
 ### `SetProportional` / `setProportional`: Change the crop box ratio
@@ -1213,31 +1293,35 @@ Notes:
 - When no image is loaded, the ratio is only recorded and takes effect on the next import;
 - It is the same value as `proportional[0]` in `init` and can be read via `photo.arg.proportional[0]`.
 
-<a id="method-sendphp"></a>
-### `SendPHP` / `save`: Save the screenshot
+<a id="method-sendserver"></a>
+### `SendServer` / `save`: Save the screenshot
 
 Submits the current crop result to `uploadUrl`; when `localSave: true` is enabled, nothing is uploaded and local results go through `complete`.
 
 ```js
-photo.SendPHP({ userId: 1, token: "abc" });
+photo.SendServer({ userId: 1, token: "abc" });
+
+//The second argument overrides the endpoint from init for this call only
+photo.SendServer({ userId: 1 }, "/api/upload/avatar");
 
 //Vue component
-photoRef.value.save({ userId: 1 });
+photoRef.value.save({ userId: 1 }, "/api/upload/avatar");
 ```
 
 | Argument | Type | Required | Description |
 | --- | --- | :---: | --- |
 | `postData` | `object` | no | Business fields attached to this submission, sent to the backend together with `upImg` |
+| `uploadUrl` | `string` | no | Endpoint used for this save, taking precedence over `init.uploadUrl`; falls back to `init.uploadUrl`, not needed in `localSave` mode |
 
 Submission fields match the [API contract](#api-contract): the fields in `postData`, plus `upImg` / `upImg[]` (the cropped image; a single Blob for 1 output, an array of Blobs for multiple outputs).
 
 Notes:
 
 - Submission is asynchronous; the result is obtained through the [`complete`](#complete) callback or `photo.on("complete", fn)`;
-- If no image is loaded, the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured while `localSave` is off, a tip is shown and the submission is blocked;
+- On the initial screen the call returns without a tip (saving still reports `SAVE_NO_IMAGE` through `onError`); if the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured while `localSave` is off, a tip is shown and the submission is blocked;
 - With `localSave: true`, `complete` still receives an array; only `ImgUrl` becomes a local `blob:` URL;
 - Rapid consecutive clicks submit only once;
-- `extraParams` in `init` is only used by the plugin's built-in save button; when calling `SendPHP` / `save` externally, pass business fields through `postData`;
+- `extraParams` in `init` is only used by the plugin's built-in save button; when calling `SendServer` / `save` externally, pass business fields through `postData`;
 - To add parameters globally, modify them in [`beforeSubmit`](#beforesubmit), see [Callbacks and Events](#callbacks-and-events).
 
 If `extraParams` is already configured in `init` and you want to submit both when calling externally, merge them first:
@@ -1247,7 +1331,7 @@ var postData = Object.assign({}, photo.arg.extraParams || {}, {
   userId: 1,
   token: "abc"
 });
-photo.SendPHP(postData);
+photo.SendServer(postData);
 ```
 
 `upImg` is attached by the plugin automatically; it need not and should not be passed manually.
@@ -1268,7 +1352,7 @@ After calling it:
 - Releases the Blob URL of the old image;
 - Returns to the initial image picker.
 
-> The plugin's built-in “重新选择” (Choose Again) button runs the same method. If your Vue example keeps the crop result itself, remember to clear it too.
+> The plugin's built-in “重新选择” (Choose Again) button runs the same method. If you are already on the initial picker screen, the call only performs cleanup and does not show the picker tip again. If your Vue example keeps the crop result itself, remember to clear it too.
 
 <a id="method-showtip"></a>
 ### `showTip` / `hideTip`: Control the plugin's top tip
@@ -1377,7 +1461,7 @@ photo.on("complete", function (serverdata) {
   };
 
   document.getElementById("save").onclick = function () {
-    photo.SendPHP({ userId: 1 });
+    photo.SendServer({ userId: 1 });
   };
 </script>
 ```
@@ -1563,10 +1647,10 @@ photo.init({
 });
 ```
 
-When saving from an external button, pass them straight to `SendPHP`:
+When saving from an external button, pass them straight to `SendServer`:
 
 ```js
-photo.SendPHP({ userId: 1001 });
+photo.SendServer({ userId: 1001 });
 ```
 
 Notes:

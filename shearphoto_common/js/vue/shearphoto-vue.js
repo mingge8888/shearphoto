@@ -57,8 +57,8 @@ export var ShearPhoto = defineComponent({
 			get instance() {
 				return instance.value;
 			},
-			save: function (postData) {
-				instance.value && instance.value.SendPHP(postData);
+			save: function (postData, uploadUrl) {
+				instance.value && instance.value.SendServer(postData, uploadUrl);
 			},
 			rotate: function (direction) {
 				instance.value && instance.value.Rotate(direction);

@@ -330,20 +330,12 @@ try {
 			ShearPhoto[a].module("corrode", function() {
 				return {
 					process: function(a, b) {
-						var c = parseInt(b[0]) || 3,
-							d = a.data, e = a.width, f = a.height,
-							g, h, di, dj, src, dst;
-						/*保持原有 x 外层 / y 内层遍历：腐蚀会读已写像素，顺序影响结果*/
-						for (g = 0; g < e; g++)
-							for (h = 0; h < f; h++) {
-								di = ((2 * Math.random() * c) | 0) - c;
-								dj = ((2 * Math.random() * c) | 0) - c;
-								dst = 4 * (h * e + g);
-								src = 4 * ((h + di) * e + g + dj);
-								d[dst] = d[src];
-								d[dst + 1] = d[src + 1];
-								d[dst + 2] = d[src + 2];
-							}
+						var c, d, e, f, g, h, i, j, k;
+						for (c = parseInt(b[0]) || 3, d = a.data, e = a.width, f = a.height, g = 0; e > g; g++)
+							for (h = 0; f > h; h++)
+								for (i = ((2 * Math.random() * c) | 0) - c,
+									j = ((2 * Math.random() * c) | 0) - c, k = h * e + g, i = (h + i) * e + g + j,
+									j = 0; 3 > j; j++) d[4 * k + j] = d[4 * i + j];
 						return a;
 					}
 				};
@@ -386,7 +378,7 @@ try {
 								q = (Math.sqrt(dx * dx + dy * dy) - d) / (k - d);
 								0 > q && (q = 0);
 								u = 1 - q;
-								bez = 0 * Math.pow(u, 3) + .06 * q * Math.pow(u, 2) + 3 * .3 * q * q * u + 1 * Math.pow(q, 3);
+								bez = .06 * q * (u * u) + 3 * .3 * q * q * u + q * q * q;
 								n = 4 * (m * g + l);
 								f[n] -= bez * f[n] * e / 255;
 								f[n + 1] -= bez * f[n + 1] * e / 255;
@@ -515,6 +507,49 @@ try {
 							1 < f.S && (f.S = 1); 0 > f.S && (f.S = 0);
 							f = this.HSIToRGB(f.H, f.S, f.I, rgb);
 							c[d] = f.R; c[d + 1] = f.G; c[d + 2] = f.B;
+						}
+					},
+					/*设定固定色相/饱和度（暖秋、复古走这条）：H、S 是常量，输出只与像素亮度和线性相关，
+					  因此把三次三角函数预先算成系数，逐像素只剩加减乘，去掉 acos 与两次 cos。
+					  数学上与 RGBToHSI→回调→HSIToRGB 完全等价（同样的运算顺序），像素输出保持一致。*/
+					applySetHSI: function(a, H, S, dI) {
+						var d = a.data,
+							TWO = 2 * Math.PI,
+							K2 = TWO / 3,
+							THIRD = Math.PI / 3,
+							h, k, branch, i, R, G, B, I, f1, f2;
+						h = 0 > H ? (H % TWO + TWO) : H % TWO;
+						1 < S && (S = 1);
+						0 > S && (S = 0);
+						if (h <= K2) {
+							branch = 0;
+						} else if (h <= K2 * 2) {
+							branch = 1;
+							h -= K2;
+						} else {
+							branch = 2;
+							h -= K2 * 2;
+						}
+						/*与 HSIToRGB 内部一致的求值顺序，保证末位一致*/
+						k = S * Math.cos(h) / Math.cos(THIRD - h);
+						f1 = 1 - S;
+						f2 = 1 + k;
+						for (i = 0; i < d.length; i += 4) {
+							I = (d[i] + d[i + 1] + d[i + 2]) / 3 + dI;
+							if (branch === 0) {
+								B = I * f1;
+								R = I * f2;
+								G = 3 * I - (R + B);
+							} else if (branch === 1) {
+								R = I * f1;
+								G = I * f2;
+								B = 3 * I - (G + R);
+							} else {
+								G = I * f1;
+								B = I * f2;
+								R = 3 * I - (G + B);
+							}
+							d[i] = R; d[i + 1] = G; d[i + 2] = B;
 						}
 					},
 					applyInCoordinate: function() {},
@@ -701,44 +736,23 @@ try {
 							k = a.width,
 							l = a.height,
 							m = [],
-							n = 0, lo, row, w;
+							n = 0;
 						for (b = Math.floor(b) || 3, c = c || b / 3, d = 1 / (Math.sqrt(2 * Math.PI) * c),
 							g = -1 / (2 * c * c), h = 0, c = -b; b >= c; c++, h++) f = d * Math.exp(g * c * c),
 							m[h] = f, n += f;
 						for (h = 0, c = m.length; c > h; h++) m[h] /= n;
-						/*固定 tap 数保持循环可预测；行/列基址与核权重提到内层外，每 tap 只查一次权重*/
-						for (d = 0; l > d; d++) {
-							row = 4 * d * k;
+						for (d = 0; l > d; d++)
 							for (c = 0; k > c; c++) {
-								n = e = f = g = 0;
-								for (i = -b; b >= i; i++) {
-									h = c + i;
-									if (h >= 0 && k > h) {
-										h = row + 4 * h;
-										w = m[i + b];
-										e += j[h] * w; f += j[h + 1] * w; g += j[h + 2] * w; n += w;
-									}
-								}
-								h = row + 4 * c;
-								j[h] = e / n; j[h + 1] = f / n; j[h + 2] = g / n;
+								for (n = e = f = g = 0, i = -b; b >= i; i++) h = c + i, h >= 0 && k > h && (h = 4 * (d * k + h),
+									e += j[h] * m[i + b], f += j[h + 1] * m[i + b], g += j[h + 2] * m[i + b], n += m[i + b]);
+								h = 4 * (d * k + c), j[h] = e / n, j[h + 1] = f / n, j[h + 2] = g / n;
 							}
-						}
-						for (c = 0; k > c; c++) {
-							lo = 4 * c;
+						for (c = 0; k > c; c++)
 							for (d = 0; l > d; d++) {
-								n = e = f = g = 0;
-								for (i = -b; b >= i; i++) {
-									h = d + i;
-									if (h >= 0 && l > h) {
-										h = 4 * h * k + lo;
-										w = m[i + b];
-										e += j[h] * w; f += j[h + 1] * w; g += j[h + 2] * w; n += w;
-									}
-								}
-								h = 4 * d * k + lo;
-								j[h] = e / n; j[h + 1] = f / n; j[h + 2] = g / n;
+								for (n = e = f = g = 0, i = -b; b >= i; i++) h = d + i, h >= 0 && l > h && (h = 4 * (h * k + c),
+									e += j[h] * m[i + b], f += j[h + 1] * m[i + b], g += j[h + 2] * m[i + b], n += m[i + b]);
+								h = 4 * (d * k + c), j[h] = e / n, j[h + 1] = f / n, j[h + 2] = g / n;
 							}
-						}
 						return a;
 					}
 				};
@@ -820,10 +834,19 @@ try {
 			ShearPhoto[a].module("setHSI", function(a) {
 				return {
 					process: function(b, c) {
-						return c[0] = c[0] / 180 * Math.PI, c[1] = c[1] / 100 || 0, c[2] = 255 * (c[2] / 100) || 0,
-							c[3] = c[3] || !1, a.lib.dorsyMath.applyInHSI(b, function(a) {
-								c[3] ? (a.H = c[0], a.S = c[1]) : (a.H += c[0], a.S += c[1]), a.I += c[2];
-							}), b;
+						c[0] = c[0] / 180 * Math.PI;
+						c[1] = c[1] / 100 || 0;
+						c[2] = 255 * (c[2] / 100) || 0;
+						c[3] = c[3] || !1;
+						/*固定色相/饱和度：走常量系数快路径，省掉逐像素 acos 与两次 cos*/
+						if (c[3]) {
+							a.lib.dorsyMath.applySetHSI(b, c[0], c[1], c[2]);
+						} else {
+							a.lib.dorsyMath.applyInHSI(b, function(a) {
+								a.H += c[0]; a.S += c[1]; a.I += c[2];
+							});
+						}
+						return b;
 					}
 				};
 			});

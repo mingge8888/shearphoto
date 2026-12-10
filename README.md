@@ -35,6 +35,7 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | **桌面 / 移动端** | 桌面支持鼠标拖动、截框拉伸和缩放条；移动端宽度 ≤ 760px 自动切换布局，支持双指缩放、单指拖动和八向拉伸。 |
 | **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效，优先在 Worker 中处理。 |
 | **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
+| **商品图放大镜** | 用 `preview` 输出实时放大预览，配合拖动和 `Zoom` 查看商品细节；不需要保存时可隐藏保存按钮，作为纯展示组件使用。 |
 | **完整能力** | 旋转、动态比例、即时预览、相册、拍照、多实例和 Vue 3 封装。 |
 | **零依赖** | 不依赖 jQuery 或框架，ES5 语法兼容旧内核。 |
 
@@ -391,7 +392,7 @@ const options = {
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
-  proportional: [1, 130, 130],
+  proportional: [1, "35%", "35%"],
   preview: [150]
 };
 
@@ -443,7 +444,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 ### 注意事项
 
 1. `options` 只在组件挂载时用于初始化，修改 `options` 不会自动重建实例；需要整体生效时请重新挂载组件（例如改变 `key`）。注意 `extraParams` 以对象引用传入，挂载后原地修改其中字段，会被内置保存按钮在下一次提交时读取；
-2. 截图完成可用 `@complete` 事件；若在 `options` 中配置 `complete`，它会接管内置完成界面，要显示内置界面需在钩子里调用 `this.renderComplete(serverdata)`，详见 [`complete`](#complete)；
+2. 截图完成可用 `@complete` 事件；若在 `options` 中配置 `complete`，钩子会在内置完成界面前执行，返回 `false` 可跳过内置界面，详见 [`complete`](#complete)；
 3. 包只发布 ESM 入口，推荐用 `import`；项目要求的 Node 22.12+ 可以用 `require()` 加载，但拿到的是模块命名空间，旧版 Node 和部分打包器不保证，因此不把 CommonJS 作为支持用法；
 4. `vue` 不随包内置，项目需要提供 Vue 3；peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`），当前演示项目使用 3.5.47。npm 7+ 通常会自动安装 peer 依赖。
 
@@ -454,6 +455,8 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 原生通过 `photo.init(options)` 传入参数，Vue 通过组件的 `:options` 传入；未传的参数使用 `window.ShearPhoto.defaults` 中的默认值。同一个实例只能初始化一次；需要重新初始化时请先 `destroy()`，再 `new ShearPhoto`。
 
 > 文中示例为突出当前参数，可能省略 `container`、`relativeUrl`、`uploadUrl`；实际调用时请按[快速开始](#快速开始)补齐：前两个在 `init` 时必填，`uploadUrl` 在保存时必填（`localSave: true` 时不需要）。
+>
+> 文档约定：类型中的 `|` 表示任选其一；默认值列与 `window.ShearPhoto.defaults` 保持一致；标为「必填」的参数必须在 `init` 时提供；`false` 通常表示关闭对应功能，具体以该参数的说明为准。
 
 ### 基础参数
 
@@ -467,7 +470,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子 `(postData, instance)`；修改 `postData` 即生效，返回 `false` 取消提交；详细请看[beforeSubmit](#beforesubmit) |
 | `onError` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
-| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；配置后需调用 `this.renderComplete(serverdata)` 才会显示内置完成界面；详细请看[complete](#complete) |
+| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；默认在显示内置完成界面前触发，返回 `false` 可跳过内置界面；详细请看[complete](#complete) |
 
 ### 尺寸与比例
 
@@ -475,11 +478,13 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `scopeWidth` | `number \| string` | `500` | 编辑区宽度；数字为像素，`"100%"` 占满可用宽度（自动扣除特效栏、即时预览） |
 | `scopeHeight` | `number \| string` | `500` | 编辑区高度；数字为像素，`"100%"` 表示与 `scopeWidth` 等高 |
-| `proportional` | `number[]` | `[1, 130, 130]` | `[宽高比, 截框初始宽, 截框初始高]`；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
+| `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `Min` | `number` | `50` | 截框允许的最小尺寸 |
 | `Max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比缩放到能取到的最大尺寸，并随视口 / 截图区变化自动调整 |
 | `preview` | `number[] \| false` | `[150]` | 即时预览图宽度数组，可传多个值，`false` 关闭；详细请看[preview](#preview) |
-| `album` | `array \| false` | `false` | 相册数据，格式 `[{ src, url }]`，默认关闭；详细请看[album](#album) |
+| `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示；详细请看[preview](#preview) |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | 相册数据，格式 `[{ src, url }]`；也可用 `{ list, text, title, show }` 同时配置数据、按钮文案、弹窗标题和显隐；默认关闭；详细请看[album](#album) |
 
 ### 移动端参数
 
@@ -487,7 +492,11 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局；详细请看[移动端适配](#移动端适配) |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口 / 容器宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
-| `mobileScopeWidth` | `number` | `500` | 移动端编辑区最大宽度，`0` 表示不额外限制；详细请看[移动端适配](#移动端适配) |
+| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | 移动端是否允许拉伸截框；默认 `"auto"` 跟随全局 `allowResize`，显式 `true` / `false` 时移动端优先 |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
+| `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 表示不额外限制；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeHeight` | `number` | `0` | 移动端编辑区最大高度，`0` 表示只受视口高度限制；详细请看[移动端适配](#移动端适配) |
 | `mobileEffectsHeight` | `number` | `500` | 移动端效果栏最大高度，`0` 表示与编辑区等高；详细请看[移动端适配](#移动端适配) |
 | `mobilePreview` | `boolean` | `false` | 移动端是否显示即时预览，默认隐藏；详细请看[移动端适配](#移动端适配) |
 
@@ -505,26 +514,32 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
 | `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
 | `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[outputSizes](#outputsizes) |
 | `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度；详细请看[特效说明](#特效说明) |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩 |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
-| `selectImage` | `boolean` | `true` | 是否显示“选择照片”入口，`false` 隐藏本地选图；详细请看[选图与拍照](#selectimage-与-camera) |
-| `camera` | `boolean` | `true` | 是否显示拍照入口；`false` 隐藏；HTTP 或浏览器不支持 `getUserMedia` 时自动隐藏；详细请看[摄像头拍照](#摄像头拍照) |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | 选择图片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show`（显隐）和 `text`（文案）；详细请看[选图与拍照](#selectimage-与-camera) |
+| `camera` | `boolean \| string \| { show, text }` | `true` | 拍摄照片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show` 和 `text`；HTTP 或浏览器不支持 `getUserMedia` 时自动隐藏；详细请看[摄像头拍照](#摄像头拍照) |
 
 ### 外观与交互
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
-| `backgroundOpacity` | `number` | `0.6` | 遮罩透明度 |
+| `backgroundOpacity` | `number` | `0.7` | 遮罩透明度 |
 | `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
 | `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
 | `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
+| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时隐藏 8 个拉伸手柄，截框仍可整体拖动 |
+| `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
+| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示，并同时收起加载中的提示 |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
 | `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
+| `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点（含外层容器），适合由外部界面接管保存 / 重选 |
+| `hideRotateAndZoom` | `boolean` | `false` | 初始化时移除底部工具栏的左右旋转按钮和整组缩放条（含两侧放大镜），适合由外部界面接管旋转 / 缩放 |
 
 ---
 
@@ -634,16 +649,30 @@ ImgUrl = "file/shearphoto_file/a.jpg"
 
 插件会直接把 `erro` 的内容显示在界面上。接口跨域时，服务端需要允许 CORS；相册或 `run` 使用跨域图片时，图片服务器也需要返回 `Access-Control-Allow-Origin`。如果保存时仍提示画布被污染，请把图片改为同源地址或由后端代理。
 
+保存失败时，界面提示会区分两种情况：
+
+| 情况 | 界面提示 |
+| --- | --- |
+| 完全收不到响应：断网、连接被拒、超时，或静态服务器对 POST 返回空响应 | 无法连接服务器 |
+| 后端有响应，但内容无法解析、返回 `erro`，或 HTTP 错误带有响应体 | 截图保存失败 |
+
+需要定位具体原因时，监听 [`onError`](#事件与钩子总览) 的 `detail`（网络错误码、HTTP 状态码或后端原始响应）。
+
 ### `proportional`
 
 格式：`[宽高比, 截框初始宽, 截框初始高]`
 
 > 第一项不为 `0` 时，高度按宽度自动换算，第三项“截框初始高”无效；只有第一项为 `0` 时，第三项高度才生效。
 
+宽、高填数字时是固定像素，保持原有逻辑；填百分比字符串时以**截图区宽度**为基准，并随截图区宽度响应式变化（PC 跟随 `scopeWidth`，移动端跟随实际截图区宽度，含 `mobileScopeWidth` 限制）。高度百分比同样以截图区宽度为基准，不是截图区高度。
+
 ```js
-proportional: [1, 130, 130]      // 1:1
-proportional: [3 / 4, 100, 100]  // 3:4
-proportional: [0, 100, 100]      // 不限制比例
+proportional: [1, "35%", "35%"]    // 默认：1:1，宽度 = 截图区宽度 × 35%
+proportional: [1, 130, 130]        // 1:1，固定 130px
+proportional: [3 / 4, 100, 100]    // 3:4，固定 100px
+proportional: [0, 100, 100]        // 不限制比例
+proportional: [1, "37%", "37%"]    // 1:1，宽度 = 截图区宽度 × 37%
+proportional: [0, "50%", "25%"]    // 自由比例，宽 = 截图区宽度 × 50%，高 = 截图区宽度 × 25%
 ```
 
 也可以运行时修改：
@@ -654,17 +683,25 @@ photo.SetProportional(3 / 4);
 
 ### `selectImage` 与 `camera`
 
-分别控制“选择照片”和“拍摄照片”两个入口：
+分别控制“选择照片”和“拍摄照片”两个入口，按钮文案也写在这两个参数里，不额外增加文字参数：
 
 ```js
 photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  selectImage: true,   // 显示本地选图
-  camera: false        // 隐藏拍照入口
+  // 布尔：只控制显隐，文案用默认值
+  selectImage: true,
+  // 字符串：显示入口，同时把按钮文案改成这个值
+  // camera: "拍照上传",
+  // 对象：显隐和文案一起设置
+  camera: { show: true, text: "拍照上传" }
 });
 ```
+
+相册入口同理，`album` 既支持原来的数组写法，也支持 `{ list, text, show }` 把数据、文案、显隐放在同一个参数里（详见 [album](#album)）。
+
+三个入口的默认文案分别为「选择图片」「相册选取」「拍摄照片」；`text` 传空字符串时只显示图标、不显示文字。
 
 剩余入口会自动重新排布：3 个按原间距排列，2 个在上下方向居中分布，1 个垂直居中；全部关闭时整层选择界面自动隐藏。
 
@@ -676,7 +713,10 @@ photo.init({
 preview: [150]        // 一个预览图
 preview: [150, 300]   // 两个不同宽度的预览图
 preview: false        // 关闭预览
+previewRound: true    // 圆形预览（比例 1:1 时为正圆）
 ```
+
+作为商品图放大镜使用时，把 `preview` 设为较大的宽度（如 `[240]`），拖动图片或调用 `Zoom` 时预览会实时显示放大后的细节；不需要保存能力时，再配合 `hideSaveAndAgain: true` 隐藏「重新选择 / 保存截图」，即可作为纯展示组件使用。
 
 ### `album`
 
@@ -685,6 +725,16 @@ album: [
   { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
   { src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" }
 ]
+
+// 也可以把相册入口的文案、弹窗标题、显隐和图片数据写在同一个参数里
+album: {
+  list: [
+    { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" }
+  ],
+  text: "相册选取",                    // 按钮文案，默认“相册选取”
+  title: "点击图片即可载入截图",        // 弹窗标题，默认“点击图片即可载入截图”；传空字符串可留空
+  show: true                          // 是否显示相册入口，默认 true
+}
 ```
 
 `src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；`url` 为相对路径时会基于 `relativeUrl` 拼接。默认 `false`（关闭相册）。
@@ -713,7 +763,7 @@ extraParams: {
 }
 ```
 
-`extraParams` 只用于插件内置的保存按钮；如果你用自己的按钮调用 [SendPHP / save](#method-sendphp)，请通过 `postData` 传入业务字段。
+`extraParams` 只用于插件内置的保存按钮；如果你用自己的按钮调用 [SendServer / save](#method-sendserver)，请通过 `postData` 传入业务字段。
 
 ### `beforeSubmit`
 
@@ -746,16 +796,16 @@ beforeSubmit: function (postData) {
 complete: function (serverdata) {
   console.log(serverdata);
 
-  //显示插件内置的“截图成功”界面；不需要就删掉这一行
-  this.renderComplete(serverdata);
+  //内置完成界面默认显示；需要自己接管结果界面时返回 false
+  //return false;
 }
 ```
 
-- 配置 `complete` 后会接管内置完成界面；不调用 `this.renderComplete(serverdata)` 就只执行你的逻辑，不显示结果界面，编辑器保持可继续编辑，可以继续用特效或再次保存；
+- `complete` 不会接管内置完成界面：钩子先执行，随后默认显示内置结果界面；
+- 在钩子里 `return false` 可跳过内置界面，编辑器和底部工具栏保持可用，可以继续用特效或再次保存；
 - `this` 指向当前 ShearPhoto 实例；
 - 初始化后也可以赋值：`photo.complete = function (serverdata) {...}`；
-- `photo.on("complete", fn)` 是事件订阅，不会接管内置完成界面；没有配置 `complete` 时内置界面仍会自动显示；
-- 配置 `complete` 与 `photo.on("complete", fn)` 可以同时使用；
+- `photo.on("complete", fn)` 是事件订阅，与 `complete` 钩子可以同时使用，内置完成界面默认显示；
 - 保存失败不会触发，失败走 `onError`。
 
 ### `imageTypes`
@@ -913,7 +963,7 @@ window.ShearPhoto.MINGGE(function () {
     localSave: false, //可选：true 时脱离后端，截图直接本地生成并显示
     scopeWidth: 500,
     scopeHeight: 500,
-    proportional: [1, 130, 130],
+    proportional: [1, "35%", "35%"],
     Min: 50,
     Max: "auto", //默认：工作图不超出截图区并随视口调整；也可改为数字，如 500
     preview: [150, 300],
@@ -955,6 +1005,35 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 
 `onError` 的 `type` 为 `"load"`（载入图片失败）或 `"save"`（保存截图失败）。
 
+<a id="onerror-codes"></a>
+
+#### `onError` 错误码
+
+| `type` | `code` | 含义 |
+| --- | --- | --- |
+| `load` | `INVALID_URL` | 图片地址无效（`run` 传入空值或非字符串） |
+| `load` | `INVALID_FILE` | `loadFile` 未收到有效文件 |
+| `load` | `UNSUPPORTED_TYPE` | 浏览器无法识别或不支持该图片类型 |
+| `load` | `TYPE_NOT_ALLOWED` | 图片不在 `imageTypes` 允许范围内 |
+| `load` | `GIF_UNSUPPORTED` | 当前浏览器不支持 GIF 动画 |
+| `load` | `HEIC_UNSUPPORTED` | 浏览器不支持读取 HEIC / HEIF |
+| `load` | `HEIC_DECODE_ERROR` | HEIC / HEIF 解码失败 |
+| `load` | `HEIC_LOAD_ERROR` | HEIC / HEIF 读取失败（地址或跨域） |
+| `load` | `LOAD_ERROR` | 其他载入失败（网络、解码、尺寸等） |
+| `save` | `SAVE_BUSY` | 正在保存中 |
+| `save` | `SAVE_NO_IMAGE` | 尚未导入图片 |
+| `save` | `SAVE_COMPLETED` | 截图完成界面尚未关闭 |
+| `save` | `SAVE_LOCKED` | 特效处理中 |
+| `save` | `SAVE_NO_UPLOAD_URL` | 未配置 `uploadUrl` |
+| `save` | `SAVE_PROCESS_ERROR` | 裁剪 / 处理过程异常 |
+| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` 抛出异常 |
+| `save` | `SAVE_LOCAL_ERROR` | `localSave` 本地生成失败 |
+| `save` | `SAVE_BAD_RESPONSE` | 后端响应无法解析或结构不符 |
+| `save` | `SAVE_BACKEND_ERROR` | 后端返回 `erro` |
+| `save` | `SAVE_NETWORK_ERROR` | 网络错误、无响应或 HTTP 错误 |
+| `save` | `SAVE_SEND_ERROR` | 请求创建或发送失败 |
+| `save` | `GIF_ENCODE_ERROR` | GIF 动画生成失败 |
+
 ---
 
 ## 外部接口调用
@@ -972,7 +1051,7 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 | 调用特效 | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | 特效 key 或显示名称均可；详细请看[ApplyEffect / applyEffect](#method-applyeffect) |
 | 旋转图片 | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | 无 | `"left"` / `"right"`；详细请看[Rotate / rotate](#method-rotate) |
 | 修改截框比例 | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | 无 | 如 `1`、`3 / 4`、`0`；详细请看[SetProportional / setProportional](#method-setproportional) |
-| 保存截图 | `photo.SendPHP(postData)` | `photoRef.value.save(postData)` | 无 | 异步保存，结果走 `complete`；后端或 `localSave` 本地模式通用；详细请看[SendPHP / save](#method-sendphp) |
+| 保存截图 | `photo.SendServer(postData, uploadUrl?)` | `photoRef.value.save(postData, uploadUrl?)` | 无 | 异步保存，结果走 `complete`；后端或 `localSave` 本地模式通用；`uploadUrl` 可临时覆盖接口地址；详细请看[SendServer / save](#method-sendserver) |
 | 重新选择 | `photo.again()` | `photoRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
 | 呼起顶部提示 | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
 | 收起顶部提示 | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | 按原动画收起由 `showTip` 呼起的提示；详细请看[showTip / hideTip](#method-showtip) |
@@ -1084,7 +1163,7 @@ photoRef.value.loadFile(file, function (image) {
 - 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`、`.heics`、`.heifs`）；
 - 大小上限由 `HTML5FilesSize` 控制，默认 50MB；压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`；
 - 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / APNG / BMP / HEIC / HEIF 强制转成 JPEG。PNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
-- GIF 载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 2000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/modern-gif.min.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
+- GIF 载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 3000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/modern-gif.min.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
 - HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/heic2any.min.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/js/`；
 - AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
 
@@ -1107,13 +1186,14 @@ photoRef.value.zoom(1 / 1.2);
 | --- | --- | :---: | --- |
 | `factor` | `number` | 是 | 大于 0 的倍数，`1.2` 表示放大 20% |
 
-返回值：`true` 表示已缩放；未导入图片、截图完成界面未关闭、特效处理中或 `factor` 无效时返回 `false`。
+返回值：`true` 表示已缩放；未导入图片（初始界面不弹提示）、截图完成界面未关闭、特效处理中或 `factor` 无效时返回 `false`。
 
 限制：
 
 - 最小尺寸受 `Min` 参数限制；
 - 最大不超过原图 3 倍，与插件内置缩放条保持一致；
-- 旋转 90° 后仍按正确的宽高比例缩放。
+- 旋转 90° 后仍按正确的宽高比例缩放；
+- 工具栏缩放条两侧的放大镜按钮分别等价于 `Zoom(1 / 1.2)` 和 `Zoom(1.2)`。
 
 <a id="method-applyeffect"></a>
 ### `ApplyEffect` / `applyEffect`：调用截图特效
@@ -1158,7 +1238,7 @@ photoRef.value.applyEffect("美肤");
 返回值：
 
 - `true`：已找到并应用该特效；
-- `false`：未导入图片、截图完成界面未关闭、特效处理中、名称为空或名称不存在，界面会给出对应提示。
+- `false`：未导入图片（初始界面不弹提示）、截图完成界面未关闭、特效处理中、名称为空或名称不存在；除未导入图片外，界面会给出对应提示。
 
 说明：
 
@@ -1187,7 +1267,7 @@ photoRef.value.rotate("right");
 
 - 每次旋转 90°，可以连续调用；
 - 旋转会同步更新即时预览和最终截图；
-- 未导入图片、截图完成界面未关闭或特效处理中时只提示，不会旋转。
+- 初始界面调用直接返回，不弹提示；截图完成界面未关闭或特效处理中时只提示，不会旋转。
 
 <a id="method-setproportional"></a>
 ### `SetProportional` / `setProportional`：修改截框比例
@@ -1213,31 +1293,35 @@ photoRef.value.setProportional(1);
 - 未导入图片时只记录比例，下次导入生效；
 - 与 `init` 里的 `proportional[0]` 是同一个值，可通过 `photo.arg.proportional[0]` 读取。
 
-<a id="method-sendphp"></a>
-### `SendPHP` / `save`：保存截图
+<a id="method-sendserver"></a>
+### `SendServer` / `save`：保存截图
 
 把当前裁剪结果提交到 `uploadUrl`；开启 `localSave: true` 时不提交后端，直接生成本地结果并走 `complete`。
 
 ```js
-photo.SendPHP({ userId: 1, token: "abc" });
+photo.SendServer({ userId: 1, token: "abc" });
+
+//第二个参数可临时覆盖 init 里的接口地址，只对本次保存生效
+photo.SendServer({ userId: 1 }, "/api/upload/avatar");
 
 //Vue 组件
-photoRef.value.save({ userId: 1 });
+photoRef.value.save({ userId: 1 }, "/api/upload/avatar");
 ```
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | :---: | --- |
 | `postData` | `object` | 否 | 本次提交附带的业务字段，会和 `upImg` 一起发给后端 |
+| `uploadUrl` | `string` | 否 | 本次保存使用的接口地址，优先于 `init.uploadUrl`；不传则用 `init.uploadUrl`，`localSave` 模式不需要 |
 
 提交字段与[接口约定](#api-contract)一致：`postData` 里的字段，加上 `upImg` / `upImg[]`（裁剪后的图片；1 张时为 Blob，多张时为 Blob 数组）。
 
 说明：
 
 - 异步提交，结果通过 [`complete`](#complete) 回调或 `photo.on("complete", fn)` 获取；
-- 未导入图片、截图完成界面未关闭、正在保存、特效处理中，或未配置 `uploadUrl` 且未开启 `localSave` 时会提示并阻止提交；
+- 初始界面调用直接返回，不弹提示（保存仍会通过 `onError` 上报 `SAVE_NO_IMAGE`）；截图完成界面未关闭、正在保存、特效处理中，或未配置 `uploadUrl` 且未开启 `localSave` 时会提示并阻止提交；
 - `localSave: true` 时结果仍是 `complete` 数组，只是 `ImgUrl` 变成本地 `blob:` 地址；
 - 连续快速点击只会提交一次；
-- `init` 里的 `extraParams` 只用于插件内置的保存按钮；外部调用 `SendPHP` / `save` 时，需要把业务字段通过 `postData` 传入；
+- `init` 里的 `extraParams` 只用于插件内置的保存按钮；外部调用 `SendServer` / `save` 时，需要把业务字段通过 `postData` 传入；
 - 需要统一补参数时，可以在 [`beforeSubmit`](#beforesubmit) 里修改，详见[回调与事件](#回调与事件)。
 
 如果 `init` 里已经配置了 `extraParams`，外部调用时想两者一起提交，先合并再传入：
@@ -1247,7 +1331,7 @@ var postData = Object.assign({}, photo.arg.extraParams || {}, {
   userId: 1,
   token: "abc"
 });
-photo.SendPHP(postData);
+photo.SendServer(postData);
 ```
 
 `upImg` 由插件自动附加，不需要也不应该手动传。
@@ -1268,7 +1352,7 @@ photoRef.value.again();
 - 释放旧图片的 Blob 地址；
 - 回到最初的选图界面。
 
-> 用户点击插件内置的“重新选择”按钮，执行的也是同一个方法。Vue 示例如果自己保存了截图结果，记得同步清空。
+> 用户点击插件内置的“重新选择”按钮，执行的也是同一个方法。如果当前已经在初始选图界面，调用只做清理，不会重复弹出选图提示。Vue 示例如果自己保存了截图结果，记得同步清空。
 
 <a id="method-showtip"></a>
 ### `showTip` / `hideTip`：控制插件顶部提示
@@ -1377,7 +1461,7 @@ photo.on("complete", function (serverdata) {
   };
 
   document.getElementById("save").onclick = function () {
-    photo.SendPHP({ userId: 1 });
+    photo.SendServer({ userId: 1 });
   };
 </script>
 ```
@@ -1563,10 +1647,10 @@ photo.init({
 });
 ```
 
-使用外部按钮保存时，直接传给 `SendPHP`：
+使用外部按钮保存时，直接传给 `SendServer`：
 
 ```js
-photo.SendPHP({ userId: 1001 });
+photo.SendServer({ userId: 1001 });
 ```
 
 注意：

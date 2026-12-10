@@ -65,4 +65,6 @@ copyFile(path.join(coreRoot, "js/LICENSE.heic2any.txt"), path.join(targetJs, "LI
 /*GIF 动画编解码按需加载，同时保留其 MIT 许可证*/
 copyFile(path.join(coreRoot, "js/modern-gif.min.js"), path.join(targetJs, "modern-gif.min.js"));
 copyFile(path.join(coreRoot, "js/LICENSE.modern-gif.txt"), path.join(targetJs, "LICENSE.modern-gif.txt"));
+/*页面与特效 Worker 共用的工具（截断 GIF 修复等），只有一份实现*/
+copyFile(path.join(coreRoot, "js/effects-shared.js"), path.join(targetJs, "effects-shared.js"));
 console.log("ShearPhoto core synced.");
