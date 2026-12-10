@@ -922,8 +922,8 @@
 }
 
 .sp-photoalbum h1 {
-	/*同一主色上叠一层轻微暗色，保留标题层级*/
-	background: rgba(0, 0, 0, .14);
+	/*标题栏用不透明的主色加深一档，避免透出背后选图按钮*/
+	background: #1D84AB;
 	color: #FFF;
 	font-size: 14px;
 	font-weight: 600;
@@ -931,7 +931,7 @@
 	line-height: 46px;
 	padding: 0 52px 0 14px;
 	width: auto;
-	border-bottom: 1px solid rgba(255, 255, 255, .18);
+	border-bottom: 1px solid #1A7599;
 	box-sizing: border-box;
 }
 
