@@ -14,6 +14,8 @@
 /*所有选择器都限定在 .sp-widget 内，避免影响用户页面原有元素*/
 .sp-widget {
 	position: relative;
+	/*插件子树不参与滚动锚定：选图/编辑态切换时内部重排不应带动页面滚动*/
+	overflow-anchor: none;
 	/*消除 iOS 双击工具栏/按钮触发的页面缩放与双击等待，保留正常滚动*/
 	touch-action: manipulation;
 	/*禁止 iOS 横屏自动放大文字撑破布局*/
@@ -2021,12 +2023,6 @@
 		flex: 0 0 100%;
 		margin-top: 12px;
 	}
-}
-
-/*插件切换选图/编辑布局时临时关闭页面滚动锚定，避免高度变化导致浏览器自动滚动页面*/
-html.sp-anchor-off,
-html.sp-anchor-off body {
-	overflow-anchor: none;
 }
 
 /*触摸手势期间禁用页面下拉刷新与左右边缘滑动，避免 iOS / 微信 / 安卓把拖动识别成系统手势后取消触摸*/

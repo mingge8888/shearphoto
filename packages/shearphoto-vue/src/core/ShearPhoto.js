@@ -2299,70 +2299,6 @@ function releaseSaveSource(instance) {
 	}
 }
 
-/*页面滚动保护：插件切换布局时临时关闭滚动锚定并保持页面滚动位置。
-  用计数支持嵌套调用；浏览器可能在布局后的下一帧才做锚定补偿，释放后留足保护窗口。
-  保护期间用户自己滚动会立即释放且不回拉，避免和用户滚动抢方向*/
-var pageScrollGuardDepth = 0,
-	pageScrollGuardTimer = null,
-	pageScrollGuardX = 0,
-	pageScrollGuardY = 0,
-	pageScrollGuardUserMoved = false;
-
-function pageScrollGuardRelease(skipRestore) {
-	if (pageScrollGuardTimer) {
-		clearTimeout(pageScrollGuardTimer);
-		pageScrollGuardTimer = null;
-	}
-	removeClass(document.documentElement, "sp-anchor-off");
-	window.removeEventListener("wheel", pageScrollGuardMark, true);
-	window.removeEventListener("touchmove", pageScrollGuardMark, true);
-	window.removeEventListener("keydown", pageScrollGuardMark, true);
-	if (!skipRestore && !pageScrollGuardUserMoved && typeof window.scrollTo === "function" &&
-		((window.pageXOffset || 0) !== pageScrollGuardX || (window.pageYOffset || 0) !== pageScrollGuardY)) {
-		window.scrollTo(pageScrollGuardX, pageScrollGuardY);
-	}
-}
-
-function pageScrollGuardMark() {
-	pageScrollGuardUserMoved = true;
-	pageScrollGuardRelease(true);
-}
-
-function pageScrollGuardBegin() {
-	if (pageScrollGuardDepth === 0) {
-		pageScrollGuardX = window.pageXOffset || 0;
-		pageScrollGuardY = window.pageYOffset || 0;
-		pageScrollGuardUserMoved = false;
-		addClass(document.documentElement, "sp-anchor-off");
-		window.addEventListener("wheel", pageScrollGuardMark, true);
-		window.addEventListener("touchmove", pageScrollGuardMark, true);
-		window.addEventListener("keydown", pageScrollGuardMark, true);
-	}
-	pageScrollGuardDepth++;
-	if (pageScrollGuardTimer) {
-		clearTimeout(pageScrollGuardTimer);
-		pageScrollGuardTimer = null;
-	}
-}
-
-function pageScrollGuardEnd() {
-	pageScrollGuardDepth = Math.max(0, pageScrollGuardDepth - 1);
-	if (pageScrollGuardDepth > 0) return;
-	pageScrollGuardTimer = setTimeout(function() {
-		pageScrollGuardRelease(false);
-	}, 250);
-}
-
-/*执行会改变插件高度的布局切换，期间保持页面滚动位置*/
-function runWithoutPageScroll(fn) {
-	pageScrollGuardBegin();
-	try {
-		fn();
-	} finally {
-		pageScrollGuardEnd();
-	}
-}
-
 /*缩放条放大镜图标：plus=true 加号放大，false 减号缩小*/
 function zoomButtonIcon(plus) {
 	return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -5504,15 +5440,13 @@ window.ShearPhoto.prototype = {
 				str.delDownEve();
 			};
 			/*交给 CSS 决定布局：桌面 flex、移动端 grid*/
-			runWithoutPageScroll(function() {
-				arg.Shearbar.style.display = "";
-				arg.SelectBox.style.visibility = "hidden";
-				/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
-				removeClass(arg.scope, "sp-select-mode");
-				this_.zoom();
-				/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
-				this_.ResponsiveLayout(getContainerWidth(arg.container));
-			});
+			arg.Shearbar.style.display = "";
+			arg.SelectBox.style.visibility = "hidden";
+			/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
+			removeClass(arg.scope, "sp-select-mode");
+			this_.zoom();
+			/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
+			this_.ResponsiveLayout(getContainerWidth(arg.container));
 			if (arg.loadTip) {
 				this_.pointhandle(2e3, 10, "可以拖动或拉伸蓝边框进行截图", 3, TIP_COLORS.success, "#fff");
 			} else {
@@ -5524,7 +5458,7 @@ window.ShearPhoto.prototype = {
 			ImgUrl = null;
 		};
 		image.onerror = function() {
-			var message = "无法读取图片。请检查图片路径或 relativeUrl；AVIF / JXL 等新格式需要浏览器本身支持解码";
+			var message = "无法读取图片";
 			if (loadToken !== this_._loadToken) {
 				image.onload = image.onerror = null;
 				image = null;
@@ -5535,7 +5469,7 @@ window.ShearPhoto.prototype = {
 			/*新压缩图没载入成功时丢弃它携带的原图，避免保存旧图时误用新图作为基准*/
 			if (relatImgUrl === this_.HTML5.BOLBID) releaseOriginalSource(this_.HTML5);
 			this_.pointhandle(0, 10, message, 0, TIP_COLORS.error, "#fff");
-			this_.emitError("load", "LOAD_ERROR", message, {
+			this_.emitError("load", "LOAD_ERROR", "无法读取图片。请检查图片路径或 relativeUrl；AVIF / JXL 等新格式需要浏览器本身支持解码", {
 				url: errorUrlText(relatImgUrl)
 			});
 			if (typeof done === "function") done(false);
@@ -6246,12 +6180,9 @@ window.ShearPhoto.prototype = {
 			albumLis[i].onclick = function() {
 				var serveUrl = this.getElementsByTagName("img")[0].getAttribute("serveUrl");
 				this_.HTML5.ImagesType = this_.getImageType(serveUrl);
-				/*关相册和随后进入编辑态都会改变页面高度，整段纳入滚动保护*/
-				runWithoutPageScroll(function() {
-					/*base64 相册图由 run 统一转 Blob*/
-					this_.run(serveUrl);
-					dom.photoalbum.style.display = "none";
-				});
+				/*base64 相册图由 run 统一转 Blob*/
+				this_.run(serveUrl);
+				dom.photoalbum.style.display = "none";
 			};
 		}
 		/*相册默认不加载图片，打开相册时再赋值，避免首屏预加载整组大图*/
@@ -7541,12 +7472,9 @@ window.ShearPhoto.prototype = {
 		this._gifUrl = false;
 		this._gifRemoteUrl = false;
 		this._gifFrames = null;
-		var instance = this;
-		runWithoutPageScroll(function() {
-			instance.reset();
-			/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
-			instance.ResponsiveLayout(getContainerWidth(instance.arg.container));
-		});
+		this.reset();
+		/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
+		this.ResponsiveLayout(getContainerWidth(this.arg.container));
 		/*释放旧图引用，避免大图常驻内存*/
 		this.HTML5.Images = false;
 		/*外部直接调用 again() 时同步回到选图提示；初始界面调用不再提示*/
@@ -8764,6 +8692,11 @@ window.ShearPhoto.frameUpImg.prototype = {
 						typeof this_.fun === "function" && this_.fun({
 							success: DataUrl
 						}, true);
+					},
+					fail: function() {
+						/*伪图片/损坏文件解码失败：关闭加载提示并恢复选图，避免界面一直卡在“正在加载”*/
+						this_.DelCreateUpfile();
+						this_.options.erro("无法读取图片");
 					}
 				});
 			});
