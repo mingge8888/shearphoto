@@ -11,8 +11,13 @@
 		"node": ">=22.12.0"
 	},
 	"scripts": {
-		"dev": "npm run sync && npm run dev -w shearphoto-playground",
+		"dev": "node tools/dev.mjs",
 		"php": "node tools/php-server.mjs",
+		"php-dev": "node tools/dev.mjs php",
+		"java-dev": "node tools/dev.mjs java",
+		"py-dev": "node tools/dev.mjs python",
+		"python-dev": "node tools/dev.mjs python",
+		"node-dev": "node tools/dev.mjs node",
 		"build": "node tools/build.mjs",
 		"build:lib": "npm run build -w shearphoto",
 		"build:playground": "npm run sync && npm run build -w shearphoto-playground",

@@ -53,8 +53,8 @@ const options = {
   relativeUrl: "/shearphoto_common/",
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
   outputSizes: [250, 100, 50],
-  //截图接口保存时必填
-  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+  //截图接口保存时必填（默认 Java 演示接口）
+  uploadUrl: "/api/shearphoto"
 };
 ```
 
@@ -105,7 +105,7 @@ const options = {
   relativeUrl: "shearphoto_common/",
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
   outputSizes: [250, 100, 50],
-  uploadUrl: "shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/api/shearphoto"
 };
 
 function onComplete(serverdata) {
@@ -146,7 +146,7 @@ function onError(error) {
 | `Max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字为最长边上限（不放大）；`"auto"` 在不超过截图区的前提下取最大尺寸，并随视口变化自动调整 |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局 |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的宽度阈值 |
-| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | 移动端是否允许拉伸截框；默认 `"auto"` 跟随全局 `allowResize`，显式 `true` / `false` 时移动端优先 |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放 |
 | `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 不限制 |
@@ -174,7 +174,7 @@ function onError(error) {
 | `preview` | `number[] \| false` | `[150]` | 预览图宽度数组 |
 | `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示 |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
-| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时隐藏 8 个拉伸手柄，截框仍可整体拖动 |
+| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
 | `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示 |
 | `traverse` | `boolean` | `true` | 拖动截框时大图是否跟随移动 |
@@ -283,8 +283,14 @@ shearphoto_common/
 │  ├─ alloyimage.js        # 特效引擎，首次使用特效时按需加载
 │  ├─ heic2any.min.js      # HEIC / HEIF 解码器，首次导入时按需加载
 │  └─ modern-gif.min.js    # GIF 动画编解码，使用 GIF 特效或保存时按需加载
-└─ php/                    # shearphoto.php 等后端
+└─ server/                 # 后端示例（Java 默认，Python / Node.js / PHP 可选）
+   ├─ java/                # Spring Boot 接口
+   ├─ python/              # Python 标准库接口
+   ├─ node/                # Node.js 内置模块接口
+   └─ php/                 # shearphoto.php 等 PHP 接口
 ```
+
+默认演示后端是 Java（Spring Boot，8080，接口 `/api/shearphoto`）；Python 版在 `server/python`、Node.js 版在 `server/node`（同一接口地址和端口，Python 需 3.8+、Node.js 需 22.12+，都不需要第三方依赖），PHP 版保留在 `server/php`，需要系统 PHP。`server/` 是仓库示例，不随 npm 包发布。
 
 把 `shearphoto_common` 放到项目的 `public/` 目录，或者放到 CDN，然后设置：
 
@@ -293,7 +299,7 @@ const options = {
   relativeUrl: "shearphoto_common/",
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
   outputSizes: [250, 100, 50],
-  uploadUrl: "shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/api/shearphoto"
 };
 ```
 
@@ -316,8 +322,8 @@ const options = {
 
 后端要求：
 
-- `shearphoto.php` 负责校验图片真实格式、大小、宽高和比例，然后原样保存；任意一张不合格会整批拒绝，不保存部分文件，并返回是第几张图片、具体什么错误
-- 多尺寸时前端会提交 `upImg[]`，PHP 的 `upMaxWH` 长度就是单次最多接收数量
+- Java 后端负责校验图片真实格式、大小、宽高和比例，然后原样保存；任意一张不合格会整批拒绝，不保存部分文件，并返回是第几张图片、具体什么错误（Python / Node.js 后端逻辑与之一致）
+- 多尺寸时前端会提交 `upImg[]`；`upMaxWH` 用数组写法时，数组长度就是单次最多接收数量
 - `uploadMaxSize` 针对截图输出图，演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制选择原图的大小，按实际需求调整即可
 - 前后端不同域时需要配置 `cors`
 - 设置 `localSave: true` 时可以完全跳过以上后端要求，截图直接在浏览器本地生成并通过 `complete` 返回 Blob 数组

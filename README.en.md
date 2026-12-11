@@ -80,16 +80,18 @@ Getting started takes three steps. Requirements: Node.js >= 22.12 (check with `n
 
 ```bash
 npm ci
-npm run dev
+npm run java-dev   # frontend 5173 + Java endpoint 8080; use npm run dev to crop only
 ```
 
-Open `http://127.0.0.1:5173/` to try picking an image, dragging, rotating, applying effects and saving screenshots.
+Open `http://127.0.0.1:5173/` to try picking an image, dragging, rotating and applying effects. Run `npm run java-dev` to enable saving screenshots.
 
 > Use `npm ci` for the first install. npm 11's `npm install` has a known optional-dependency bug that can rewrite the lock and remove other platforms' native binaries, causing Vite to fail with `Cannot find native binding`.
 
-> The local demo endpoint required for saving screenshots starts automatically with `npm run dev`. **On macOS / Windows you do not need to install or configure PHP, and no database is required.** On Linux, install PHP first or set `PHP_BIN`; otherwise cropping still works but saving screenshots is unavailable.
+> Screenshot saving uses the Java demo endpoint by default: `npm run java-dev` starts both the frontend (5173) and the Java endpoint (8080), requiring JDK 17+ and Maven 3.8+.
+> The Python endpoint shares `/api/shearphoto` and port 8080 with Java: with Python 3.8+ installed, run `npm run py-dev` or `npm run python-dev` to start the same frontend plus the Python endpoint; only one of the two backends can run at a time.
+> The Node.js endpoint shares the same path and port too: run `npm run node-dev` to start the frontend plus the Node.js endpoint, with no extra environment required.
+> To crop only, run `npm run dev`. The PHP endpoint is still available: install PHP and run `npm run php-dev` (8765).
 > To stop the servers: press `Ctrl+C`, or run `npm run stop`.
-> To start only the save endpoint: run `npm run php` (default 8765; `npm run php -- 9000` changes the port). Windows reads `php-dev/php.win.ini`, macOS / Linux read `php-dev/php.ini` automatically.
 
 On success the terminal shows:
 
@@ -99,12 +101,14 @@ VITE v8.4.1  ready
 ➜  Local:   http://127.0.0.1:5173/
 ```
 
-`npm run dev` does all of the following:
+`npm run java-dev` starts:
 
-1. Starts the Vite dev server
-2. Starts the local save endpoint used by the demo
-3. Maps the `shearphoto_common` static assets
+1. The Vite dev server (5173)
+2. The Java demo endpoint (8080)
+3. The `shearphoto_common` static asset mapping
 4. Shuts everything down together on exit
+
+`npm run py-dev` / `npm run python-dev` start the same frontend plus the Python endpoint (8080); `npm run node-dev` starts the same frontend plus the Node.js endpoint (8080).
 
 ### Production Build
 
@@ -138,6 +142,9 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 - [Options in Detail](#options-in-detail)
 - [Callbacks and Events](#callbacks-and-events)
 - [External API](#external-api)
+- [Java Backend Tutorial](#java-backend-tutorial)
+- [Python Backend Tutorial](#python-backend-tutorial)
+- [Node.js Backend Tutorial](#nodejs-backend-tutorial)
 - [PHP Backend Tutorial](#php-backend-tutorial)
 - [Multiple Instances](#multiple-instances)
 - [Mobile Adaptation](#mobile-adaptation)
@@ -180,9 +187,17 @@ shearphoto/
 │  ├─ file/
 │  │  ├─ photo/                      # Sample images / album assets
 │  │  └─ shearphoto_file/            # Screenshot output directory (must be writable; output is ignored by default)
-│  └─ php/
-│     ├─ shearphoto.php              # Demo save endpoint (the plugin does not depend on a specific backend language)
-│     └─ shearphoto.config.php       # Demo configuration
+│  └─ server/
+│     ├─ java/                       # Spring Boot demo endpoint (default, 8080)
+│     ├─ python/                     # Python demo endpoint (optional, 8080)
+│     │  ├─ server.py                # Demo save endpoint (endpoint path /api/shearphoto)
+│     │  └─ config.py                # Demo configuration
+│     ├─ node/                       # Node.js demo endpoint (optional, 8080)
+│     │  ├─ server.mjs               # Demo save endpoint (endpoint path /api/shearphoto)
+│     │  └─ config.mjs               # Demo configuration
+│     └─ php/                        # PHP demo endpoint (optional)
+│        ├─ shearphoto.php           # Demo save endpoint (the plugin does not depend on a specific backend language)
+│        └─ shearphoto.config.php    # Demo configuration
 ├─ apps/playground/                  # Vite + Vue 3 demo application
 │  ├─ index.html                     # Demo page entry
 │  ├─ src/
@@ -190,7 +205,7 @@ shearphoto/
 │  │  └─ main.js                     # Vue app entry
 │  ├─ scripts/
 │  │  └─ predev.mjs                  # Cleans up leftover Vite processes before dev/preview
-│  └─ vite.config.js                 # Dev server and PHP endpoint proxy configuration
+│  └─ vite.config.js                 # Dev server and PHP / Java / Python / Node.js endpoint proxy configuration
 ├─ packages/shearphoto-vue/          # npm package (Vue 3 component)
 │  ├─ src/
 │  │  ├─ core/                       # Core copy synced from shearphoto_common/js
@@ -209,16 +224,10 @@ shearphoto/
 │  └─ LICENSE
 ├─ tools/
 │  ├─ build.mjs                      # Syncs and builds the npm package and demo site in one command
-│  ├─ php-server.mjs                 # npm run php: cross-platform demo endpoint
-│  ├─ php-runtime.mjs                # PHP discovery and platform config selection
+│  ├─ dev.mjs                        # npm run dev / java-dev / py-dev / python-dev / node-dev / php-dev
+│  ├─ php-server.mjs                 # npm run php (optional PHP)
+│  ├─ php-runtime.mjs                # PHP discovery and startup arguments
 │  └─ stop-servers.mjs               # Stops local dev servers
-├─ php-dev/                          # Portable PHP environment for the demo (auto-started)
-│  ├─ php                            # macOS executable
-│  ├─ php-win/                       # Windows PHP runtime and extensions
-│  ├─ php.ini                        # macOS / Linux configuration
-│  ├─ php.win.ini                    # Windows configuration (loads the GD extension)
-│  ├─ start.sh                       # macOS / Linux start script
-│  └─ start.bat                      # Windows start script
 ├─ package.json                      # npm workspaces and root scripts
 ├─ package-lock.json
 ├─ LICENSE
@@ -492,7 +501,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | Whether to enable the responsive mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileBreakpoint` | `number` | `760` | Viewport / container width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
-| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | Whether resizing is allowed on mobile; defaults to `"auto"`, which follows the global `allowResize`; an explicit `true` / `false` takes priority on mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
 | `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileScopeWidth` | `number` | `0` | Maximum editor width on mobile; `0` means no extra limit; see [Mobile Adaptation](#mobile-adaptation) |
@@ -533,7 +542,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `Border` | `number` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness |
 | `BorderStyle` | `string` | `"solid"` | Static border style |
 | `BorderColor` | `string` | `"#09F"` | Static border color |
-| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 handles are hidden and the box can still be dragged as a whole |
+| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
 | `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
 | `loadTip` | `boolean` | `true` | Whether to show the “可以拖动或拉伸蓝边框进行截图” tip after an image loads; when `false`, the tip is skipped and any loading tip is dismissed as well |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
@@ -608,7 +617,7 @@ Integration takes three steps:
 | `upImg[]` | Blob[] | Used for multiple outputs; repeated in `outputSizes` order, with no count limit |
 | Fields in `extraParams` | Any | Attached and submitted as-is |
 
-> The demo PHP endpoint validates every image first; if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved.
+> The demo backend validates every image first; if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved.
 
 #### Success response
 
@@ -889,7 +898,7 @@ Rules:
 - Each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the previous Blob without redrawing or re-encoding;
 - GIF also produces the matching number of animated GIFs from this array;
 - With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here still comes from the original bitmap before compression, never upscaled from the preview; the base tier is controlled by `baseTier`;
-- Keep it consistent with PHP `upMaxWH`. With a non-square ratio, each limit caps both width and height, so height may hit the limit first; for example, a 3:4 image at 250 wide is about 333 high, so `upMaxWH` must also allow about 333.
+- Keep it consistent with the backend `upMaxWH`. The default 250 is a uniform cap; with a non-square ratio each limit caps both width and height, so height may hit the limit first. For example, a 3:4 image at 250 wide is about 333 high, so raise `upMaxWH` to about 333 or switch to an array per image.
 
 ### `HTML5ZIP`
 
@@ -1470,11 +1479,80 @@ photo.on("complete", function (serverdata) {
 
 ---
 
+## Java Backend Tutorial
+
+The Java demo endpoint lives in `shearphoto_common/server/java/` and is built with Spring Boot 3.3 / Java 17. Default endpoint:
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+Start it with:
+
+```bash
+cd shearphoto_common/server/java
+mvn spring-boot:run
+```
+
+During development you can also run `npm run java-dev` to start both the frontend (5173) and the Java endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
+
+You only need to edit `shearphoto_common/server/java/src/main/resources/application.yml`. `ShearPhotoProperties.java` is the binding class whose defaults are only a fallback. The response shape, error format and validation order stay stable. See `shearphoto_common/server/java/README.md` for details.
+
+> Requires JDK 17+ and Maven 3.8+; the default save directory is `shearphoto_common/file/shearphoto_file/`.
+
+## Python Backend Tutorial
+
+The Python demo endpoint lives in `shearphoto_common/server/python/` and needs only the Python 3.8+ standard library, with no third-party packages. Its endpoint path matches the Java version:
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+Start it with:
+
+```bash
+cd shearphoto_common/server/python
+python3 server.py          # port comes from config.py
+python3 server.py 8080     # override the port
+```
+
+During development run `npm run py-dev` or `npm run python-dev` to start both the frontend (5173) and the Python endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
+
+You only need to edit `shearphoto_common/server/python/config.py`; the logic, validation order, response shape and error format match the PHP version. See `shearphoto_common/server/python/README.md` for details.
+
+> Requires Python 3.8+ (or set `PYTHON_BIN`); the default save directory is `shearphoto_common/file/shearphoto_file/`.
+> The Java and Python versions share `/api/shearphoto` and port 8080, so only one of them can run at a time.
+
+## Node.js Backend Tutorial
+
+The Node.js demo endpoint lives in `shearphoto_common/server/node/` and needs only Node.js built-in modules, with no third-party packages. Its endpoint path matches the Java version:
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+Start it with:
+
+```bash
+cd shearphoto_common/server/node
+node server.mjs          # port comes from config.mjs
+node server.mjs 8080     # override the port
+```
+
+During development run `npm run node-dev` to start both the frontend (5173) and the Node.js endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
+
+You only need to edit `shearphoto_common/server/node/config.mjs`; the logic, validation order, response shape and error format match the PHP version. See `shearphoto_common/server/node/README.md` for details.
+
+> Requires Node.js 22.12+ (the same as the project `engines`); the default save directory is `shearphoto_common/file/shearphoto_file/`.
+> The Java, Python and Node.js versions share `/api/shearphoto` and port 8080, so only one of them can run at a time.
+
 ## PHP Backend Tutorial
+
+> The PHP version is an optional backend; the default demo uses Java. It requires a system PHP installation, or set `PHP_BIN` to the php executable.
 
 > The backend endpoint is only a demo; the plugin itself does not restrict the backend language. As long as the endpoint accepts POST form data and returns the agreed JSON, Node, Java, Go or Python work equally well.
 
-The demo endpoints live in `shearphoto_common/php/`:
+The demo endpoints live in `shearphoto_common/server/php/`:
 
 | File | Purpose | Needs changes? |
 | --- | --- | --- |
@@ -1488,13 +1566,13 @@ photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/shearphoto.php"
 });
 ```
 
 The server needs PHP and a writable screenshot directory; GD is not required. Uploads are sent as POST multipart/form-data. The save directory is set by `saveDir` in the config (the sample uses `shearphoto_common/file/shearphoto_file/`); it is created automatically when missing, and a creation failure returns an error.
 
-> The frontend generates any number of images according to `outputSizes` (one per array entry): a single image is sent as `upImg`, while multiple images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / … / `upImgN`. Each image maps to the corresponding `upMaxWH` item by index.
+> The frontend generates any number of images according to `outputSizes` (one per array entry): a single image is sent as `upImg`, while multiple images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / … / `upImgN`. When `upMaxWH` is an array, each image maps to the corresponding item by index.
 >
 > PHP only validates the real image format, file size, dimensions and ratio, then saves the uploaded bytes as-is: no compression, resizing, watermarking or format conversion. GIF frames, frame delays and loop count are preserved exactly.
 >
@@ -1502,7 +1580,7 @@ The server needs PHP and a writable screenshot directory; GD is not required. Up
 
 ### 2. Edit the configuration
 
-Open `shearphoto_common/php/shearphoto.config.php`; the main options are:
+Open `shearphoto_common/server/php/shearphoto.config.php`; the main options are:
 
 ```php
 $ShearPhoto["config"] = array(
@@ -1517,8 +1595,8 @@ $ShearPhoto["config"] = array(
   "proportionalTolerance" => "auto",
   //Allowed real image formats: anything not listed returns an error
   "imageTypes" => array("jpg", "png", "gif", "webp"),
-  //Width/height limit per image: the array length is the maximum upload count; 0 means that image is unlimited
-  "upMaxWH" => array(250, 100, 50),
+  //Width/height limit: 250 for every image by default; an array can limit each image separately, 0 means unlimited
+  "upMaxWH" => 250,
   //Maximum size per image (MB)
   "uploadMaxSize" => 5,
   //For cross-origin deployment, set the frontend origin; leave empty to omit CORS headers
@@ -1533,7 +1611,7 @@ Notes:
 - `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; you can also pass an array, such as the default `array(1 / 1, 3 / 4)`, in which case each image only needs to match any one of them; keep it consistent with the frontend `proportional`;
 - `proportionalTolerance` controls the ratio tolerance: `"auto"` (recommended) uses pixel-rounding rules (at least 0.5px, 1px when width or height is ≥50px, 1% for large images); `0` means strict, so even 100x99 is rejected (best for 1:1 and other ratios that can be exact in integer pixels; ratios such as 3:4 may be rejected by integer rounding); a number such as `1` or `2` means a fixed pixel tolerance;
 - `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. Only the types listed here are accepted; a missing configuration or a type outside the list returns an error. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
-- `upMaxWH` **array length is the maximum number of uploads**; each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
+- `upMaxWH` defaults to `250`, meaning every image is limited to 250 in both width and height; the maximum count is controlled by `upMaxCount` (default 3, 0 means unlimited). You can also use an array: its length is the maximum number of uploads, and each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
 - `uploadMaxSize` applies to each output image (the original is never uploaded) and is set to 5MB in the demo; the frontend `HTML5FilesSize` default is 50MB and limits the selected original, so the two limit different things and every upload is validated again after passing the frontend check;
 - `cors` accepts a specific origin or `*`; with a specific origin it also sends `Vary: Origin` and caches the OPTIONS preflight result.
 
@@ -1560,7 +1638,7 @@ $name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($ind
 - The directory is created with `0755` when missing;
 - Files are written only after every image passes validation.
 
-The save directory and URL prefix are controlled by `saveDir` / `saveUrl`; to change the filename rule, edit `saveFile()` in `shearphoto_common/php/shearphoto.php`. Example: date subdirectory + random filename:
+The save directory and URL prefix are controlled by `saveDir` / `saveUrl`; to change the filename rule, edit `saveFile()` in `shearphoto_common/server/php/shearphoto.php`. Example: date subdirectory + random filename:
 
 ```php
 private function saveFile($file, $index, $info) {
@@ -1609,7 +1687,7 @@ Security notes:
 
 ### 4. Where to put your business logic
 
-Open `shearphoto_common/php/shearphoto.php` and scroll to the bottom. `$result` is the JSON data that will be sent to the frontend; put your business logic in the success branch:
+Open `shearphoto_common/server/php/shearphoto.php` and scroll to the bottom. `$result` is the JSON data that will be sent to the frontend; put your business logic in the success branch:
 
 ```php
 /* $result is the JSON data that will be sent to the frontend */
@@ -1642,7 +1720,7 @@ photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto_common/php/shearphoto.php",
+  uploadUrl: "/shearphoto.php",
   extraParams: { userId: 1001 }
 });
 ```
@@ -1842,7 +1920,7 @@ When an effect is active, saving first applies the effect to the **whole origina
 ### Runtime troubleshooting
 
 - **Port 5173 is in use**: the scaffold uses `strictPort` and will not switch ports automatically. Stop the server with `Ctrl+C`, not `Ctrl+Z` (a suspended process still holds port 5173 and the lock file); you can also run `npm run stop` to end all services of this project at once.
-- **Start only the save endpoint**: run `npm run php` to serve `http://127.0.0.1:8765`; use `npm run php -- 9000` for another port. The platform-specific config is selected automatically, so there is only one command to remember.
+- **Start only the save endpoint**: run `cd shearphoto_common/server/java && mvn spring-boot:run` (8080), or run `npm run java-dev` to start both the frontend and Java. For the Python version run `cd shearphoto_common/server/python && python3 server.py` (8080), or run `npm run py-dev` / `npm run python-dev` to start the frontend as well. For the Node.js version run `cd shearphoto_common/server/node && node server.mjs` (8080), or run `npm run node-dev` to start the frontend as well. The PHP version is optional: install PHP and run `npm run php-dev` (8765), or set `PHP_BIN`.
 - **Vite reports `Cannot find native binding`**: run `npm ci` to reinstall dependencies. Do not commit a `package-lock.json` rewritten by `npm install`; it may remove native packages for other platforms.
 - **Saving produces no image**: check whether `uploadUrl` points to your endpoint, whether the endpoint returns JSON per the [API contract](#api-contract), and whether the browser Network / Console shows errors or CORS messages.
 - **Phone / LAN access**: Vite listens on `0.0.0.0`; when the phone and computer are on the same Wi-Fi, visit `http://<computer-ip>:5173/`. On Windows, if a firewall prompt appears on first start, allow Node.js access to private networks.

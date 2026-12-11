@@ -80,16 +80,18 @@ npm install shearphoto
 
 ```bash
 npm ci
-npm run dev
+npm run java-dev   # 前端 5173 + Java 接口 8080；只裁剪可改用 npm run dev
 ```
 
-打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转、特效和保存截图。
+打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转和特效；启动 `npm run java-dev` 后即可保存截图。
 
 > 首次安装请用 `npm ci`。npm 11 的 `npm install` 存在可选依赖已知问题，可能改写 lock 并删掉其他平台的二进制包，导致 Vite 启动时报 `Cannot find native binding`。
 
-> 保存截图需要的本地演示接口会随 `npm run dev` 自动启动，**macOS / Windows 不需要安装或配置 PHP，也不需要数据库**。Linux 请先安装 PHP 或设置 `PHP_BIN`，否则仍可裁剪，但保存截图不可用。
+> 截图保存默认使用 Java 演示接口：执行 `npm run java-dev` 会同时启动前端（5173）和 Java 接口（8080），需要 JDK 17+ 与 Maven 3.8+。
+> Python 版接口与 Java 版共用 `/api/shearphoto` 和 8080 端口：安装 Python 3.8+ 后执行 `npm run py-dev` 或 `npm run python-dev`，同样同时启动前端和接口，同一时间只能启动其中一个后端。
+> Node.js 版接口同样共用 `/api/shearphoto` 和 8080 端口：执行 `npm run node-dev` 即可同时启动前端和接口，不需要额外环境。
+> 只做裁剪、不需要保存时执行 `npm run dev` 即可；PHP 版接口仍保留，安装 PHP 后可执行 `npm run php-dev`（8765）。
 > 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
-> 只想单独启动保存接口：执行 `npm run php`（默认 8765，`npm run php -- 9000` 可换端口）。Windows 自动读取 `php-dev/php.win.ini`，macOS / Linux 读取 `php-dev/php.ini`。
 
 启动成功后终端会显示：
 
@@ -99,12 +101,14 @@ VITE v8.4.1  ready
 ➜  Local:   http://127.0.0.1:5173/
 ```
 
-`npm run dev` 会自动完成：
+`npm run java-dev` 会启动：
 
-1. 启动 Vite 开发服务器
-2. 启动演示用的本地保存接口
+1. Vite 开发服务器（5173）
+2. Java 演示接口（8080）
 3. 映射 `shearphoto_common` 静态资源
 4. 退出时一起关闭
+
+`npm run py-dev` / `npm run python-dev` 启动的是同一套前端加 Python 接口（8080），`npm run node-dev` 启动的是同一套前端加 Node.js 接口（8080）。
 
 ### 生产构建
 
@@ -138,6 +142,9 @@ npm run stop              # 停止本地服务
 - [参数详解](#参数详解)
 - [回调与事件](#回调与事件)
 - [外部接口调用](#外部接口调用)
+- [Java 接口教程](#java-接口教程)
+- [Python 接口教程](#python-接口教程)
+- [Node.js 接口教程](#nodejs-接口教程)
 - [PHP 接口教程](#php-接口教程)
 - [多实例用法](#多实例用法)
 - [移动端适配](#移动端适配)
@@ -180,9 +187,17 @@ shearphoto/
 │  ├─ file/
 │  │  ├─ photo/                      # 示例图片 / 相册素材
 │  │  └─ shearphoto_file/            # 截图输出目录（需可写，产物默认忽略）
-│  └─ php/
-│     ├─ shearphoto.php              # 演示用保存接口（插件不依赖特定后端语言）
-│     └─ shearphoto.config.php       # 演示配置
+│  └─ server/
+│     ├─ java/                       # Spring Boot 演示接口（默认，8080）
+│     ├─ python/                     # Python 演示接口（可选，8080）
+│     │  ├─ server.py                # 演示用保存接口（接口地址 /api/shearphoto）
+│     │  └─ config.py                # 演示配置
+│     ├─ node/                       # Node.js 演示接口（可选，8080）
+│     │  ├─ server.mjs               # 演示用保存接口（接口地址 /api/shearphoto）
+│     │  └─ config.mjs               # 演示配置
+│     └─ php/                        # PHP 演示接口（可选）
+│        ├─ shearphoto.php           # 演示用保存接口（插件不依赖特定后端语言）
+│        └─ shearphoto.config.php    # 演示配置
 ├─ apps/playground/                  # Vite + Vue 3 演示应用
 │  ├─ index.html                     # 演示页入口
 │  ├─ src/
@@ -190,7 +205,7 @@ shearphoto/
 │  │  └─ main.js                     # Vue 应用入口
 │  ├─ scripts/
 │  │  └─ predev.mjs                  # 开发/预览前清理残留 Vite 进程
-│  └─ vite.config.js                 # 开发服务器与 PHP 接口转发配置
+│  └─ vite.config.js                 # 开发服务器与 PHP / Java / Python / Node.js 接口转发配置
 ├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件）
 │  ├─ src/
 │  │  ├─ core/                       # 同步自 shearphoto_common/js 的核心副本
@@ -209,16 +224,10 @@ shearphoto/
 │  └─ LICENSE
 ├─ tools/
 │  ├─ build.mjs                      # 一键同步并构建 npm 包与演示站
-│  ├─ php-server.mjs                 # npm run php：跨平台启动演示接口
-│  ├─ php-runtime.mjs                # PHP 查找与平台配置选择
+│  ├─ dev.mjs                        # npm run dev / java-dev / py-dev / python-dev / node-dev / php-dev
+│  ├─ php-server.mjs                 # npm run php（PHP 可选）
+│  ├─ php-runtime.mjs                # PHP 查找与启动参数
 │  └─ stop-servers.mjs               # 停止本地开发服务
-├─ php-dev/                          # 演示用便携 PHP 环境（自动启动）
-│  ├─ php                            # macOS 可执行文件
-│  ├─ php-win/                       # Windows PHP 运行时与扩展
-│  ├─ php.ini                        # macOS / Linux 配置
-│  ├─ php.win.ini                    # Windows 配置（加载 GD 扩展）
-│  ├─ start.sh                       # macOS / Linux 启动脚本
-│  └─ start.bat                      # Windows 启动脚本
 ├─ package.json                      # npm workspaces 与根目录脚本
 ├─ package-lock.json
 ├─ LICENSE
@@ -492,7 +501,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局；详细请看[移动端适配](#移动端适配) |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口 / 容器宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
-| `mobileAllowResize` | `boolean \| "auto"` | `"auto"` | 移动端是否允许拉伸截框；默认 `"auto"` 跟随全局 `allowResize`，显式 `true` / `false` 时移动端优先 |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 | `mobileScopeWidth` | `number` | `0` | 移动端编辑区最大宽度，`0` 表示不额外限制；详细请看[移动端适配](#移动端适配) |
@@ -533,7 +542,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
 | `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
 | `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
-| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时隐藏 8 个拉伸手柄，截框仍可整体拖动 |
+| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
 | `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示，并同时收起加载中的提示 |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
@@ -608,7 +617,7 @@ photo.init({
 | `upImg[]` | Blob[] | 多张输出时使用；按 `outputSizes` 顺序重复提交，数组几项就提交几张，不限制数量 |
 | `extraParams` 中的字段 | 任意 | 原样附加提交 |
 
-> 示例 PHP 接口会先校验全部图片；任意一张类型、大小、宽高或比例不符合要求时整批拒绝，并返回是第几张图片、具体什么错误，不会保存部分文件。
+> 示例后端接口会先校验全部图片；任意一张类型、大小、宽高或比例不符合要求时整批拒绝，并返回是第几张图片、具体什么错误，不会保存部分文件。
 
 #### 成功响应
 
@@ -889,7 +898,7 @@ outputSizes: [0]             //1 张，不限制宽高
 - 各档目标尺寸独立计算，和数组顺序无关；只有目标尺寸完全相同时才复用上一张 Blob，不重复绘制和编码；
 - GIF 同样按数组生成对应数量的动画 GIF；
 - 开启 `HTML5ZIP` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为来源，不会把压缩图放大；基准档由 `baseTier` 决定；
-- 建议与 PHP 的 `upMaxWH` 保持一致。非正方形比例时，每项上限同时限制宽和高，高度可能先达到上限；例如 3:4 图片想输出 250 宽，高度约 333，`upMaxWH` 也要允许约 333 的高度。
+- 建议与后端 `upMaxWH` 保持一致。默认 250 是统一上限；非正方形比例时每项上限同时限制宽和高，高度可能先达到上限；例如 3:4 图片想输出 250 宽，高度约 333，需要把 `upMaxWH` 调到约 333，或改用数组按张配置。
 
 ### `HTML5ZIP`
 
@@ -1470,11 +1479,80 @@ photo.on("complete", function (serverdata) {
 
 ---
 
+## Java 接口教程
+
+Java 版演示接口位于 `shearphoto_common/server/java/`，基于 Spring Boot 3.3 / Java 17，默认接口：
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+启动方式：
+
+```bash
+cd shearphoto_common/server/java
+mvn spring-boot:run
+```
+
+开发时也可以执行 `npm run java-dev`，同时启动前端（5173）和 Java 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
+
+配置只需要改 `shearphoto_common/server/java/src/main/resources/application.yml`；`ShearPhotoProperties.java` 是绑定类，里面的默认值只是兜底，正常不用改。返回结构、错误格式和校验顺序保持稳定。完整说明见 `shearphoto_common/server/java/README.md`。
+
+> 需要 JDK 17+、Maven 3.8+；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
+
+## Python 接口教程
+
+Python 版演示接口位于 `shearphoto_common/server/python/`，只依赖 Python 3.8+ 标准库，不需要安装第三方包，接口地址与 Java 版一致：
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+启动方式：
+
+```bash
+cd shearphoto_common/server/python
+python3 server.py          # 端口取 config.py 的 port
+python3 server.py 8080     # 用参数覆盖端口
+```
+
+开发时执行 `npm run py-dev` 或 `npm run python-dev`，同时启动前端（5173）和 Python 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
+
+配置只需要改 `shearphoto_common/server/python/config.py`；运行逻辑、校验顺序、返回结构和错误格式与 PHP 版一致。完整说明见 `shearphoto_common/server/python/README.md`。
+
+> 需要 Python 3.8+（或用 `PYTHON_BIN` 指定可执行文件）；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
+> Java 版和 Python 版共用 `/api/shearphoto` 与 8080 端口，同一时间只能启动其中一个。
+
+## Node.js 接口教程
+
+Node.js 版演示接口位于 `shearphoto_common/server/node/`，只依赖 Node.js 内置模块，不需要安装第三方包，接口地址与 Java 版一致：
+
+```text
+POST http://127.0.0.1:8080/api/shearphoto
+```
+
+启动方式：
+
+```bash
+cd shearphoto_common/server/node
+node server.mjs          # 端口取 config.mjs 的 port
+node server.mjs 8080     # 用参数覆盖端口
+```
+
+开发时执行 `npm run node-dev`，同时启动前端（5173）和 Node.js 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
+
+配置只需要改 `shearphoto_common/server/node/config.mjs`；运行逻辑、校验顺序、返回结构和错误格式与 PHP 版一致。完整说明见 `shearphoto_common/server/node/README.md`。
+
+> 需要 Node.js 22.12+（与项目 `engines` 一致）；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
+> Java / Python / Node.js 三个后端共用 `/api/shearphoto` 与 8080 端口，同一时间只能启动其中一个。
+
 ## PHP 接口教程
+
+> PHP 版为可选后端，默认演示使用 Java；需要系统安装 PHP，或设置 `PHP_BIN` 指向 php 可执行文件。
 
 > 后端接口只是演示，插件本身不限制后端语言。只要接口能接收 POST 表单并返回约定 JSON，用 Node、Java、Go、Python 都可以。
 
-演示接口位于 `shearphoto_common/php/`：
+演示接口位于 `shearphoto_common/server/php/`：
 
 | 文件 | 作用 | 是否需要改 |
 | --- | --- | --- |
@@ -1488,13 +1566,13 @@ photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto_common/php/shearphoto.php"
+  uploadUrl: "/shearphoto.php"
 });
 ```
 
 服务器需要 PHP 和截图目录写权限，不依赖 GD；接口通过 POST multipart/form-data 接收上传。保存目录由配置里的 `saveDir` 指定（示例为 `shearphoto_common/file/shearphoto_file/`），不存在时会自动创建，创建失败直接报错。
 
-> 前端按 `outputSizes` 生成任意张数（数组写几项就几张）：只有 1 张时发送 `upImg`，多张时发送 `upImg[]`，顺序与 `outputSizes` 一致；PHP 也兼容 `upImg1` / `upImg2` / … / `upImgN`。每张图按序号对应 `upMaxWH` 的对应项。
+> 前端按 `outputSizes` 生成任意张数（数组写几项就几张）：只有 1 张时发送 `upImg`，多张时发送 `upImg[]`，顺序与 `outputSizes` 一致；PHP 也兼容 `upImg1` / `upImg2` / … / `upImgN`。`upMaxWH` 为数组时，每张图按序号对应其对应项。
 >
 > PHP 只校验图片真实格式、大小、宽高和比例，然后原样保存，不压缩、不缩放、不加水印、不转格式；GIF 动画的帧、帧间隔和循环次数都会原样保留。
 >
@@ -1502,7 +1580,7 @@ photo.init({
 
 ### 2. 修改配置
 
-打开 `shearphoto_common/php/shearphoto.config.php`，主要配置项如下：
+打开 `shearphoto_common/server/php/shearphoto.config.php`，主要配置项如下：
 
 ```php
 $ShearPhoto["config"] = array(
@@ -1517,8 +1595,8 @@ $ShearPhoto["config"] = array(
   "proportionalTolerance" => "auto",
   //允许接收的图片真实格式：不在列表直接报错
   "imageTypes" => array("jpg", "png", "gif", "webp"),
-  //每张图的宽高上限：数组长度就是单次最多上传数量，0 表示该张不限制
-  "upMaxWH" => array(250, 100, 50),
+  //每张图的宽高上限：默认统一 250；数组写法可按张限制，0 表示不限制
+  "upMaxWH" => 250,
   //单张图片大小上限（MB）
   "uploadMaxSize" => 5,
   //跨域部署时填写前端域名；留空不输出 CORS 头
@@ -1533,7 +1611,7 @@ $ShearPhoto["config"] = array(
 - `proportional` 是强制比例，支持 `1 / 1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验；也可以传数组，如默认的 `array(1 / 1, 3 / 4)`，此时每张图片符合其中任意一种即可；建议与前端 `proportional` 保持一致；
 - `proportionalTolerance` 控制比例容差：`"auto"`（推荐）按像素取整自动计算，规则是“至少 0.5px，宽高 ≥50px 时 1px，大图 1%”；设为 `0` 表示严格比例，`100x99` 也会拒绝（适合 1:1 等能保证整数比例的场景，3:4 等比例可能因整数取整被拒）；设为数字（如 `1`、`2`）表示固定像素容差；
 - `imageTypes` 按文件真实内容判断：`getimagesize` 读文件头，再用 `finfo` 交叉校验 MIME；只有这里列出的类型会被接收，未配置或类型不在列表时直接报错；把 txt 改成 `.jpg` 会被拒绝，PNG 改成 `.jpg` 会被识别为 PNG 并按 `.png` 保存；
-- `upMaxWH` **数组长度就是单次最多接收数量**，每一项只限制对应序号那张图的宽和高；某一项为 `0` 表示该张不限制；上传 1 到该数量都可以，少于上限不报错，**一张都没有或超过上限会直接返回错误**；建议与前端 `outputSizes` 保持一致，否则超过对应上限的图片会被拒绝；
+- `upMaxWH` 默认 `250`，表示所有图片宽高统一不超过 250，最多张数由 `upMaxCount` 控制（默认 3，0 不限制）；也可以写成数组，数组长度就是单次最多接收数量，每一项只限制对应序号那张图的宽和高；某一项为 `0` 表示该张不限制；上传 1 到该数量都可以，少于上限不报错，**一张都没有或超过上限会直接返回错误**；建议与前端 `outputSizes` 保持一致，否则超过对应上限的图片会被拒绝；
 - `uploadMaxSize` 按单张输出图计算（原图不会上传），演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制的是选择原图的大小，两者作用对象不同，前端通过后仍会再经过后端校验；
 - `cors` 填具体域名或 `*`；填具体域名时会输出 `Vary: Origin`，并缓存 OPTIONS 预检结果。
 
@@ -1560,7 +1638,7 @@ $name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($ind
 - 目录不存在时自动创建，权限 0755；
 - 全部图片校验通过后才开始写入文件。
 
-保存目录和 URL 前缀通过 `saveDir` / `saveUrl` 配置；文件名规则改 `shearphoto_common/php/shearphoto.php` 里的 `saveFile()`。示例：按日期分目录 + 随机文件名：
+保存目录和 URL 前缀通过 `saveDir` / `saveUrl` 配置；文件名规则改 `shearphoto_common/server/php/shearphoto.php` 里的 `saveFile()`。示例：按日期分目录 + 随机文件名：
 
 ```php
 private function saveFile($file, $index, $info) {
@@ -1609,7 +1687,7 @@ $pdo->prepare("INSERT INTO uploads (user_id, path, original_name, mime, size, wi
 
 ### 4. 在哪里写自己的业务逻辑
 
-打开 `shearphoto_common/php/shearphoto.php`，拉到文件底部。`$result` 就是最终发送给前端的 JSON 数据，业务逻辑写在成功分支里：
+打开 `shearphoto_common/server/php/shearphoto.php`，拉到文件底部。`$result` 就是最终发送给前端的 JSON 数据，业务逻辑写在成功分支里：
 
 ```php
 /* $result 就是最终发送给前端的 JSON 数据 */
@@ -1642,7 +1720,7 @@ photo.init({
   container: "my-photo",
   relativeUrl: "shearphoto_common/",
   outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto_common/php/shearphoto.php",
+  uploadUrl: "/shearphoto.php",
   extraParams: { userId: 1001 }
 });
 ```
@@ -1842,7 +1920,7 @@ photo.init({
 ### 运行排查
 
 - **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
-- **只想启动保存接口**：执行 `npm run php`，默认地址 `http://127.0.0.1:8765`；可用 `npm run php -- 9000` 换端口。平台配置会自动选择，不需要记两套命令。
+- **只想启动保存接口**：执行 `cd shearphoto_common/server/java && mvn spring-boot:run`（8080）；或执行 `npm run java-dev` 同时启动前端和 Java。Python 版执行 `cd shearphoto_common/server/python && python3 server.py`（8080），或执行 `npm run py-dev` / `npm run python-dev` 同时启动前端。Node.js 版执行 `cd shearphoto_common/server/node && node server.mjs`（8080），或执行 `npm run node-dev` 同时启动前端。PHP 版为可选：安装 PHP 后执行 `npm run php-dev`（8765），或用 `PHP_BIN` 指定 php 可执行文件。
 - **Vite 报 `Cannot find native binding`**：执行 `npm ci` 重新安装依赖。不要提交 `npm install` 自动改写的 `package-lock.json`，它可能删掉其他平台的二进制包。
 - **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
 - **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。

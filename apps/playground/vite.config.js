@@ -1,12 +1,10 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { spawn } from "child_process";
 import fs from "fs";
-import net from "net";
 import path from "path";
 import { fileURLToPath } from "url";
+import os from "node:os";
 import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
-import { findPhp, phpIniPath, phpServerArgs } from "../../tools/php-runtime.mjs";
 
 const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "../..");
@@ -18,9 +16,6 @@ const rootDocs = {
 	"/README.md": "text/markdown; charset=utf-8",
 	"/README.en.md": "text/markdown; charset=utf-8"
 };
-
-/*跨 Vite 配置重载保留 PHP 子进程引用，重载时先结束旧进程再启动新的*/
-const phpChildren = globalThis.__shearphotoPhpChildren || (globalThis.__shearphotoPhpChildren = []);
 
 const MIME = {
 	".css": "text/css",
@@ -40,12 +35,11 @@ const MIME = {
 	".woff2": "font/woff2"
 };
 
-/*把主项目的 shearphoto_common 映射到 /shearphoto_common/，不复制文件*/
-/*静态资源中间件：dev 与 preview 共用*/
+/*把主项目的 shearphoto_common 映射到 /shearphoto_common/，不复制文件；dev 与 preview 共用*/
 function serveShearphotoStatic(req, res, next) {
 	const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
-	/*PHP 接口交给下面的 proxy 处理*/
-	if (urlPath.indexOf("/php/") === 0) return next();
+	/*后端代码目录不提供静态访问，避免泄露 PHP 源码*/
+	if (urlPath.indexOf("/server/") === 0) return next();
 	const file = path.join(staticRoot, urlPath);
 	const relative = path.relative(staticRoot, file);
 	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
@@ -83,104 +77,29 @@ function shearphotoStatic() {
 	};
 }
 
-/*检查端口是否已有服务在监听*/
-function isPortBusy(port) {
-	return new Promise(function (resolve) {
-		const socket = net.createConnection({ host: "127.0.0.1", port });
-		socket.setTimeout(500);
-		socket.once("connect", function () {
-			socket.destroy();
-			resolve(true);
-		});
-		socket.once("timeout", function () {
-			socket.destroy();
-			resolve(false);
-		});
-		socket.once("error", function () {
-			resolve(false);
-		});
-	});
-}
-
-/*等待端口释放；Vite 重启时旧 PHP 可能还没完全退出*/
-function waitPortFree(port, timeout) {
-	return new Promise(function (resolve) {
-		const start = Date.now();
-		(function check() {
-			isPortBusy(port).then(function (busy) {
-				if (!busy) return resolve(true);
-				if (Date.now() - start >= timeout) return resolve(false);
-				setTimeout(check, 100);
-			});
-		})();
-	});
-}
-
-/*结束当前进程启动过的 PHP，避免配置重载时新旧实例抢 8765*/
-function stopPhpChildren() {
-	while (phpChildren.length) {
-		const old = phpChildren.pop();
-		if (old && !old.killed) {
-			try {
-				old.kill();
-			} catch { }
-		}
-	}
-}
-
-/*启动 PHP 内置服务器，dev/preview 共用；preview 优先复用已运行实例*/
-async function launchPhp(server, reuseExisting) {
-	const port = 8765;
-	if (reuseExisting) {
-		if (await isPortBusy(port)) {
-			console.log("[php] 8765 已有服务在运行，直接复用");
-			return;
-		}
-	} else {
-		stopPhpChildren();
-		if (await isPortBusy(port)) {
-			/*Vite 重启时旧 PHP 正在退出，等端口真正释放后再启动*/
-			const released = await waitPortFree(port, 2000);
-			if (!released) {
-				console.log("[php] 8765 已有服务在运行，直接复用");
-				return;
-			}
-		}
-	}
-	const bin = findPhp();
-	const child = spawn(bin, phpServerArgs(bin, port), {
-		cwd: repoRoot,
-		stdio: ["ignore", "pipe", "pipe"]
-	});
-	phpChildren.push(child);
-	child.stdout.on("data", function (chunk) {
-		process.stdout.write("[php] " + chunk);
-	});
-	child.stderr.on("data", function (chunk) {
-		process.stderr.write("[php] " + chunk);
-	});
-	child.once("error", function (err) {
-		console.warn("[php] 启动失败（" + bin + "）：" + err.message + "，保存截图将不可用");
-	});
-	child.once("exit", function (code) {
-		if (code !== null) console.log("[php] 已退出，code=" + code);
-	});
-	const stop = function () {
-		if (!child.killed) child.kill();
-	};
-	if (server.httpServer) server.httpServer.once("close", stop);
-	process.once("exit", stop);
-	console.log("[php] 已启动 127.0.0.1:" + port + "（" + bin + "，" + path.basename(phpIniPath()) + "）");
-}
-
-function phpServer() {
+/*监听所有网卡时，控制台只打印本机地址，不列出 VPN/虚拟网卡的 Network 行*/
+function localOnlyUrls() {
 	return {
-		name: "shearphoto-php",
+		name: "shearphoto-local-urls",
 		configureServer(server) {
-			return launchPhp(server, false);
-		},
-		configurePreviewServer(server) {
-			return launchPhp(server, true);
+			const printUrls = server.printUrls;
+			if (typeof printUrls !== "function") return;
+			server.printUrls = function () {
+				const logger = server.config.logger;
+				const port = server.config.server.port || 5173;
+				logger.info("  ➜  Local:   http://127.0.0.1:" + port + "/");
+				const interfaces = os.networkInterfaces();
+				for (const name of Object.keys(interfaces)) {
+					for (const info of interfaces[name] || []) {
+						if (info.family === "IPv4" && !info.internal &&
+							!info.address.startsWith("169.254.") &&
+							!info.address.startsWith("198.18.") &&
+							!info.address.startsWith("198.19.")) {
+							logger.info("  ➜  Network: http://" + info.address + ":" + port + "/");
+						}
+					}
+				}
+			};
 		}
 	};
 }
@@ -189,7 +108,7 @@ export default defineConfig({
 	plugins: [
 		vue(),
 		shearphotoStatic(),
-		phpServer(),
+		localOnlyUrls(),
 		ViteImageOptimizer({
 			/*PNG/WebP/AVIF/SVG 无损；JPEG 用 quality 100 + 4:4:4，视觉无损*/
 			png: { compressionLevel: 9, effort: 10 },
@@ -233,7 +152,7 @@ export default defineConfig({
 		cssMinify: true
 	},
 	server: {
-		/*监听所有网卡，便于同一 Wi-Fi 下的手机通过电脑 IP 访问*/
+		/*监听所有网卡，兼容 localhost、127.0.0.1、局域网 IP 和外网 IP；控制台只打印本机地址*/
 		host: "0.0.0.0",
 		/*关闭跨域响应头，降低 dev server 被其他网站读取的风险*/
 		cors: false,
@@ -244,9 +163,14 @@ export default defineConfig({
 			allow: [repoRoot]
 		},
 		proxy: {
-			/*截图接口转发给本地 PHP（npm run php 或 npm run dev 自动启动，默认 8765）*/
-			"/shearphoto_common/php": {
+			/*截图接口：Java / Python / Node.js 共用 8080；PHP 可选（npm run php-dev，8765）*/
+			"/shearphoto.php": {
 				target: "http://127.0.0.1:8765",
+				changeOrigin: true
+			},
+			/*Java（npm run java-dev）、Python（npm run py-dev）或 Node.js（npm run node-dev），默认 8080*/
+			"/api/shearphoto": {
+				target: "http://127.0.0.1:8080",
 				changeOrigin: true
 			}
 		}
@@ -254,8 +178,12 @@ export default defineConfig({
 	preview: {
 		/*预览同样提供静态资源和截图接口，保证构建产物可完整验收*/
 		proxy: {
-			"/shearphoto_common/php": {
+			"/shearphoto.php": {
 				target: "http://127.0.0.1:8765",
+				changeOrigin: true
+			},
+			"/api/shearphoto": {
+				target: "http://127.0.0.1:8080",
 				changeOrigin: true
 			}
 		}
