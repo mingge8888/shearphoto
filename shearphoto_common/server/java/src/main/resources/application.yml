@@ -1,0 +1,31 @@
+# ShearPhoto Java 后端唯一需要修改的配置文件。
+# 改这里即可；ShearPhotoProperties.java 只是绑定类和缺省兜底，不是配置入口。
+server:
+  port: 8080
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 200MB
+
+shearphoto:
+  # 截图保存目录：相对路径按 Java 进程工作目录（server/java）解析；../../ 回到 shearphoto_common
+  save-dir: ../../file/shearphoto_file
+  # 返回给前端的图片 URL 前缀，由前端 relativeUrl 拼接
+  save-url: file/shearphoto_file/
+  # 允许的比例：逗号分隔，支持 1、0.75、3/4；留空表示不校验
+  proportional: "1,0.75"
+  # 比例容差：auto 自动；0 严格；数字为固定像素容差
+  proportional-tolerance: auto
+  # 允许的图片类型：逗号分隔
+  image-types: "jpg,png,gif"
+  # 宽高限制：默认统一上限 250；也可填逗号分隔数组（第 N 项对应第 N 张）
+  # 数组长度即最多张数，此时 up-max-count 忽略
+  up-max-wh: "250"
+  # 单次最多上传张数；仅 up-max-wh 为数字时生效；0 表示不限制
+  up-max-count: 3
+  # 单张大小上限（MB）
+  upload-max-size: 5
+  # 跨域时填写前端域名，例如 https://www.example.com；留空不输出 CORS 头
+  cors: ""

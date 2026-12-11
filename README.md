@@ -87,7 +87,7 @@ npm run java-dev   # 前端 5173 + Java 接口 8080；只裁剪可改用 npm run
 
 > 首次安装请用 `npm ci`。npm 11 的 `npm install` 存在可选依赖已知问题，可能改写 lock 并删掉其他平台的二进制包，导致 Vite 启动时报 `Cannot find native binding`。
 
-> 截图保存默认使用 Java 演示接口：执行 `npm run java-dev` 会同时启动前端（5173）和 Java 接口（8080），需要 JDK 17+ 与 Maven 3.8+。
+> 截图保存默认使用 Java 演示接口：执行 `npm run java-dev` 会同时启动前端（5173）和 Java 接口（8080），需要 JDK 17+；Maven 可选，没装时自动改用工程自带的 `mvnw`。
 > Python 版接口与 Java 版共用 `/api/shearphoto` 和 8080 端口：安装 Python 3.8+ 后执行 `npm run py-dev` 或 `npm run python-dev`，同样同时启动前端和接口，同一时间只能启动其中一个后端。
 > Node.js 版接口同样共用 `/api/shearphoto` 和 8080 端口：执行 `npm run node-dev` 即可同时启动前端和接口，不需要额外环境。
 > 只做裁剪、不需要保存时执行 `npm run dev` 即可；PHP 版接口仍保留，安装 PHP 后可执行 `npm run php-dev`（8765）。
@@ -1491,14 +1491,14 @@ POST http://127.0.0.1:8080/api/shearphoto
 
 ```bash
 cd shearphoto_common/server/java
-mvn spring-boot:run
+./mvnw spring-boot:run      # Windows 用 mvnw.cmd；已装 Maven 3.8+ 可用 mvn spring-boot:run
 ```
 
 开发时也可以执行 `npm run java-dev`，同时启动前端（5173）和 Java 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
 
 配置只需要改 `shearphoto_common/server/java/src/main/resources/application.yml`；`ShearPhotoProperties.java` 是绑定类，里面的默认值只是兜底，正常不用改。返回结构、错误格式和校验顺序保持稳定。完整说明见 `shearphoto_common/server/java/README.md`。
 
-> 需要 JDK 17+、Maven 3.8+；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
+> 需要 JDK 17+；Maven 可选，工程自带 Maven Wrapper，没装 Maven 时 `npm run java-dev` 会自动改用 `mvnw`。首次运行需联网下载 Maven 和依赖；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
 
 ## Python 接口教程
 
@@ -1920,7 +1920,7 @@ photo.init({
 ### 运行排查
 
 - **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
-- **只想启动保存接口**：执行 `cd shearphoto_common/server/java && mvn spring-boot:run`（8080）；或执行 `npm run java-dev` 同时启动前端和 Java。Python 版执行 `cd shearphoto_common/server/python && python3 server.py`（8080），或执行 `npm run py-dev` / `npm run python-dev` 同时启动前端。Node.js 版执行 `cd shearphoto_common/server/node && node server.mjs`（8080），或执行 `npm run node-dev` 同时启动前端。PHP 版为可选：安装 PHP 后执行 `npm run php-dev`（8765），或用 `PHP_BIN` 指定 php 可执行文件。
+- **只想启动保存接口**：执行 `cd shearphoto_common/server/java && ./mvnw spring-boot:run`（8080，没装 Maven 也能跑；已装 Maven 可用 `mvn spring-boot:run`）；或执行 `npm run java-dev` 同时启动前端和 Java。Python 版执行 `cd shearphoto_common/server/python && python3 server.py`（8080），或执行 `npm run py-dev` / `npm run python-dev` 同时启动前端。Node.js 版执行 `cd shearphoto_common/server/node && node server.mjs`（8080），或执行 `npm run node-dev` 同时启动前端。PHP 版为可选：安装 PHP 后执行 `npm run php-dev`（8765），或用 `PHP_BIN` 指定 php 可执行文件。
 - **Vite 报 `Cannot find native binding`**：执行 `npm ci` 重新安装依赖。不要提交 `npm install` 自动改写的 `package-lock.json`，它可能删掉其他平台的二进制包。
 - **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
 - **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。

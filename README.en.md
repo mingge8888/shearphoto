@@ -87,7 +87,7 @@ Open `http://127.0.0.1:5173/` to try picking an image, dragging, rotating and ap
 
 > Use `npm ci` for the first install. npm 11's `npm install` has a known optional-dependency bug that can rewrite the lock and remove other platforms' native binaries, causing Vite to fail with `Cannot find native binding`.
 
-> Screenshot saving uses the Java demo endpoint by default: `npm run java-dev` starts both the frontend (5173) and the Java endpoint (8080), requiring JDK 17+ and Maven 3.8+.
+> Screenshot saving uses the Java demo endpoint by default: `npm run java-dev` starts both the frontend (5173) and the Java endpoint (8080), requiring JDK 17+; Maven is optional and the bundled `mvnw` is used when Maven is not installed.
 > The Python endpoint shares `/api/shearphoto` and port 8080 with Java: with Python 3.8+ installed, run `npm run py-dev` or `npm run python-dev` to start the same frontend plus the Python endpoint; only one of the two backends can run at a time.
 > The Node.js endpoint shares the same path and port too: run `npm run node-dev` to start the frontend plus the Node.js endpoint, with no extra environment required.
 > To crop only, run `npm run dev`. The PHP endpoint is still available: install PHP and run `npm run php-dev` (8765).
@@ -1491,14 +1491,14 @@ Start it with:
 
 ```bash
 cd shearphoto_common/server/java
-mvn spring-boot:run
+./mvnw spring-boot:run      # use mvnw.cmd on Windows; with Maven 3.8+ installed: mvn spring-boot:run
 ```
 
 During development you can also run `npm run java-dev` to start both the frontend (5173) and the Java endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
 
 You only need to edit `shearphoto_common/server/java/src/main/resources/application.yml`. `ShearPhotoProperties.java` is the binding class whose defaults are only a fallback. The response shape, error format and validation order stay stable. See `shearphoto_common/server/java/README.md` for details.
 
-> Requires JDK 17+ and Maven 3.8+; the default save directory is `shearphoto_common/file/shearphoto_file/`.
+> Requires JDK 17+; Maven is optional because the project ships a Maven Wrapper, and `npm run java-dev` falls back to `mvnw` when Maven is not installed. The first run needs network access to download Maven and the dependencies; the default save directory is `shearphoto_common/file/shearphoto_file/`.
 
 ## Python Backend Tutorial
 
@@ -1920,7 +1920,7 @@ When an effect is active, saving first applies the effect to the **whole origina
 ### Runtime troubleshooting
 
 - **Port 5173 is in use**: the scaffold uses `strictPort` and will not switch ports automatically. Stop the server with `Ctrl+C`, not `Ctrl+Z` (a suspended process still holds port 5173 and the lock file); you can also run `npm run stop` to end all services of this project at once.
-- **Start only the save endpoint**: run `cd shearphoto_common/server/java && mvn spring-boot:run` (8080), or run `npm run java-dev` to start both the frontend and Java. For the Python version run `cd shearphoto_common/server/python && python3 server.py` (8080), or run `npm run py-dev` / `npm run python-dev` to start the frontend as well. For the Node.js version run `cd shearphoto_common/server/node && node server.mjs` (8080), or run `npm run node-dev` to start the frontend as well. The PHP version is optional: install PHP and run `npm run php-dev` (8765), or set `PHP_BIN`.
+- **Start only the save endpoint**: run `cd shearphoto_common/server/java && ./mvnw spring-boot:run` (8080, works without a Maven install; use `mvn spring-boot:run` if Maven is installed), or run `npm run java-dev` to start both the frontend and Java. For the Python version run `cd shearphoto_common/server/python && python3 server.py` (8080), or run `npm run py-dev` / `npm run python-dev` to start the frontend as well. For the Node.js version run `cd shearphoto_common/server/node && node server.mjs` (8080), or run `npm run node-dev` to start the frontend as well. The PHP version is optional: install PHP and run `npm run php-dev` (8765), or set `PHP_BIN`.
 - **Vite reports `Cannot find native binding`**: run `npm ci` to reinstall dependencies. Do not commit a `package-lock.json` rewritten by `npm install`; it may remove native packages for other platforms.
 - **Saving produces no image**: check whether `uploadUrl` points to your endpoint, whether the endpoint returns JSON per the [API contract](#api-contract), and whether the browser Network / Console shows errors or CORS messages.
 - **Phone / LAN access**: Vite listens on `0.0.0.0`; when the phone and computer are on the same Wi-Fi, visit `http://<computer-ip>:5173/`. On Windows, if a firewall prompt appears on first start, allow Node.js access to private networks.
