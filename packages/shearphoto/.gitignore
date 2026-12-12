@@ -1,3 +1,13 @@
 node_modules/
 *.tgz
 .DS_Store
+
+# npm run sync 从 shearphoto_common/static 生成，不纳入版本库
+src/core/
+src/style.css
+images/
+js/
+album/
+
+# npm run build 生成，发布前由 prepublishOnly 自动重建
+dist/
