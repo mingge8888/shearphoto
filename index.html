@@ -122,6 +122,16 @@ function startDemo() {
 		}
 	});
 
+	/*
+	 * ImportAlbum 的 album 参数格式：
+	 *   [{ src: "缩略图地址", url: "原图地址" }, ...]
+	 *   src：列表里显示的小图地址（字符串，必填）
+	 *   url：点击后载入的原图地址；字符串 / 返回地址的函数 / thenable；不填时用 src
+	 *   也可直接传字符串数组，此时 src 与 url 用同一个地址
+	 *   还可传 { list: [...], text: "按钮文案", title: "弹窗标题", show: true }
+	 * 第二个参数：{ mode: "append" } 追加到现有相册；默认 "replace" 覆盖
+	 * 下面 demo 用的是本地 base64 相册模块，生产改用自己的服务器图片地址
+	 */
 	//实例运行后用外部接口导入相册：清单里只有小缩略图，点到哪张才按需加载那张原图
 	importAlbumModule().then(function (albumModule) {
 		photo1.ImportAlbum(albumModule.album, { mode: "append" });
