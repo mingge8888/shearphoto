@@ -1,28 +1,37 @@
 /* ╔═══════════════════════════════════════════════════════════════════════════════════╗
  * ║  手动设置项  SETTINGS                                                             ║
  * ║                                                                                   ║
- * ║  本地开发的端口、监听地址、各后端运行目录都只改这里。                             ║
+ * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里。                         ║
  * ║  vite.config.js 与 tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。  ║
  * ║  代码里不再写第二份默认值；改完重新执行命令生效。                                 ║
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 export const SETTINGS = {
-	/*前端 Vue 脚手架目录（相对仓库根目录）：npm run dev 在这个目录里启动 Vite*/
+	/*前端 Vue 脚手架目录（相对仓库根目录）：npm run dev / build 都在这个目录里跑 Vite*/
 	frontendDir: "apps/shearphoto",
 
-	/*前端开发服务器：host 是监听地址（0.0.0.0 = 所有网卡），strictPort 为 true 时端口被占用直接报错*/
+	/*前端开发服务器（npm run dev）：host 是监听地址（0.0.0.0 = 所有网卡）；
+	  strictPort 为 true 时端口被占用直接报错，不会自动换一个端口*/
 	frontend: { host: "0.0.0.0", port: 9527, strictPort: true },
 
-	/*前端预览服务器（npm run preview）*/
+	/*前端生产预览服务器（npm run dist / npm run preview）：提供 apps/shearphoto/dist 的构建产物*/
 	preview: { host: "127.0.0.1", port: 9528 },
 
-	/*截图接口：所有演示后端共用这一个地址；Vite 把 apiPath / legacyPath 代理到 host:port，换后端不用改前端 uploadUrl。
-	 *port 同时用于 PHP 启动器默认端口、aspx 站点端口和 npm run stop；改这里时记得同步各后端自己的配置文件里的 port
-	 *aspxPage 是 aspx-dev 时 apiPath 重写到的页面，重命名 ASPX 文件时同步改这里*/
+	/*截图接口：所有演示后端共用这一个地址，换后端不用改前端 uploadUrl；dev / preview 都由 Vite 代理到 host:port*/
 	backend: {
+		/*后端监听地址与端口；port 同时用于 PHP 启动器、aspx 站点端口和 npm run stop，
+		  改这里时要同步各后端自己的配置文件里的 port*/
 		host: "127.0.0.1",
 		port: 59527,
+
+		/*统一接口地址：前端 uploadUrl 用它；Vite 把请求原样转发到后端（aspx 模式会重写，见 aspxPage）*/
 		apiPath: "/api/shearphoto",
+
+		/*PHP 后端的真实文件名：旧页面/旧配置写 uploadUrl: "/shearphoto.php" 时也能直通后端，代理时原样转发；
+		  其它后端没有这个路由。仓库里已没有页面使用，不需要兼容旧地址时可以删掉这一项*/
 		legacyPath: "/shearphoto.php",
+
+		/*aspx-dev（SHEARPHOTO_ASPX=1）时 /api/shearphoto 重写到的页面：
+		  IIS Express 的站点根是 backendDir.aspx，WebForms 没有 /api/shearphoto 路由，真正接口就是页面文件*/
 		aspxPage: "/ShearPhotoUpload.aspx"
 	},
 
@@ -38,16 +47,17 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*前端静态资源根目录（相对仓库根目录）：开发 / 预览服务器映射到下面的 staticUrl，不复制文件*/
+	/*前端静态资源根目录（相对仓库根目录）：dev / preview 把它映射到 staticUrl，不复制文件；
+	  后端的 saveDir 也指向这里，截图存进来就能直接访问*/
 	staticDir: "shearphoto_common/static",
 
-	/*静态资源对外前缀：页面里的插件脚本与截图地址都以它为基准；构建产物也输出到 static/，保持同一个前缀*/
+	/*静态资源对外前缀：插件运行时脚本、截图地址都以它为基准；构建产物也输出到 static/，保持同一个前缀*/
 	staticUrl: "/static",
 
 	/*构建时图片压缩缓存目录（相对仓库根目录）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
 	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
 
-	/*前端就绪后是否自动打开浏览器（打开地址固定为 http://127.0.0.1:<frontend.port>/）*/
+	/*前端就绪后是否自动打开浏览器（地址固定为 http://127.0.0.1:<frontend.port>/，命令行 --no-open 可临时关闭）*/
 	openBrowser: true
 };
 
@@ -327,10 +337,15 @@ export default async function config() {
 	return defineConfig({
 		plugins: [
 			vue(),
+			/*staticDir → /static/ 的映射，dev 与 preview 共用*/
 			shearphotoStatic(),
+			/*构建时把相册的 base64 模块换成 static/file/photo 下的独立图片*/
 			albumAsFiles(),
+			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成 static/img 下的文件*/
 			inlineImagesToFiles(),
+			/*控制台只打印本机地址，不列出 VPN / 虚拟网卡的 Network 行*/
 			localOnlyUrls(),
+			/*产物图片无损压缩；缓存目录取 SETTINGS.imageCacheDir*/
 			ViteImageOptimizer({
 				/*PNG/WebP/AVIF/SVG 无损；JPEG 用 quality 100 + 4:4:4，视觉无损*/
 				png: { compressionLevel: 9, effort: 10 },
@@ -366,6 +381,7 @@ export default async function config() {
 					replacement: path.resolve(repoRoot, "packages/shearphoto/src/index.js")
 				}
 			],
+			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/
 			dedupe: ["vue"]
 		},
 		build: {
@@ -380,8 +396,10 @@ export default async function config() {
 					assetFileNames: staticAssetFileNames
 				}
 			},
+			/*terser 压得比默认的 esbuild 更小，构建会慢一点*/
 			minify: "terser",
 			terserOptions: {
+				/*两轮压缩，进一步减小体积*/
 				compress: { passes: 2 },
 				mangle: true
 			},
