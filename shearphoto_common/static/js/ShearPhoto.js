@@ -7529,6 +7529,7 @@ window.ShearPhoto.prototype = {
 	/*导入相册：运行时覆盖或追加相册数据，供外部接口调用
 	  album 支持 [{src, url}]、字符串数组，或 { list, text, title, show }；
 	  options.mode：replace（默认，覆盖导入）| append（全新导入，追加到现有相册）
+	  options.text / title / show：本次导入的按钮文案、弹窗标题、入口显隐，优先于 album 对象里的配置
 	  返回是否导入成功*/
 	ImportAlbum: function(album, options) {
 		var arg = this.arg,
@@ -7538,6 +7539,12 @@ window.ShearPhoto.prototype = {
 		if (!dom || !dom.albumList || this._destroyed) return false;
 		/*文案、标题、显隐的默认值就是当前值，导入数据时不会覆盖现有配置*/
 		config = normalizeAlbumConfig(album, arg.albumText, arg.albumTitle);
+		/*options 里的文案 / 标题 / 显隐优先，方便直接 ImportAlbum(list, { text, title, show }) 调用*/
+		if (options) {
+			if (typeof options.text === "string") config.text = options.text;
+			if (typeof options.title === "string") config.title = options.title;
+			if (options.show !== undefined) config.show = options.show !== false;
+		}
 		list = append ? arg.album.concat(config.list) : config.list;
 		dom.albumList.innerHTML = buildAlbumMarkup(list, items);
 		/*过滤无效项后以实际渲染的列表为准，追加导入直接基于它*/

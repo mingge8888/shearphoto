@@ -271,7 +271,9 @@ function handleReady(instance) {
  *   url：点击后载入的原图地址；字符串 / 返回地址的函数 / thenable；不填时用 src
  *   也可直接传字符串数组，此时 src 与 url 用同一个地址
  *   还可传 { list: [...], text: "按钮文案", title: "弹窗标题", show: true }
- * 第二个参数：{ mode: "append" } 追加到现有相册；默认 "replace" 覆盖
+ * 第二个参数：{ mode: "append", text: "按钮文案", title: "弹窗标题", show: true }
+ *   mode：append 追加到现有相册；默认 replace 覆盖
+ *   text / title / show：本次导入的按钮文案、弹窗标题、入口显隐
  * 下面 demo 用的是本地 base64 相册模块，生产改用自己的服务器图片地址
  */
 //实例运行后用外部接口导入相册：清单里只有小缩略图，点到哪张才按需加载那张原图

@@ -45,6 +45,12 @@ export interface ShearPhotoAlbumConfig {
 export interface ShearPhotoImportAlbumOptions {
 	/** replace：覆盖导入，用新列表替换现有相册（默认）；append：全新导入，追加到现有相册后面 */
 	mode?: "replace" | "append";
+	/** 相册按钮文案；不传沿用当前值 */
+	text?: string;
+	/** 相册弹窗标题；不传沿用当前值，传空字符串可留空 */
+	title?: string;
+	/** 是否显示相册入口；不传沿用当前值 */
+	show?: boolean;
 }
 
 /** 插件顶部提示的原有样式类型 */
