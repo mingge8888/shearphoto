@@ -346,7 +346,8 @@ async function main() {
 		}
 		iisExpress = findIisExpress();
 		if (!iisExpress) {
-			console.error("[aspx] 未找到 IIS Express：请先安装（通常随 Visual Studio 安装），或用 IIS_EXPRESS_BIN 指定 iisexpress.exe 后重试。");
+			console.error("[aspx] 未找到 IIS Express：ASPX 依赖系统的 IIS Express + .NET Framework 4.8（官方没有绿色版，runtime/ 里装不了），" +
+				"请先安装（通常随 Visual Studio 安装），或用 IIS_EXPRESS_BIN 指定 iisexpress.exe 后重试。");
 			process.exit(1);
 		}
 	}

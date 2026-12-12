@@ -1,6 +1,10 @@
 import { defineConfig } from "vite";
-import { resolve } from "path";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
 import { ViteImageOptimizer } from "vite-plugin-image-optimizer";
+
+/*路径以配置文件所在目录为基准，不依赖执行时的 cwd*/
+const packageRoot = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
 	plugins: [
@@ -13,7 +17,7 @@ export default defineConfig({
 			avif: { lossless: true },
 			gif: {},
 			cache: true,
-			cacheLocation: resolve(process.cwd(), "../../node_modules/.cache/shearphoto-images/package"),
+			cacheLocation: resolve(packageRoot, "../../node_modules/.cache/shearphoto-images/package"),
 			logStats: true
 		})
 	],
@@ -26,7 +30,7 @@ export default defineConfig({
 			mangle: true
 		},
 		lib: {
-			entry: resolve(process.cwd(), "src/index.js"),
+			entry: resolve(packageRoot, "src/index.js"),
 			formats: ["es"],
 			fileName: function() {
 				return "shearphoto-vue.js";

@@ -309,7 +309,22 @@ function askYesNo(question) {
 }
 
 async function download(label, url, dir) {
-	const response = await fetch(url);
+	let response;
+	/*大文件走 CDN，偶发连接被掐；重试两次比让用户重跑一遍 200MB 划算*/
+	for (let attempt = 1; ; attempt++) {
+		try {
+			response = await fetch(url);
+			break;
+		} catch (error) {
+			if (attempt >= 3) {
+				throw new Error("下载失败（网络错误：" + error.message + "）：" + url + "，请检查网络后重试。");
+			}
+			console.log("[" + label + "] 连接中断，重试第 " + attempt + " 次…");
+			await new Promise(function (resolve) {
+				setTimeout(resolve, 1000 * attempt);
+			});
+		}
+	}
 	if (!response.ok || !response.body) {
 		throw new Error("下载失败（HTTP " + response.status + "）：" + url);
 	}
@@ -322,10 +337,31 @@ async function download(label, url, dir) {
 	return archive;
 }
 
-/*tar 在 macOS / Linux / Windows 10+ 都自带，.tar.gz 和 .zip 都能解*/
+/*tar 在 macOS / Linux / Windows 10+ 都自带，.tar.gz 和 .zip 都能解；
+  压缩包类型看文件头而不是扩展名：Adoptium 下载地址重定向后可能是不带后缀的 GUID 文件名，
+  只按 .zip 判断会把 zip 当成 tar.gz 去解（Windows 上 JDK 就是这么挂的）；
+  没有 tar（精简版 Linux 容器、Windows 7）时给出可执行的补救办法，而不是抛 ENOENT*/
 function extract(archive, dir) {
-	const args = archive.endsWith(".zip") ? ["-xf", archive, "-C", dir] : ["-xzf", archive, "-C", dir];
-	execFileSync("tar", args, { stdio: "inherit" });
+	const head = Buffer.alloc(2);
+	try {
+		const fd = fs.openSync(archive, "r");
+		fs.readSync(fd, head, 0, 2, 0);
+		fs.closeSync(fd);
+	} catch {}
+	/*"PK" = zip，其余按 gzip 压缩的 tar 处理*/
+	const isZip = head[0] === 0x50 && head[1] === 0x4b;
+	const args = isZip ? ["-xf", archive, "-C", dir] : ["-xzf", archive, "-C", dir];
+	try {
+		execFileSync("tar", args, { stdio: "inherit" });
+	} catch (error) {
+		if (error && error.code === "ENOENT") {
+			throw new Error("当前系统没有 tar 命令：" + (isWin
+				? "请确认系统是 Windows 10 1803 及以上（自带 tar），或安装 tar 后重试。"
+				: "请先安装 tar（如 apt install tar / yum install tar）后重试。"));
+		}
+		throw new Error("解压失败（" + path.basename(archive) + "）：压缩包可能下载不完整，删除 " +
+			path.relative(projectRoot, dir) + " 后重试。");
+	}
 }
 
 /*runtime/ 里已经装好就直接复用：标记文件优先，其次在目录里找可执行文件*/
@@ -363,10 +399,12 @@ async function install(label, version, url, dir, names, versionArgs) {
 
 	const binary = findBinary(dir, names);
 	if (!binary) throw new Error("便携版 " + label + " 解压后找不到可执行文件：" + dir);
+	/*先补执行位再试运行：有些包（尤其是 Windows 上重新打过的 tar.gz）解出来是 644，
+	  少了这一步会在 Linux / macOS 上误报“无法在当前系统执行”*/
+	if (!isWin) fs.chmodSync(binary, 0o755);
 	if (!canRun(binary, versionArgs)) {
 		throw new Error("便携版 " + label + " 无法在当前系统执行：" + binary);
 	}
-	if (!isWin) fs.chmodSync(binary, 0o755);
 	fs.writeFileSync(markerPath(dir), binary);
 	console.log("[" + label + "] 已就绪：" + binary);
 	return binary;
@@ -430,6 +468,15 @@ export async function ensureJdk() {
 	return path.dirname(path.dirname(java));
 }
 
+/*Windows 是否装了 MSVC C++ 生成工具：cl 在 PATH（开发者命令提示符），或存在 Visual Studio 安装目录*/
+function hasMsvcBuildTools() {
+	if (canRun("cl", [])) return true;
+	for (const root of [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]]) {
+		if (root && listDirs(path.join(root, "Microsoft Visual Studio")).length) return true;
+	}
+	return false;
+}
+
 /*系统已装的 cargo：CARGO_BIN -> ~/.cargo/bin -> PATH；CARGO_BIN 填错时直接报错，不静默跳过*/
 function findSystemCargo() {
 	const name = isWin ? "cargo.exe" : "cargo";
@@ -467,6 +514,11 @@ export async function ensureCargo() {
 	await confirmInstall("rust", RUST, url);
 	if (process.platform === "darwin" && !canRun("xcode-select", ["-p"])) {
 		throw new Error("macOS 编译 Rust 需要 Xcode Command Line Tools，请先执行 xcode-select --install 后重试。");
+	}
+	/*Windows 默认用 MSVC 工具链：没有 C++ 生成工具时 rustup 能装完但编不了，先挡住，别白下 300MB*/
+	if (isWin && !hasMsvcBuildTools()) {
+		throw new Error("Windows 编译 Rust 需要 MSVC 生成工具：请安装 Visual Studio Build Tools 并勾选“使用 C++ 的桌面开发”，" +
+			"或在“x64 Native Tools 命令提示符”里执行本命令；已装 MinGW 工具链的话请用 CARGO_BIN 指定 cargo 后重试。");
 	}
 	fs.mkdirSync(dir, { recursive: true });
 	console.log("[" + RUST.label + "] 正在下载官方 rustup 安装器到 " + path.relative(projectRoot, dir) + " …");

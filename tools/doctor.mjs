@@ -102,9 +102,11 @@ async function main() {
 	let portable = [];
 	try {
 		portable = fs.readdirSync(runtimeDir).filter(function (name) {
-			return /^(php|go|dotnet|jdk)-/.test(name);
+			/*python 便携版目录是 python-3.12.x-<平台>，Rust 是固定名 rustup*/
+			return /^(php|go|python|dotnet|jdk)-/.test(name) || name === "rustup";
 		});
 	} catch {}
+	row("当前平台", process.platform + "-" + process.arch);
 	row("便携版", portable.length ? portable.join("、") : "未下载（首次启动对应 *-dev 时会询问是否下载）");
 	const missingEnv = ENV_FILES.filter(function (name) {
 		return !exists(path.join(runtimeDir, name));
