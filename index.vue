@@ -161,12 +161,12 @@ const completeData = ref(null);
 const ready = ref(false);
 const errorMessage = ref("");
 
-//默认部署在站点根目录，对应 public/shearphoto_common/static/
-//部署到子目录时可改为：const staticBase = (import.meta.env.BASE_URL || "/") + "shearphoto_common/static/";
-const staticBase = "/shearphoto_common/static/";
+//静态资源前缀：开发 / 预览服务器把 shearphoto_common/static/ 映射到 /static/，插件脚本与截图都在这个前缀下
+//部署到子目录时可改为：const staticBase = (import.meta.env.BASE_URL || "/") + "static/";
+const staticBase = "/static/";
 
 const options = {
-	//静态资源目录：Vite 中对应 public/shearphoto_common/static/
+	//静态资源前缀：对应站点 /static/
 	relativeUrl: staticBase,
 
 	//脱机模式：false 时走下面的 uploadUrl；改为 true 可脱离后端本地保存

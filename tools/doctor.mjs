@@ -88,6 +88,7 @@ async function main() {
 	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);
 	row("backend", SETTINGS.backend.host + ":" + SETTINGS.backend.port + SETTINGS.backend.apiPath);
 	row("staticDir", SETTINGS.staticDir);
+	row("staticUrl", SETTINGS.staticUrl);
 	row("openBrowser", String(SETTINGS.openBrowser));
 
 	console.log("");

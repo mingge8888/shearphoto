@@ -31,8 +31,11 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*前端静态资源根目录（相对仓库根目录）：映射到 /<staticDir>/ 供页面访问*/
+	/*前端静态资源根目录（相对仓库根目录）：开发 / 预览服务器映射到下面的 staticUrl，不复制文件*/
 	staticDir: "shearphoto_common/static",
+
+	/*静态资源对外前缀：页面里的插件脚本与截图地址都以它为基准；构建产物也输出到 static/，保持同一个前缀*/
+	staticUrl: "/static",
 
 	/*前端就绪后是否自动打开浏览器（打开地址固定为 http://127.0.0.1:<frontend.port>/）*/
 	openBrowser: true
@@ -49,7 +52,7 @@ import crypto from "node:crypto";
 const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "../..");
 const staticRoot = path.join(repoRoot, SETTINGS.staticDir);
-const staticUrl = "/" + SETTINGS.staticDir;
+const staticUrl = SETTINGS.staticUrl;
 const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
 
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响。
@@ -78,7 +81,7 @@ const MIME = {
 	".woff2": "font/woff2"
 };
 
-/*把静态资源根目录映射到 /<staticDir>/，不复制文件；dev 与 preview 共用*/
+/*把静态资源根目录映射到 staticUrl（/static/），不复制文件；dev 与 preview 共用*/
 function serveShearphotoStatic(req, res, next) {
 	const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
 	const file = path.join(staticRoot, urlPath);
