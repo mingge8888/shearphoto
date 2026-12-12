@@ -14,7 +14,7 @@
 npm run aspx-dev
 ```
 
-它用 IIS Express 托管 `shearphoto_common`（页面在 `/server/aspx/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。默认 `saveDir` 是 `../../static/file/shearphoto_file`，相对路径以 `.aspx` 所在目录为基准，与其它后端一致；部署到独立站点时也可以改成绝对路径。
+它用 IIS Express 托管 `shearphoto_common/server/aspx`（页面在 `/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。默认 `saveDir` 是 `../../static/file/shearphoto_file`，相对路径以 `.aspx` 所在目录为基准，与其它后端一致；部署到独立站点时也可以改成绝对路径。
 
 > 注意：`npm run dev` **只启动前端 Vite（9527）**，不会启动 ASPX 后端。要连后端请用上面的 `npm run aspx-dev`，或按下文手动部署。
 
