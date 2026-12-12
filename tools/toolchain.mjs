@@ -475,8 +475,8 @@ export async function ensureJdk() {
 
 /*Windows 是否装了 MSVC C++ 生成工具：cl 在 PATH（开发者命令提示符），或存在 Visual Studio 安装目录*/
 function hasMsvcBuildTools() {
-	if (canRun("cl", [])) return true;
-	for (const root of [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]]) {
+	if (canRun("where", ["cl"])) return true;
+	for (const root of winProgramRoots) {
 		if (root && listDirs(path.join(root, "Microsoft Visual Studio")).length) return true;
 	}
 	return false;
@@ -515,8 +515,7 @@ export async function ensureCargo() {
 		if (system) return { path: system, env: {} };
 	}
 
-	const url = RUST.urls[platformKey];
-	await confirmInstall("rust", RUST, url);
+	/*编译 Rust 还要系统具备链接工具，先检查再询问：确认完 300MB 下载才看到报错，等于白问一遍*/
 	if (process.platform === "darwin" && !canRun("xcode-select", ["-p"])) {
 		throw new Error("macOS 编译 Rust 需要 Xcode Command Line Tools，请先执行 xcode-select --install 后重试。");
 	}
@@ -525,6 +524,9 @@ export async function ensureCargo() {
 		throw new Error("Windows 编译 Rust 需要 MSVC 生成工具：请安装 Visual Studio Build Tools 并勾选“使用 C++ 的桌面开发”，" +
 			"或在“x64 Native Tools 命令提示符”里执行本命令；已装 MinGW 工具链的话请用 CARGO_BIN 指定 cargo 后重试。");
 	}
+
+	const url = RUST.urls[platformKey];
+	await confirmInstall("rust", RUST, url);
 	fs.mkdirSync(dir, { recursive: true });
 	console.log("[" + RUST.label + "] 正在下载官方 rustup 安装器到 " + path.relative(projectRoot, dir) + " …");
 	const installer = await download(RUST.label, url, dir);
