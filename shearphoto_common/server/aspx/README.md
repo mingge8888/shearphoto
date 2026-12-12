@@ -14,7 +14,7 @@
 npm run aspx-dev
 ```
 
-它用 IIS Express 托管 `shearphoto_common`（页面在 `/server/aspx/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。**`shearphoto.saveDir` 现在必须写绝对路径**（主程序不再拼接站点根目录），启动前请在 `web.config` 里改好。
+它用 IIS Express 托管 `shearphoto_common`（页面在 `/server/aspx/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。默认 `saveDir` 是 `../../static/file/shearphoto_file`，相对路径以 `.aspx` 所在目录为基准，与其它后端一致；部署到独立站点时也可以改成绝对路径。
 
 > 注意：`npm run dev` **只启动前端 Vite（9527）**，不会启动 ASPX 后端。要连后端请用上面的 `npm run aspx-dev`，或按下文手动部署。
 
@@ -56,6 +56,8 @@ $site = "C:\inetpub\wwwroot\shearphoto"
 New-Item -ItemType Directory -Force -Path $site
 Copy-Item .\ShearPhotoUpload.aspx, .\ShearPhotoUpload.aspx.cs, .\web.config -Destination $site
 ```
+
+> 默认 `saveDir` 是相对路径，以 `.aspx` 所在目录为基准。按上面的命令复制到独立站点根后，`../../static/...` 会指到站点目录之外；请把 `web.config` 里的 `saveDir` 改成站点内的绝对路径（例如 `C:\inetpub\wwwroot\shearphoto\static\file\shearphoto_file`）。
 
 用 IIS Express 临时启动（需已安装 IIS Express）：
 
@@ -136,7 +138,7 @@ shearphoto_common/server/aspx/web.config
 
 | appSettings key | 默认值 | 作用 |
 | --- | --- | --- |
-| `shearphoto.saveDir` | 必须写绝对路径 | 截图保存目录 |
+| `shearphoto.saveDir` | `../../static/file/shearphoto_file` | 截图保存目录；相对路径以 `.aspx` 所在目录为基准 |
 | `shearphoto.saveUrl` | `file/shearphoto_file/` | 返回给前端的图片 URL 前缀，原样使用、不补斜杠 |
 | `shearphoto.proportional` | `1,0.75` | 允许的比例 |
 | `shearphoto.proportionalTolerance` | `auto` | 比例容差 |
@@ -151,10 +153,11 @@ shearphoto_common/server/aspx/web.config
 #### `shearphoto.saveDir`：保存目录
 
 ```xml
-<add key="shearphoto.saveDir" value="D:\wwwroot\shearphoto\static\file\shearphoto_file" />
+<add key="shearphoto.saveDir" value="../../static/file/shearphoto_file" />
 ```
 
-- 主程序原样使用，不做拼接，也不解析站点根目录：必须写**绝对路径**，否则接口会直接报错。
+- 相对路径以 `.aspx` 所在目录（仓库演示为 `server/aspx`）为基准，`../../static/file/shearphoto_file` 实际指向 `shearphoto_common/static/file/shearphoto_file`，与其它后端一致。
+- 也可以写绝对路径，例如 `<add key="shearphoto.saveDir" value="D:\wwwroot\shearphoto\static\file\shearphoto_file" />`。
 - 目录不存在会自动创建，但要确认应用程序池身份对该目录有写权限。
 
 #### `shearphoto.saveUrl`：图片 URL 前缀

@@ -80,7 +80,7 @@ namespace ShearPhoto.Aspx
             HttpContext context = _context;
             try
             {
-                Options options = GetOptions();
+                Options options = GetOptions(context);
                 ApplyCors(context, options.Cors);
 
                 string method = context.Request.HttpMethod;
@@ -122,14 +122,14 @@ namespace ShearPhoto.Aspx
             }
         }
 
-        private static Options GetOptions()
+        private static Options GetOptions(HttpContext context)
         {
             Options options = _cachedOptions;
             if (options != null)
             {
                 return options;
             }
-            options = Options.Load();
+            options = Options.Load(context);
             _cachedOptions = options;
             return options;
         }
@@ -607,13 +607,13 @@ namespace ShearPhoto.Aspx
                 return false;
             }
 
-            public static Options Load()
+            public static Options Load(HttpContext context)
             {
                 NameValueCollection app = ConfigurationManager.AppSettings;
                 Options options = new Options();
 
                 /*默认参数只写在 web.config 里，代码不兜底：缺哪项直接报错*/
-                options.SaveDirectoryFullPath = ResolveSaveDir(Require(app, "shearphoto.saveDir"));
+                options.SaveDirectoryFullPath = ResolveSaveDir(Require(app, "shearphoto.saveDir"), context);
                 options.UrlBase = Require(app, "shearphoto.saveUrl");
                 options.Proportions = ParseProportions(Require(app, "shearphoto.proportional"));
                 options.FixedTolerance = ParseNonNegativeDouble(Require(app, "shearphoto.proportionalTolerance"));
@@ -696,18 +696,23 @@ namespace ShearPhoto.Aspx
                 return value.Trim();
             }
 
-            /*saveDir 原样使用，主程序不做任何拼接；IIS 工作进程目录不固定，所以必须是绝对路径*/
-            private static string ResolveSaveDir(string raw)
+            /*saveDir 支持相对和绝对路径：相对路径以 .aspx 所在目录为基准，与其它后端以各自后端目录为基准一致*/
+            private static string ResolveSaveDir(string raw, HttpContext context)
             {
                 if (raw.Length == 0)
                 {
                     throw new ShearPhotoException("请先配置 saveDir");
                 }
-                if (!Path.IsPathRooted(raw))
+                if (Path.IsPathRooted(raw))
                 {
-                    throw new ShearPhotoException("saveDir 请配置绝对路径，例如 D:\\wwwroot\\shearphoto\\file\\shearphoto_file");
+                    return raw;
                 }
-                return raw;
+                string pageDir = Path.GetDirectoryName(context.Request.PhysicalPath);
+                if (string.IsNullOrEmpty(pageDir))
+                {
+                    throw new ShearPhotoException("无法解析 saveDir 的相对路径，请改成绝对路径");
+                }
+                return Path.GetFullPath(Path.Combine(pageDir, raw));
             }
 
             private static List<string> SplitList(string raw)
