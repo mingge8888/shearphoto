@@ -21,6 +21,8 @@ import { fileURLToPath } from "node:url";
 
 const isWin = process.platform === "win32";
 const platformKey = process.platform + "-" + process.arch;
+/*Windows 的 Program Files 可能在别的盘，统一从环境变量取根目录，不写死 C:\Program Files*/
+const winProgramRoots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramW6432].filter(Boolean);
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /*官方便携包：版本固定、下载地址不可变；新增平台只需要补一条 URL*/
@@ -186,8 +188,9 @@ function commonPaths(name) {
 		const goName = isWin ? "go.exe" : "go";
 		const dirs = isWin
 			? [
-				"C:\\Program Files\\Go\\bin",
-				"C:\\Go\\bin",
+				...winProgramRoots.map(function (root) {
+					return path.join(root, "Go", "bin");
+				}),
 				path.join(process.env.LOCALAPPDATA || "", "Programs", "Go", "bin"),
 				path.join(process.env.USERPROFILE || "", "scoop", "apps", "go", "current", "bin")
 			]
@@ -204,16 +207,21 @@ function commonPaths(name) {
 		return list;
 	}
 	if (name === "php") {
-		if (isWin) return ["C:\\php\\php.exe", "C:\\Program Files\\php\\php.exe", "C:\\tools\\php\\php.exe"];
+		if (isWin) {
+			return winProgramRoots.map(function (root) {
+				return path.join(root, "php", "php.exe");
+			});
+		}
 		return ["/usr/local/bin/php", "/opt/homebrew/bin/php", "/usr/bin/php"];
 	}
 	if (name === "dotnet") {
 		if (isWin) {
-			return [
-				"C:\\Program Files\\dotnet\\dotnet.exe",
+			return winProgramRoots.map(function (root) {
+				return path.join(root, "dotnet", "dotnet.exe");
+			}).concat([
 				path.join(process.env.LOCALAPPDATA || "", "Microsoft", "dotnet", "dotnet.exe"),
 				path.join(os.homedir(), ".dotnet", "dotnet.exe")
-			];
+			]);
 		}
 		return [
 			path.join(os.homedir(), ".dotnet", "dotnet"),
@@ -267,21 +275,18 @@ export function findJavaHome() {
 			homes.push(path.join("/Library/Java/JavaVirtualMachines", name, "Contents", "Home"));
 		}
 	} else if (isWin) {
-		const bases = [
-			"C:\\Program Files\\Java",
-			"C:\\Program Files\\Eclipse Adoptium",
-			"C:\\Program Files\\Microsoft",
-			"C:\\Program Files\\Amazon Corretto",
-			"C:\\Program Files\\JetBrains"
-		];
-		for (const base of bases) {
-			for (const name of listDirs(base)) {
-				const dir = path.join(base, name);
-				/*JetBrains 系 IDE 的 JDK 在 jbr 子目录，其余安装包直接就是 JDK 根目录*/
-				homes.push(isFile(path.join(dir, "bin", javaBin)) ? dir : path.join(dir, "jbr"));
+		for (const root of winProgramRoots) {
+			const bases = ["Java", "Eclipse Adoptium", "Microsoft", "Amazon Corretto", "JetBrains"];
+			for (const name of bases) {
+				const base = path.join(root, name);
+				for (const item of listDirs(base)) {
+					const dir = path.join(base, item);
+					/*JetBrains 系 IDE 的 JDK 在 jbr 子目录，其余安装包直接就是 JDK 根目录*/
+					homes.push(isFile(path.join(dir, "bin", javaBin)) ? dir : path.join(dir, "jbr"));
+				}
 			}
+			homes.push(path.join(root, "Android", "Android Studio", "jbr"));
 		}
-		homes.push("C:\\Program Files\\Android\\Android Studio\\jbr");
 	} else {
 		for (const base of ["/usr/lib/jvm", "/opt/java", "/opt/jdk", path.join(os.homedir(), ".sdkman/candidates/java")]) {
 			for (const name of listDirs(base)) {

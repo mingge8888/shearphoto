@@ -90,6 +90,8 @@ const backendOnly = cli.backendOnly;
 const frontendPort = cli.port || (isDist ? SETTINGS.preview.port : SETTINGS.frontend.port);
 const isWin = process.platform === "win32";
 const npm = isWin ? "npm.cmd" : "npm";
+/*Windows 的 Program Files 可能在别的盘，统一从环境变量取根目录，不写死 C:\Program Files*/
+const winProgramRoots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramW6432].filter(Boolean);
 
 const rootPackage = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const frontendPackage = JSON.parse(fs.readFileSync(path.join(root, SETTINGS.frontendDir, "package.json"), "utf8"));
@@ -294,7 +296,9 @@ function findMvn() {
 
 	/*常见安装目录下的任意 apache-maven-* 版本，按目录名倒序优先较新的*/
 	const installs = [];
-	for (const base of [os.homedir(), "/opt", "/usr/local", "/usr/share", "C:\\Program Files\\Apache"]) {
+	const mavenBases = [os.homedir(), "/opt", "/usr/local", "/usr/share"];
+	for (const root of winProgramRoots) mavenBases.push(path.join(root, "Apache"));
+	for (const base of mavenBases) {
 		for (const name of listDirs(base)) {
 			if (/^apache-maven-/i.test(name)) installs.push(path.join(base, name));
 		}
@@ -305,9 +309,10 @@ function findMvn() {
 	}).concat([
 		"/opt/homebrew/opt/maven/bin/mvn",
 		"/usr/local/opt/maven/bin/mvn",
-		"/usr/share/maven/bin/mvn",
-		"C:\\Program Files\\Apache\\maven\\bin\\mvn.cmd"
-	]));
+		"/usr/share/maven/bin/mvn"
+	], winProgramRoots.map(function (root) {
+		return path.join(root, "Apache", "maven", "bin", mvnName);
+	})));
 	if (installed) return installed;
 
 	/*PATH 里装了 Maven 就直接用；都没装时退回项目自带的 Maven Wrapper（首次会联网下载 Maven）*/
@@ -315,13 +320,13 @@ function findMvn() {
 	return path.join(root, SETTINGS.backendDir.java, isWin ? "mvnw.cmd" : "mvnw");
 }
 
-/*查找 IIS Express：IIS_EXPRESS_BIN -> 常见安装目录*/
+/*查找 IIS Express：IIS_EXPRESS_BIN -> Program Files 下的常见安装目录*/
 function findIisExpress() {
 	return firstExisting([
-		process.env.IIS_EXPRESS_BIN,
-		"C:\\Program Files\\IIS Express\\iisexpress.exe",
-		"C:\\Program Files (x86)\\IIS Express\\iisexpress.exe"
-	]);
+		process.env.IIS_EXPRESS_BIN
+	].concat(winProgramRoots.map(function (root) {
+		return path.join(root, "IIS Express", "iisexpress.exe");
+	})));
 }
 
 /*Go 的编译 / 模块 / 临时缓存统一放 runtime/go，后端源码目录不会多出文件；
