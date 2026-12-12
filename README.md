@@ -168,7 +168,7 @@ VITE v8.4.1  ready
 ➜  Local:   http://127.0.0.1:9527/
 ```
 
-`npm run dev` 只启动 Vite 开发服务器（9527），并映射 `shearphoto_common` 静态资源；保存截图所需的接口需自行启动，详见[后端接口文档](#后端接口文档)。退出时按 `Ctrl+C` 结束本终端启动的服务。
+`npm run dev` 只启动 Vite 开发服务器（9527），并映射 `shearphoto_common/static` 静态资源；保存截图所需的接口需自行启动，详见[后端接口文档](#后端接口文档)。退出时按 `Ctrl+C` 结束本终端启动的服务。
 
 
 ### 生产构建
@@ -186,7 +186,7 @@ npm run stop              # 停止本地服务
 - `packages/shearphoto/dist/`：npm 包，JS/CSS 已压缩；CSS 中原有 base64 会无损压缩后仍保留为 base64，构建内联产生的图片外置为独立文件
 - `apps/shearphoto/dist/`：演示站，图片不内联 base64
 
-部署时把 `apps/shearphoto/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
+部署时把 `apps/shearphoto/dist/` 和 `shearphoto_common/static/` 放到站点根目录，静态资源保持 `shearphoto_common/static/` 这个路径。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
 
 ---
 
@@ -1600,7 +1600,7 @@ photo.on("complete", function (serverdata) {
 - 点击查看 [CSharp 后端官方开发手册](shearphoto_common/server/csharp/CSharp后端官方开发手册.html)
 - 点击查看 [ASPX 后端官方开发手册](shearphoto_common/server/aspx/ASPX后端官方开发手册.html)
 
-> 手册页面在浏览器里读取同目录的 `README.md` 渲染，所以要通过本地 HTTP 服务打开（用任意静态服务器打开仓库根目录；`npm run dev` 只提供 Vue 脚手架和 `shearphoto_common/` 下的资源）；直接双击 `file://` 打开会被浏览器拦截、读不到内容。
+> 手册页面在浏览器里读取同目录的 `README.md` 渲染，所以要通过本地 HTTP 服务打开（用任意静态服务器打开仓库根目录；`npm run dev` 只提供 Vue 脚手架和 `shearphoto_common/static/` 下的资源）；直接双击 `file://` 打开会被浏览器拦截、读不到内容。
 
 ### 后端一键启动
 

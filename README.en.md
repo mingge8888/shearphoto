@@ -164,7 +164,7 @@ VITE v8.4.1  ready
 ➜  Local:   http://127.0.0.1:9527/
 ```
 
-`npm run dev` starts only the Vite dev server (9527) and maps the `shearphoto_common` static assets. Start the screenshot endpoint separately when saving is needed; see [Backend Documentation](#backend-documentation). Press `Ctrl+C` to stop the server started in this terminal.
+`npm run dev` starts only the Vite dev server (9527) and maps the static assets under `shearphoto_common/static`. Start the screenshot endpoint separately when saving is needed; see [Backend Documentation](#backend-documentation). Press `Ctrl+C` to stop the server started in this terminal.
 
 
 ### Production Build
@@ -182,7 +182,7 @@ Build outputs:
 - `packages/shearphoto/dist/`: the npm package, with JS/CSS minified; base64 assets already present in the CSS are losslessly re-compressed and kept as base64, while images inlined during the build are emitted as separate files
 - `apps/shearphoto/dist/`: the demo site, with images not inlined as base64
 
-When deploying, place `apps/shearphoto/dist/` and `shearphoto_common/` in the site root. The screenshot endpoint is provided by your own backend and configured through `uploadUrl`; the plugin only handles frontend cropping and submission and does not restrict the backend language.
+When deploying, place `apps/shearphoto/dist/` and `shearphoto_common/static/` in the site root, keeping the `shearphoto_common/static/` path. The screenshot endpoint is provided by your own backend and configured through `uploadUrl`; the plugin only handles frontend cropping and submission and does not restrict the backend language.
 
 ---
 
@@ -1596,7 +1596,7 @@ For detailed parameters, run commands and notes, see:
 - See the [CSharp backend official manual](shearphoto_common/server/csharp/CSharp后端官方开发手册.html)
 - See the [ASPX backend official manual](shearphoto_common/server/aspx/ASPX后端官方开发手册.html)
 
-> A manual page renders the `README.md` next to it in the browser, so open it through a local HTTP server (serve the repository root with any static server; `npm run dev` only serves the Vue playground and the assets under `shearphoto_common/`). Opening the file directly with `file://` is blocked by the browser and shows no content.
+> A manual page renders the `README.md` next to it in the browser, so open it through a local HTTP server (serve the repository root with any static server; `npm run dev` only serves the Vue playground and the assets under `shearphoto_common/static/`). Opening the file directly with `file://` is blocked by the browser and shows no content.
 
 ### One-command backend startup
 
