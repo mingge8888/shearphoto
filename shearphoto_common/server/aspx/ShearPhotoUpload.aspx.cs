@@ -1045,6 +1045,21 @@ namespace ShearPhoto.Aspx
          *   需要“入库失败就撤销上传”，把检查放进 BeforeSave。
          * ══════════════════════════════════════════════════════════════════════ */
 
+        /* ──────────────────────────────────────────────────────────────────────
+         *                          接 口 说 明
+         * ----------------------------------------------------------------------
+         * 接收（POST multipart/form-data）
+         *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
+         *   Request.Form                 业务参数，字段由 extraParams 或 SendServer(postData) 提交
+         *
+         * 成功：HTTP 200，返回数组，顺序与上传一致
+         *   [{"ImgUrl":"file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
+         *   ImgUrl 为 saveUrl + 文件名，前端以 relativeUrl 为基准解析
+         *
+         * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
+         *   校验不通过不会写入任何文件
+         * ────────────────────────────────────────────────────────────────────── */
+
         public bool BeforeSave(NameValueCollection fields, List<BusinessImage> files)
         {
             // ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
