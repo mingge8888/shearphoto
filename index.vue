@@ -130,6 +130,15 @@
  *    核心与样式都在 npm 包里，css / images / file 不需要复制
  * 4. options 只在组件挂载时读取一次，挂载后修改不会自动重建
  *
+ * 生产环境可以删除的 demo 内容（都是演示用，不影响库本身）：
+ *   - importAlbumModule / importDemoAlbum 和实例 2、3 的 @ready 绑定：本地 base64 相册演示
+ *   - load() 里从相册取图、importAlbum() 与“导入相册”按钮：演示数据
+ *   - 实例 2、3、工具条、完成 JSON、作者信息：纯演示 UI
+ *   - extraParams 演示值、beforeSubmit / complete 里的 console.log：换成自己的业务
+ * 生产环境把自己服务器上的图片地址交给接口：
+ *   instance.ImportAlbum([{ src: "缩略图地址", url: "原图地址" }])
+ * 也可以在 options.album 里直接传清单；相册模块 shearphoto/album 只在 demo 里用
+ *
  * 参数说明请参考根目录下：官方开发手册.html
  * 作者：明哥（大头仔） · 联系QQ：399195513
  * 版权所有 © 2026 ShearPhoto
@@ -256,6 +265,7 @@ function handleReady(instance) {
 }
 
 //实例运行后用外部接口导入相册：清单里只有小缩略图，点到哪张才按需加载那张原图
+//生产环境删除本函数：改用自己的图片地址调用 instance.ImportAlbum(list)
 function importDemoAlbum(instance) {
 	importAlbumModule().then(function (albumModule) {
 		instance.ImportAlbum(albumModule.album, { mode: "append" });

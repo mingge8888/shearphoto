@@ -32,6 +32,7 @@
 		//相册模块按需加载：实例先运行，相册数据到位后再用外部接口导入，不阻塞实例初始化。
 		//把图片转成 base64 模块只是 demo 的演示数据，实际开发不要这样：
 		//自己的图片直接放服务器目录，把地址传给 ImportAlbum 即可
+		//生产环境删除本函数、onReady 里的导入和演示工具条，只保留自己的实例
 		function importAlbumModule() {
 			return import("./shearphoto_common/static/js/album/index.js");
 		}
