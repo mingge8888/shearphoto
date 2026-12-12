@@ -180,6 +180,7 @@ namespace ShearPhoto.Aspx
         /* ══ 请求解析 ══════════════════════════════════════════════════════════ */
 
         /*字段组优先级：upImg → upImg[] → upImg1~N，取第一个真有文件的组（只有空槽的组直接跳过）。
+         *一遍扫描同时收集三组，省掉“先选字段名、再扫一遍”的重复遍历。
          *空 filename 的槽位（没选文件）跳过但序号照占；带文件名的 0 字节文件保留，交给校验阶段报错。*/
         private static List<UploadFile> CollectFiles(HttpRequest request)
         {
@@ -189,69 +190,55 @@ namespace ShearPhoto.Aspx
                 return new List<UploadFile>(0);
             }
 
-            string field = PickField(request, count);
-            if (field != null)
-            {
-                List<UploadFile> picked = new List<UploadFile>(count);
-                int slot = 0;
-                for (int i = 0; i < count; i++)
-                {
-                    if (!string.Equals(request.Files.GetKey(i), field, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    HttpPostedFile file = request.Files.Get(i);
-                    if (file != null && !string.IsNullOrEmpty(file.FileName))
-                    {
-                        picked.Add(new UploadFile(slot, file));
-                    }
-                    slot++;
-                }
-                return picked;
-            }
-
-            /*兜底：upImg1、upImg2… 按数字排，序号就是字段里的数字*/
-            SortedDictionary<int, HttpPostedFile> numbered = new SortedDictionary<int, HttpPostedFile>();
+            List<UploadFile> direct = null;
+            List<UploadFile> array = null;
+            SortedDictionary<int, HttpPostedFile> numbered = null;
+            int directSlot = 0;
+            int arraySlot = 0;
             for (int i = 0; i < count; i++)
             {
+                string key = request.Files.GetKey(i);
                 HttpPostedFile file = request.Files.Get(i);
-                int number;
-                if (file != null && !string.IsNullOrEmpty(file.FileName) &&
-                    TryParseNumberedField(request.Files.GetKey(i), out number))
+                bool hasFile = file != null && !string.IsNullOrEmpty(file.FileName);
+                if (string.Equals(key, FieldDirect, StringComparison.Ordinal))
                 {
-                    numbered[number] = file;
+                    if (hasFile)
+                    {
+                        if (direct == null) direct = new List<UploadFile>(count);
+                        direct.Add(new UploadFile(directSlot, file));
+                    }
+                    directSlot++;
+                }
+                else if (string.Equals(key, FieldArray, StringComparison.Ordinal))
+                {
+                    if (hasFile)
+                    {
+                        if (array == null) array = new List<UploadFile>(count);
+                        array.Add(new UploadFile(arraySlot, file));
+                    }
+                    arraySlot++;
+                }
+                else if (hasFile)
+                {
+                    int number;
+                    if (TryParseNumberedField(key, out number))
+                    {
+                        if (numbered == null) numbered = new SortedDictionary<int, HttpPostedFile>();
+                        numbered[number] = file;
+                    }
                 }
             }
+
+            if (direct != null && direct.Count > 0) return direct;
+            if (array != null && array.Count > 0) return array;
+            if (numbered == null) return new List<UploadFile>(0);
+
             List<UploadFile> result = new List<UploadFile>(numbered.Count);
             foreach (KeyValuePair<int, HttpPostedFile> pair in numbered)
             {
                 result.Add(new UploadFile(pair.Key, pair.Value));
             }
             return result;
-        }
-
-        /*只回答“用哪个字段名”，不搬数据：两遍扫描都在原集合上做，不额外分配列表*/
-        private static string PickField(HttpRequest request, int count)
-        {
-            bool hasArray = false;
-            for (int i = 0; i < count; i++)
-            {
-                HttpPostedFile file = request.Files.Get(i);
-                if (file == null || string.IsNullOrEmpty(file.FileName))
-                {
-                    continue;
-                }
-                string key = request.Files.GetKey(i);
-                if (string.Equals(key, FieldDirect, StringComparison.Ordinal))
-                {
-                    return FieldDirect;
-                }
-                if (string.Equals(key, FieldArray, StringComparison.Ordinal))
-                {
-                    hasArray = true;
-                }
-            }
-            return hasArray ? FieldArray : null;
         }
 
         /*upImg1~N 的字段名解析：纯字符判断，比正则快，也不产生 Match 临时对象*/

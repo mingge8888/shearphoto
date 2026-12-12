@@ -32,9 +32,7 @@ export default defineConfig({
 		lib: {
 			entry: resolve(packageRoot, "src/index.js"),
 			formats: ["es"],
-			fileName: function() {
-				return "shearphoto-vue.js";
-			}
+			fileName: "shearphoto-vue"
 		},
 		cssCodeSplit: false,
 		/*发布包不带 source map，减少体积；需要调试时本地临时打开即可*/

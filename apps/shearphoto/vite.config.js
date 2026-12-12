@@ -52,13 +52,6 @@ const staticRoot = path.join(repoRoot, SETTINGS.staticDir);
 const staticUrl = "/" + SETTINGS.staticDir;
 const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
 
-/*后端目录相对静态根目录的 URL 前缀：这些目录不提供静态访问，避免泄露源码（官方手册与 README 例外）*/
-const backendUrlPrefixes = Array.from(new Set(Object.keys(SETTINGS.backendDir).map(function (name) {
-	const relative = path.relative(staticRoot, path.join(repoRoot, SETTINGS.backendDir[name]));
-	if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return "";
-	return "/" + relative.split(path.sep)[0] + "/";
-}).filter(Boolean)));
-
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响。
   IIS 站点根就是 SETTINGS.backendDir.aspx，页面与 web.config 都在这个目录，所以路径是 /ShearPhotoUpload.aspx*/
 const aspxMode = process.env.SHEARPHOTO_ASPX === "1";
@@ -85,18 +78,9 @@ const MIME = {
 	".woff2": "font/woff2"
 };
 
-/*后端目录下只放行文档：各后端的官方手册页面和 README.md，源码仍然不提供访问*/
-function isBackendDoc(urlPath) {
-	return urlPath.endsWith("官方开发手册.html") || urlPath.endsWith("/README.md");
-}
-
 /*把静态资源根目录映射到 /<staticDir>/，不复制文件；dev 与 preview 共用*/
 function serveShearphotoStatic(req, res, next) {
 	const urlPath = decodeURIComponent((req.url || "").split("?")[0]);
-	/*后端代码目录不提供静态访问，避免泄露源码；官方手册与 README 例外*/
-	if (!isBackendDoc(urlPath) && backendUrlPrefixes.some(function (prefix) {
-		return urlPath.indexOf(prefix) === 0;
-	})) return next();
 	const file = path.join(staticRoot, urlPath);
 	const relative = path.relative(staticRoot, file);
 	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
@@ -148,19 +132,18 @@ const INLINE_IMAGE_EXT = {
 const INLINE_SCAN_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 
 function listFiles(dir) {
-	const files = [];
-	let entries;
 	try {
-		entries = fs.readdirSync(dir, { withFileTypes: true });
+		/*Node 22+ 原生递归，比手写遍历少一层函数调用和数组拼接*/
+		return fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+			.filter(function (entry) {
+				return entry.isFile();
+			})
+			.map(function (entry) {
+				return path.join(entry.parentPath, entry.name);
+			});
 	} catch {
-		return files;
+		return [];
 	}
-	for (const entry of entries) {
-		const full = path.join(dir, entry.name);
-		if (entry.isDirectory()) files.push.apply(files, listFiles(full));
-		else if (entry.isFile()) files.push(full);
-	}
-	return files;
 }
 
 function inlineImagesToFiles() {
