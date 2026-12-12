@@ -26,7 +26,7 @@ for (const item of targets) {
 }
 
 /*演示截图输出：保留 .gitkeep，其余清空*/
-const shotsDir = path.join(root, SETTINGS.staticDir, "static", "file", "shearphoto_file");
+const shotsDir = path.join(root, SETTINGS.staticDir, "file", "shearphoto_file");
 let shots = 0;
 if (fs.existsSync(shotsDir)) {
 	for (const name of fs.readdirSync(shotsDir)) {

@@ -31,8 +31,11 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*前端静态资源根目录（相对仓库根目录）：映射到 /<staticDir>/ 供页面访问，也是 aspx 演示站点的根目录*/
-	staticDir: "shearphoto_common",
+	/*前端静态资源根目录（相对仓库根目录）：映射到 /<staticDir>/ 供页面访问*/
+	staticDir: "shearphoto_common/static",
+
+	/*ASPX 演示站点根目录（相对仓库根目录）：IIS 的站点根，页面与 web.config 都在它下面*/
+	aspxRoot: "shearphoto_common",
 
 	/*前端就绪后是否自动打开浏览器（打开地址固定为 http://127.0.0.1:<frontend.port>/）*/
 	openBrowser: true
@@ -50,6 +53,7 @@ const previewRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(previewRoot, "../..");
 const staticRoot = path.join(repoRoot, SETTINGS.staticDir);
 const staticUrl = "/" + SETTINGS.staticDir;
+const aspxRoot = path.join(repoRoot, SETTINGS.aspxRoot);
 const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
 
 /*后端目录相对静态根目录的 URL 前缀：这些目录不提供静态访问，避免泄露源码（官方手册与 README 例外）*/
@@ -61,7 +65,7 @@ const backendUrlPrefixes = Array.from(new Set(Object.keys(SETTINGS.backendDir).m
 
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响*/
 const aspxMode = process.env.SHEARPHOTO_ASPX === "1";
-const aspxPage = "/" + path.relative(staticRoot, path.join(repoRoot, SETTINGS.backendDir.aspx)).split(path.sep).join("/") + "/ShearPhotoUpload.aspx";
+const aspxPage = "/" + path.relative(aspxRoot, path.join(repoRoot, SETTINGS.backendDir.aspx)).split(path.sep).join("/") + "/ShearPhotoUpload.aspx";
 const proxyTarget = { target: backendTarget, changeOrigin: true };
 const apiProxy = aspxMode ? { ...proxyTarget, rewrite: function () { return aspxPage; } } : proxyTarget;
 
@@ -248,7 +252,7 @@ function albumAsFiles() {
 		},
 		async load(id) {
 			if (id !== ALBUM_VIRTUAL_ID) return;
-			const entry = path.join(staticRoot, "static", "js", "album", "index.js");
+			const entry = path.join(staticRoot, "js", "album", "index.js");
 			const albumModule = await import(pathToFileURL(entry).href);
 			const photos = {};
 			const list = [];

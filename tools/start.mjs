@@ -455,9 +455,9 @@ async function main() {
 		} else if (backendKey === "rust") {
 			run("rust", cargo.path, ["run"], { ...runtimeEnv("rust"), ...cargo.env }, backendCwd);
 		} else if (backendKey === "aspx") {
-			/*站点根设为 SETTINGS.staticDir：页面在 SETTINGS.backendDir.aspx 目录下，截图统一落到 static/file/shearphoto_file；
+			/*站点根设为 SETTINGS.aspxRoot：页面在 SETTINGS.backendDir.aspx 目录下，截图统一落到 static/file/shearphoto_file；
 			 *Vite 会把统一接口地址重写到这个页面*/
-			run("aspx", iisExpress, ["/path:" + path.join(root, SETTINGS.staticDir), "/port:" + SETTINGS.backend.port], process.env, backendCwd);
+			run("aspx", iisExpress, ["/path:" + path.join(root, SETTINGS.aspxRoot), "/port:" + SETTINGS.backend.port], process.env, backendCwd);
 		}
 	}
 
