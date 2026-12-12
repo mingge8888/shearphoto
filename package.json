@@ -49,10 +49,15 @@
 		"doctor": "node tools/doctor.mjs",
 		"clean": "node tools/clean.mjs",
 		"test": "node --test",
+		"api-snapshot": "node tools/api-snapshot.mjs",
+		"golden": "node tools/golden-capture.mjs",
+		"golden:check": "node tools/golden-check.mjs",
+		"golden:diff": "node tools/golden-diff.mjs",
 		"sync": "npm run sync -w shearphoto",
 		"publish:lib": "npm publish -w shearphoto"
 	},
 	"devDependencies": {
+		"puppeteer-core": "^26.1.0",
 		"sharp": "^0.35.6",
 		"svgo": "^4.1.0",
 		"terser": "^5.51.4",

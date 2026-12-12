@@ -1,0 +1,31 @@
+{
+	"createdAt": "2026-12-12",
+	"platform": "darwin-x64",
+	"node": "v24.9.0",
+	"chrome": "Chrome/158.0.8127.108",
+	"npmTest": {
+		"tests": 117,
+		"pass": 117,
+		"fail": 0,
+		"durationMs": 38113
+	},
+	"build": "通过",
+	"api": {
+		"prototype": 86,
+		"statics": 9,
+		"events": 1,
+		"errors": 65
+	},
+	"golden": {
+		"cases": 16,
+		"files": 51,
+		"bytes": 2616060
+	},
+	"notes": [
+		"golden 依赖本机 Chrome，以及 npm run php-dev -- --no-open 提供的 9527 页面与 59527 截图接口。",
+		"复古、粗糙含随机噪点，像素不可重复，因此 8 个特效用例选用确定性特效：美肤、素描、自然增强、紫调、柔焦、黑白、仿lomo、亮白增强。",
+		"两张同传 = 同一会话连续导入 portrait / landscape 两张素材，各保存一次。",
+		"静态图（JPEG / PNG）允许 0.1% 像素差异；GIF 做字节比对。",
+		"HEIC 解码后按 PNG 输出；透明 PNG 用于覆盖 alpha 通道。"
+	]
+}

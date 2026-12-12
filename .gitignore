@@ -11,3 +11,5 @@ shearphoto_common/static/file/shearphoto_file/*
 runtime/
 tests/
 dist/
+.golden-run/
+baseline/golden-diff/

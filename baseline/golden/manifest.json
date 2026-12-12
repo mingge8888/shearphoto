@@ -1,0 +1,522 @@
+{
+	"app": "http://127.0.0.1:9527/",
+	"viewport": {
+		"width": 1440,
+		"height": 1000
+	},
+	"cases": [
+		{
+			"id": "crop-original",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 42145,
+					"sha256": "f29889139045221c8b33e646455737e25c50879b8fe5b6189fefff3cd095238a"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 11279,
+					"sha256": "fc0ae7f294e13a1627cfa5fd9f7d8e1fee702cf10ccd723b2004890f0b4f83fb"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4455,
+					"sha256": "2f871fe177d806162c73c5ed4999ed826e693afd44f26dc923deb4608d887284"
+				}
+			]
+		},
+		{
+			"id": "ratio-3-4",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 188,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 37357,
+					"sha256": "64de706e00e1a1675607abd82d74fa46938af5aa9db38ce85ee44c7a31a3b010"
+				},
+				{
+					"file": "2.jpg",
+					"width": 75,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 9758,
+					"sha256": "b726bf061615d6785b8ba71b8afca688ea8385292c9d92aacf2d5574f75e393c"
+				},
+				{
+					"file": "3.jpg",
+					"width": 38,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 3853,
+					"sha256": "f3c184af82bcf32408d48e516cb681fd3adf03e2723d1763d2e43230899d3a93"
+				}
+			]
+		},
+		{
+			"id": "two-sources",
+			"groups": [
+				{
+					"material": "portrait.jpg",
+					"outputs": [
+						{
+							"file": "portrait-1.jpg",
+							"width": 250,
+							"height": 250,
+							"mime": "image/jpeg",
+							"bytes": 42145,
+							"sha256": "f29889139045221c8b33e646455737e25c50879b8fe5b6189fefff3cd095238a"
+						},
+						{
+							"file": "portrait-2.jpg",
+							"width": 100,
+							"height": 100,
+							"mime": "image/jpeg",
+							"bytes": 11279,
+							"sha256": "fc0ae7f294e13a1627cfa5fd9f7d8e1fee702cf10ccd723b2004890f0b4f83fb"
+						},
+						{
+							"file": "portrait-3.jpg",
+							"width": 50,
+							"height": 50,
+							"mime": "image/jpeg",
+							"bytes": 4455,
+							"sha256": "2f871fe177d806162c73c5ed4999ed826e693afd44f26dc923deb4608d887284"
+						}
+					]
+				},
+				{
+					"material": "landscape.jpg",
+					"outputs": [
+						{
+							"file": "landscape-1.jpg",
+							"width": 234,
+							"height": 234,
+							"mime": "image/jpeg",
+							"bytes": 71042,
+							"sha256": "5fe2f4a14601753657cb289dfe55a37a78cda4611de31334a9cb5a83df73ecef"
+						},
+						{
+							"file": "landscape-2.jpg",
+							"width": 100,
+							"height": 100,
+							"mime": "image/jpeg",
+							"bytes": 16928,
+							"sha256": "586c4f8ffc451e47c41a9e7179b0b3ed54edaeb5707d558f149e5b26fc71fc0d"
+						},
+						{
+							"file": "landscape-3.jpg",
+							"width": 50,
+							"height": 50,
+							"mime": "image/jpeg",
+							"bytes": 5690,
+							"sha256": "34bc54f196117569adc590aae50c50aa5e01cd1ff84eee8bb44d76b8fc7dcfb5"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "rotate-left",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 41671,
+					"sha256": "9f43cd057230d668f2a8871b9308911d85e128e1cc111e8223d31d4dd1ebbb05"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 11197,
+					"sha256": "e6cbd8ccbc96b884b25319e3581473a5b71151860d516929614e42baa901dad9"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4360,
+					"sha256": "2297bf095e0843c8e0a626ee40a3ca26b0a93acadf0b1bb8cab23758b458e98f"
+				}
+			]
+		},
+		{
+			"id": "rotate-right",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 41998,
+					"sha256": "a909f1ae6c82e9cce0e89ed37aa099721853bbd8ea8a02e928222a58d60f32c0"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 11228,
+					"sha256": "83ca8c5f59cef86b29cff7a08091fa4254bd66aee73f2151863a331356946ed0"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4463,
+					"sha256": "2b82ead1dbd916673d79f0760753955d37e17013532ad53390d18b57c920e5be"
+				}
+			]
+		},
+		{
+			"id": "effect-美肤",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 44204,
+					"sha256": "c1ff5d881115edd3a682cd5385827cd58b9bef112168f02f5f04c08fb3006671"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 11718,
+					"sha256": "bd455b68734fc181973f1850761ff3f69db7025e456f4c581728d64ef86a80a9"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4679,
+					"sha256": "79d48113786e8978510b6b49fe589f6596e7987f6f0ece65c509b0efd2e37aff"
+				}
+			]
+		},
+		{
+			"id": "effect-素描",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 35379,
+					"sha256": "8e87ff5f2976af36b8a39a113b699f2d8bfc3baf0275864cd4d1a7973e591bb5"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 6915,
+					"sha256": "0803245592ee6b0416b51e1b035439c5b5ea6048f64fdc81270cd6bbd7b16630"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 2477,
+					"sha256": "a49a76fb40afcf2ea5c2814294f2a6839d8db97abf684516d2000dfe93ad826c"
+				}
+			]
+		},
+		{
+			"id": "effect-自然增强",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 48487,
+					"sha256": "c948a44a03d7e687f3e09ae8c6667a817d095ecb4751f1bb427a43f47f6e1686"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 12550,
+					"sha256": "786c84f0cfd8f6a0d901ed9b58ab05d1a3f07a3eb2399288587a9e9cd912cdc5"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4799,
+					"sha256": "9206922f748cc68ae403212f10287ec96d05c69ae4791e445f3797b9a2e7dd2d"
+				}
+			]
+		},
+		{
+			"id": "effect-紫调",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 38056,
+					"sha256": "659ae4261e6a6ab6aed190cbc67e9242d842ae435b2a1451c64c07ac3c02913a"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 10533,
+					"sha256": "090eceedd15caa89466a7cfb250c34c7cfc9db67d8872a4d7bc20eee35804e41"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4262,
+					"sha256": "834c1a9c072a4c0b7d4eda2ab7faa4047875ec1710076afd24c0aa9b486c4532"
+				}
+			]
+		},
+		{
+			"id": "effect-柔焦",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 38971,
+					"sha256": "40c18b91215d421323a8bde2d8267f22317381a6753be858bba5bfaeda724717"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 10543,
+					"sha256": "64d4d5b19a9967fa6d324b36dd048f3fedf06ad009e7abdbba2614adb485dbb1"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 4333,
+					"sha256": "5923cf33267fea4f910b1a3d093e54ea37a6b58f9ad5e2e4d3dc853821f80eb6"
+				}
+			]
+		},
+		{
+			"id": "effect-黑白",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 22533,
+					"sha256": "e73057c0d9a11c7db8577246336292994f880041d8e349044d93e487702ba202"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 5975,
+					"sha256": "0a0970391b839b9e7370ed59552450cbd1b450d49762a0411b24f7a8bf741b11"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 2513,
+					"sha256": "ca30f90977c6de728087a2db4dd28df3f7081f0f27b43d9762b83ce9eba81b04"
+				}
+			]
+		},
+		{
+			"id": "effect-仿lomo",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 52098,
+					"sha256": "ae804926a0a1d36a8e55f1b7ac107e95ce5db55d4536230855ebcdeb3af28eae"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 13558,
+					"sha256": "72c8219810d84abfaa19754a156c9a48cb008b97dae8774f3b7360d7d587a936"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 5264,
+					"sha256": "0fa17253703dbdeccdb6e587b71ca29d707083d68852a2d3e7274a01154461a4"
+				}
+			]
+		},
+		{
+			"id": "effect-亮白增强",
+			"material": "portrait.jpg",
+			"outputs": [
+				{
+					"file": "1.jpg",
+					"width": 250,
+					"height": 250,
+					"mime": "image/jpeg",
+					"bytes": 57019,
+					"sha256": "f0e28f16af8f07b7d3834c00c5bfdaa34c499dc075bd4a28c5e7f6b611016e9f"
+				},
+				{
+					"file": "2.jpg",
+					"width": 100,
+					"height": 100,
+					"mime": "image/jpeg",
+					"bytes": 14210,
+					"sha256": "6d150706a2a9b592e99134455ac312e4b9288b5f57f2a9960f4be99a37d1b5c0"
+				},
+				{
+					"file": "3.jpg",
+					"width": 50,
+					"height": 50,
+					"mime": "image/jpeg",
+					"bytes": 5146,
+					"sha256": "b80608b553c856c2672a79e411a2c0217888aaa58d3f5b07676baaf0458c54d6"
+				}
+			]
+		},
+		{
+			"id": "export-gif",
+			"material": "animated.gif",
+			"outputs": [
+				{
+					"file": "1.gif",
+					"width": 233,
+					"height": 233,
+					"mime": "image/gif",
+					"bytes": 1209375,
+					"sha256": "9411185f79bb309e25f85113255dad1c9fab6052d84973d7935d881ad42d4add"
+				},
+				{
+					"file": "2.gif",
+					"width": 100,
+					"height": 100,
+					"mime": "image/gif",
+					"bytes": 336778,
+					"sha256": "bd2b5758ce9ed59d23695116d231cadf8ca6e39ca43823fdbde6a29868b5b7a1"
+				},
+				{
+					"file": "3.gif",
+					"width": 50,
+					"height": 50,
+					"mime": "image/gif",
+					"bytes": 91903,
+					"sha256": "367ce8bffaca56611c5c89b60e501dc491f88c57606bc353f9b07c5aeb46cb69"
+				}
+			]
+		},
+		{
+			"id": "heic-load",
+			"material": "sample.heic",
+			"outputs": [
+				{
+					"file": "1.png",
+					"width": 250,
+					"height": 250,
+					"mime": "image/png",
+					"bytes": 90502,
+					"sha256": "48b67e94f1f11fa414f5226e5625b45b21c05bc645d7c00c59a35b51dad2d8a7"
+				},
+				{
+					"file": "2.png",
+					"width": 100,
+					"height": 100,
+					"mime": "image/png",
+					"bytes": 19892,
+					"sha256": "289a690d5b3b8ae1cfc9fc8956b587db55eb3a3ea6e3c4fb84608020c75fab13"
+				},
+				{
+					"file": "3.png",
+					"width": 50,
+					"height": 50,
+					"mime": "image/png",
+					"bytes": 5765,
+					"sha256": "d7ea116788aa6fd39fb18c790309729a0e6ec9f542bed79b85827cde358e561b"
+				}
+			]
+		},
+		{
+			"id": "transparent-png",
+			"material": "transparent.png",
+			"outputs": [
+				{
+					"file": "1.png",
+					"width": 112,
+					"height": 112,
+					"mime": "image/png",
+					"bytes": 7852,
+					"sha256": "e5841e1136abff4e1cc96babd50c4436fcd323a82198caf1903df556dc3c3309"
+				},
+				{
+					"file": "2.png",
+					"width": 100,
+					"height": 100,
+					"mime": "image/png",
+					"bytes": 7461,
+					"sha256": "8b321e7f63a3af5b085c6b39eaebe9a83b6b7c20764d6f063ec00097686a51ba"
+				},
+				{
+					"file": "3.png",
+					"width": 50,
+					"height": 50,
+					"mime": "image/png",
+					"bytes": 2921,
+					"sha256": "acfc771abc9629eb2573868e5142a328109d2c6bf1049ea727b4016cda8e14c8"
+				}
+			]
+		}
+	]
+}
