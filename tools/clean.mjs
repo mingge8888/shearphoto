@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+/**
+ * 一键清理：构建产物、Vite / 图片压缩缓存和演示截图输出。
+ * 只删下面清单里的路径，不碰源码、runtime/ 和依赖目录。
+ * 运行：npm run clean
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { SETTINGS, projectRoot as root } from "./settings.mjs";
+
+const targets = [
+	["前端构建产物", path.join(root, SETTINGS.frontendDir, "dist")],
+	["npm 包构建产物", path.join(root, "packages/shearphoto/dist")],
+	["Vite 缓存", path.join(root, "node_modules/.vite")],
+	["Vite 缓存（前端）", path.join(root, SETTINGS.frontendDir, "node_modules/.vite")],
+	["图片压缩缓存", path.join(root, "node_modules/.cache/shearphoto-images")]
+];
+
+let removed = 0;
+
+for (const item of targets) {
+	if (!fs.existsSync(item[1])) continue;
+	fs.rmSync(item[1], { recursive: true, force: true });
+	removed++;
+	console.log("[clean] 已删除 " + item[0] + "：" + path.relative(root, item[1]));
+}
+
+/*演示截图输出：保留 .gitkeep，其余清空*/
+const shotsDir = path.join(root, SETTINGS.staticDir, "static", "file", "shearphoto_file");
+let shots = 0;
+if (fs.existsSync(shotsDir)) {
+	for (const name of fs.readdirSync(shotsDir)) {
+		if (name.charAt(0) === ".") continue;
+		fs.rmSync(path.join(shotsDir, name), { recursive: true, force: true });
+		shots++;
+	}
+	if (shots) console.log("[clean] 已删除演示截图 " + shots + " 个：" + path.relative(root, shotsDir));
+}
+
+console.log(removed || shots ? "[clean] 清理完成" : "[clean] 没有需要清理的内容");

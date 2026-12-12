@@ -1,16 +1,55 @@
 # ShearPhoto Python 后端
 
-独立的上传校验与保存接口，只依赖 Python 3.8+ 标准库，不需要安装任何第三方包。
+> ## 📌 业务逻辑写在 `shearphoto.py` 类的最底部
+>
+> 打开 `shearphoto.py`，一路滚到 `class ShearPhoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
+> - `before_save(fields, files)` —— 校验通过、写盘之前；返回 `False` 或抛 `ShearPhotoError` 就整批拒绝，磁盘上不会产生文件。
+> - `after_save(fields, result)` —— 全部写盘成功之后；抛错只记日志，不影响本次响应。
+>
+> 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。详见 [5. 业务扩展](#5-业务扩展（写你自己的逻辑）) 和 [6. 复制进你自己的框架](#6-复制进你自己的框架)。
 
-校验顺序：数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存。任意一张不合格整批拒绝，不保存部分文件。
+## 快速启动（先记这条）
 
-运行逻辑与 PHP 版 `shearphoto.php` 一致，接口地址与 Java 版一致。
+在项目根目录执行：
 
-## 运行
+```bash
+npm run py-dev
+```
 
-需要系统已安装 Python 3.8+（或用 `PYTHON_BIN` 指定可执行文件）。
+`npm run python-dev` 与它等价。这条命令会同时启动前端（9527）和 Python 接口（59527）。只启动接口、改端口和配置参数的方法见下文。
 
-从项目根目录执行，会同时启动前端（5173）和 Python 接口（8080）：
+> 注意：`npm run dev` **只启动前端 Vite（9527）**，不会安装 Python、不会启动或配置 Python 后端。要连后端请用上面的 `npm run py-dev` / `npm run python-dev`，或按下文手动启动接口。
+
+独立的截图上传校验与保存接口，基于 **Python 3.8+ 标准库**，不需要安装第三方包。
+
+- 接口：`POST /api/shearphoto`
+- 默认地址：`http://127.0.0.1:59527/api/shearphoto`
+- 校验顺序：数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存
+- 任意一张不合格整批拒绝，不会保存部分文件
+- 不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留
+
+## 文件分工
+
+| 文件 | 职责 | 能不能改 |
+| --- | --- | --- |
+| `shearphoto.py` | 一个文件：class ShearPhoto（校验、存图、HTTP）+ 类里的 `before_save` / `after_save`，最底下是入口 | 业务改类底部两个方法，其余别动 |
+| `shearphoto.config.py` | 配置值：端口、目录、宽高、比例、允许格式 | 按需改 |
+
+`shearphoto.py` 从上到下就三块：异常类 → `class ShearPhoto` → 最底下入口：
+
+```python
+if __name__ == "__main__":
+    shear_photo = ShearPhoto(CONFIG)
+    shear_photo.handle()
+```
+
+导入时不会启动服务（有 `__main__` 保护），所以可以放心 `import shearphoto` 拿类来用。
+
+## 1. 运行命令
+
+### 1.1 一键启动（前端 + 后端）
+
+在项目根目录执行：
 
 ```bash
 npm run py-dev
@@ -18,64 +57,343 @@ npm run py-dev
 npm run python-dev
 ```
 
-只启动接口：
+这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Python 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。运行时优先用仓库根目录 `runtime/` 里已装的便携版，其次按 `PYTHON_BIN` → 常见安装目录 → `PATH` 找系统 Python；都没有时会询问是否下载便携版到 `runtime/`（约 22 MB，需要联网）。`SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载。
+
+运行环境变量写在 `runtime/python/python.env`（缺失时自动生成），启动时自动注入；同目录的 `sitecustomize.py` 会统一标准输出为 UTF-8，避免 Windows 控制台中文乱码。
+
+### 1.2 只启动 Python 接口
 
 ```bash
 cd shearphoto_common/server/python
-python3 server.py          # 端口取 config.py 的 port
-python3 server.py 8080     # 用参数覆盖端口
+python3 shearphoto.py
+python3 shearphoto.py 59527   # 用命令行参数覆盖 shearphoto.config.py 里的 port
 ```
 
-默认端口 `8080`，接口：
+脚本会在 `server/python` 目录读取 `shearphoto.config.py`。命令行参数只覆盖端口，其他参数都以配置文件为准。
+
+### 1.3 停止服务
+
+- 前台运行：按 `Ctrl+C`
+- 一键启动：按 `Ctrl+C` 会同时结束前端和后端
+- 清理本项目全部开发服务：在项目根目录执行 `npm run stop`
+
+## 2. 配置入口
+
+唯一需要修改的配置文件：
 
 ```text
-POST http://127.0.0.1:8080/api/shearphoto
+shearphoto_common/server/python/shearphoto.config.py
 ```
 
-前端把 `uploadUrl` 指到上面的地址即可。
+直接编辑 `CONFIG = { ... }` 字典即可。改完重启服务生效。
 
-> Java 版和 Python 版共用 `/api/shearphoto` 与 8080 端口，同一时间只能启动其中一个。
+### 2.1 参数总表
 
-## 配置：只改 config.py
+所有参数只从 `shearphoto.config.py` 读取，代码直接读配置值，没有兜底默认值。
 
-Python 后端只有一处配置需要修改：
+| 配置项 | 作用 |
+| --- | --- |
+| `saveDir` | 截图保存目录 |
+| `saveUrl` | 返回给前端的图片 URL 前缀 |
+| `proportional` | 允许的截框比例 |
+| `proportionalTolerance` | 比例容差 |
+| `imageTypes` | 允许的图片类型 |
+| `upMaxWH` | 宽高上限 |
+| `upMaxCount` | 单次最多张数 |
+| `uploadMaxSize` | 单张输出图大小上限（MB） |
+| `cors` | 允许的来源域名 |
+| `port` | 监听端口 |
+| `host` | 监听地址 |
+| `postMaxSize` | 单次请求总体积上限（MB） |
 
-```text
-shearphoto_common/server/python/config.py
-```
+### 2.2 参数详细教程
 
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| `saveDir` | `file/shearphoto_file` | 截图保存目录；相对路径按 `shearphoto_common` 解析 |
-| `saveUrl` | `file/shearphoto_file/` | 返回给前端的图片 URL 前缀，由前端 `relativeUrl` 拼接 |
-| `proportional` | `[1, 0.75]` | 允许的比例；支持 `1`、`0.75`、`"3/4"`；`False` / `0` 不校验 |
-| `proportionalTolerance` | `auto` | 比例容差：`auto` 自动；`0` 严格；数字为固定像素容差 |
-| `imageTypes` | `["jpg", "png", "gif"]` | 允许的图片类型 |
-| `upMaxWH` | `250` | 宽高限制，默认统一上限 250；也支持列表按张限制 |
-| `upMaxCount` | `3` | 单次最多张数；仅 `upMaxWH` 为数字时生效；`0` 不限制 |
-| `uploadMaxSize` | `5` | 单张输出图大小上限（MB） |
-| `cors` | 空 | 跨域时填写前端域名；留空不输出 CORS 头 |
-| `port` | `8080` | 接口监听端口（Python 版独有） |
-| `host` | `127.0.0.1` | 接口监听地址；局域网直接访问接口时改成 `0.0.0.0` |
-| `postMaxSize` | `50` | 单次请求总体积上限（MB），相当于 php.ini 的 `post_max_size`；`0` 不限制 |
-
-### `upMaxWH` 两种写法
+#### `saveDir`：保存目录
 
 ```python
-# 数字：所有图片宽高统一不超过 250，最多张数看 upMaxCount
-"upMaxWH": 250,
-
-# 列表：第 N 项对应第 N 张，列表长度即最多张数，upMaxCount 忽略
-"upMaxWH": [250, 100, 50],
+"saveDir": "../../static/file/shearphoto_file",
 ```
 
-`0` 表示不限制：`"upMaxWH": 0` 不限宽高，`"upMaxCount": 0` 不限张数。
+- 主程序原样使用，不做拼接；相对路径按进程工作目录解析（`npm run py-dev` 从 `server/python` 启动）；默认落到 `shearphoto_common/static/file/shearphoto_file`。
+- 可写绝对路径，例如 `"saveDir": "/var/www/uploads/shearphoto"`。
+- 目录不存在会自动递归创建，但运行进程必须有写权限。
+- `saveDir` 和 `saveUrl` 必须指向同一份文件：前者是磁盘路径，后者是浏览器访问路径。
 
-## 行为说明
+#### `saveUrl`：图片 URL 前缀
 
-- 接收字段：`upImg`、`upImg[]`、`upImg1~N`，序号用于匹配列表写法的 `upMaxWH`；空槽位自动跳过；
-- 真实格式只按文件内容识别（jpg / png / gif / webp），不看扩展名和提交时声明的类型；
-- 保存目录不存在时会自动递归创建，需要进程有写权限；
-- 原样保存，不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留；
-- 返回结构：`[{ "ImgUrl", "ImgName", "ImgWidth", "ImgHeight" }]`；
-- 失败返回：`{ "erro": "错误信息" }`，HTTP 200。
+```python
+"saveUrl": "file/shearphoto_file/",
+```
+
+- 后端不会在 `saveUrl` 前面加项目目录，只会在后面拼生成的文件名；换目录/URL 层级只改这一处，不用改 `shearphoto.py`。
+- 原样写入返回值的 `ImgUrl`，前端再用 `relativeUrl` 拼成最终地址。
+- 默认 `relativeUrl` 为 `/shearphoto_common/static/` 时，显示为 `/shearphoto_common/static/file/shearphoto_file/a.jpg`。
+- 可用根路径 `"/uploads/shearphoto/"`，也可用 CDN 完整地址 `"https://cdn.example.com/shearphoto/"`。
+- 建议以 `/` 结尾，避免拼接时路径层级出错。
+
+#### `proportional`：允许比例
+
+```python
+"proportional": [1, 0.75],
+"proportional": ["3/4", "1"],
+```
+
+- 列表中的每一项都是一种允许比例；每张图符合其中任意一种即可。
+- 支持 `1`、`0.75`、`"3/4"` 等写法；`False` 或 `0` 表示不校验比例。
+- 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里写 `[1, 0.75]` 即可匹配。
+
+#### `proportionalTolerance`：比例容差
+
+```python
+"proportionalTolerance": "auto",
+```
+
+- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `0`：严格比例，100×99 也会被判为不一致。
+- 数字：固定像素容差，例如 `1`、`2`。
+- 浏览器缩放、设备像素比、图片解码都可能带来 1px 误差，生产环境建议保留 `auto`。
+
+#### `imageTypes`：允许类型
+
+```python
+"imageTypes": ["jpg", "png", "gif"],
+```
+
+- 按上传文件的**真实内容**识别，支持 `jpg`、`jpeg`、`png`、`gif`、`webp`，不看扩展名和 MIME 声明。
+- `jpg` 和 `jpeg` 等价。
+- 只接受列在这里的类型；留空或类型不在列表里会直接报错。
+- 需要 WebP 时改成 `["jpg", "png", "gif", "webp"]`。
+
+#### `upMaxWH`：宽高上限
+
+数字写法——所有图片统一上限，张数看 `upMaxCount`：
+
+```python
+"upMaxWH": 250,
+"upMaxCount": 3,
+```
+
+列表写法——第 N 项限制第 N 张，列表长度就是最多张数，`upMaxCount` 被忽略：
+
+```python
+"upMaxWH": [250, 100, 50, 40],
+"upMaxCount": 999,  # 被忽略，实际最多 4 张
+```
+
+- `0` 表示不限制；列表里的 `0` 表示对应那张不限制宽高。
+- 序号按上传字段顺序匹配：`upImg1` 对应第 1 项，`upImg2` 对应第 2 项。
+- 宽和高分别比较，任意一边超限就整批失败。
+
+#### `upMaxCount`：单次最多张数
+
+```python
+"upMaxCount": 3,
+```
+
+- `0` 表示不限制张数。
+- 仅当 `upMaxWH` 是数字时生效；`upMaxWH` 是列表时由列表长度决定。
+- 前端 `outputSizes` 配了几项就提交几张，两边要一致。
+
+#### `uploadMaxSize`：单张大小上限
+
+```python
+"uploadMaxSize": 5,
+```
+
+- 单位是 MB，限制的是裁剪输出的图片，不是原始选图。
+- 单张超限整批拒绝，不写任何文件。
+- 与 `postMaxSize` 的区别：这里是单张业务校验，后者是整个 HTTP 请求的体积上限。
+
+#### `cors`：跨域来源
+
+```python
+"cors": "https://www.example.com",
+```
+
+- 留空不输出 CORS 响应头。
+- 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
+- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+
+#### `host`、`port`、`postMaxSize`：服务级参数
+
+```python
+"host": "127.0.0.1",
+"port": 59527,
+"postMaxSize": 50,
+```
+
+- `host` 改成 `"0.0.0.0"` 后手机或局域网设备可直接访问接口；默认只监听本机。
+- `port` 可用 `python3 shearphoto.py 8081` 临时覆盖；改了端口后前端 `uploadUrl` 也要改。
+- `postMaxSize` 相当于 PHP 的 `post_max_size`，`0` 表示不限制；超出时返回体积相关错误。
+- Java / Python / Node.js / Go / C# ASP.NET Core 默认共用 59527，同一时间只能启动一个。
+
+## 3. 请求与响应
+
+接收 `POST multipart/form-data`，文件字段支持：
+
+- `upImg`
+- `upImg[]`
+- `upImg1`、`upImg2`…`upImgN`
+
+`upImg` 与 `upImg[]` 一起按提交顺序收集（前端只会用其中一种）；两者都没有时才按数字后缀排序使用 `upImg1~N`。空槽位（没选文件、`filename` 为空）会跳过，但序号照占；带文件名但 0 字节的文件会保留，并在校验时报 `第N张图片：文件大小为 0，请重新选择图片`；同一编号字段重复提交时只保留最后一张。
+
+成功返回 HTTP 200：
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/shearphoto_xxx_1.jpg",
+    "ImgName": "shearphoto_xxx_1.jpg",
+    "ImgWidth": 200,
+    "ImgHeight": 200
+  }
+]
+```
+
+失败也返回 HTTP 200：
+
+```json
+{"erro":"第2张图片：与后端绑定的比例不一致"}
+```
+
+前端只需判断是否存在 `erro`。完整字段约定见[根参数手册](../../../README.md#api-contract)。
+
+## 4. 注意事项
+
+1. **配置只改 `shearphoto.config.py`**：所有参数只从该文件读取，代码直接读配置值，没有兜底默认值；改完必须重启进程。
+2. **端口互斥**：Python 默认 59527，和 PHP / Java / Node.js / Go / C# ASP.NET Core 冲突，同时只能启动一个。
+3. **路径基准**：`saveDir` 原样使用、不做拼接，相对路径按进程工作目录（`server/python`）解析；`saveUrl` 原样使用、不补斜杠，要与之匹配。
+4. **预览依赖静态映射**：接口只返回 `ImgUrl`，开发演示由 Vite 映射 `shearphoto_common` 静态资源；生产环境需自行配置静态目录或 CDN。
+5. **整批失败**：校验先于写盘，任意一张不合格都不会留下部分文件。
+6. **无第三方依赖**：接口本身只用标准库；业务需要数据库、Redis 等，自己 `pip install`，依赖写在你的部署环境里。
+7. **不要在 JSON 前打印内容**：响应由 `shearphoto.py` 统一输出，业务里提前 `print` 出 JSON 会破坏响应（调试日志打到 stderr 更稳）。
+
+## 5. 业务扩展（写你自己的逻辑）
+
+只改 `shearphoto.py` 里 `class ShearPhoto` 最底部的两个方法，机器方法一律不动。
+
+### 5.1 两个钩子
+
+| 钩子 | 调用时机 | 典型用途 |
+| --- | --- | --- |
+| `before_save(self, fields, files)` | 校验通过、写盘之前 | 登录态、配额、内容审核、去重 |
+| `after_save(self, fields, result)` | 全部写盘成功之后 | 入库、记账、发通知、生成缩略图 |
+
+`fields` 是普通表单字段（`dict`），前端用 `extraParams` 或 `SendServer(postData)` 传的 `userid`、`token` 都在这里；同名取最后一个，与 PHP 的 `$_POST` 一致。
+
+`files` 是本次文件的摘要，**不含图片字节**，可以直接打日志或入库：
+
+```python
+[{"index": 0, "size": 15995, "ext": "jpg", "width": 250, "height": 250}]
+```
+
+`result` 是已保存的文件，结构与接口返回一致：
+
+```python
+[{"ImgUrl": "file/shearphoto_file/xxx.jpg", "ImgName": "xxx.jpg", "ImgWidth": 250, "ImgHeight": 250}]
+```
+
+### 5.2 返回值约定
+
+`before_save`：
+
+| 返回 / 行为 | 结果 |
+| --- | --- |
+| `True` 或 `None` | 继续保存（默认） |
+| `False` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
+| `raise ShearPhotoError("文案")` | 整批拒绝，前端收到你的文案 |
+| 抛其它异常 | 整批拒绝，前端收到通用失败文案，堆栈进日志 |
+
+以上三种拒绝方式，**磁盘上都不会产生本次的任何文件**。
+
+`after_save`：没有返回值；抛错只记日志，图片已保存、响应照常返回。需要"入库失败就撤销上传"，请把校验放到 `before_save`。
+
+### 5.3 示例
+
+```python
+class MyPhoto(ShearPhoto):
+    def before_save(self, fields, files):
+        user = db.find_user(fields.get("userid"))
+        if not user:
+            raise ShearPhotoError("登录状态已失效，请重新登录")
+        if user["remaining"] < len(files):
+            return False
+        for file in files:
+            if file["width"] < 50:
+                raise ShearPhotoError("第%d张图片太小" % (file["index"] + 1))
+        return True
+
+    def after_save(self, fields, result):
+        db.insert_files(fields.get("userid"), result)
+        db.decrease_quota(fields.get("userid"), len(result))
+```
+
+不继承也行：直接改 `ShearPhoto` 里两个方法的实现（升级时会被覆盖，记得先备份）。
+
+### 5.4 三条硬规则
+
+1. 不要在钩子里 `print` 出 JSON —— 响应由 HTTP 层统一发送。
+2. 不要改 `result` 里的字段名 —— 前端按 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight` 取值。
+3. 钩子里的异常要分清：想给用户看文案就抛 `ShearPhotoError`，内部错误直接让异常冒出去（会记日志、返回通用文案）。
+
+## 6. 复制进你自己的框架
+
+`shearphoto.py` 只有两个类（`ShearPhotoError` + `ShearPhoto`），底部入口有 `if __name__ == "__main__"` 保护，`import` 不会启动服务。复制 `shearphoto.py` 进你的项目，或者只把这两个类粘过去，再传自己的配置字典即可。
+
+### 6.1 继承后在子类里写业务
+
+```python
+from shearphoto import ShearPhoto, ShearPhotoError
+
+CONFIG = {"saveDir": "/abs/path", "saveUrl": "/uploads/"}  # 或你自己的配置字典
+
+class MyPhoto(ShearPhoto):
+    def before_save(self, fields, files):
+        if not fields.get("userid"):
+            raise ShearPhotoError("请先登录")
+        return True
+
+    def after_save(self, fields, result):
+        db.insert_files(fields.get("userid"), result)
+```
+
+Flask：
+
+```python
+from flask import request, jsonify
+
+@app.post("/api/shearphoto")
+def upload():
+    try:
+        result = MyPhoto(CONFIG).handle_upload(request.get_data(), request.content_type)
+        return jsonify(result)
+    except ShearPhotoError as error:
+        return jsonify({"erro": str(error)})
+```
+
+FastAPI / Django 一样，把 `request.body`、`request.META.get("CONTENT_TYPE", "")` 传给 `handle_upload(body, content_type)` 即可。
+
+### 6.2 自己控制流程
+
+```python
+photo = ShearPhoto(CONFIG)
+
+uploads, fields, has_fields = photo._parse_form(body, content_type)
+checked = photo.validate(uploads)      # 只校验，磁盘上不会有文件
+result = photo.save(checked)           # 通过后才落盘
+```
+
+或者一步到位：`photo.handle_upload(body, content_type)`，内部会跑完整的钩子流程。
+
+### 6.3 复制时注意
+
+- `saveDir` 原样使用、不做拼接，相对路径按进程工作目录算；换项目或目录层级变化时，建议直接写**绝对路径**。
+- `saveUrl` 填你自己的静态目录或 CDN 前缀，前端 `relativeUrl` 要能拼到它。
+- `shearphoto.py` 顶部用按路径加载的方式读取 `shearphoto.config.py`；你的项目没有这个文件时，改成自己的配置来源，或者只复制两个类。
+- 类名就叫 `ShearPhoto`、异常类叫 `ShearPhotoError`，避免和你项目里的类重名。
+
+## 7. 相关文档
+
+- [根参数手册](../../../README.md)
+- [根官方开发手册](../../../官方开发手册.html)
+- [后端接口文档索引](../../../README.md#后端接口文档)

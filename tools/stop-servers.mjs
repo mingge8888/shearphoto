@@ -1,5 +1,5 @@
 /**
- * 停止本项目启动的所有 web 服务：Vite dev(5173) / preview(4173) / PHP(8765) / Java、Python 或 Node.js(8080)。
+ * 停止本项目启动的所有 web 服务：前端 dev / preview 与后端接口端口取自 SETTINGS；8080 与 8765 只用于清理旧版本进程。
  * 运行：npm run stop
  *
  * 直接按端口结束监听进程，不依赖 ps 判断进程归属。
@@ -7,10 +7,10 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { SETTINGS, projectRoot as root } from "./settings.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ports = [5173, 4173, 8765, 8080];
+/*本项目的端口：前端 dev / preview 与后端接口取自 SETTINGS；8080 与 8765 只用于清理旧版本进程*/
+const ports = [SETTINGS.frontend.port, SETTINGS.preview.port, SETTINGS.backend.port, 8080, 8765];
 const isWin = process.platform === "win32";
 
 function pidsOnPort(port) {
@@ -36,7 +36,7 @@ function pidsOnPort(port) {
 
 function clearViteLocks() {
 	for (const dir of [
-		path.join(root, "apps/playground/node_modules/.vite/lock"),
+		path.join(root, "apps/shearphoto/node_modules/.vite/lock"),
 		path.join(root, "node_modules/.vite/lock")
 	]) {
 		if (!fs.existsSync(dir)) continue;
@@ -61,7 +61,7 @@ function cwdOf(pid) {
 	}
 }
 
-/*POSIX 下只结束工作目录在本仓库内的进程，避免误杀 8080 等端口上的其他项目*/
+/*POSIX 下只结束工作目录在本仓库内的进程，避免误杀后端端口上的其他项目*/
 function belongsToProject(pid) {
 	if (isWin) return true;
 	const cwd = cwdOf(pid);
@@ -105,7 +105,7 @@ function stop() {
 		const left = ports.filter(function (port) {
 			return pidsOnPort(port).length > 0;
 		});
-		console.log(left.length ? "[stop] 仍被占用：" + left.join(", ") : "[stop] 5173 / 4173 / 8765 / 8080 已释放");
+		console.log(left.length ? "[stop] 仍被占用：" + left.join(", ") : "[stop] " + ports.join(" / ") + " 已释放");
 	}, 500);
 }
 

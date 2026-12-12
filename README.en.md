@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="shearphoto_common/images/logo.png" alt="ShearPhoto" height="52" />
+<img src="shearphoto_common/static/images/logo.png" alt="ShearPhoto" height="52" />
 
 # ShearPhoto 3.0 Stable
 
@@ -49,7 +49,7 @@ No runtime dependencies. Pick the integration that fits your project:
 | --- | --- | --- |
 | npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto`, see [Vue 3 Usage](#vue-3-usage) |
 | Static files | Plain HTML / traditional pages | Copy `shearphoto_common/`, include the CSS and JS, see [Quick Start](#quick-start) |
-| Source | Local preview and development | `npm ci && npm run dev`, see [Local Development](#local-development) |
+| Source | Local preview and development | `npm run shearphoto` (installs dependencies and starts), see [Local Development](#local-development) |
 
 ```bash
 npm install shearphoto
@@ -65,10 +65,10 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 | Category | Example | Description | Online | Local URL |
 | --- | --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | `http://127.0.0.1:8765/index.html` |
-| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | `http://127.0.0.1:8765/index-module.html` |
-| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | `http://127.0.0.1:8765/index-vue.html` |
-| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:5173/` |
+| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:9527/` |
 
 > The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
 
@@ -76,39 +76,96 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 ## Local Development
 
-Getting started takes three steps. Requirements: Node.js >= 22.12 (check with `node -v`).
+Requirements: Node.js >= 22.12 (check with `node -v`).
+
+The easiest single command: it runs `npm ci` when dependencies are missing, then starts the frontend and opens the browser.
+
+```bash
+npm run shearphoto
+```
+
+Append a backend name to start one together, for example `npm run shearphoto -- php`. Installing by hand works too:
 
 ```bash
 npm ci
-npm run java-dev   # frontend 5173 + Java endpoint 8080; use npm run dev to crop only
 ```
 
-Open `http://127.0.0.1:5173/` to try picking an image, dragging, rotating and applying effects. Run `npm run java-dev` to enable saving screenshots.
+One command per backend (starts the frontend on 9527 plus the backend on 59527; only one backend can run at a time):
+
+```bash
+npm run php-dev     # PHP
+npm run py-dev      # Python (alias npm run python-dev)
+npm run node-dev    # Node.js
+npm run go-dev      # Go
+npm run java-dev    # Java
+npm run c#-dev      # C# / ASP.NET Core
+npm run rust-dev    # Rust (downloads rustup into runtime/ when cargo is missing)
+npm run aspx-dev    # C# / ASPX, Windows only
+```
+
+Production preview (builds first, then serves dist through preview port 9528; the backend starts the same way):
+
+```bash
+npm run dist        # preview the build only
+npm run php-dist    # build + PHP
+npm run py-dist     # build + Python (alias npm run python-dist)
+npm run node-dist   # build + Node.js
+npm run go-dist     # build + Go
+npm run java-dist   # build + Java
+npm run c#-dist     # build + C# / ASP.NET Core
+npm run aspx-dist   # build + C# / ASPX, Windows only
+```
+
+Backend only (the frontend can keep running in another terminal; these commands never stop it):
+
+```bash
+npm run php         # start the PHP backend only
+npm run py          # start the Python backend only (alias npm run python)
+npm run node        # start the Node.js backend only
+npm run go          # start the Go backend only
+npm run java        # start the Java backend only
+npm run c#          # start the C# / ASP.NET Core backend only
+npm run rust        # start the Rust backend only
+npm run aspx        # start the C# / ASPX backend only, Windows only
+```
+
+Frontend only (when you do not need to save screenshots):
+
+```bash
+npm run dev
+```
+
+The browser opens `http://127.0.0.1:9527/` automatically once the server is ready (open it manually if it does not pop up), where you can try picking an image, dragging, rotating and applying effects. To save screenshots to a server, use one of the backend commands above and configure `uploadUrl` as described in [Backend Documentation](#backend-documentation).
+
+The scaffold only serves its own Vue page (`index.vue`); the three static demo pages in the repo root are no longer served by it — open the repository root with any static server when you need them.
+
+Helper commands:
+
+```bash
+npm run doctor        # read-only environment check: Node version, dependencies, ports, directories, runtime env files
+npm run clean         # remove build output, Vite / image caches and demo screenshots
+npm run stop          # stop the services started by this project
+npm run shearphoto -- --port 9631 --no-open   # temporary frontend port, no auto-open
+```
+
+A preflight check runs before startup: an outdated Node prints an upgrade hint, missing frontend dependencies trigger `npm ci` automatically, and a port held by another program is reported instead of being killed.
 
 > Use `npm ci` for the first install. npm 11's `npm install` has a known optional-dependency bug that can rewrite the lock and remove other platforms' native binaries, causing Vite to fail with `Cannot find native binding`.
 
-> Screenshot saving uses the Java demo endpoint by default: `npm run java-dev` starts both the frontend (5173) and the Java endpoint (8080), requiring JDK 17+; Maven is optional and the bundled `mvnw` is used when Maven is not installed.
-> The Python endpoint shares `/api/shearphoto` and port 8080 with Java: with Python 3.8+ installed, run `npm run py-dev` or `npm run python-dev` to start the same frontend plus the Python endpoint; only one of the two backends can run at a time.
-> The Node.js endpoint shares the same path and port too: run `npm run node-dev` to start the frontend plus the Node.js endpoint, with no extra environment required.
-> To crop only, run `npm run dev`. The PHP endpoint is still available: install PHP and run `npm run php-dev` (8765).
-> To stop the servers: press `Ctrl+C`, or run `npm run stop`.
+> To stop the server: press `Ctrl+C`, or run `npm run stop`.
+
+> Ports, listen address and backend working directories are all configured in the `SETTINGS` block at the top of [`apps/shearphoto/vite.config.js`](apps/shearphoto/vite.config.js); re-run the command after changing it.
 
 On success the terminal shows:
 
 ```text
 VITE v8.4.1  ready
 
-➜  Local:   http://127.0.0.1:5173/
+➜  Local:   http://127.0.0.1:9527/
 ```
 
-`npm run java-dev` starts:
+`npm run dev` starts only the Vite dev server (9527) and maps the `shearphoto_common` static assets. Start the screenshot endpoint separately when saving is needed; see [Backend Documentation](#backend-documentation). Press `Ctrl+C` to stop the server started in this terminal.
 
-1. The Vite dev server (5173)
-2. The Java demo endpoint (8080)
-3. The `shearphoto_common` static asset mapping
-4. Shuts everything down together on exit
-
-`npm run py-dev` / `npm run python-dev` start the same frontend plus the Python endpoint (8080); `npm run node-dev` starts the same frontend plus the Node.js endpoint (8080).
 
 ### Production Build
 
@@ -116,16 +173,16 @@ VITE v8.4.1  ready
 npm run build             # build the npm package and the demo site
 npm run build:lib         # build the npm package only
 npm run build:playground  # build the demo site only
-npm run preview           # preview the build locally (127.0.0.1:4173)
+npm run preview           # preview the build locally (127.0.0.1:9528)
 npm run stop              # stop local servers
 ```
 
 Build outputs:
 
-- `packages/shearphoto-vue/dist/`: the npm package, with JS/CSS minified; base64 assets already present in the CSS are losslessly re-compressed and kept as base64, while images inlined during the build are emitted as separate files
-- `apps/playground/dist/`: the demo site, with images not inlined as base64
+- `packages/shearphoto/dist/`: the npm package, with JS/CSS minified; base64 assets already present in the CSS are losslessly re-compressed and kept as base64, while images inlined during the build are emitted as separate files
+- `apps/shearphoto/dist/`: the demo site, with images not inlined as base64
 
-When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the site root. The screenshot endpoint is provided by your own backend and configured through `uploadUrl`; the plugin only handles frontend cropping and submission and does not restrict the backend language.
+When deploying, place `apps/shearphoto/dist/` and `shearphoto_common/` in the site root. The screenshot endpoint is provided by your own backend and configured through `uploadUrl`; the plugin only handles frontend cropping and submission and does not restrict the backend language.
 
 ---
 
@@ -142,15 +199,11 @@ When deploying, place `apps/playground/dist/` and `shearphoto_common/` in the si
 - [Options in Detail](#options-in-detail)
 - [Callbacks and Events](#callbacks-and-events)
 - [External API](#external-api)
-- [Java Backend Tutorial](#java-backend-tutorial)
-- [Python Backend Tutorial](#python-backend-tutorial)
-- [Node.js Backend Tutorial](#nodejs-backend-tutorial)
-- [PHP Backend Tutorial](#php-backend-tutorial)
+- [Backend Documentation](#backend-documentation)
 - [Multiple Instances](#multiple-instances)
 - [Mobile Adaptation](#mobile-adaptation)
 - [Camera Capture](#camera-capture)
 - [Effects](#effects)
-- [Local Examples and Troubleshooting](#local-examples-and-troubleshooting)
 - [FAQ](#faq)
 - [Browser Compatibility](#browser-compatibility)
 - [Contributing](#contributing)
@@ -171,44 +224,35 @@ shearphoto/
 ├─ favicon.ico                       # Site icon
 ├─ apple-touch-icon.png              # iOS home screen icon
 ├─ shearphoto_common/
-│  ├─ css/
-│  │  └─ ShearPhoto.css              # Plugin styles (including mobile layout)
-│  ├─ js/
-│  │  ├─ ShearPhoto.js               # Core (ES5 syntax, parseable by old engines)
-│  │  ├─ ShearPhoto.esm.js           # ESM entry (thin wrapper forwarding to ShearPhoto.js)
-│  │  ├─ alloyimage.js               # Effects engine, loaded on demand the first time effects are used
-│  │  ├─ effects-worker.js           # Effects Worker, loaded on demand
-│  │  ├─ heic2any.min.js             # HEIC decoder, loaded on demand
-│  │  ├─ modern-gif.min.js           # GIF animation codec, loaded on demand
-│  │  ├─ LICENSE.heic2any.txt        # HEIC decoder license
-│  │  ├─ LICENSE.modern-gif.txt      # GIF codec license
-│  │  └─ vue/                        # Vue runtime files used by the demo pages
-│  ├─ images/                        # Backgrounds, icons, default image and zoom bar assets
-│  ├─ file/
-│  │  ├─ photo/                      # Sample images / album assets
-│  │  └─ shearphoto_file/            # Screenshot output directory (must be writable; output is ignored by default)
-│  └─ server/
-│     ├─ java/                       # Spring Boot demo endpoint (default, 8080)
-│     ├─ python/                     # Python demo endpoint (optional, 8080)
-│     │  ├─ server.py                # Demo save endpoint (endpoint path /api/shearphoto)
-│     │  └─ config.py                # Demo configuration
-│     ├─ node/                       # Node.js demo endpoint (optional, 8080)
-│     │  ├─ server.mjs               # Demo save endpoint (endpoint path /api/shearphoto)
-│     │  └─ config.mjs               # Demo configuration
-│     └─ php/                        # PHP demo endpoint (optional)
-│        ├─ shearphoto.php           # Demo save endpoint (the plugin does not depend on a specific backend language)
-│        └─ shearphoto.config.php    # Demo configuration
-├─ apps/playground/                  # Vite + Vue 3 demo application
+│  ├─ static/                        # Frontend static assets (upload the whole directory when deploying)
+│  │  ├─ css/
+│  │  │  └─ ShearPhoto.css           # Plugin styles (including mobile layout)
+│  │  ├─ js/
+│  │  │  ├─ ShearPhoto.js            # Core (ES5 syntax, parseable by old engines)
+│  │  │  ├─ ShearPhoto.esm.js        # ESM entry (thin wrapper forwarding to ShearPhoto.js)
+│  │  │  ├─ alloyimage.js            # Effects engine, loaded on demand the first time effects are used
+│  │  │  ├─ effects-worker.js        # Effects Worker, loaded on demand
+│  │  │  ├─ heic2any.min.js          # HEIC decoder, loaded on demand
+│  │  │  ├─ modern-gif.min.js        # GIF animation codec, loaded on demand
+│  │  │  ├─ LICENSE.heic2any.txt     # HEIC decoder license
+│  │  │  ├─ LICENSE.modern-gif.txt   # GIF codec license
+│  │  │  ├─ album/                   # Album module: index.js list plus one on-demand module per full image
+│  │  │  └─ vue/                     # Vue runtime files used by the demo pages
+│  │  ├─ images/                     # Logo used at the top of the README
+│  │  └─ file/
+│  │     └─ shearphoto_file/         # Screenshot output directory (must be writable; output is ignored by default)
+│  └─ server/                        # Demo backends (java / python / node / php / go / rust / csharp / aspx); see each README and its *官方开发手册.html
+├─ apps/shearphoto/                  # Vite + Vue 3 demo application
 │  ├─ index.html                     # Demo page entry
 │  ├─ src/
 │  │  ├─ App.vue                     # Reuses the root index.vue example component
 │  │  └─ main.js                     # Vue app entry
 │  ├─ scripts/
 │  │  └─ predev.mjs                  # Cleans up leftover Vite processes before dev/preview
-│  └─ vite.config.js                 # Dev server and PHP / Java / Python / Node.js endpoint proxy configuration
-├─ packages/shearphoto-vue/          # npm package (Vue 3 component)
+│  └─ vite.config.js                 # Vite dev server configuration
+├─ packages/shearphoto/          # npm package (Vue 3 component)
 │  ├─ src/
-│  │  ├─ core/                       # Core copy synced from shearphoto_common/js
+│  │  ├─ core/                       # Core copy synced from shearphoto_common/static/js
 │  │  ├─ index.js                    # Component entry
 │  │  └─ style.css                   # Synced from ShearPhoto.css
 │  ├─ images/                        # Images required by package styles
@@ -224,9 +268,7 @@ shearphoto/
 │  └─ LICENSE
 ├─ tools/
 │  ├─ build.mjs                      # Syncs and builds the npm package and demo site in one command
-│  ├─ dev.mjs                        # npm run dev / java-dev / py-dev / python-dev / node-dev / php-dev
-│  ├─ php-server.mjs                 # npm run php (optional PHP)
-│  ├─ php-runtime.mjs                # PHP discovery and startup arguments
+│  ├─ start.mjs                      # npm run dev / *-dist (dev server and production preview)
 │  └─ stop-servers.mjs               # Stops local dev servers
 ├─ package.json                      # npm workspaces and root scripts
 ├─ package-lock.json
@@ -252,8 +294,8 @@ First pick your integration style:
 Place the whole `shearphoto_common` directory somewhere the site can access. The examples below assume it sits in the site root:
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
-<script src="shearphoto_common/js/ShearPhoto.js"></script>
+<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<script src="shearphoto_common/static/js/ShearPhoto.js"></script>
 ```
 
 ### 2. Prepare the container
@@ -270,7 +312,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       //Output size limits: required
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -289,7 +331,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 ### 4. Load an image directly
 
 ```js
-photo.run("shearphoto_common/file/photo/1.jpg");
+photo.run("photo/1.jpg");
 ```
 
 ### 5. Module / ESM import
@@ -297,17 +339,17 @@ photo.run("shearphoto_common/file/photo/1.jpg");
 The native `<script src>` and ESM entry share the same core, so options, callbacks and methods are identical.
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
 
 <script type="module">
-  import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js";
+  import ShearPhoto from "./shearphoto_common/static/js/ShearPhoto.esm.js";
 
   ShearPhoto.MINGGE(function () {
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
       //Static asset directory: required
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       //Output size limits: required
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -319,13 +361,13 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
 The ESM entry also provides named exports:
 
 ```js
-import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/js/ShearPhoto.esm.js";
+import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/static/js/ShearPhoto.esm.js";
 ```
 
 In Vite / Webpack you can import it directly, or configure an alias:
 
 ```js
-import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
+import ShearPhoto from "@/shearphoto_common/static/js/ShearPhoto.esm.js";
 ```
 
 Notes:
@@ -347,20 +389,12 @@ npm install shearphoto
 
 The component requires Vue 3, with a peer dependency range of `^3.2.0` (that is, `>=3.2.0 <4.0.0`); if your project already has a matching Vue 3, you do not need to install it again. The current demo project uses Vue 3.5.47. The package already bundles the core JS, effects engine, styles, images and TypeScript definitions (`index.d.ts`), so nothing else needs to be downloaded or installed.
 
-After installation, copy the static assets into your project's `public` directory (the path is customizable; just keep it consistent with `relativeUrl`):
-
-```bash
-mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto/images public/shearphoto_common/
-cp -R node_modules/shearphoto/js public/shearphoto_common/
-```
-
 The corresponding options:
 
 ```js
 const options = {
-  //Static asset directory: required, points to public/shearphoto_common/
-  relativeUrl: "/shearphoto_common/",
+  //Static asset directory: required, points to public/shearphoto_common/static/
+  relativeUrl: "/shearphoto_common/static/",
   //Output size limits: required; the array length is the number of images generated and uploaded
   outputSizes: [250, 100, 50],
   //Screenshot endpoint: required when saving
@@ -398,7 +432,7 @@ import { ref } from "vue";
 const photoRef = ref(null);
 
 const options = {
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, "35%", "35%"],
@@ -437,7 +471,7 @@ See [index.vue](index.vue) in the repository root for a complete runnable exampl
 
 ```js
 photoRef.value.save();                  //Save the screenshot
-photoRef.value.load("shearphoto_common/file/photo/3.jpg"); //Import by URL; the URL is loaded as-is
+photoRef.value.load("photo/3.jpg"); //Import by URL; the URL is loaded as-is
 photoRef.value.loadFile(file);           //Import a File from an external input
 photoRef.value.zoom(1.2);                //Zoom in by 20%
 photoRef.value.applyEffect("美肤");      //Apply an effect
@@ -561,8 +595,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 You can pass an id string or a DOM object directly:
 
 ```js
-photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
-photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
+photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/static/", outputSizes: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/static/", outputSizes: [250, 100, 50] });
 ```
 
 The plugin does not center, float or add margins to the container, nor does it modify the container's existing inline styles or class names; plugin content starts from the left edge of the container by default. If you need centering, handle it in your own container, for example:
@@ -579,7 +613,7 @@ Required. Specifies the **static asset directory** (`images`, `js` and other on-
 
 - It is no longer inferred automatically and must be passed explicitly in `init`;
 - Relative paths, absolute paths and CDN URLs are all supported;
-- The image URLs passed to `run` / `load` are no longer joined with `relativeUrl`; album `url` values that are relative paths are still resolved against it.
+- The image URLs passed to `run` / `load` and the album `src` / `url` values are never joined with `relativeUrl`; they are used as-is.
 
 ```js
 photo.init({
@@ -593,7 +627,7 @@ photo.init({
 
 ### `uploadUrl` and the API contract
 
-`uploadUrl` is the address of your upload endpoint. The plugin only handles frontend cropping and submission and does not restrict the backend language: Node.js, Java, Python, PHP and others all work as long as they accept requests following the contract below. `uploadUrl` is required when saving screenshots: without it you can still initialize, pick and crop, but clicking save shows a tip; when `localSave: true` is enabled, no backend or `uploadUrl` is needed.
+`uploadUrl` is the address of your upload endpoint. The plugin only handles frontend cropping and submission and does not restrict the backend language, as long as the endpoint follows the contract below. `uploadUrl` is required when saving screenshots: without it you can still initialize, pick and crop, but clicking save shows a tip; when `localSave: true` is enabled, no backend or `uploadUrl` is needed.
 
 Integration takes three steps:
 
@@ -617,7 +651,7 @@ Integration takes three steps:
 | `upImg[]` | Blob[] | Used for multiple outputs; repeated in `outputSizes` order, with no count limit |
 | Fields in `extraParams` | Any | Attached and submitted as-is |
 
-> The demo backend validates every image first; if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no partial files are saved.
+The demo backends also accept numbered fields such as `upImg1`, `upImg2`…`upImgN`; empty slots, 0-byte files and duplicated numbers are handled slightly differently per backend, so see the matching backend manual under [Backend Documentation](#backend-documentation) for the details.
 
 #### Success response
 
@@ -643,9 +677,9 @@ Return HTTP 200 with a JSON array as the body, where each item corresponds to on
 When the built-in completion screen displays images, a relative `ImgUrl` is resolved against `relativeUrl`; the `serverdata` passed to the `complete` callback / event stays exactly as returned by the backend and is not rewritten.
 
 ```js
-//relativeUrl = "/shearphoto_common/"
+//relativeUrl = "/shearphoto_common/static/"
 ImgUrl = "file/shearphoto_file/a.jpg"
-//final URL in the built-in completion screen: /shearphoto_common/file/shearphoto_file/a.jpg
+//final URL in the built-in completion screen: /shearphoto_common/static/file/shearphoto_file/a.jpg
 ```
 
 #### Failure response
@@ -697,7 +731,7 @@ These control the “选择照片” (Choose Photo) and “拍摄照片” (Take
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   // Boolean: visibility only, default text
   selectImage: true,
@@ -730,15 +764,25 @@ To use the plugin as a product image magnifier, set `preview` to a larger width 
 ### `album`
 
 ```js
+// Use the album module shipped with the package: the list only holds small thumbnails, and the full image is loaded on demand
+import { album } from "shearphoto/album";
+album: album
+
+// Or write it yourself; src and url are full addresses
 album: [
-  { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
-  { src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" }
+  { src: "photo/1.jpg", url: "photo/1.jpg" },
+  { src: "photo/2.jpg", url: "photo/2.jpg" }
+]
+
+// url may also be a function or a Promise: the address is resolved on click, which suits large images
+album: [
+  { src: "photo/thumb-1.jpg", url: function () { return fetchPhotoUrl(1); } }
 ]
 
 // Keep the album entry text, dialog title, visibility and image data in one option
 album: {
   list: [
-    { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" }
+    { src: "photo/1.jpg", url: "photo/1.jpg" }
   ],
   text: "Albums",                    // button text, defaults to “相册选取”
   title: "点击图片即可载入截图",      // dialog title, defaults to “点击图片即可载入截图”; pass an empty string to leave it blank
@@ -746,7 +790,7 @@ album: {
 }
 ```
 
-`src` is the image URL shown on the page, while `url` is the image URL loaded when an album item is clicked; a relative `url` is resolved against `relativeUrl`. The default is `false` (album disabled).
+`src` is the image URL shown on the page, while `url` is the image URL loaded when an album item is clicked; both are used as-is and are never resolved against `relativeUrl`, so write full addresses. `url` may also be a function or a Promise, in which case the address is resolved on click. The default is `false` (album disabled).
 
 ### `localSave`
 
@@ -967,7 +1011,7 @@ window.ShearPhoto.MINGGE(function () {
 
   photo.init({
     container: "my-photo",
-    relativeUrl: "shearphoto_common/",
+    relativeUrl: "shearphoto_common/static/",
     uploadUrl: "/api/crop",
     localSave: false, //optional: when true, screenshots are generated locally and shown without a backend
     scopeWidth: 500,
@@ -1002,7 +1046,7 @@ ShearPhoto provides four hooks (`afterLoad`, `beforeSubmit`, `onError`, `complet
 
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` | Image loaded, before entering cropping | `image` (`object`) | { src: "blob:http://127.0.0.1:5173/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `afterLoad` | `init({ afterLoad: fn })` | Image loaded, before entering cropping | `image` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | `beforeSubmit` | `init({ beforeSubmit: fn })` | Screenshot generated, before submitting to the backend | `postData` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `onError` | `init({ onError: fn })` | Image load failure or screenshot save failure | `error` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | `complete` | `init({ complete: fn })` or `photo.complete = fn` | After the backend returns success | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
@@ -1075,10 +1119,10 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 Hand an image URL to the plugin and it enters the cropping screen immediately. The URL is given to the browser as-is, **without prefixing `relativeUrl`**.
 
 ```js
-photo.run("shearphoto_common/file/photo/1.jpg");
+photo.run("photo/1.jpg");
 photo.run("https://example.com/photo.jpg");
 
-photo.run("shearphoto_common/file/photo/1.jpg", function (image) {
+photo.run("photo/1.jpg", function (image) {
   if (image) {
     console.log(image.naturalWidth, image.naturalHeight);
   } else {
@@ -1087,7 +1131,7 @@ photo.run("shearphoto_common/file/photo/1.jpg", function (image) {
 });
 
 //Vue component
-photoRef.value.load("shearphoto_common/file/photo/3.jpg");
+photoRef.value.load("photo/3.jpg");
 photoRef.value.load("https://example.com/photo.jpg", function (image) {
   console.log(image);
 });
@@ -1102,7 +1146,7 @@ URL rules:
 
 - Relative URLs are resolved against the **current page URL**, for example `"images/a.jpg"` means `images/a.jpg` next to the current page;
 - URLs starting with `http://`, `https://`, `//`, `/`, `data:` or `blob:` are used as-is;
-- `relativeUrl` is only used for plugin static assets (`images`, `js`, etc.) and relative album `url` values; it no longer participates in joining `run` image URLs.
+- `relativeUrl` is only used for plugin static assets (`images`, `js`, etc.); it does not participate in joining `run` image URLs or album `src` / `url` values.
 
 Notes:
 
@@ -1173,7 +1217,7 @@ Validation and processing rules:
 - The size limit is controlled by `HTML5FilesSize`, 50MB by default; compression is controlled by `HTML5ZIP`, `[1200, 1]` by default;
 - The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
 - GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/modern-gif.min.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
-- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/heic2any.min.js` (about 1.3MB) loads on the first import, and `shearphoto_common/js/` must be deployed with the project;
+- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/heic2any.min.js` (about 1.3MB) loads on the first import, and `shearphoto_common/static/js/` must be deployed with the project;
 - AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
@@ -1454,7 +1498,7 @@ photo.on("complete", function (serverdata) {
 
 <script>
   document.getElementById("load").onclick = function () {
-    photo.run("shearphoto_common/file/photo/1.jpg");
+    photo.run("photo/1.jpg");
   };
 
   document.getElementById("zoom-in").onclick = function () {
@@ -1479,269 +1523,70 @@ photo.on("complete", function (serverdata) {
 
 ---
 
-## Java Backend Tutorial
+## Backend Documentation
 
-The Java demo endpoint lives in `shearphoto_common/server/java/` and is built with Spring Boot 3.3 / Java 17. Default endpoint:
+### Backend official manuals
 
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
+For detailed parameters, run commands and notes, see:
 
-Start it with:
+- See the [Java backend official manual](shearphoto_common/server/java/Java后端官方开发手册.html)
+- See the [Python backend official manual](shearphoto_common/server/python/Python后端官方开发手册.html)
+- See the [Node.js backend official manual](shearphoto_common/server/node/Node.js后端官方开发手册.html)
+- See the [PHP backend official manual](shearphoto_common/server/php/PHP后端官方开发手册.html)
+- See the [Go backend official manual](shearphoto_common/server/go/Go后端官方开发手册.html)
+- See the [Rust backend official manual](shearphoto_common/server/rust/Rust后端官方开发手册.html)
+- See the [CSharp backend official manual](shearphoto_common/server/csharp/CSharp后端官方开发手册.html)
+- See the [ASPX backend official manual](shearphoto_common/server/aspx/ASPX后端官方开发手册.html)
 
-```bash
-cd shearphoto_common/server/java
-./mvnw spring-boot:run      # use mvnw.cmd on Windows; with Maven 3.8+ installed: mvn spring-boot:run
-```
+> A manual page renders the `README.md` next to it in the browser, so open it through a local HTTP server (serve the repository root with any static server; `npm run dev` only serves the Vue playground and the assets under `shearphoto_common/`). Opening the file directly with `file://` is blocked by the browser and shows no content.
 
-During development you can also run `npm run java-dev` to start both the frontend (5173) and the Java endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
+### One-command backend startup
 
-You only need to edit `shearphoto_common/server/java/src/main/resources/application.yml`. `ShearPhotoProperties.java` is the binding class whose defaults are only a fallback. The response shape, error format and validation order stay stable. See `shearphoto_common/server/java/README.md` for details.
+Run one command from the project root; it starts the frontend (9527) plus that backend (default 59527). Only one backend can run at a time:
 
-> Requires JDK 17+; Maven is optional because the project ships a Maven Wrapper, and `npm run java-dev` falls back to `mvnw` when Maven is not installed. The first run needs network access to download Maven and the dependencies; the default save directory is `shearphoto_common/file/shearphoto_file/`.
+| Backend | Command | Production preview | Backend only |
+| --- | --- | --- | --- |
+| PHP | `npm run php-dev` | `npm run php-dist` | `npm run php` |
+| Python | `npm run py-dev` | `npm run py-dist` | `npm run py` |
+| Node.js | `npm run node-dev` | `npm run node-dist` | `npm run node` |
+| Go | `npm run go-dev` | `npm run go-dist` | `npm run go` |
+| Java | `npm run java-dev` | `npm run java-dist` | `npm run java` |
+| C# / ASP.NET Core | `npm run c#-dev` | `npm run c#-dist` | `npm run c#` |
+| C# / ASPX (Windows only) | `npm run aspx-dev` | `npm run aspx-dist` | `npm run aspx` |
+| Rust | `npm run rust-dev` | `npm run rust-dist` | `npm run rust` |
 
-## Python Backend Tutorial
+Production preview runs `npm run build` first, then serves the built assets through preview port 9528; the backend port and API path stay the same as in development. Use `npm run dist` to preview the frontend build without a backend. The backend-only commands skip every frontend step and never stop a frontend that is already running, which makes them handy for restarting just the backend.
 
-The Python demo endpoint lives in `shearphoto_common/server/python/` and needs only the Python 3.8+ standard library, with no third-party packages. Its endpoint path matches the Java version:
+A missing runtime triggers a prompt to download a portable build into `runtime/` (roughly 15–300 MB, network required) before starting; `runtime/` is gitignored and Maven comes from the bundled `mvnw`. Rust has no official portable archive, so the official `rustup-init` is used instead: the stable toolchain is installed with the minimal profile into `runtime/rustup`, and both `RUSTUP_HOME` and `CARGO_HOME` point there, so no `.cargo` / `.rustup` is written to your home directory. Use `PHP_BIN` / `GO_BIN` / `PYTHON_BIN` / `JAVA_HOME` / `DOTNET_BIN` / `CARGO_BIN` to point at a specific runtime, `SHEARPHOTO_PORTABLE=1` to always use the portable build, `SHEARPHOTO_INSTALL=1` to download without a prompt in non-interactive terminals, and `SHEARPHOTO_NO_DOWNLOAD=1` to disable downloading. Per-runtime settings live in each runtime's own folder — `runtime/php/php.ini`, `runtime/python/python.env` (plus `sitecustomize.py`), `runtime/node/node.env`, `runtime/go/go.env`, `runtime/dotnet/dotnet.env`, `runtime/java/java.env`, `runtime/rust/rust.env` — and any missing file is generated automatically.
 
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
+Build caches for every backend live under `runtime/` at the repository root, so backend source folders stay clean: Java `target` is redirected by `pom.xml` to `runtime/java/target`, C# `bin` / `obj` by `Directory.Build.props` to `runtime/csharp`, Rust `target` by `.cargo/config.toml` to `runtime/rust/target`, and the Go build/module caches plus Python `__pycache__` are redirected by the startup scripts to `runtime/go` and `runtime/python`.
 
-Start it with:
+What all demo backends share:
 
-```bash
-cd shearphoto_common/server/python
-python3 server.py          # port comes from config.py
-python3 server.py 8080     # override the port
-```
+- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/ShearPhotoUpload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
+- The same validation order: count → size → real format → width/height → ratio → save as-is; one rejected image rejects the whole batch and leaves no partial files.
+- Screenshots are saved to `shearphoto_common/static/file/shearphoto_file` by default; the Vite dev server maps that directory, so previews display directly.
 
-During development run `npm run py-dev` or `npm run python-dev` to start both the frontend (5173) and the Python endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
+### Backend parameter overview
 
-You only need to edit `shearphoto_common/server/python/config.py`; the logic, validation order, response shape and error format match the PHP version. See `shearphoto_common/server/python/README.md` for details.
+Backend options are mostly the same. This table only lists names and their purpose; defaults, path bases, complete syntax and notes are in the linked manuals.
 
-> Requires Python 3.8+ (or set `PYTHON_BIN`); the default save directory is `shearphoto_common/file/shearphoto_file/`.
-> The Java and Python versions share `/api/shearphoto` and port 8080, so only one of them can run at a time.
-
-## Node.js Backend Tutorial
-
-The Node.js demo endpoint lives in `shearphoto_common/server/node/` and needs only Node.js built-in modules, with no third-party packages. Its endpoint path matches the Java version:
-
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
-
-Start it with:
-
-```bash
-cd shearphoto_common/server/node
-node server.mjs          # port comes from config.mjs
-node server.mjs 8080     # override the port
-```
-
-During development run `npm run node-dev` to start both the frontend (5173) and the Node.js endpoint (8080). Set the frontend `uploadUrl` to `"/api/shearphoto"`.
-
-You only need to edit `shearphoto_common/server/node/config.mjs`; the logic, validation order, response shape and error format match the PHP version. See `shearphoto_common/server/node/README.md` for details.
-
-> Requires Node.js 22.12+ (the same as the project `engines`); the default save directory is `shearphoto_common/file/shearphoto_file/`.
-> The Java, Python and Node.js versions share `/api/shearphoto` and port 8080, so only one of them can run at a time.
-
-## PHP Backend Tutorial
-
-> The PHP version is an optional backend; the default demo uses Java. It requires a system PHP installation, or set `PHP_BIN` to the php executable.
-
-> The backend endpoint is only a demo; the plugin itself does not restrict the backend language. As long as the endpoint accepts POST form data and returns the agreed JSON, Node, Java, Go or Python work equally well.
-
-The demo endpoints live in `shearphoto_common/server/php/`:
-
-| File | Purpose | Needs changes? |
-| --- | --- | --- |
-| `shearphoto.php` | Endpoint entry: receives data, validates, saves images as-is, returns JSON | Usually only the 【业务扩展区】 (business extension area) at the bottom |
-| `shearphoto.config.php` | Upload types, size limits, file size, ratio, CORS and other settings | Change per project |
-
-### 1. Connect the frontend
-
-```js
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto.php"
-});
-```
-
-The server needs PHP and a writable screenshot directory; GD is not required. Uploads are sent as POST multipart/form-data. The save directory is set by `saveDir` in the config (the sample uses `shearphoto_common/file/shearphoto_file/`); it is created automatically when missing, and a creation failure returns an error.
-
-> The frontend generates any number of images according to `outputSizes` (one per array entry): a single image is sent as `upImg`, while multiple images are sent as `upImg[]` in `outputSizes` order. PHP also accepts `upImg1` / `upImg2` / … / `upImgN`. When `upMaxWH` is an array, each image maps to the corresponding item by index.
->
-> PHP only validates the real image format, file size, dimensions and ratio, then saves the uploaded bytes as-is: no compression, resizing, watermarking or format conversion. GIF frames, frame delays and loop count are preserved exactly.
->
-> PHP validates every image first: if any type, size, dimension or ratio is invalid, the whole batch is rejected with an error that names the failing image and the reason, and no files are saved.
-
-### 2. Edit the configuration
-
-Open `shearphoto_common/server/php/shearphoto.config.php`; the main options are:
-
-```php
-$ShearPhoto["config"] = array(
-  //Save directory (required): an absolute path, or a path relative to shearphoto_common
-  "saveDir" => "file/shearphoto_file",
-  //URL prefix for returned images (required): missing configuration returns an error
-  "saveUrl" => "file/shearphoto_file/",
-  //Crop ratio: supports 1 / 1, 0.75, "3/4", etc.; false / 0 disables the check
-  //An array such as array(1 / 1, 3 / 4) accepts several ratios; any one match passes
-  "proportional" => array(1 / 1, 3 / 4),
-  //Ratio tolerance: "auto" for automatic, 0 for strict, a number for fixed pixel tolerance
-  "proportionalTolerance" => "auto",
-  //Allowed real image formats: anything not listed returns an error
-  "imageTypes" => array("jpg", "png", "gif", "webp"),
-  //Width/height limit: 250 for every image by default; an array can limit each image separately, 0 means unlimited
-  "upMaxWH" => 250,
-  //Maximum size per image (MB)
-  "uploadMaxSize" => 5,
-  //For cross-origin deployment, set the frontend origin; leave empty to omit CORS headers
-  "cors" => ""
-);
-```
-
-Notes:
-
-- `saveDir` is the actual disk directory and is **required**; an absolute path such as `/var/www/uploads` or `C:/uploads` is used as-is, while a relative path is resolved against `shearphoto_common/`. Missing directories are created recursively and PHP must have write permission; if it is not configured the endpoint returns an error;
-- `saveUrl` is the `ImgUrl` prefix returned to the frontend and is **required**; it must match the public URL of `saveDir`, and a missing value makes the endpoint return an error. It can be a relative path, a root path (`/uploads/`) or an absolute CDN URL (`https://cdn.example.com/avatar/`);
-- `proportional` is the enforced ratio, supporting forms such as `1 / 1`, `0.75` and `"3/4"`; `false` or `0` disables the check; you can also pass an array, such as the default `array(1 / 1, 3 / 4)`, in which case each image only needs to match any one of them; keep it consistent with the frontend `proportional`;
-- `proportionalTolerance` controls the ratio tolerance: `"auto"` (recommended) uses pixel-rounding rules (at least 0.5px, 1px when width or height is ≥50px, 1% for large images); `0` means strict, so even 100x99 is rejected (best for 1:1 and other ratios that can be exact in integer pixels; ratios such as 3:4 may be rejected by integer rounding); a number such as `1` or `2` means a fixed pixel tolerance;
-- `imageTypes` is checked against the real file content: `getimagesize` reads the file header and `finfo` cross-checks the MIME type. Only the types listed here are accepted; a missing configuration or a type outside the list returns an error. A txt file renamed to `.jpg` is rejected, while a PNG renamed to `.jpg` is detected as PNG and saved as `.png`;
-- `upMaxWH` defaults to `250`, meaning every image is limited to 250 in both width and height; the maximum count is controlled by `upMaxCount` (default 3, 0 means unlimited). You can also use an array: its length is the maximum number of uploads, and each item only caps the image at the same index. An item of `0` means that image is unlimited. Uploading 1 up to that number is fine, and fewer than the maximum is not an error; **zero uploads or more than the maximum returns an error immediately**. Keep it consistent with the frontend `outputSizes`, otherwise images exceeding the corresponding limit are rejected;
-- `uploadMaxSize` applies to each output image (the original is never uploaded) and is set to 5MB in the demo; the frontend `HTML5FilesSize` default is 50MB and limits the selected original, so the two limit different things and every upload is validated again after passing the frontend check;
-- `cors` accepts a specific origin or `*`; with a specific origin it also sends `Vary: Origin` and caches the OPTIONS preflight result.
-
-> Validation is all-or-nothing: every image is checked for type, size, dimensions and ratio first; files are saved only after all checks pass. If any image fails, the whole batch is rejected with an error such as `第2张图片：与后端绑定的比例不一致`, and nothing is written to disk.
-
-The save directory and returned URL prefix are controlled by `saveDir` / `saveUrl`; see the next section.
-
-### 3. Saving files and filenames
-
-By default images are saved to:
-
-```text
-shearphoto_common/file/shearphoto_file/
-```
-
-The filename is generated by the server, never taken from the uploaded original filename:
-
-```php
-$name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($index + 1) . "." . $info["ext"];
-```
-
-- The extension comes from the real type detected by `getimagesize` (jpg / png / gif / webp), not from the user filename;
-- Files are written with `move_uploaded_file`, never executed or included;
-- The directory is created with `0755` when missing;
-- Files are written only after every image passes validation.
-
-The save directory and URL prefix are controlled by `saveDir` / `saveUrl`; to change the filename rule, edit `saveFile()` in `shearphoto_common/server/php/shearphoto.php`. Example: date subdirectory + random filename:
-
-```php
-private function saveFile($file, $index, $info) {
-    $sub = date("Y/m/d");
-    $dir = $this->saveDir . $sub . DIRECTORY_SEPARATOR;
-    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-        return false;
-    }
-    $name = "avatar_" . date("YmdHis") . "_" . bin2hex(random_bytes(6)) . "_" . ($index + 1) . "." . $info["ext"];
-    $target = $dir . $name;
-    if (!@move_uploaded_file($file["tmp_name"], $target)) {
-        return false;
-    }
-    return array(
-        "ImgUrl" => $this->urlBase . $sub . "/" . $name,
-        "ImgName" => $sub . "/" . $name,
-        "ImgWidth" => (int) $info["width"],
-        "ImgHeight" => (int) $info["height"]
-    );
-}
-```
-
-Naming guidance:
-
-| Case | Recommendation |
+| Option | What it does |
 | --- | --- |
-| General | Random string + index + real extension; avoid collisions and user-controlled names |
-| Per user | `userId + timestamp + random string`; never use a nickname directly |
-| By date | `Y/m/d` subdirectories to avoid too many files in one directory |
-| Original name needed | Store it in the database as `original_name`; never use it as a disk path |
+| `saveDir` | Server directory for saved screenshots; the base for relative paths differs slightly per backend |
+| `saveUrl` | URL prefix returned to the frontend; must match `saveDir` |
+| `proportional` | Allowed crop ratios, for example `1`, `0.75`, `3/4` |
+| `proportionalTolerance` | Ratio tolerance; `auto` adapts, `0` is strict |
+| `imageTypes` | Allowed image formats, for example `jpg,png,gif,webp` |
+| `upMaxWH` | Width/height limit; a single number or a per-image array/comma-separated list |
+| `upMaxCount` | Maximum images per request; `0` means unlimited, ignored when `upMaxWH` is a list |
+| `uploadMaxSize` | Maximum size of one output image (MB) |
+| `cors` | Frontend origin for cross-origin requests; leave empty to omit CORS headers |
+| `host` / `port` | Listen address and port; demo backends default to `59527` |
+| `postMaxSize` | Maximum total request size (MB); controlled by PHP / IIS / ASPX config where applicable |
 
-After saving, store the metadata in your database:
+Option names differ slightly per backend: PHP / Python / Node.js / Go / Rust write `saveDir` directly; Java uses `shearphoto.save-dir` (kebab-case); C# nests it as `shearphoto.saveDir` in `appsettings.json`; ASPX puts it in `web.config` `appSettings`. See the matching manual for the complete syntax.
 
-```php
-$pdo->prepare("INSERT INTO uploads (user_id, path, original_name, mime, size, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())")
-    ->execute(array($userId, $result[0]["ImgName"], $originalName, $mime, $size, $result[0]["ImgWidth"], $result[0]["ImgHeight"]));
-```
-
-Security notes:
-
-- Do not allow script execution in the upload directory; keeping it outside the web root is even better;
-- Use `0644` for files and `0755` for directories; never add the execute bit;
-- Serve images with the correct `Content-Type` and `X-Content-Type-Options: nosniff`;
-- Never build paths from the original filename;
-- Clean up old screenshots that are no longer referenced.
-
-### 4. Where to put your business logic
-
-Open `shearphoto_common/server/php/shearphoto.php` and scroll to the bottom. `$result` is the JSON data that will be sent to the frontend; put your business logic in the success branch:
-
-```php
-/* $result is the JSON data that will be sent to the frontend */
-$result = $shearPhoto->handle();
-
-if (is_array($result) && empty($result["erro"])) {
-    /* 【Business extension area】 Success: images are saved; put business logic here */
-    //Business parameters passed from the frontend via extraParams
-    $userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
-
-    //$result is ordered by upload order; the first item is the first output image
-    $avatar = $result[0]["ImgUrl"];
-
-    //Example: write to the user table, sync to OSS, delete the old avatar, etc.
-    //saveUserAvatar($userId, $avatar);
-} else {
-    /* Failure: record logs, send alerts, etc. */
-}
-
-/* Send $result to the frontend as-is */
-shearphoto_json($result);
-```
-
-> Currently, when validation or saving fails, `handle()` outputs `{"erro":"..."}` internally and ends the request, so failures do not enter the `else` branch. If you want failures to go through that branch too, make `handle()` return `array("erro" => $message)` instead of calling `shearphoto_error()` directly.
-
-Pass business parameters from the frontend:
-
-```js
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto.php",
-  extraParams: { userId: 1001 }
-});
-```
-
-When saving from an external button, pass them straight to `SendServer`:
-
-```js
-photo.SendServer({ userId: 1001 });
-```
-
-Notes:
-
-- Do not modify `ImgUrl`, `ImgName`, `ImgWidth` or `ImgHeight` in `$result`; the frontend depends on these fields;
-- Do not `echo`, `var_dump` or output HTML before `shearphoto_json()`, or the JSON will be corrupted;
-- For database writes, OSS uploads and similar operations, use your own `try/catch` and log errors so they do not affect the already-saved screenshot.
-
-### 5. Response format
-
-Return the corresponding number of items according to the count generated by the frontend; each item corresponds to one output image, and each GIF size is a separate animated GIF file.
-
-The success / failure JSON fields match the [API contract](#api-contract) and are not repeated here. On success the frontend triggers `complete`; on failure it displays the content of `erro`.
 
 ---
 
@@ -1756,7 +1601,7 @@ The success / failure JSON fields match the [API contract](#api-contract) and ar
     var a = new ShearPhoto;
     a.init({
       container: "photo-a",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
@@ -1764,7 +1609,7 @@ The success / failure JSON fields match the [API contract](#api-contract) and ar
     var b = new ShearPhoto;
     b.init({
       container: "photo-b",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
@@ -1806,7 +1651,7 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, tak
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
@@ -1848,7 +1693,7 @@ If you only want one kind of entry:
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   selectImage: false,  //only camera + album
   camera: true
@@ -1866,7 +1711,7 @@ The plugin decides whether to show effects based on `HTML5Effects`:
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   HTML5Effects: true   //enabled
 });
@@ -1901,30 +1746,13 @@ When an effect is active, saving first applies the effect to the **whole origina
 
 | File | Purpose |
 | --- | --- |
-| `shearphoto_common/js/alloyimage.js` | Effects engine, loaded on demand |
-| `shearphoto_common/js/effects-worker.js` | Worker script, loaded on demand |
-| `shearphoto_common/js/heic2any.min.js` | HEIC / HEIF decoder, loaded on demand |
-| `shearphoto_common/js/modern-gif.min.js` | GIF animation codec, loaded on demand when using GIF effects or saving animations |
+| `shearphoto_common/static/js/alloyimage.js` | Effects engine, loaded on demand |
+| `shearphoto_common/static/js/effects-worker.js` | Worker script, loaded on demand |
+| `shearphoto_common/static/js/heic2any.min.js` | HEIC / HEIF decoder, loaded on demand |
+| `shearphoto_common/static/js/modern-gif.min.js` | GIF animation codec, loaded on demand when using GIF effects or saving animations |
 
 > Keep at least `alloyimage.js` and `effects-worker.js`; keep the corresponding decoders only if you use HEIC / GIF. All files are located through `relativeUrl`.
 > If `effects-worker.js` is not deployed, Worker creation fails and the plugin falls back to the main thread automatically; functionality still works, but switching effects may stutter.
-
----
-
-## Local Examples and Troubleshooting
-
-> For local development, see [Local Development](#local-development); for examples and local URLs, see [Live Demos](#live-demos). This section only lists troubleshooting steps.
-
-`localhost` is a secure context, so the in-page camera can be tested directly; when a phone accesses the site via a LAN IP, the camera falls back automatically according to the rules in [Camera Capture](#camera-capture).
-
-### Runtime troubleshooting
-
-- **Port 5173 is in use**: the scaffold uses `strictPort` and will not switch ports automatically. Stop the server with `Ctrl+C`, not `Ctrl+Z` (a suspended process still holds port 5173 and the lock file); you can also run `npm run stop` to end all services of this project at once.
-- **Start only the save endpoint**: run `cd shearphoto_common/server/java && ./mvnw spring-boot:run` (8080, works without a Maven install; use `mvn spring-boot:run` if Maven is installed), or run `npm run java-dev` to start both the frontend and Java. For the Python version run `cd shearphoto_common/server/python && python3 server.py` (8080), or run `npm run py-dev` / `npm run python-dev` to start the frontend as well. For the Node.js version run `cd shearphoto_common/server/node && node server.mjs` (8080), or run `npm run node-dev` to start the frontend as well. The PHP version is optional: install PHP and run `npm run php-dev` (8765), or set `PHP_BIN`.
-- **Vite reports `Cannot find native binding`**: run `npm ci` to reinstall dependencies. Do not commit a `package-lock.json` rewritten by `npm install`; it may remove native packages for other platforms.
-- **Saving produces no image**: check whether `uploadUrl` points to your endpoint, whether the endpoint returns JSON per the [API contract](#api-contract), and whether the browser Network / Console shows errors or CORS messages.
-- **Phone / LAN access**: Vite listens on `0.0.0.0`; when the phone and computer are on the same Wi-Fi, visit `http://<computer-ip>:5173/`. On Windows, if a firewall prompt appears on first start, allow Node.js access to private networks.
-- **Stopping all services**: run `npm run stop` to end the Vite server and the local demo endpoint of this project.
 
 ---
 
@@ -2025,7 +1853,7 @@ When loading cross-origin album or `run` images, the image server must return `A
 
 Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs; see [loadFile](#method-loadfile) for conversion and output rules.
 
-The decoder `shearphoto_common/js/heic2any.min.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `relativeUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and a `blob:` Worker. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
+The decoder `shearphoto_common/static/js/heic2any.min.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `relativeUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and a `blob:` Worker. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
 
 </details>
 
@@ -2098,9 +1926,6 @@ Implementation details:
 
 <table class="author-card">
 	<tr>
-		<td valign="middle" width="72">
-			<img src="shearphoto_common/images/Author.png" width="56" height="56" alt="Portrait of the ShearPhoto author" />
-		</td>
 		<td align="left" valign="middle">
 			<strong>ShearPhoto Author</strong><br />
 			<small>明哥（大头仔 / Mingge "Datouzi")</small>

@@ -1,0 +1,15 @@
+[package]
+name = "shearphoto"
+version = "3.0.3"
+edition = "2021"
+description = "ShearPhoto 3.0 截图接口 Rust Axum 版"
+
+[[bin]]
+name = "shearphoto"
+path = "src/shearphoto.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

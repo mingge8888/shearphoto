@@ -1,0 +1,306 @@
+# ShearPhoto C# 后端（ASP.NET Core 8）
+
+## 快速启动（先记这条）
+
+在项目根目录执行一条命令即可（前端 9527 + C# 接口 59527）：
+
+```bash
+npm run c#-dev
+```
+
+运行时会自动准备：优先用仓库根目录 `runtime/` 里的便携版 .NET SDK，其次是系统 SDK；都没有时会询问是否下载便携版到 `runtime/`（约 200 MB，需要联网），确认后自动装好并启动。只启动接口、改端口和配置参数的方法见下文。
+
+> 注意：`npm run dev` **只启动前端 Vite（9527）**，不会准备运行时、也不会启动 C# 接口；要连后端请用 `npm run c#-dev`。
+
+独立的截图上传校验与保存接口，基于 **ASP.NET Core 8 Minimal API**，只依赖 Web SDK，不需要额外 NuGet 包。
+
+- 接口：`POST /api/shearphoto`
+- 默认地址：`http://127.0.0.1:59527/api/shearphoto`
+- 校验顺序：数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存
+- 任意一张不合格整批拒绝，不会保存部分文件
+- 不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留
+- 与平级目录 `server/aspx/` 下的 WebForms 版是独立实现，代码不共用
+
+## 1. 运行命令
+
+### 1.1 环境要求
+
+- .NET 8 SDK：优先用仓库根目录 `runtime/` 里已装的便携版（8.0.428），其次按 `DOTNET_BIN` → 常见安装目录 → `PATH` 找系统 SDK；都没有时 `npm run c#-dev` 会询问是否下载便携版到 `runtime/`（约 200 MB，需要联网）
+- `SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载
+- Windows / macOS / Linux 均可运行
+
+### 1.2 只启动 C# 接口
+
+```bash
+cd shearphoto_common/server/csharp
+dotnet run
+dotnet run -- 8081   # 用命令行参数覆盖 appsettings.json 的 port
+```
+
+首次运行会还原 Web SDK 依赖；后续可离线运行。默认监听 `http://127.0.0.1:59527`。
+
+### 1.3 前端 + 后端一起跑
+
+在项目根目录执行：
+
+```bash
+npm run c#-dev
+```
+
+这条命令会准备运行时（见 1.1）、先同步核心代码到 npm 包源码，再启动前端 Vite（9527）和 C# 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。
+
+.NET 没有 ini 配置文件：SDK 的环境变量写在 `runtime/dotnet/dotnet.env`（缺失时自动生成，默认关闭遥测和首次运行提示），启动时自动注入。
+
+Vite 已把 `/api/shearphoto` 代理到 `127.0.0.1:59527`，不需要改前端配置。
+
+### 1.4 构建与发布
+
+```bash
+cd shearphoto_common/server/csharp
+dotnet build
+dotnet publish -c Release -o ./publish
+cd publish && dotnet ShearPhoto.Api.dll
+```
+
+`bin/`、`obj/`、`publish/` 都是生成目录，不要提交。
+
+### 1.5 停止服务
+
+- 前台运行：按 `Ctrl+C`
+- 前端服务：按 `Ctrl+C`，或在项目根目录执行 `npm run stop`
+
+## 2. 配置入口
+
+唯一配置文件：
+
+```text
+shearphoto_common/server/csharp/appsettings.json
+```
+
+也可以用环境变量指定另一份 JSON：
+
+```bash
+SHEARPHOTO_CONFIG=/path/to/custom.json dotnet run
+```
+
+相对 `saveDir` 按进程工作目录解析（`npm run c#-dev` 从 `server/csharp` 启动）；默认 `../../static/file/shearphoto_file` 落到 `shearphoto_common/static/file/shearphoto_file`。主程序原样使用，不做拼接。
+
+### 2.1 参数总表
+
+| 分组 | 配置项 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| 服务 | `host` | `"127.0.0.1"` | 监听地址 |
+| 服务 | `port` | `59527` | 监听端口 |
+| 服务 | `postMaxSize` | `50` | 单次请求总体积上限（MB） |
+| 校验 | `shearphoto.saveDir` | `"../../static/file/shearphoto_file"` | 截图保存目录 |
+| 校验 | `shearphoto.saveUrl` | `"file/shearphoto_file/"` | 返回给前端的图片 URL 前缀 |
+| 校验 | `shearphoto.proportional` | `[1, 0.75]` | 允许的比例 |
+| 校验 | `shearphoto.proportionalTolerance` | `"auto"` | 比例容差 |
+| 校验 | `shearphoto.imageTypes` | `["jpg", "png", "gif"]` | 允许的图片类型 |
+| 校验 | `shearphoto.upMaxWH` | `250` | 宽高上限 |
+| 校验 | `shearphoto.upMaxCount` | `3` | 单次最多张数 |
+| 校验 | `shearphoto.uploadMaxSize` | `5` | 单张输出图大小上限（MB） |
+| 校验 | `shearphoto.cors` | `""` | 允许的来源域名 |
+
+### 2.2 参数详细教程
+
+#### `host` 与 `port`：监听地址
+
+```json
+{
+  "host": "127.0.0.1",
+  "port": 59527
+}
+```
+
+- `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
+- `port` 可用 `dotnet run -- 8081` 临时覆盖；命令行参数优先级高于配置文件。
+- 端口必须在 1–65535 之间；改端口后前端 `uploadUrl` 也要改，或自行调整 Vite 代理。
+
+#### `postMaxSize`：请求体积上限
+
+```json
+"postMaxSize": 50
+```
+
+- 单位是 MB，限制整个 `multipart/form-data` 请求，对应 Kestrel 的 `MaxRequestBodySize` 和 multipart 的 `MultipartBodyLengthLimit`。
+- `0` 表示不限制。
+- 多图上传时要按 `单张上限 × 张数` 留余量。
+
+#### `shearphoto.saveDir`：保存目录
+
+```json
+"saveDir": "../../static/file/shearphoto_file"
+```
+
+- 主程序原样使用，不做拼接；相对路径按进程工作目录（`server/csharp`）解析；默认落到 `shearphoto_common/static/file/shearphoto_file`。
+- 可写绝对路径，例如 `"/var/www/uploads/shearphoto"` 或 `C:\\uploads\\shearphoto`。
+- 目录不存在会自动递归创建，但进程必须有写权限。
+- `saveUrl` 原样使用，不补斜杠、不改分隔符。
+
+#### `shearphoto.saveUrl`：图片 URL 前缀
+
+```json
+"saveUrl": "file/shearphoto_file/"
+```
+
+- 后端不会在 `saveUrl` 前面加项目目录，URL 目录层级完全由这一行决定；换目录/URL 层级只改这里，不用改 C# 代码。
+- 原样写入返回值的 `ImgUrl`，前端再用 `relativeUrl` 拼成最终地址。
+- 默认 `relativeUrl` 为 `/shearphoto_common/static/` 时，显示为 `/shearphoto_common/static/file/shearphoto_file/a.jpg`。
+- 可用根路径 `"/uploads/shearphoto/"`，也可用 CDN 完整地址。
+- 必须与 `saveDir` 指向同一份文件，建议以 `/` 结尾。
+
+#### `shearphoto.proportional`：允许比例
+
+```json
+"proportional": [1, 0.75]
+```
+
+- 数组中的每一项都是一种允许比例；每张图符合其中任意一种即可。
+- 支持 `1`、`0.75`、`"3/4"` 等写法。
+- 空数组 `[]` 表示不校验比例。
+- 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里保持默认值即可匹配。
+
+#### `shearphoto.proportionalTolerance`：比例容差
+
+```json
+"proportionalTolerance": "auto"
+```
+
+- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"0"` 或 `0`：严格比例，100×99 也会被拒绝。
+- 数字：固定像素容差，例如 `1`、`2`。
+- 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
+
+#### `shearphoto.imageTypes`：允许类型
+
+```json
+"imageTypes": ["jpg", "png", "gif"]
+```
+
+- 按上传文件的**真实内容**识别，不看扩展名和 MIME 声明。
+- 支持 `jpg`、`jpeg`、`png`、`gif`、`webp`；`jpg` 与 `jpeg` 等价。
+- 只接受列在这里的类型，留空或类型不在列表里会直接报错。
+- 需要 WebP 时改成 `["jpg", "png", "gif", "webp"]`。
+
+#### `shearphoto.upMaxWH` 与 `upMaxCount`：张数与宽高
+
+数字写法——所有图片统一上限，张数看 `upMaxCount`：
+
+```json
+"upMaxWH": 250,
+"upMaxCount": 3
+```
+
+数组写法——第 N 项限制第 N 张，数组长度就是最多张数，`upMaxCount` 被忽略：
+
+```json
+"upMaxWH": [250, 100, 50],
+"upMaxCount": 999
+```
+
+- `0` 表示不限制；数组里的 `0` 表示对应那张不限制宽高。
+- 序号按上传字段顺序匹配：`upImg1` 对应第 1 项，`upImg2` 对应第 2 项。
+- 宽和高分别比较，任意一边超限就整批失败。
+
+#### `shearphoto.uploadMaxSize`：单张大小上限
+
+```json
+"uploadMaxSize": 5
+```
+
+- 单位是 MB，限制的是裁剪输出的图片。
+- 单张超限整批拒绝，不写任何文件。
+- 与 `postMaxSize` 是两道关卡：后者管整个请求，前者管单张业务校验。
+
+#### `shearphoto.cors`：跨域来源
+
+```json
+"cors": "https://www.example.com"
+```
+
+- 留空不输出 CORS 响应头。
+- 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
+- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+
+## 3. 请求与响应
+
+接收 `POST multipart/form-data`，文件字段支持：
+
+- `upImg`
+- `upImg[]`
+- `upImg1`、`upImg2`…`upImgN`
+
+`upImg` 与 `upImg[]` 一起按提交顺序收集（前端只会用其中一种）；两者都没有时才按数字后缀排序使用 `upImg1~N`。空槽位（没选文件、`filename` 为空）会跳过，但序号照占；带文件名但 0 字节的文件会保留，并在校验时报 `第N张图片：文件大小为 0，请重新选择图片`；同一编号字段重复提交时只保留最后一张。
+
+成功返回 HTTP 200：
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/shearphoto_xxx_1.jpg",
+    "ImgName": "shearphoto_xxx_1.jpg",
+    "ImgWidth": 200,
+    "ImgHeight": 200
+  }
+]
+```
+
+失败也返回 HTTP 200：
+
+```json
+{"erro":"第2张图片：与后端绑定的比例不一致"}
+```
+
+前端只需判断是否存在 `erro`。完整字段约定见[根参数手册](../../../README.md#api-contract)。
+
+## 4. 业务扩展
+
+业务代码只写 `ShearPhoto.cs` 里 `class ShearPhoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
+
+```csharp
+// 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
+public bool BeforeSave(Dictionary<string, string> fields, List<BusinessImage> files)
+{
+    // fields: {"userid": "42", "token": "…"}
+    // files:  [{ Index: 0, Size: 12823, Ext: "jpg", Width: 250, Height: 250 }]
+    return true;   // false → 整批拒绝，前端收到「业务校验未通过」
+                   // throw new ShearPhotoException("请先登录") → 整批拒绝，前端看到你的文案
+}
+
+// 业务②：全部落盘成功之后调用；抛异常只记日志，不影响本次响应
+public void AfterSave(Dictionary<string, string> fields, List<SavedImage> result)
+{
+    // result: [{ ImgUrl, ImgName, ImgWidth, ImgHeight }]
+}
+```
+
+`BeforeSave` 的返回值：
+
+| 返回 | 结果 |
+| --- | --- |
+| `true` | 继续保存（默认行为） |
+| `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
+| `throw new ShearPhotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
+
+两种拒绝都发生在写盘之前，磁盘上不会留下文件。`AfterSave` 抛异常时只打印 `[csharp] AfterSave 失败，图片已保存：…`，本次仍返回成功。
+
+前端的业务参数（`extraParams` / `SendServer(postData)`）会以字符串形式进入 `fields`，同名取最后一个，与 PHP 的 `$_POST` 一致。
+
+## 5. 注意事项
+
+1. **端口互斥**：ASP.NET Core 版默认 59527，和 PHP / Java / Python / Node.js / Go 冲突，同时只能启动一个；ASPX 版端口由 IIS 决定。
+2. **脚本名带 `#`**：`npm run c#-dev` 手敲没问题；写进脚本、CI 或 Makefile 时记得加引号（如 `npm run "c#-dev"`），避免 `#` 被当成注释。
+3. **生成目录**：`bin/`、`obj/`、`publish/` 以及仓库里的 `.dotnet/` 便携 SDK 都已被 `.gitignore` 忽略，不要提交。
+4. **路径基准**：`saveDir` 原样使用、不做拼接，相对路径按进程工作目录（默认 `server/csharp`）解析；`saveUrl` 原样使用、不补斜杠，要与之匹配。
+5. **预览依赖静态映射**：接口只返回 `ImgUrl`；开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
+6. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。
+7. **不要改 ASPX 版来实现这里的功能**：`server/aspx/` 是 WebForms 独立实现，用的是 `System.Web`，不能混进 .NET 8 项目。
+8. **业务扩展位置**：写在 `ShearPhoto.cs` 里 `class ShearPhoto` 最底部的 `BeforeSave` / `AfterSave`，上面全是机器方法，新手不用动；具体约定见[业务扩展](#4-业务扩展)。
+
+## 6. 相关文档
+
+- [根参数手册](../../../README.md)
+- [根官方开发手册](../../../官方开发手册.html)
+- [后端接口文档索引](../../../README.md#后端接口文档)
+- [ASPX WebForms 后端](../aspx/README.md)

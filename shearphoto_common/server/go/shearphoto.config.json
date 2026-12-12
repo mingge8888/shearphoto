@@ -1,0 +1,14 @@
+{
+  "host": "127.0.0.1",
+  "port": 59527,
+  "postMaxSize": 50,
+  "saveDir": "../../static/file/shearphoto_file",
+  "saveUrl": "file/shearphoto_file/",
+  "proportional": "1,0.75",
+  "proportionalTolerance": "auto",
+  "imageTypes": "jpg,png,gif",
+  "upMaxWH": "250",
+  "upMaxCount": 3,
+  "uploadMaxSize": 5,
+  "cors": ""
+}

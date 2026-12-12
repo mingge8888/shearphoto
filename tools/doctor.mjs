@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+/**
+ * 环境体检：只读检查，不改文件、不启动服务。
+ * 运行：npm run doctor
+ */
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { SETTINGS, projectRoot as root } from "./settings.mjs";
+
+function portOpen(port) {
+	return new Promise(function (resolve) {
+		const socket = net.createConnection({ host: "127.0.0.1", port: port });
+		socket.setTimeout(500);
+		socket.once("connect", function () {
+			socket.destroy();
+			resolve(true);
+		});
+		socket.once("timeout", function () {
+			socket.destroy();
+			resolve(false);
+		});
+		socket.once("error", function () {
+			resolve(false);
+		});
+	});
+}
+
+function row(label, value) {
+	console.log("  " + label.padEnd(18, " ") + value);
+}
+
+function exists(target) {
+	return fs.existsSync(target);
+}
+
+const REQUIRED_PACKAGES = ["vite", "vue", "@vitejs/plugin-vue", "vite-plugin-image-optimizer"];
+/*各运行时的环境文件（相对 runtime/），启动时缺失会自动生成*/
+const ENV_FILES = [
+	"php/php.ini",
+	"python/python.env",
+	"python/sitecustomize.py",
+	"node/node.env",
+	"go/go.env",
+	"dotnet/dotnet.env",
+	"java/java.env",
+	"rust/rust.env"
+];
+
+async function main() {
+	console.log("ShearPhoto 环境体检（只读）");
+	console.log("");
+
+	console.log("Node.js");
+	const required = (function () {
+		try {
+			const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+			return (pkg.engines && pkg.engines.node) || "未声明";
+		} catch {
+			return "读取失败";
+		}
+	})();
+	row("当前版本", process.versions.node + "（要求 " + required + "）");
+
+	console.log("");
+	console.log("前端依赖");
+	const missing = REQUIRED_PACKAGES.filter(function (name) {
+		return !exists(path.join(root, "node_modules", name, "package.json"));
+	});
+	row("状态", missing.length ? "缺少 " + missing.join("、") + "，执行 npm run shearphoto 会自动 npm ci" : "已安装");
+
+	console.log("");
+	console.log("端口占用");
+	const ports = [
+		["前端 " + SETTINGS.frontend.port, SETTINGS.frontend.port],
+		["预览 " + SETTINGS.preview.port, SETTINGS.preview.port],
+		["后端 " + SETTINGS.backend.port, SETTINGS.backend.port]
+	];
+	for (const item of ports) {
+		row(item[0], await portOpen(item[1]) ? "被占用" : "空闲");
+	}
+
+	console.log("");
+	console.log("当前设置（apps/shearphoto/vite.config.js 顶部 SETTINGS）");
+	row("frontendDir", SETTINGS.frontendDir);
+	row("frontend", SETTINGS.frontend.host + ":" + SETTINGS.frontend.port);
+	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);
+	row("backend", SETTINGS.backend.host + ":" + SETTINGS.backend.port + SETTINGS.backend.apiPath);
+	row("staticDir", SETTINGS.staticDir);
+	row("openBrowser", String(SETTINGS.openBrowser));
+
+	console.log("");
+	console.log("目录");
+	row("前端目录", exists(path.join(root, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
+	for (const name of Object.keys(SETTINGS.backendDir)) {
+		row("后端 " + name, exists(path.join(root, SETTINGS.backendDir[name])) ? "存在" : "缺失：" + SETTINGS.backendDir[name]);
+	}
+
+	console.log("");
+	console.log("运行环境");
+	const runtimeDir = path.join(root, "runtime");
+	let portable = [];
+	try {
+		portable = fs.readdirSync(runtimeDir).filter(function (name) {
+			return /^(php|go|dotnet|jdk)-/.test(name);
+		});
+	} catch {}
+	row("便携版", portable.length ? portable.join("、") : "未下载（首次启动对应 *-dev 时会询问是否下载）");
+	const missingEnv = ENV_FILES.filter(function (name) {
+		return !exists(path.join(runtimeDir, name));
+	});
+	row("运行环境文件", missingEnv.length ? "缺少 " + missingEnv.join("、") + "（启动时自动生成）" : "齐全");
+}
+
+main();

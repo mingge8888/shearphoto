@@ -1,0 +1,6 @@
+.dotnet/
+.dotnet-home/
+.dotnet-tmp/
+bin/
+obj/
+publish/

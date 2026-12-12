@@ -1,0 +1,24 @@
+{
+  "name": "shearphoto-playground",
+  "private": true,
+  "type": "module",
+  "description": "用 Vite + Vue 3 运行根目录 index.vue 的开发沙盒",
+  "scripts": {
+    "predev": "node scripts/predev.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "prepreview": "node scripts/predev.mjs preview",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "shearphoto": "*",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.1",
+    "vite": "8.4.1"
+  }
+}

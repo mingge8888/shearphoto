@@ -1,0 +1,8 @@
+<Project>
+  <!--构建缓存统一放仓库根目录的 runtime/，不在后端目录生成 bin / obj；
+    ArtifactsPath 只能在 Directory.Build.props 或命令行设置，写进 csproj 会报 NETSDK1199-->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)../../../runtime/csharp</ArtifactsPath>
+  </PropertyGroup>
+</Project>

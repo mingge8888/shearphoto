@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="shearphoto_common/images/logo.png" alt="ShearPhoto" height="52" />
+<img src="shearphoto_common/static/images/logo.png" alt="ShearPhoto" height="52" />
 
 # ShearPhoto 3.0 正式版
 
@@ -28,6 +28,10 @@
 
 ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
 
+> **插件核心源代码：`shearphoto_common/static/js/ShearPhoto.js`**
+>
+> **整个 ShearPhoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `alloyimage.js`、GIF 编解码 `modern-gif.min.js`、HEIC 解码器 `heic2any.min.js` 由它按需加载。
+
 | 特性 | 说明 |
 | --- | --- |
 | **GIF 动画** | 支持 GIF 导入与导出，保留帧、帧间隔和循环次数；裁剪、缩放、特效后仍输出动画。 |
@@ -49,7 +53,7 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | --- | --- | --- |
 | npm 包 | Vue 3 / Vite / Webpack 项目 | `npm install shearphoto`，详见 [Vue 3 用法](#vue-3-用法) |
 | 静态文件 | 原生 HTML / 传统页面 | 复制 `shearphoto_common/`，引入 CSS 与 JS，详见 [快速开始](#快速开始) |
-| 源码运行 | 本地体验与二次开发 | `npm ci && npm run dev`，详见 [本地运行](#本地运行) |
+| 源码运行 | 本地体验与二次开发 | `npm run shearphoto`（自动装依赖并启动），详见 [本地运行](#本地运行) |
 
 ```bash
 npm install shearphoto
@@ -65,10 +69,10 @@ npm install shearphoto
 
 | 分类 | 示例 | 说明 | 在线 | 本地地址 |
 | --- | --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | `http://127.0.0.1:8765/index.html` |
-| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | `http://127.0.0.1:8765/index-module.html` |
-| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | `http://127.0.0.1:8765/index-vue.html` |
-| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:5173/` |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
+| Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
+| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:9527/` |
 
 > 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[本地运行](#本地运行)。
 
@@ -76,39 +80,96 @@ npm install shearphoto
 
 ## 本地运行
 
-快速体验只需 3 步。环境要求：Node.js >= 22.12（`node -v` 检查）。
+环境要求：Node.js >= 22.12（`node -v` 检查）。
+
+最省事的一条命令：没装依赖会自动 `npm ci`，装好直接启动前端并打开浏览器。
+
+```bash
+npm run shearphoto
+```
+
+想连后端一起起，在后面加后端名，例如 `npm run shearphoto -- php`。手动安装依赖也可以：
 
 ```bash
 npm ci
-npm run java-dev   # 前端 5173 + Java 接口 8080；只裁剪可改用 npm run dev
 ```
 
-打开 `http://127.0.0.1:5173/`，即可体验选图、拖动、旋转和特效；启动 `npm run java-dev` 后即可保存截图。
+各后端一键运行（同时启动前端 9527 和后端 59527，同一时间只能启动一个）：
+
+```bash
+npm run php-dev     # PHP
+npm run py-dev      # Python（等价 npm run python-dev）
+npm run node-dev    # Node.js
+npm run go-dev      # Go
+npm run java-dev    # Java
+npm run c#-dev      # C# / ASP.NET Core
+npm run rust-dev    # Rust（没装 cargo 时会自动下载 rustup 装进 runtime/）
+npm run aspx-dev    # C# / ASPX，仅 Windows
+```
+
+生产模式预览（先完整构建，再用 preview 端口 9528 跑 dist 产物；后端同样启动，接口地址不变）：
+
+```bash
+npm run dist        # 只预览构建产物，不启动后端
+npm run php-dist    # 构建产物 + PHP
+npm run py-dist     # 构建产物 + Python（等价 npm run python-dist）
+npm run node-dist   # 构建产物 + Node.js
+npm run go-dist     # 构建产物 + Go
+npm run java-dist   # 构建产物 + Java
+npm run c#-dist     # 构建产物 + C# / ASP.NET Core
+npm run aspx-dist   # 构建产物 + C# / ASPX，仅 Windows
+```
+
+只启动后端（前端可以另开终端跑 `npm run dev`；这些命令不会结束已在运行的前端）：
+
+```bash
+npm run php         # 只启动 PHP 后端
+npm run py          # 只启动 Python 后端（等价 npm run python）
+npm run node        # 只启动 Node.js 后端
+npm run go          # 只启动 Go 后端
+npm run java        # 只启动 Java 后端
+npm run c#          # 只启动 C# / ASP.NET Core 后端
+npm run rust        # 只启动 Rust 后端
+npm run aspx        # 只启动 C# / ASPX 后端，仅 Windows
+```
+
+只跑前端（不需要保存截图时）：
+
+```bash
+npm run dev
+```
+
+启动完成后会自动打开浏览器 `http://127.0.0.1:9527/`（没弹出就手动访问），即可体验选图、拖动、旋转和特效。要把截图保存到服务器，请用上面的后端命令，并按[后端接口文档](#后端接口文档)配置 `uploadUrl`。
+
+脚手架只托管自己的 Vue 页面（`index.vue`）；根目录的三个静态演示页不再由它提供，需要时用任意静态服务器打开仓库根目录即可。
+
+辅助命令：
+
+```bash
+npm run doctor        # 环境体检（只读）：Node 版本、依赖、端口占用、目录、运行环境文件
+npm run clean         # 清理构建产物、Vite / 图片压缩缓存和演示截图
+npm run stop          # 停止本项目启动的服务
+npm run shearphoto -- --port 9631 --no-open   # 临时换前端端口、不自动开浏览器
+```
+
+启动前会自检：Node 版本不够会提示升级；前端依赖没装会自动 `npm ci`；端口被别的程序占用会直接提示，而不是去强杀它。
 
 > 首次安装请用 `npm ci`。npm 11 的 `npm install` 存在可选依赖已知问题，可能改写 lock 并删掉其他平台的二进制包，导致 Vite 启动时报 `Cannot find native binding`。
 
-> 截图保存默认使用 Java 演示接口：执行 `npm run java-dev` 会同时启动前端（5173）和 Java 接口（8080），需要 JDK 17+；Maven 可选，没装时自动改用工程自带的 `mvnw`。
-> Python 版接口与 Java 版共用 `/api/shearphoto` 和 8080 端口：安装 Python 3.8+ 后执行 `npm run py-dev` 或 `npm run python-dev`，同样同时启动前端和接口，同一时间只能启动其中一个后端。
-> Node.js 版接口同样共用 `/api/shearphoto` 和 8080 端口：执行 `npm run node-dev` 即可同时启动前端和接口，不需要额外环境。
-> 只做裁剪、不需要保存时执行 `npm run dev` 即可；PHP 版接口仍保留，安装 PHP 后可执行 `npm run php-dev`（8765）。
 > 想停止服务：按 `Ctrl+C`，或执行 `npm run stop`。
+
+> 端口、监听地址、各后端运行目录等设置统一在 [`apps/shearphoto/vite.config.js`](apps/shearphoto/vite.config.js) 顶部的 `SETTINGS` 里改，改完重新执行命令生效。
 
 启动成功后终端会显示：
 
 ```text
 VITE v8.4.1  ready
 
-➜  Local:   http://127.0.0.1:5173/
+➜  Local:   http://127.0.0.1:9527/
 ```
 
-`npm run java-dev` 会启动：
+`npm run dev` 只启动 Vite 开发服务器（9527），并映射 `shearphoto_common` 静态资源；保存截图所需的接口需自行启动，详见[后端接口文档](#后端接口文档)。退出时按 `Ctrl+C` 结束本终端启动的服务。
 
-1. Vite 开发服务器（5173）
-2. Java 演示接口（8080）
-3. 映射 `shearphoto_common` 静态资源
-4. 退出时一起关闭
-
-`npm run py-dev` / `npm run python-dev` 启动的是同一套前端加 Python 接口（8080），`npm run node-dev` 启动的是同一套前端加 Node.js 接口（8080）。
 
 ### 生产构建
 
@@ -116,16 +177,16 @@ VITE v8.4.1  ready
 npm run build             # 构建 npm 包和演示站
 npm run build:lib         # 只构建 npm 包
 npm run build:playground  # 只构建演示站
-npm run preview           # 本地预览构建结果（127.0.0.1:4173）
+npm run preview           # 本地预览构建结果（127.0.0.1:9528）
 npm run stop              # 停止本地服务
 ```
 
 构建产物：
 
-- `packages/shearphoto-vue/dist/`：npm 包，JS/CSS 已压缩；CSS 中原有 base64 会无损压缩后仍保留为 base64，构建内联产生的图片外置为独立文件
-- `apps/playground/dist/`：演示站，图片不内联 base64
+- `packages/shearphoto/dist/`：npm 包，JS/CSS 已压缩；CSS 中原有 base64 会无损压缩后仍保留为 base64，构建内联产生的图片外置为独立文件
+- `apps/shearphoto/dist/`：演示站，图片不内联 base64
 
-部署时把 `apps/playground/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
+部署时把 `apps/shearphoto/dist/` 和 `shearphoto_common/` 放到站点根目录。截图接口由你的项目后端提供，通过 `uploadUrl` 指定；插件本身只负责前端裁剪和提交，不限制后端语言。
 
 ---
 
@@ -142,15 +203,11 @@ npm run stop              # 停止本地服务
 - [参数详解](#参数详解)
 - [回调与事件](#回调与事件)
 - [外部接口调用](#外部接口调用)
-- [Java 接口教程](#java-接口教程)
-- [Python 接口教程](#python-接口教程)
-- [Node.js 接口教程](#nodejs-接口教程)
-- [PHP 接口教程](#php-接口教程)
+- [后端接口文档](#后端接口文档)
 - [多实例用法](#多实例用法)
 - [移动端适配](#移动端适配)
 - [摄像头拍照](#摄像头拍照)
 - [特效说明](#特效说明)
-- [本地示例与排查](#本地示例与排查)
 - [常见问题](#常见问题)
 - [浏览器兼容性](#浏览器兼容性)
 - [参与贡献](#参与贡献)
@@ -171,47 +228,38 @@ shearphoto/
 ├─ favicon.ico                       # 站点图标
 ├─ apple-touch-icon.png              # iOS 主屏图标
 ├─ shearphoto_common/
-│  ├─ css/
-│  │  └─ ShearPhoto.css              # 插件样式（含移动端布局）
-│  ├─ js/
-│  │  ├─ ShearPhoto.js               # 核心（ES5 语法，可被旧内核解析）
-│  │  ├─ ShearPhoto.esm.js           # ESM 入口（薄封装，转发到 ShearPhoto.js）
-│  │  ├─ alloyimage.js               # 特效引擎，首次使用特效时按需加载
-│  │  ├─ effects-worker.js           # 特效 Worker，按需加载
-│  │  ├─ heic2any.min.js             # HEIC 解码器，按需加载
-│  │  ├─ modern-gif.min.js           # GIF 动画编解码，按需加载
-│  │  ├─ LICENSE.heic2any.txt        # HEIC 解码器许可证
-│  │  ├─ LICENSE.modern-gif.txt      # GIF 编解码许可证
-│  │  └─ vue/                        # 演示页使用的 Vue 运行文件
-│  ├─ images/                        # 背景图、图标、默认图、缩放条素材
-│  ├─ file/
-│  │  ├─ photo/                      # 示例图片 / 相册素材
-│  │  └─ shearphoto_file/            # 截图输出目录（需可写，产物默认忽略）
-│  └─ server/
-│     ├─ java/                       # Spring Boot 演示接口（默认，8080）
-│     ├─ python/                     # Python 演示接口（可选，8080）
-│     │  ├─ server.py                # 演示用保存接口（接口地址 /api/shearphoto）
-│     │  └─ config.py                # 演示配置
-│     ├─ node/                       # Node.js 演示接口（可选，8080）
-│     │  ├─ server.mjs               # 演示用保存接口（接口地址 /api/shearphoto）
-│     │  └─ config.mjs               # 演示配置
-│     └─ php/                        # PHP 演示接口（可选）
-│        ├─ shearphoto.php           # 演示用保存接口（插件不依赖特定后端语言）
-│        └─ shearphoto.config.php    # 演示配置
-├─ apps/playground/                  # Vite + Vue 3 演示应用
+│  ├─ static/                        # 前端静态资源（部署时整目录上传）
+│  │  ├─ css/
+│  │  │  └─ ShearPhoto.css           # 插件样式（含移动端布局）
+│  │  ├─ js/
+│  │  │  ├─ ShearPhoto.js            # 核心（ES5 语法，可被旧内核解析）
+│  │  │  ├─ ShearPhoto.esm.js        # ESM 入口（薄封装，转发到 ShearPhoto.js）
+│  │  │  ├─ alloyimage.js            # 特效引擎，首次使用特效时按需加载
+│  │  │  ├─ effects-worker.js        # 特效 Worker，按需加载
+│  │  │  ├─ heic2any.min.js          # HEIC 解码器，按需加载
+│  │  │  ├─ modern-gif.min.js        # GIF 动画编解码，按需加载
+│  │  │  ├─ LICENSE.heic2any.txt     # HEIC 解码器许可证
+│  │  │  ├─ LICENSE.modern-gif.txt   # GIF 编解码许可证
+│  │  │  ├─ album/                   # 相册模块：index.js 清单 + 每张原图一个按需加载的模块
+│  │  │  └─ vue/                     # 演示页使用的 Vue 运行文件
+│  │  ├─ images/                     # README 顶部 Logo
+│  │  └─ file/
+│  │     └─ shearphoto_file/         # 截图输出目录（需可写，产物默认忽略）
+│  └─ server/                        # 演示后端目录（java / python / node / php / go / rust / csharp / aspx），接口说明见各目录 README 与 *官方开发手册.html
+├─ apps/shearphoto/                  # Vite + Vue 3 演示应用
 │  ├─ index.html                     # 演示页入口
 │  ├─ src/
 │  │  ├─ App.vue                     # 复用根目录 index.vue 的示例组件
 │  │  └─ main.js                     # Vue 应用入口
 │  ├─ scripts/
 │  │  └─ predev.mjs                  # 开发/预览前清理残留 Vite 进程
-│  └─ vite.config.js                 # 开发服务器与 PHP / Java / Python / Node.js 接口转发配置
-├─ packages/shearphoto-vue/          # npm 包（Vue 3 组件）
+│  └─ vite.config.js                 # Vite 开发服务器配置
+├─ packages/shearphoto/          # npm 包（Vue 3 组件）
 │  ├─ src/
-│  │  ├─ core/                       # 同步自 shearphoto_common/js 的核心副本
+│  │  ├─ core/                       # 同步自 shearphoto_common/static/js 的核心副本
 │  │  ├─ index.js                    # 组件入口
 │  │  └─ style.css                   # 同步自 ShearPhoto.css
-│  ├─ images/                        # 包内样式所需图片
+│  ├─ images/                        # 与主项目同步的 Logo 图
 │  ├─ js/                            # 特效、HEIC、GIF 等运行时资源
 │  ├─ scripts/
 │  │  ├─ sync-core.cjs               # 从主项目同步核心、CSS 与图片
@@ -224,9 +272,7 @@ shearphoto/
 │  └─ LICENSE
 ├─ tools/
 │  ├─ build.mjs                      # 一键同步并构建 npm 包与演示站
-│  ├─ dev.mjs                        # npm run dev / java-dev / py-dev / python-dev / node-dev / php-dev
-│  ├─ php-server.mjs                 # npm run php（PHP 可选）
-│  ├─ php-runtime.mjs                # PHP 查找与启动参数
+│  ├─ start.mjs                      # npm run dev / *-dist（开发服务器与生产预览）
 │  └─ stop-servers.mjs               # 停止本地开发服务
 ├─ package.json                      # npm workspaces 与根目录脚本
 ├─ package-lock.json
@@ -252,8 +298,8 @@ shearphoto/
 把整个 `shearphoto_common` 目录放到站点可访问的位置，下面以它位于站点根目录为例：
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
-<script src="shearphoto_common/js/ShearPhoto.js"></script>
+<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<script src="shearphoto_common/static/js/ShearPhoto.js"></script>
 ```
 
 ### 2. 准备容器
@@ -270,7 +316,7 @@ shearphoto/
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       //输出尺寸上限：必填
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -289,7 +335,7 @@ shearphoto/
 ### 4. 直接载入图片
 
 ```js
-photo.run("shearphoto_common/file/photo/1.jpg");
+photo.run("photo/1.jpg");
 ```
 
 ### 5. 模块化 / ESM 引入
@@ -297,17 +343,17 @@ photo.run("shearphoto_common/file/photo/1.jpg");
 原生 `<script src>` 与 ESM 使用同一个核心，参数、回调和方法完全一致。
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
 
 <script type="module">
-  import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js";
+  import ShearPhoto from "./shearphoto_common/static/js/ShearPhoto.esm.js";
 
   ShearPhoto.MINGGE(function () {
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
       //静态资源目录：必填
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       //输出尺寸上限：必填
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -319,13 +365,13 @@ photo.run("shearphoto_common/file/photo/1.jpg");
 ESM 入口同时提供命名导出：
 
 ```js
-import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/js/ShearPhoto.esm.js";
+import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/static/js/ShearPhoto.esm.js";
 ```
 
 Vite / Webpack 中可以直接引用，或配置别名：
 
 ```js
-import ShearPhoto from "@/shearphoto_common/js/ShearPhoto.esm.js";
+import ShearPhoto from "@/shearphoto_common/static/js/ShearPhoto.esm.js";
 ```
 
 注意：
@@ -347,20 +393,12 @@ npm install shearphoto
 
 组件要求 Vue 3，peer 依赖范围是 `^3.2.0`（即 `>=3.2.0 <4.0.0`）；项目里已有满足范围的 Vue 3 就不用重复安装。当前演示项目使用 Vue 3.5.47。包内已包含核心 JS、效果引擎、样式、图片和 TypeScript 类型声明（`index.d.ts`），不需要另外下载或安装类型包。
 
-安装后把静态资源复制到项目的 `public` 目录（路径可自定义，保持和 `relativeUrl` 一致即可）：
-
-```bash
-mkdir -p public/shearphoto_common
-cp -R node_modules/shearphoto/images public/shearphoto_common/
-cp -R node_modules/shearphoto/js public/shearphoto_common/
-```
-
 对应的参数：
 
 ```js
 const options = {
-  //静态资源目录：必填，指向 public/shearphoto_common/
-  relativeUrl: "/shearphoto_common/",
+  //静态资源目录：必填，指向 public/shearphoto_common/static/
+  relativeUrl: "/shearphoto_common/static/",
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
   outputSizes: [250, 100, 50],
   //截图接口：保存时必填
@@ -398,7 +436,7 @@ import { ref } from "vue";
 const photoRef = ref(null);
 
 const options = {
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, "35%", "35%"],
@@ -437,7 +475,7 @@ function onError(error) {
 
 ```js
 photoRef.value.save();                  //保存截图
-photoRef.value.load("shearphoto_common/file/photo/3.jpg"); //按地址导入，地址原样加载
+photoRef.value.load("photo/3.jpg"); //按地址导入，地址原样加载
 photoRef.value.loadFile(file);           //外部 input 的 File 导入
 photoRef.value.zoom(1.2);                //放大 20%
 photoRef.value.applyEffect("美肤");      //调用截图特效
@@ -561,8 +599,8 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 可传 id 字符串，也可直接传 DOM：
 
 ```js
-photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
-photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/", outputSizes: [250, 100, 50] });
+photo.init({ container: "my-photo", relativeUrl: "shearphoto_common/static/", outputSizes: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shearphoto_common/static/", outputSizes: [250, 100, 50] });
 ```
 
 插件不会给容器设置居中、浮动或外边距，也不会修改容器已有的行内样式和类名；插件内容默认从容器左侧开始。需要居中时，请由你的容器负责，例如：
@@ -579,7 +617,7 @@ photo.init({ container: document.getElementById("my-photo"), relativeUrl: "shear
 
 - 插件不再自动推断，必须在 `init` 中显式传入；
 - 支持相对路径、绝对路径和 CDN 地址；
-- `run` / `load` 的图片地址不再拼接 `relativeUrl`，相册 `url` 为相对路径时仍会基于它拼接。
+- `run` / `load` 的图片地址和相册的 `src` / `url` 都不拼接 `relativeUrl`，原样使用。
 
 ```js
 photo.init({
@@ -593,7 +631,7 @@ photo.init({
 
 ### `uploadUrl` 与接口约定
 
-`uploadUrl` 是你的上传接口地址，插件只负责前端裁剪和提交，不限定后端语言。Node.js、Java、Python、PHP 等都可以，只要按下面的约定接收请求即可。`uploadUrl` 在保存截图时必填：不配置也能初始化、选图和裁剪，但点击保存会提示；设置 `localSave: true` 时不需要后端，也不要求 `uploadUrl`。
+`uploadUrl` 是你的上传接口地址。插件只负责前端裁剪和提交，不限定后端语言，只要按下面的约定接收请求即可。`uploadUrl` 在保存截图时必填：不配置也能初始化、选图和裁剪，但点击保存会提示；设置 `localSave: true` 时不需要后端，也不要求 `uploadUrl`。
 
 对接只需 3 步：
 
@@ -617,7 +655,7 @@ photo.init({
 | `upImg[]` | Blob[] | 多张输出时使用；按 `outputSizes` 顺序重复提交，数组几项就提交几张，不限制数量 |
 | `extraParams` 中的字段 | 任意 | 原样附加提交 |
 
-> 示例后端接口会先校验全部图片；任意一张类型、大小、宽高或比例不符合要求时整批拒绝，并返回是第几张图片、具体什么错误，不会保存部分文件。
+演示后端还兼容 `upImg1`、`upImg2`…`upImgN` 这种编号字段；空槽位、0 字节文件和重复编号字段的处理各后端略有差异，细节见[后端接口文档](#后端接口文档)里对应后端的手册。
 
 #### 成功响应
 
@@ -643,9 +681,9 @@ photo.init({
 内置完成界面显示图片时，`ImgUrl` 如果是相对路径，会以 `relativeUrl` 为基准解析；传给 `complete` 回调 / 事件的 `serverdata` 保持后端原样，不会被改写。
 
 ```js
-//relativeUrl = "/shearphoto_common/"
+//relativeUrl = "/shearphoto_common/static/"
 ImgUrl = "file/shearphoto_file/a.jpg"
-//内置完成界面最终地址：/shearphoto_common/file/shearphoto_file/a.jpg
+//内置完成界面最终地址：/shearphoto_common/static/file/shearphoto_file/a.jpg
 ```
 
 #### 失败响应
@@ -697,7 +735,7 @@ photo.SetProportional(3 / 4);
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   // 布尔：只控制显隐，文案用默认值
   selectImage: true,
@@ -730,15 +768,25 @@ previewRound: true    // 圆形预览（比例 1:1 时为正圆）
 ### `album`
 
 ```js
+// 直接用包里的相册模块：清单只有小缩略图，点到哪张才按需加载那张原图
+import { album } from "shearphoto/album";
+album: album
+
+// 也可以自己写，src / url 都是完整地址
 album: [
-  { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
-  { src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" }
+  { src: "photo/1.jpg", url: "photo/1.jpg" },
+  { src: "photo/2.jpg", url: "photo/2.jpg" }
+]
+
+// url 还可以是函数或 Promise：点击时才解析出地址再载入，适合按需加载大图
+album: [
+  { src: "photo/thumb-1.jpg", url: function () { return fetchPhotoUrl(1); } }
 ]
 
 // 也可以把相册入口的文案、弹窗标题、显隐和图片数据写在同一个参数里
 album: {
   list: [
-    { src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" }
+    { src: "photo/1.jpg", url: "photo/1.jpg" }
   ],
   text: "相册选取",                    // 按钮文案，默认“相册选取”
   title: "点击图片即可载入截图",        // 弹窗标题，默认“点击图片即可载入截图”；传空字符串可留空
@@ -746,7 +794,7 @@ album: {
 }
 ```
 
-`src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；`url` 为相对路径时会基于 `relativeUrl` 拼接。默认 `false`（关闭相册）。
+`src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；两者都原样使用，不拼接 `relativeUrl`，请写完整地址。`url` 还可以是函数或 Promise，点击时才解析出地址再载入。默认 `false`（关闭相册）。
 
 ### `localSave`
 
@@ -967,7 +1015,7 @@ window.ShearPhoto.MINGGE(function () {
 
   photo.init({
     container: "my-photo",
-    relativeUrl: "shearphoto_common/",
+    relativeUrl: "shearphoto_common/static/",
     uploadUrl: "/api/crop",
     localSave: false, //可选：true 时脱离后端，截图直接本地生成并显示
     scopeWidth: 500,
@@ -1002,7 +1050,7 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` | 图片载入完成，进入裁剪前 | `image` (`object`) | { src: "blob:http://127.0.0.1:5173/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `afterLoad` | `init({ afterLoad: fn })` | 图片载入完成，进入裁剪前 | `image` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | `beforeSubmit` | `init({ beforeSubmit: fn })` | 截图已生成，提交后端之前 | `postData` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `onError` | `init({ onError: fn })` | 载入图片失败或保存截图失败时 | `error` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | `complete` | `init({ complete: fn })` 或 `photo.complete = fn` | 后端返回成功结果后 | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
@@ -1075,10 +1123,10 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 把一个图片地址交给插件，立即进入裁剪界面。地址原样交给浏览器加载，**不再拼接 `relativeUrl`**。
 
 ```js
-photo.run("shearphoto_common/file/photo/1.jpg");
+photo.run("photo/1.jpg");
 photo.run("https://example.com/photo.jpg");
 
-photo.run("shearphoto_common/file/photo/1.jpg", function (image) {
+photo.run("photo/1.jpg", function (image) {
   if (image) {
     console.log(image.naturalWidth, image.naturalHeight);
   } else {
@@ -1087,7 +1135,7 @@ photo.run("shearphoto_common/file/photo/1.jpg", function (image) {
 });
 
 //Vue 组件
-photoRef.value.load("shearphoto_common/file/photo/3.jpg");
+photoRef.value.load("photo/3.jpg");
 photoRef.value.load("https://example.com/photo.jpg", function (image) {
   console.log(image);
 });
@@ -1102,7 +1150,7 @@ photoRef.value.load("https://example.com/photo.jpg", function (image) {
 
 - 相对地址以**当前页面地址**为基准解析，例如 `"images/a.jpg"` 就是当前页面同级的 `images/a.jpg`；
 - `http://`、`https://`、`//`、`/`、`data:`、`blob:` 开头的地址原样使用；
-- `relativeUrl` 只用于插件静态资源（`images`、`js` 等）和相册 `url` 的相对路径，不再参与 `run` 的图片地址拼接。
+- `relativeUrl` 只用于插件静态资源（`images`、`js` 等），不参与 `run` 的图片地址和相册 `src` / `url` 的拼接。
 
 说明：
 
@@ -1173,7 +1221,7 @@ photoRef.value.loadFile(file, function (image) {
 - 大小上限由 `HTML5FilesSize` 控制，默认 50MB；压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 1]`；
 - 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / APNG / BMP / HEIC / HEIF 强制转成 JPEG。PNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
 - GIF 载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 3000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/modern-gif.min.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
-- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/heic2any.min.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/js/`；
+- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/heic2any.min.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/static/js/`；
 - AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
@@ -1454,7 +1502,7 @@ photo.on("complete", function (serverdata) {
 
 <script>
   document.getElementById("load").onclick = function () {
-    photo.run("shearphoto_common/file/photo/1.jpg");
+    photo.run("photo/1.jpg");
   };
 
   document.getElementById("zoom-in").onclick = function () {
@@ -1479,269 +1527,72 @@ photo.on("complete", function (serverdata) {
 
 ---
 
-## Java 接口教程
+## 后端接口文档
 
-Java 版演示接口位于 `shearphoto_common/server/java/`，基于 Spring Boot 3.3 / Java 17，默认接口：
+### 后端官方开发手册
 
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
+详细参数教程、启动命令和注意事项，请点击查看：
 
-启动方式：
+- 点击查看 [Java 后端官方开发手册](shearphoto_common/server/java/Java后端官方开发手册.html)
+- 点击查看 [Python 后端官方开发手册](shearphoto_common/server/python/Python后端官方开发手册.html)
+- 点击查看 [Node.js 后端官方开发手册](shearphoto_common/server/node/Node.js后端官方开发手册.html)
+- 点击查看 [PHP 后端官方开发手册](shearphoto_common/server/php/PHP后端官方开发手册.html)
+- 点击查看 [Go 后端官方开发手册](shearphoto_common/server/go/Go后端官方开发手册.html)
+- 点击查看 [Rust 后端官方开发手册](shearphoto_common/server/rust/Rust后端官方开发手册.html)
+- 点击查看 [CSharp 后端官方开发手册](shearphoto_common/server/csharp/CSharp后端官方开发手册.html)
+- 点击查看 [ASPX 后端官方开发手册](shearphoto_common/server/aspx/ASPX后端官方开发手册.html)
 
-```bash
-cd shearphoto_common/server/java
-./mvnw spring-boot:run      # Windows 用 mvnw.cmd；已装 Maven 3.8+ 可用 mvn spring-boot:run
-```
+> 手册页面在浏览器里读取同目录的 `README.md` 渲染，所以要通过本地 HTTP 服务打开（用任意静态服务器打开仓库根目录；`npm run dev` 只提供 Vue 脚手架和 `shearphoto_common/` 下的资源）；直接双击 `file://` 打开会被浏览器拦截、读不到内容。
 
-开发时也可以执行 `npm run java-dev`，同时启动前端（5173）和 Java 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
+### 后端一键启动
 
-配置只需要改 `shearphoto_common/server/java/src/main/resources/application.yml`；`ShearPhotoProperties.java` 是绑定类，里面的默认值只是兜底，正常不用改。返回结构、错误格式和校验顺序保持稳定。完整说明见 `shearphoto_common/server/java/README.md`。
+在项目根目录执行一条命令，会同时启动前端（9527）和对应后端（默认 59527）；同一时间只能启动一个后端：
 
-> 需要 JDK 17+；Maven 可选，工程自带 Maven Wrapper，没装 Maven 时 `npm run java-dev` 会自动改用 `mvnw`。首次运行需联网下载 Maven 和依赖；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
+| 后端 | 一键启动 | 生产预览 | 仅后端 |
+| --- | --- | --- | --- |
+| PHP | `npm run php-dev` | `npm run php-dist` | `npm run php` |
+| Python | `npm run py-dev` | `npm run py-dist` | `npm run py` |
+| Node.js | `npm run node-dev` | `npm run node-dist` | `npm run node` |
+| Go | `npm run go-dev` | `npm run go-dist` | `npm run go` |
+| Java | `npm run java-dev` | `npm run java-dist` | `npm run java` |
+| C# / ASP.NET Core | `npm run c#-dev` | `npm run c#-dist` | `npm run c#` |
+| C# / ASPX（仅 Windows） | `npm run aspx-dev` | `npm run aspx-dist` | `npm run aspx` |
+| Rust | `npm run rust-dev` | `npm run rust-dist` | `npm run rust` |
 
-## Python 接口教程
+生产预览会先执行 `npm run build`，再用 preview 端口 9528 打开构建产物；后端端口和接口地址与开发模式一致。只预览前端不启动后端时用 `npm run dist`。「仅后端」不检查也不启动前端，也不会结束已在运行的前端，适合前端另开终端时单独重启后端。
 
-Python 版演示接口位于 `shearphoto_common/server/python/`，只依赖 Python 3.8+ 标准库，不需要安装第三方包，接口地址与 Java 版一致：
+缺少运行时会在启动时**询问**是否下载便携版到 `runtime/`（约 15～300 MB，需要联网），确认后自动装好再启动；`runtime/` 不会提交，Maven 用工程自带的 `mvnw`。Rust 官方没有便携包，装的是 `rustup-init`：stable 工具链以 minimal profile 装进 `runtime/rustup`，`RUSTUP_HOME` / `CARGO_HOME` 都指向该目录，不会往用户目录写 `.cargo` / `.rustup`。可用 `PHP_BIN` / `GO_BIN` / `PYTHON_BIN` / `JAVA_HOME` / `DOTNET_BIN` / `CARGO_BIN` 指定已有运行时，`SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载。各运行时的环境设置放在自己目录下：`runtime/php/php.ini`、`runtime/python/python.env`（同目录的 `sitecustomize.py`）、`runtime/node/node.env`、`runtime/go/go.env`、`runtime/dotnet/dotnet.env`、`runtime/java/java.env`、`runtime/rust/rust.env`，文件缺失会自动生成。
 
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
+所有后端的构建缓存都集中在仓库根目录的 `runtime/` 下，后端源码目录只保留代码：Java 的 `target` 由 `pom.xml` 指向 `runtime/java/target`，C# 的 `bin` / `obj` 由 `Directory.Build.props` 指向 `runtime/csharp`，Rust 的 `target` 由 `.cargo/config.toml` 指向 `runtime/rust/target`，Go 的编译缓存和模块缓存、Python 的 `__pycache__` 由启动脚本重定向到 `runtime/go`、`runtime/python`。
 
-启动方式：
+各演示后端一致的部分：
 
-```bash
-cd shearphoto_common/server/python
-python3 server.py          # 端口取 config.py 的 port
-python3 server.py 8080     # 用参数覆盖端口
-```
+- 统一接口 `POST /api/shearphoto`、默认端口 `59527`，换后端不用改前端 `uploadUrl`；同一时间只能启动一个后端。ASPX 版是例外：`npm run aspx-dev` 由 Vite 把 `/api/shearphoto` 重写到 `/ShearPhotoUpload.aspx`（端口仍是 59527），自己部署到 IIS 时接口地址和端口由站点决定。
+- 校验顺序都是 数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存；任意一张不合格整批拒绝，不会留下部分文件。
+- 默认都把截图保存到 `shearphoto_common/static/file/shearphoto_file`；开发演示由 Vite 映射该目录，预览可以直接显示。
 
-开发时执行 `npm run py-dev` 或 `npm run python-dev`，同时启动前端（5173）和 Python 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
+### 后端参数速览
 
-配置只需要改 `shearphoto_common/server/python/config.py`；运行逻辑、校验顺序、返回结构和错误格式与 PHP 版一致。完整说明见 `shearphoto_common/server/python/README.md`。
+各后端配置参数大体一致，这里只列名称和简单用途；默认值、路径基准、完整写法和注意事项请点开后面的官方开发手册。
 
-> 需要 Python 3.8+（或用 `PYTHON_BIN` 指定可执行文件）；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
-> Java 版和 Python 版共用 `/api/shearphoto` 与 8080 端口，同一时间只能启动其中一个。
-
-## Node.js 接口教程
-
-Node.js 版演示接口位于 `shearphoto_common/server/node/`，只依赖 Node.js 内置模块，不需要安装第三方包，接口地址与 Java 版一致：
-
-```text
-POST http://127.0.0.1:8080/api/shearphoto
-```
-
-启动方式：
-
-```bash
-cd shearphoto_common/server/node
-node server.mjs          # 端口取 config.mjs 的 port
-node server.mjs 8080     # 用参数覆盖端口
-```
-
-开发时执行 `npm run node-dev`，同时启动前端（5173）和 Node.js 接口（8080）。前端把 `uploadUrl` 写成 `"/api/shearphoto"` 即可。
-
-配置只需要改 `shearphoto_common/server/node/config.mjs`；运行逻辑、校验顺序、返回结构和错误格式与 PHP 版一致。完整说明见 `shearphoto_common/server/node/README.md`。
-
-> 需要 Node.js 22.12+（与项目 `engines` 一致）；默认保存目录为 `shearphoto_common/file/shearphoto_file/`。
-> Java / Python / Node.js 三个后端共用 `/api/shearphoto` 与 8080 端口，同一时间只能启动其中一个。
-
-## PHP 接口教程
-
-> PHP 版为可选后端，默认演示使用 Java；需要系统安装 PHP，或设置 `PHP_BIN` 指向 php 可执行文件。
-
-> 后端接口只是演示，插件本身不限制后端语言。只要接口能接收 POST 表单并返回约定 JSON，用 Node、Java、Go、Python 都可以。
-
-演示接口位于 `shearphoto_common/server/php/`：
-
-| 文件 | 作用 | 是否需要改 |
-| --- | --- | --- |
-| `shearphoto.php` | 接口入口：接收数据、校验、原样保存图片、返回 JSON | 通常只改底部的【业务扩展区】 |
-| `shearphoto.config.php` | 上传类型、宽高限制、大小、比例、跨域等配置 | 按项目修改 |
-
-### 1. 对接前端
-
-```js
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto.php"
-});
-```
-
-服务器需要 PHP 和截图目录写权限，不依赖 GD；接口通过 POST multipart/form-data 接收上传。保存目录由配置里的 `saveDir` 指定（示例为 `shearphoto_common/file/shearphoto_file/`），不存在时会自动创建，创建失败直接报错。
-
-> 前端按 `outputSizes` 生成任意张数（数组写几项就几张）：只有 1 张时发送 `upImg`，多张时发送 `upImg[]`，顺序与 `outputSizes` 一致；PHP 也兼容 `upImg1` / `upImg2` / … / `upImgN`。`upMaxWH` 为数组时，每张图按序号对应其对应项。
->
-> PHP 只校验图片真实格式、大小、宽高和比例，然后原样保存，不压缩、不缩放、不加水印、不转格式；GIF 动画的帧、帧间隔和循环次数都会原样保留。
->
-> PHP 会先校验全部图片：任意一张类型、大小、宽高或比例不符合要求，整批拒绝并返回是第几张图片、具体什么错误，不会保存任何文件。
-
-### 2. 修改配置
-
-打开 `shearphoto_common/server/php/shearphoto.config.php`，主要配置项如下：
-
-```php
-$ShearPhoto["config"] = array(
-  //截图保存目录：必填，可写绝对路径，或相对 shearphoto_common 的路径
-  "saveDir" => "file/shearphoto_file",
-  //返回给前端的图片 URL 前缀：必填，未配置会直接报错
-  "saveUrl" => "file/shearphoto_file/",
-  //截图比例：支持 1 / 1、0.75、"3/4" 等写法；false / 0 表示不校验
-  //数组表示多种比例，如 array(1 / 1, 3 / 4)，符合任意一种即可
-  "proportional" => array(1 / 1, 3 / 4),
-  //比例容差："auto" 自动；0 严格；数字为固定像素容差
-  "proportionalTolerance" => "auto",
-  //允许接收的图片真实格式：不在列表直接报错
-  "imageTypes" => array("jpg", "png", "gif", "webp"),
-  //每张图的宽高上限：默认统一 250；数组写法可按张限制，0 表示不限制
-  "upMaxWH" => 250,
-  //单张图片大小上限（MB）
-  "uploadMaxSize" => 5,
-  //跨域部署时填写前端域名；留空不输出 CORS 头
-  "cors" => ""
-);
-```
-
-说明：
-
-- `saveDir` 是实际落盘目录，**必填**；填绝对路径（如 `/var/www/uploads`、`C:/uploads`）时按绝对路径使用，填相对路径时相对 `shearphoto_common/` 解析；目录不存在时会自动递归创建，需要 PHP 有写权限；未配置时接口直接返回错误提示；
-- `saveUrl` 是返回给前端的 `ImgUrl` 前缀，**必填**；必须和 `saveDir` 对应的可访问地址一致，未配置时接口直接返回错误提示；可以填相对路径、根路径（`/uploads/`）或 CDN 绝对地址（`https://cdn.example.com/avatar/`）；
-- `proportional` 是强制比例，支持 `1 / 1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验；也可以传数组，如默认的 `array(1 / 1, 3 / 4)`，此时每张图片符合其中任意一种即可；建议与前端 `proportional` 保持一致；
-- `proportionalTolerance` 控制比例容差：`"auto"`（推荐）按像素取整自动计算，规则是“至少 0.5px，宽高 ≥50px 时 1px，大图 1%”；设为 `0` 表示严格比例，`100x99` 也会拒绝（适合 1:1 等能保证整数比例的场景，3:4 等比例可能因整数取整被拒）；设为数字（如 `1`、`2`）表示固定像素容差；
-- `imageTypes` 按文件真实内容判断：`getimagesize` 读文件头，再用 `finfo` 交叉校验 MIME；只有这里列出的类型会被接收，未配置或类型不在列表时直接报错；把 txt 改成 `.jpg` 会被拒绝，PNG 改成 `.jpg` 会被识别为 PNG 并按 `.png` 保存；
-- `upMaxWH` 默认 `250`，表示所有图片宽高统一不超过 250，最多张数由 `upMaxCount` 控制（默认 3，0 不限制）；也可以写成数组，数组长度就是单次最多接收数量，每一项只限制对应序号那张图的宽和高；某一项为 `0` 表示该张不限制；上传 1 到该数量都可以，少于上限不报错，**一张都没有或超过上限会直接返回错误**；建议与前端 `outputSizes` 保持一致，否则超过对应上限的图片会被拒绝；
-- `uploadMaxSize` 按单张输出图计算（原图不会上传），演示配置为 5MB；前端 `HTML5FilesSize` 默认 50MB，限制的是选择原图的大小，两者作用对象不同，前端通过后仍会再经过后端校验；
-- `cors` 填具体域名或 `*`；填具体域名时会输出 `Vary: Origin`，并缓存 OPTIONS 预检结果。
-
-> 校验是全有或全无：先检查所有图片的类型、大小、宽高和比例，全部通过后才开始保存；任意一张不合格都会返回类似 `第2张图片：与后端绑定的比例不一致` 的错误，整批文件都不会落盘。
-
-保存目录和返回 URL 前缀通过配置里的 `saveDir` / `saveUrl` 控制，详见下一节。
-
-### 3. 保存文件与文件名
-
-演示接口默认把图片保存在：
-
-```text
-shearphoto_common/file/shearphoto_file/
-```
-
-文件名由服务端生成，不使用用户上传时的原始文件名：
-
-```php
-$name = "shearphoto_" . uniqid("", true) . "_" . mt_rand(100, 999) . "_" . ($index + 1) . "." . $info["ext"];
-```
-
-- 扩展名来自 `getimagesize` 识别出的真实类型（jpg / png / gif / webp），不是用户文件名；
-- 使用 `move_uploaded_file` 落盘，不执行、不 include；
-- 目录不存在时自动创建，权限 0755；
-- 全部图片校验通过后才开始写入文件。
-
-保存目录和 URL 前缀通过 `saveDir` / `saveUrl` 配置；文件名规则改 `shearphoto_common/server/php/shearphoto.php` 里的 `saveFile()`。示例：按日期分目录 + 随机文件名：
-
-```php
-private function saveFile($file, $index, $info) {
-    $sub = date("Y/m/d");
-    $dir = $this->saveDir . $sub . DIRECTORY_SEPARATOR;
-    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-        return false;
-    }
-    $name = "avatar_" . date("YmdHis") . "_" . bin2hex(random_bytes(6)) . "_" . ($index + 1) . "." . $info["ext"];
-    $target = $dir . $name;
-    if (!@move_uploaded_file($file["tmp_name"], $target)) {
-        return false;
-    }
-    return array(
-        "ImgUrl" => $this->urlBase . $sub . "/" . $name,
-        "ImgName" => $sub . "/" . $name,
-        "ImgWidth" => (int) $info["width"],
-        "ImgHeight" => (int) $info["height"]
-    );
-}
-```
-
-命名建议：
-
-| 场景 | 建议 |
+| 参数名 | 简单用法 |
 | --- | --- |
-| 通用 | 随机字符串 + 序号 + 真实扩展名，避免重名和用户控制文件名 |
-| 按用户 | `userId + 时间 + 随机串`，不要直接用昵称 |
-| 按日期 | `Y/m/d` 子目录，避免单目录文件过多 |
-| 需要原始名 | 数据库单独保存 `original_name`，不要用于磁盘路径 |
+| `saveDir` | 截图保存到服务器的目录；相对路径基准各后端略有不同 |
+| `saveUrl` | 返回给前端的图片地址前缀，要和 `saveDir` 对应 |
+| `proportional` | 允许的截框比例，如 `1`、`0.75`、`3/4` |
+| `proportionalTolerance` | 比例容差；`auto` 自动，`0` 严格 |
+| `imageTypes` | 允许的图片格式，如 `jpg,png,gif,webp` |
+| `upMaxWH` | 图片宽高上限；可统一数字，也可按张写数组或逗号列表 |
+| `upMaxCount` | 单次最多几张图；`0` 不限制，按张写法时以数组长度为准 |
+| `uploadMaxSize` | 单张输出图大小上限（MB） |
+| `cors` | 跨域时填写前端域名；留空不输出 CORS 头 |
+| `host` / `port` | 接口监听地址和端口；演示后端默认 `59527` |
+| `postMaxSize` | 单次请求总体积上限（MB）；PHP / IIS / ASPX 由各自配置控制 |
 
-落盘后建议把元数据写入数据库：
+参数名各后端写法略有不同：PHP / Python / Node.js / Go / Rust 直接写 `saveDir`；Java 写成 `shearphoto.save-dir`（短横线）；C# 写在 `appsettings.json` 的 `shearphoto.saveDir`；ASPX 写在 `web.config` 的 `appSettings`。完整写法见对应手册。
 
-```php
-$pdo->prepare("INSERT INTO uploads (user_id, path, original_name, mime, size, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())")
-    ->execute(array($userId, $result[0]["ImgName"], $originalName, $mime, $size, $result[0]["ImgWidth"], $result[0]["ImgHeight"]));
-```
+参数名各后端写法略有不同：PHP / Python / Node.js / Go / Rust 直接写 `saveDir`；Java 写成 `shearphoto.save-dir`（短横线）；C# 写在 `appsettings.json` 的 `shearphoto.saveDir`；ASPX 写在 `web.config` 的 `appSettings`。完整写法见对应手册。
 
-安全建议：
-
-- 上传目录不要执行脚本，能放到 Web 根目录外更好；
-- 文件权限 0644、目录 0755，不要给执行位；
-- 返回图片时使用正确的 `Content-Type`，并加 `X-Content-Type-Options: nosniff`；
-- 不要用用户原始文件名拼路径；
-- 定期清理未引用的旧截图。
-
-### 4. 在哪里写自己的业务逻辑
-
-打开 `shearphoto_common/server/php/shearphoto.php`，拉到文件底部。`$result` 就是最终发送给前端的 JSON 数据，业务逻辑写在成功分支里：
-
-```php
-/* $result 就是最终发送给前端的 JSON 数据 */
-$result = $shearPhoto->handle();
-
-if (is_array($result) && empty($result["erro"])) {
-    /* 【业务扩展区】成功：图片已经保存，在这里写业务逻辑 */
-    //前端通过 extraParams 传过来的业务参数
-    $userId = isset($_POST["userId"]) ? (int) $_POST["userId"] : 0;
-
-    //$result 按上传顺序排列，第一项就是第一张输出图
-    $avatar = $result[0]["ImgUrl"];
-
-    //示例：写入用户表、同步 OSS、删除旧头像……
-    //saveUserAvatar($userId, $avatar);
-} else {
-    /* 失败时：记录日志、告警等 */
-}
-
-/* 把 $result 原样发送给前端 */
-shearphoto_json($result);
-```
-
-> 当前 `handle()` 遇到校验或保存失败时，会在内部直接输出 `{"erro":"..."}` 并结束请求，因此失败不会进入 `else`；如果希望失败也走统一分支，请让 `handle()` 返回 `array("erro" => $message)`，不要直接调用 `shearphoto_error()`。
-
-前端传入业务参数：
-
-```js
-photo.init({
-  container: "my-photo",
-  relativeUrl: "shearphoto_common/",
-  outputSizes: [250, 100, 50],
-  uploadUrl: "/shearphoto.php",
-  extraParams: { userId: 1001 }
-});
-```
-
-使用外部按钮保存时，直接传给 `SendServer`：
-
-```js
-photo.SendServer({ userId: 1001 });
-```
-
-注意：
-
-- 不要修改 `$result` 里的 `ImgUrl`、`ImgName`、`ImgWidth`、`ImgHeight`，前端依赖这些字段；
-- 不要在 `shearphoto_json()` 之前 `echo`、`var_dump` 或输出 HTML，否则会破坏 JSON；
-- 写库、上传 OSS 等逻辑建议自己 `try/catch` 并记录日志，不要影响已经保存成功的截图。
-
-### 5. 接口返回格式
-
-按前端生成的数量返回对应项，每项对应一张输出图；GIF 的每个尺寸都是一个独立的动画 GIF 文件。
-
-成功 / 失败的 JSON 字段与[接口约定](#api-contract)一致，这里不再重复。前端收到成功结果后会触发 `complete`，失败时会显示 `erro` 的内容。
 
 ---
 
@@ -1756,7 +1607,7 @@ photo.SendServer({ userId: 1001 });
     var a = new ShearPhoto;
     a.init({
       container: "photo-a",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
@@ -1764,7 +1615,7 @@ photo.SendServer({ userId: 1001 });
     var b = new ShearPhoto;
     b.init({
       container: "photo-b",
-      relativeUrl: "shearphoto_common/",
+      relativeUrl: "shearphoto_common/static/",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
@@ -1806,7 +1657,7 @@ photo.SendServer({ userId: 1001 });
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
@@ -1848,7 +1699,7 @@ photo.init({
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   selectImage: false,  //只要拍照 + 相册
   camera: true
@@ -1866,7 +1717,7 @@ photo.init({
 ```js
 photo.init({
   container: "my-photo",
-  relativeUrl: "shearphoto_common/",
+  relativeUrl: "shearphoto_common/static/",
   outputSizes: [250, 100, 50],
   HTML5Effects: true   //开启
 });
@@ -1901,30 +1752,13 @@ photo.init({
 
 | 文件 | 作用 |
 | --- | --- |
-| `shearphoto_common/js/alloyimage.js` | 特效引擎，按需加载 |
-| `shearphoto_common/js/effects-worker.js` | Worker 脚本，按需加载 |
-| `shearphoto_common/js/heic2any.min.js` | HEIC / HEIF 解码器，按需加载 |
-| `shearphoto_common/js/modern-gif.min.js` | GIF 动画编解码，使用 GIF 特效或保存动画时按需加载 |
+| `shearphoto_common/static/js/alloyimage.js` | 特效引擎，按需加载 |
+| `shearphoto_common/static/js/effects-worker.js` | Worker 脚本，按需加载 |
+| `shearphoto_common/static/js/heic2any.min.js` | HEIC / HEIF 解码器，按需加载 |
+| `shearphoto_common/static/js/modern-gif.min.js` | GIF 动画编解码，使用 GIF 特效或保存动画时按需加载 |
 
 > 至少保留 `alloyimage.js` 和 `effects-worker.js`；用到 HEIC / GIF 时再保留对应解码器。所有文件都通过 `relativeUrl` 定位。
 > `effects-worker.js` 未部署时，Worker 创建失败会自动回退主线程，功能仍可用，但切换特效时可能卡顿。
-
----
-
-## 本地示例与排查
-
-> 一键运行见[本地运行](#本地运行)；示例及本地地址见[在线演示](#在线演示)。本节只列常见问题排查。
-
-`localhost` 属于安全上下文，可以直接测试页面内摄像头；手机通过局域网 IP 访问时，摄像头会按[摄像头拍照](#摄像头拍照)中的规则自动降级。
-
-### 运行排查
-
-- **5173 被占用**：脚手架使用 `strictPort`，不会自动换端口。停止服务请用 `Ctrl+C`，不要用 `Ctrl+Z`（挂起后进程仍占用 5173 和锁文件）；也可以执行 `npm run stop` 一次性结束本项目服务。
-- **只想启动保存接口**：执行 `cd shearphoto_common/server/java && ./mvnw spring-boot:run`（8080，没装 Maven 也能跑；已装 Maven 可用 `mvn spring-boot:run`）；或执行 `npm run java-dev` 同时启动前端和 Java。Python 版执行 `cd shearphoto_common/server/python && python3 server.py`（8080），或执行 `npm run py-dev` / `npm run python-dev` 同时启动前端。Node.js 版执行 `cd shearphoto_common/server/node && node server.mjs`（8080），或执行 `npm run node-dev` 同时启动前端。PHP 版为可选：安装 PHP 后执行 `npm run php-dev`（8765），或用 `PHP_BIN` 指定 php 可执行文件。
-- **Vite 报 `Cannot find native binding`**：执行 `npm ci` 重新安装依赖。不要提交 `npm install` 自动改写的 `package-lock.json`，它可能删掉其他平台的二进制包。
-- **保存没有生成图片**：检查 `uploadUrl` 是否指向你的接口，接口是否按[接口约定](#api-contract)返回 JSON，以及浏览器 Network / Console 是否有报错或跨域提示。
-- **手机 / 局域网访问**：Vite 监听 `0.0.0.0`，手机与电脑在同一 Wi-Fi 时访问 `http://<电脑IP>:5173/` 即可。Windows 首次启动如弹出防火墙提示，请允许 Node.js 访问专用网络。
-- **想停止所有服务**：执行 `npm run stop`，会结束本项目的 Vite 和本地演示接口。
 
 ---
 
@@ -2025,7 +1859,7 @@ preview: false
 
 可以。`loadFile` 支持 HEIC / HEIF 及 `.hif`，会在浏览器里无损转成 PNG 后再裁剪、压缩和保存；`run` 只自动转换以 `.heic` / `.heif` 结尾的地址，`.hif` 请改用 `loadFile`；转换与输出规则见 [loadFile](#method-loadfile)。
 
-解码器 `shearphoto_common/js/heic2any.min.js`（约 1.3MB）在首次导入时按需加载，之后复用。转换失败时依次检查：解码器是否随 `relativeUrl` 正确部署、页面是否通过 HTTP(S) 打开、跨域地址是否允许 CORS、CSP 是否放行 WebAssembly 与 `blob:` Worker。转换后按 JPEG 提交，PHP 接口无需适配。
+解码器 `shearphoto_common/static/js/heic2any.min.js`（约 1.3MB）在首次导入时按需加载，之后复用。转换失败时依次检查：解码器是否随 `relativeUrl` 正确部署、页面是否通过 HTTP(S) 打开、跨域地址是否允许 CORS、CSP 是否放行 WebAssembly 与 `blob:` Worker。转换后按 JPEG 提交，PHP 接口无需适配。
 
 </details>
 
@@ -2098,9 +1932,6 @@ preview: false
 
 <table class="author-card">
 	<tr>
-		<td valign="middle" width="72">
-			<img src="shearphoto_common/images/Author.png" width="56" height="56" alt="ShearPhoto 作者肖像" />
-		</td>
 		<td align="left" valign="middle">
 			<strong>ShearPhoto 作者</strong><br />
 			<small>明哥（大头仔）</small>

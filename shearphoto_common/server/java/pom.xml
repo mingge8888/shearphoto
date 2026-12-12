@@ -19,6 +19,9 @@
 
 	<properties>
 		<java.version>17</java.version>
+		<!--构建产物统一放仓库根目录的 runtime/，不在后端目录生成 target；
+		  直接执行 mvn 命令同样生效-->
+		<shearphoto.buildDir>${project.basedir}/../../../runtime/java/target</shearphoto.buildDir>
 	</properties>
 
 	<dependencies>
@@ -29,6 +32,8 @@
 	</dependencies>
 
 	<build>
+		<directory>${shearphoto.buildDir}</directory>
+		<finalName>shearphoto</finalName>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

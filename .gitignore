@@ -6,5 +6,7 @@ node_modules/
 .trae/
 .screenshots/
 .trae-html-share-packages/
-shearphoto_common/file/shearphoto_file/*
-!shearphoto_common/file/shearphoto_file/.gitkeep
+shearphoto_common/static/file/shearphoto_file/*
+!shearphoto_common/static/file/shearphoto_file/.gitkeep
+runtime/
+tests/

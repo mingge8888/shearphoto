@@ -9,7 +9,7 @@
 		<title>ShearPhoto3.0 模块化 ESM 引入示例</title>
 		<link rel="icon" href="favicon.ico" sizes="any" />
 		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-		<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all">
+		<link href="shearphoto_common/static/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all">
 		<style>body{color:#333;background:#f5f6f8;margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Microsoft YaHei,sans-serif}.module-head{color:#fff;background:#505153;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px 28px;padding:22px 24px;display:flex}.module-head-main{flex:560px;min-width:0}.module-head h1{margin:0 0 6px;font-size:18px}.module-head p{color:#d8d8d8;margin:0;font-size:13px}.module-head .module-meta{color:#a9ccf6;margin:0 0 6px;font-size:12px}.module-head-main a{color:#8ec5ff;font-size:13px}.module-manual{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7 0%,#2563eb 100%);border:1px solid #ffffff61;border-radius:999px;flex:none;align-items:center;gap:12px;padding:11px 18px 11px 13px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 12px 28px #154ebe61,inset 0 1px #ffffff47}.module-manual:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 16px 34px #154ebe7a,inset 0 1px #ffffff52}.module-manual:focus-visible{outline-offset:3px;outline:3px solid #ffffffb3}.module-manual-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:34px;height:34px;display:flex}.module-manual-text{flex-direction:column;line-height:1.25;display:flex}.module-manual-text strong{letter-spacing:.3px;font-size:15px;font-weight:700}.module-manual-text small{color:#ffffffd1;letter-spacing:.3px;margin-top:2px;font-size:11px}.module-manual-arrow{opacity:.9;flex:none;transition:transform .2s}.module-manual:hover .module-manual-arrow{transform:translate(2px,-2px)}.module-demo{box-sizing:border-box;background:#fff;border-radius:12px;width:98%;max-width:none;margin:24px auto;padding:16px;box-shadow:0 8px 28px #0f172a14}.module-demo h2{color:#374151;margin:0 0 12px;font-size:15px}#shearphoto_module_demo{justify-content:center;display:flex}.module-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:14px;margin-bottom:14px;padding:12px}.module-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.module-panel-head strong{color:#374151;font-size:13px}.module-panel-head span{color:#8a95a5;font-size:12px}.module-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;display:grid}.module-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.module-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}@media (max-width:760px){.module-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.module-toolbar{grid-template-columns:1fr}}.module-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 13px;font-size:13px;line-height:1;transition:border-color .2s,color .2s,background-color .2s}.module-toolbar button:hover{color:#1d4ed8;background:#eff6ff;border-color:#2563eb}.module-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d5dce6;border-radius:8px;padding:7px 10px;font-size:13px;line-height:1}.module-toolbar select:hover{border-color:#2563eb}.module-foot{color:#8a8f98;text-align:center;padding:0 16px 28px;font-size:12px}@media (max-width:760px){html,body{overflow-x:hidden}.module-head{padding:16px}.module-head h1{font-size:16px}.module-manual{justify-content:flex-start;width:100%;padding:10px 16px 10px 12px}.module-manual-arrow{margin-left:auto}.module-demo{margin:16px auto;padding:12px}}</style>
 	</head>
 
@@ -20,7 +20,7 @@
 				<p class="module-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
 				<p>
 					本页通过
-					<code>import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js"</code>
+					<code>import ShearPhoto from "./shearphoto_common/static/js/ShearPhoto.esm.js"</code>
 					引入同一个核心，不使用全局 <code>&lt;script src&gt;</code>。
 					<a href="index.html">查看原生引入示例</a>
 				</p>
@@ -58,6 +58,7 @@
 					<div class="module-group">
 						<span class="module-group-label">图片</span>
 						<button type="button" data-action="load">导入图片</button>
+						<button type="button" data-action="import-album">导入相册</button>
 						<button type="button" data-action="external-file">外部选图</button>
 						<button type="button" data-action="again">重新选择</button>
 						<input type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" class="module-file-input" hidden style="display:none" />
@@ -106,7 +107,14 @@
 		</div>
 
 		<script type="module">
-			import ShearPhoto from "./shearphoto_common/js/ShearPhoto.esm.js";
+			import ShearPhoto from "./shearphoto_common/static/js/ShearPhoto.esm.js";
+
+			//相册模块按需加载：清单里只有小缩略图，点到哪张才按需加载那张原图。
+			//把图片转成 base64 模块只是 demo 的演示数据，实际开发不要这样：
+			//自己的图片直接放服务器目录，把地址传给 ImportAlbum 即可
+			function importAlbumModule() {
+				return import("./shearphoto_common/static/js/album/index.js");
+			}
 
 			/*
 			 * ESM 用法与原生用法完全一致，只是把 <script src> 换成了 import。
@@ -121,13 +129,13 @@
 					container: "shearphoto_module_demo",
 
 					//静态资源目录；ESM 环境下没有 script 标签可推断，建议显式设置
-					relativeUrl: "shearphoto_common/",
+					relativeUrl: "shearphoto_common/static/",
 
 					//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
 					outputSizes: [250, 100, 50],
 
-					//截图接口：必填，插件不做自动拼接
-					uploadUrl: "shearphoto_common/php/shearphoto.php",
+					//截图接口：必填，插件不做自动拼接（所有演示后端统一用这个地址）
+					uploadUrl: "/api/shearphoto",
 
 					//编辑区与截框比例
 					scopeWidth: 500,
@@ -143,13 +151,7 @@
 					//预览图
 					preview: [150],
 
-					//相册数据；不需要可删掉
-					album: [
-						{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
-						{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
-						{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
-						{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" }
-					],
+					//相册默认留空：实例运行后用 ImportAlbum 外部接口导入（见 init 之后）
 
 					//额外提交参数；默认不传
 					extraParams: {
@@ -165,11 +167,26 @@
 					}
 				});
 
+				//实例运行后用外部接口导入相册：清单里只有小缩略图，点到哪张才按需加载那张原图
+				importAlbumModule().then(function (albumModule) {
+					photo.ImportAlbum(albumModule.album, { mode: "append" });
+				});
+
 				//常用方法演示：与插件内置工具条调用的是同一套 API
 				var actions = {
 					load: function () {
-						//直接按图片地址导入，不经过 input 选图；地址原样加载，不拼接 relativeUrl
-						photo.run("shearphoto_common/file/photo/3.jpg");
+						//按需取相册第 3 张的原图地址再导入；地址原样加载，不拼接 relativeUrl
+						importAlbumModule().then(function (albumModule) {
+							return albumModule.loadPhoto("3");
+						}).then(function (url) {
+							photo.run(url);
+						});
+					},
+					"import-album": function () {
+						//默认追加导入：把相册前 3 张追加到现有列表；改传 { mode: "replace" } 可覆盖现有相册
+						importAlbumModule().then(function (albumModule) {
+							photo.ImportAlbum(albumModule.album.slice(0, 3), { mode: "append" });
+						});
 					},
 					"external-file": function () {
 						//触发外部 input，选图后交给 loadFile

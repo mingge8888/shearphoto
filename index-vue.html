@@ -9,13 +9,13 @@
 	<title>ShearPhoto Vue 3 插件示例</title>
 	<link rel="icon" href="favicon.ico" sizes="any" />
 	<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-	<link href="shearphoto_common/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all" />
+	<link href="shearphoto_common/static/css/ShearPhoto.css" rel="stylesheet" type="text/css" media="all" />
 	<!--特效引擎在首次点击特效时按需加载-->
 	<!--Vue 3 使用 ESM 模块方式引入-->
 	<script type="importmap">
 		{
 			"imports": {
-				"vue": "./shearphoto_common/js/vue/vue.esm-browser.prod.js"
+				"vue": "./shearphoto_common/static/js/vue/vue.esm-browser.prod.js"
 			}
 		}
 	</script>
@@ -27,7 +27,14 @@
 
 	<script type="module">
 		import { createApp, computed, ref } from "vue";
-		import ShearPhotoPlugin from "./shearphoto_common/js/vue/shearphoto-vue.js";
+		import ShearPhotoPlugin from "./shearphoto_common/static/js/vue/shearphoto-vue.js";
+
+		//相册模块按需加载：实例先运行，相册数据到位后再用外部接口导入，不阻塞实例初始化。
+		//把图片转成 base64 模块只是 demo 的演示数据，实际开发不要这样：
+		//自己的图片直接放服务器目录，把地址传给 ImportAlbum 即可
+		function importAlbumModule() {
+			return import("./shearphoto_common/static/js/album/index.js");
+		}
 
 		var App = {
 			setup: function () {
@@ -41,13 +48,13 @@
 					selectedEffect = ref(""),
 					completeData = ref(null),
 					options = {
-						relativeUrl: "shearphoto_common/",
+						relativeUrl: "shearphoto_common/static/",
 
 						//outputSizes：必填，截图输出宽高上限，数组长度就是生成并上传的数量
 						outputSizes: [250, 100, 50],
 
-						//后端截图接口：必填，插件不做自动拼接
-						uploadUrl: "shearphoto_common/php/shearphoto.php",
+						//后端截图接口：必填，插件不做自动拼接（所有演示后端统一用这个地址）
+						uploadUrl: "/api/shearphoto",
 
 						//需要额外提交参数时打开
 						// extraParams: { userId: 1, token: "xxx" },
@@ -75,17 +82,8 @@
 						// preview: [150],
 						translate3d: true,
 						//导入成功后不显示顶部提示
-						loadTip: false,
-						album: [
-							{ src: "shearphoto_common/file/photo/1.jpg", url: "file/photo/1.jpg" },
-							{ src: "shearphoto_common/file/photo/2.jpg", url: "file/photo/2.jpg" },
-							{ src: "shearphoto_common/file/photo/3.jpg", url: "file/photo/3.jpg" },
-							{ src: "shearphoto_common/file/photo/4.jpg", url: "file/photo/4.jpg" },
-							{ src: "shearphoto_common/file/photo/5s.gif", url: "file/photo/5.gif" },
-							{ src: "shearphoto_common/file/photo/6.jpg", url: "file/photo/6.jpg" },
-							{ src: "shearphoto_common/file/photo/7.jpg", url: "file/photo/7.jpg" },
-							{ src: "shearphoto_common/file/photo/8.jpg", url: "file/photo/8.jpg" }
-						]
+						loadTip: false
+						//相册默认留空：实例运行后用 ImportAlbum 外部接口导入（见 onReady）
 					};
 
 				var pretty = computed(function () {
@@ -101,6 +99,10 @@
 				function onReady(instance) {
 					//instance 是 ShearPhoto 实例，可调用 instance.Rotate() 等方法
 					console.log("ShearPhoto ready:", instance);
+					//实例运行后用外部接口导入相册：清单里只有小缩略图，点到哪张才按需加载那张原图
+					importAlbumModule().then(function (albumModule) {
+						instance.ImportAlbum(albumModule.album, { mode: "append" });
+					});
 				}
 
 				function save() {
@@ -108,8 +110,12 @@
 				}
 
 				function load() {
-					//直接按图片地址导入，不经过 input 选图；地址原样加载，不拼接 relativeUrl
-					photoRef.value && photoRef.value.load("shearphoto_common/file/photo/3.jpg");
+					//按需取相册第 3 张的原图地址再导入；地址原样加载，不拼接 relativeUrl
+					importAlbumModule().then(function (albumModule) {
+						return albumModule.loadPhoto("3");
+					}).then(function (url) {
+						photoRef.value && photoRef.value.load(url);
+					});
 				}
 
 				function chooseExternalFile() {

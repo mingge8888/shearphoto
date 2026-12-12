@@ -1,62 +1,66 @@
 /**
- * PHP 运行时查找与参数拼装，供 vite.config.js 和 tools/php-server.mjs 共用。
- * macOS / Linux 读取 php-dev/php.ini，Windows 读取 php-dev/php.win.ini。
+ * PHP 可执行文件查找、php.ini 生成与启动参数拼装，供 tools/php-server.mjs 使用。
+ * 优先 PHP_BIN 环境变量，否则用系统 PATH 的 php；runtime/php/php.ini 缺失就补回来（已存在不覆盖），
+ * 其中便携版 PHP 用 -c 指定加载它，系统 PHP 继续用它自己的配置。
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { envPath } from "./runtime-env.mjs";
+import { SETTINGS, projectRoot } from "./settings.mjs";
 
-export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const phpDev = path.join(projectRoot, "php-dev");
+/*PHP 后端目录：既是站点根目录，也是 PHP 进程的工作目录（相对 saveDir 以它为基准）*/
+export const phpServerDir = path.join(projectRoot, SETTINGS.backendDir.php);
 
-/*按平台选择配置文件，避免把 Windows 的扩展指令带进 macOS / Linux*/
-export function phpIniPath(platform = process.platform) {
-	return path.join(phpDev, platform === "win32" ? "php.win.ini" : "php.ini");
+const runtimeDir = path.join(projectRoot, "runtime");
+
+/*php.ini 放在 PHP 自己的 runtime/php/ 下*/
+export const phpIniPath = envPath("php.ini");
+
+/*演示用 php.ini：上传限制按「单张 20M、最多 20 张」留余量，需与 shearphoto.config.php 的 uploadMaxSize 匹配*/
+const PHP_INI = [
+	"; ShearPhoto 演示用 php.ini（runtime/php 自动生成，可自行修改，重启后生效）",
+	"file_uploads = On",
+	"upload_max_filesize = 20M",
+	"post_max_size = 200M",
+	"max_file_uploads = 20",
+	"memory_limit = 256M",
+	"max_execution_time = 120",
+	"max_input_time = 120",
+	"display_errors = Off",
+	"log_errors = On",
+	"error_reporting = E_ALL",
+	"date.timezone = Asia/Shanghai",
+	"expose_php = Off",
+	""
+].join("\n");
+
+export function findPhp() {
+	return process.env.PHP_BIN || "php";
 }
 
-/*候选路径必须是真实文件；POSIX 下还要求可执行，避免 PHP_BIN 指向普通文本文件*/
-function usablePhp(bin, platform) {
-	if (!bin) return false;
-	try {
-		if (!fs.statSync(bin).isFile()) return false;
-		if (platform !== "win32") fs.accessSync(bin, fs.constants.X_OK);
-		return true;
-	} catch {
-		return false;
-	}
+/*只给 runtime/ 里的便携版生成 ini；系统 PHP 继续用它自己的配置*/
+function isPortablePhp(bin) {
+	if (!path.isAbsolute(bin)) return false;
+	const dir = path.dirname(bin);
+	return dir === runtimeDir || dir.startsWith(runtimeDir + path.sep);
 }
 
-/*PHP 查找顺序：PHP_BIN -> php-dev -> .php-env -> PATH*/
-export function findPhp(platform = process.platform) {
-	const isWin = platform === "win32";
-	const candidates = isWin
-		? [
-			process.env.PHP_BIN,
-			path.join(phpDev, "php.exe"),
-			path.join(phpDev, "php-win", "php.exe"),
-			path.join(projectRoot, ".php-env", "php.exe")
-		]
-		: [
-			process.env.PHP_BIN,
-			path.join(phpDev, "php"),
-			path.join(projectRoot, ".php-env", "php")
-		];
-	for (const bin of candidates) {
-		if (usablePhp(bin, platform)) return path.resolve(bin);
+/*php.ini 缺失就补回来（无论用哪种 PHP）；只有便携版才用 -c 指定它，系统 PHP 继续用它自己的配置*/
+export function ensurePhpIni(bin) {
+	if (!fs.existsSync(phpIniPath)) {
+		fs.mkdirSync(path.dirname(phpIniPath), { recursive: true });
+		fs.writeFileSync(phpIniPath, PHP_INI);
+		console.log("[php] 已生成演示用 php.ini：" + phpIniPath);
 	}
-	/*PATH 中的 php，交给系统解析*/
-	return "php";
+	return isPortablePhp(bin) ? phpIniPath : "";
 }
 
-/*拼装内置服务器参数；Windows 便携版额外用绝对路径指定 ext，防止工作目录不同导致 GD 加载失败*/
-export function phpServerArgs(bin, port, platform = process.platform) {
-	const args = ["-c", phpIniPath(platform)];
-	if (platform === "win32" && bin !== "php") {
-		const extDir = path.join(path.dirname(bin), "ext");
-		if (fs.existsSync(path.join(extDir, "php_gd.dll"))) {
-			args.push("-d", "extension_dir=" + extDir);
-		}
-	}
-	args.push("-S", "127.0.0.1:" + port, "-t", projectRoot);
+export function phpServerArgs(port) {
+	const docroot = phpServerDir;
+	/*路由脚本把 /api/shearphoto 交给 shearphoto.php，与其它后端统一接口地址*/
+	const args = ["-S", "0.0.0.0:" + port, "-t", docroot, path.join(docroot, "router.php")];
+	/*便携版 PHP 编译时没有指向 runtime 的 ini 路径，必须用 -c 指定*/
+	const ini = ensurePhpIni(findPhp());
+	if (ini) args.unshift("-c", ini);
 	return args;
 }
