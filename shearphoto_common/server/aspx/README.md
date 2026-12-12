@@ -39,6 +39,8 @@ npm run aspx-dev
 | `ShearPhotoUpload.aspx.cs` | 一个文件：`class ShearPhoto`（请求处理、校验、存图）+ 类底部的 `BeforeSave` / `AfterSave`，最底下是页面入口 |
 | `web.config` | 业务参数与请求体积限制 |
 
+> `npm run aspx-dev` 会把 IIS Express 进程的临时目录指到 `runtime/aspx/cache`，运行环境文件是 `runtime/aspx/aspx.env`（缺失时自动生成，启动时注入）；`shearphoto_common/server/aspx` 只放页面、代码与 `web.config`，跑起来不会多出缓存文件。
+
 ## 2. 部署与运行命令
 
 ### 2.1 环境要求

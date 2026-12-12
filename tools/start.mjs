@@ -34,8 +34,10 @@
  * Maven 可选：优先读 MVN_BIN / MAVEN_HOME，再探测常见安装目录和 PATH；都没装时用项目自带的 mvnw。
  * Node.js 后端直接用当前 node 进程运行，不需要额外环境。
  * 各后端的运行环境设置放在 runtime/ 下各自的目录：runtime/php/php.ini、runtime/python/python.env、
- *   runtime/node/node.env、runtime/go/go.env、runtime/dotnet/dotnet.env、runtime/java/java.env、runtime/rust/rust.env，
+ *   runtime/node/node.env、runtime/go/go.env、runtime/dotnet/dotnet.env、runtime/java/java.env、runtime/rust/rust.env、
+ *   runtime/aspx/aspx.env，
  *   启动时自动读取并注入；文件缺失会自动生成，改完重新执行命令生效。
+ * ASPX 的动态编译缓存由启动脚本指到 runtime/aspx/cache（通过 TEMP / TMP），后端源码目录不会产生文件。
  * 任一子进程退出都会停止其余服务；Ctrl+C 会一起结束。
  * 前端就绪后自动打开浏览器（地址取 SETTINGS.frontend.port，SETTINGS.openBrowser 可关闭）
  *
@@ -460,8 +462,13 @@ async function main() {
 		} else if (backendKey === "rust") {
 			run("rust", cargo.path, ["run"], { ...runtimeEnv("rust"), ...cargo.env }, backendCwd);
 		} else if (backendKey === "aspx") {
-			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面*/
-			run("aspx", iisExpress, ["/path:" + path.join(root, SETTINGS.backendDir.aspx), "/port:" + SETTINGS.backend.port], process.env, backendCwd);
+			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
+			  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
+			  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
+			const aspxCache = path.join(root, "runtime/aspx/cache");
+			fs.mkdirSync(aspxCache, { recursive: true });
+			run("aspx", iisExpress, ["/path:" + path.join(root, SETTINGS.backendDir.aspx), "/port:" + SETTINGS.backend.port],
+				{ ...runtimeEnv("aspx"), TEMP: aspxCache, TMP: aspxCache }, backendCwd);
 		}
 	}
 

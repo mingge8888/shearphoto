@@ -44,7 +44,8 @@ const ENV_FILES = [
 	"go/go.env",
 	"dotnet/dotnet.env",
 	"java/java.env",
-	"rust/rust.env"
+	"rust/rust.env",
+	"aspx/aspx.env"
 ];
 
 async function main() {

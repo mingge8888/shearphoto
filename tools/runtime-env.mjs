@@ -11,6 +11,7 @@
  *   .NET    runtime/dotnet/dotnet.env  同上
  *   Java    runtime/java/java.env      同上（MAVEN_OPTS 等）
  *   Rust    runtime/rust/rust.env      同上
+ *   ASPX    runtime/aspx/aspx.env      同上，注入 IIS Express 进程（仅 Windows）
  *
  * 文件格式都是 KEY=VALUE，# 开头为注释；改完重新执行对应的 *-dev 命令生效。
  */
@@ -30,7 +31,8 @@ const ENV_HOME = {
 	"go.env": "go",
 	"dotnet.env": "dotnet",
 	"java.env": "java",
-	"rust.env": "rust"
+	"rust.env": "rust",
+	"aspx.env": "aspx"
 };
 
 /*环境文件的绝对路径；php-runtime.mjs 也用它拼 -c 参数*/
@@ -110,6 +112,14 @@ const FILES = {
 		"CARGO_TERM_COLOR=always",
 		"# 首次构建要联网下载 crate；国内加速请在 ~/.cargo/config.toml 里做 source 替换（如 rsproxy.cn）",
 		""
+	].join("\n"),
+	"aspx.env": [
+		"# ASPX 运行环境（runtime/aspx/aspx.env）",
+		"# 由 npm run aspx-dev 读取并注入 IIS Express 进程；格式 KEY=VALUE，# 开头是注释",
+		"# ASP.NET 动态编译的临时文件由启动脚本重定向到 runtime/aspx/cache（TEMP / TMP），",
+		"# 后端源码目录不会产生任何缓存文件",
+		"# 需要额外环境变量时按 KEY=VALUE 往下写",
+		""
 	].join("\n")
 };
 
@@ -167,6 +177,8 @@ export function runtimeEnv(name) {
 		Object.assign(env, readEnvFile("java.env"));
 	} else if (name === "rust") {
 		Object.assign(env, readEnvFile("rust.env"));
+	} else if (name === "aspx") {
+		Object.assign(env, readEnvFile("aspx.env"));
 	}
 	return env;
 }
