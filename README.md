@@ -256,15 +256,16 @@ shearphoto/
 │  └─ vite.config.js                 # Vite 开发服务器配置
 ├─ packages/shearphoto/          # npm 包（Vue 3 组件）
 │  ├─ src/
-│  │  ├─ core/                       # 同步自 shearphoto_common/static/js 的核心副本
+│  │  ├─ core/                       # 同步自 static/js 的核心副本（npm run sync 生成，不纳入版本库）
 │  │  ├─ index.js                    # 组件入口
-│  │  └─ style.css                   # 同步自 ShearPhoto.css
-│  ├─ images/                        # 与主项目同步的 Logo 图
-│  ├─ js/                            # 特效、HEIC、GIF 等运行时资源
+│  │  └─ style.css                   # 同步自 ShearPhoto.css（npm run sync 生成）
+│  ├─ album/                         # 同步自 static/js/album（npm run sync 生成）
+│  ├─ images/                        # 同步自 static/images（npm run sync 生成）
+│  ├─ js/                            # 同步自 static/js 的运行时资源（npm run sync 生成）
 │  ├─ scripts/
 │  │  ├─ sync-core.cjs               # 从主项目同步核心、CSS 与图片
 │  │  └─ extract-css-assets.mjs      # 构建后外置 CSS 引用图片
-│  ├─ dist/                          # 构建产物（ESM 入口、chunks、style.css）
+│  ├─ dist/                          # 构建产物（npm run build 生成，不纳入版本库）
 │  ├─ index.d.ts                     # TypeScript 类型声明
 │  ├─ vite.config.js                 # 库模式构建配置
 │  ├─ package.json
@@ -477,6 +478,7 @@ function onError(error) {
 photoRef.value.save();                  //保存截图
 photoRef.value.load("photo/3.jpg"); //按地址导入，地址原样加载
 photoRef.value.loadFile(file);           //外部 input 的 File 导入
+photoRef.value.importAlbum(list, { mode: "append" }); //运行时追加相册
 photoRef.value.zoom(1.2);                //放大 20%
 photoRef.value.applyEffect("美肤");      //调用截图特效
 photoRef.value.rotate("left");          //左转
@@ -746,7 +748,7 @@ photo.init({
 });
 ```
 
-相册入口同理，`album` 既支持原来的数组写法，也支持 `{ list, text, show }` 把数据、文案、显隐放在同一个参数里（详见 [album](#album)）。
+相册入口同理，`album` 既支持原来的数组写法，也支持 `{ list, text, title, show }` 把数据、文案、标题、显隐放在同一个参数里（详见 [album](#album)）。
 
 三个入口的默认文案分别为「选择图片」「相册选取」「拍摄照片」；`text` 传空字符串时只显示图标、不显示文字。
 
@@ -794,7 +796,9 @@ album: {
 }
 ```
 
-`src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；两者都原样使用，不拼接 `relativeUrl`，请写完整地址。`url` 还可以是函数或 Promise，点击时才解析出地址再载入。默认 `false`（关闭相册）。
+`src` 是页面显示的图片地址，`url` 是点击相册后载入的图片地址；两者都原样使用，不拼接 `relativeUrl`，请写完整地址。`url` 还可以是函数或 Promise，点击时才解析出地址再载入。默认 `false`（关闭相册）。`shearphoto/album` 只是随包提供的示例相册，生产环境请换成自己的图片地址。
+
+实例运行后需要替换或追加相册时，用 [ImportAlbum / importAlbum](#method-importalbum)。
 
 ### `localSave`
 
@@ -1104,6 +1108,7 @@ ShearPhoto 提供 4 个钩子（`afterLoad`、`beforeSubmit`、`onError`、`comp
 | 初始化 | `photo.init(options)` | 组件自动调用 | 无 | 挂载插件；详细请看[参数总览](#参数总览) |
 | 按地址导入图片 | `photo.run(url, callback)` | `photoRef.value.load(url, callback)` | `boolean` | 地址原样加载，不拼 `relativeUrl`；返回 `true` 表示已开始加载，参数或类型不允许时返回 `false`；详细请看[run / load](#method-run) |
 | 从外部 input 导入 | `photo.loadFile(file, callback)` | `photoRef.value.loadFile(file, callback)` | `boolean` | 校验类型和大小，自动压缩；详细请看[loadFile](#method-loadfile) |
+| 运行时导入相册 | `photo.ImportAlbum(album, options)` | `photoRef.value.importAlbum(album, options)` | `boolean` | 覆盖或追加相册，可同时改按钮文案、弹窗标题和显隐；详细请看[ImportAlbum / importAlbum](#method-importalbum) |
 | 放大 / 缩小 | `photo.Zoom(factor)` | `photoRef.value.zoom(factor)` | `boolean` | 相对倍数，如 `1.2`、`0.8`；详细请看[Zoom / zoom](#method-zoom) |
 | 调用特效 | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | 特效 key 或显示名称均可；详细请看[ApplyEffect / applyEffect](#method-applyeffect) |
 | 旋转图片 | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | 无 | `"left"` / `"right"`；详细请看[Rotate / rotate](#method-rotate) |
@@ -1225,6 +1230,59 @@ photoRef.value.loadFile(file, function (image) {
 - AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
+
+<a id="method-importalbum"></a>
+### `ImportAlbum` / `importAlbum`：运行时导入相册
+
+实例运行后替换或追加相册数据，适合相册由接口返回的场景。第一个参数是图片列表或完整配置，第二个参数控制导入方式和本次的按钮文案、弹窗标题、显隐。
+
+```js
+//列表格式：src 是列表缩略图，url 是点击后载入的原图；不写 url 时使用 src
+photo.ImportAlbum([
+  { src: "photo/thumb-1.jpg", url: "photo/1.jpg" },
+  { src: "photo/thumb-2.jpg", url: function () { return fetchPhotoUrl(2); } }
+]);
+
+//覆盖导入（默认）或追加导入
+photo.ImportAlbum(list);                       //覆盖
+photo.ImportAlbum(list, { mode: "append" });   //追加到现有相册后面
+
+//也可以直接传字符串数组，此时 src 与 url 使用同一个地址
+photo.ImportAlbum(["photo/1.jpg", "photo/2.jpg"]);
+
+//文案、标题、显隐可以写在第一个参数的对象里
+photo.ImportAlbum({
+  list: list,
+  text: "我的相册",
+  title: "选一张图片",
+  show: true
+});
+
+//也可以放在第二个参数里，优先级高于第一个参数
+photo.ImportAlbum(list, {
+  mode: "append",
+  text: "我的相册",
+  title: "选一张图片",
+  show: true
+});
+
+//Vue 组件
+photoRef.value.importAlbum(list, { mode: "append" });
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `album` | `array \| { list, text, title, show }` | 是 | `[{ src, url }]`、字符串数组，或带文案 / 标题 / 显隐的完整配置 |
+| `options` | `{ mode, text, title, show }` | 否 | `mode`：`replace`（默认，覆盖） / `append`（追加）；`text` / `title` / `show` 覆盖本次导入的按钮文案、弹窗标题、入口显隐 |
+
+说明：
+
+- `src` / `url` 原样使用，不拼接 `relativeUrl`，请写完整地址；
+- `url` 支持字符串、返回地址的函数和 Promise，点击时才解析，适合按需加载大图；
+- 传空数组会清空相册并隐藏入口；`show: false` 只隐藏入口，数据仍保留，之后可用 `show: true` 重新显示；
+- 返回 `true` 表示已导入；实例未初始化或已销毁时返回 `false`；
+- 相册弹窗打开时会立即补上缩略图并保持打开；
+- `shearphoto/album` 只是演示用的本地 base64 相册，生产环境请直接传自己的服务器图片地址。
 
 <a id="method-zoom"></a>
 ### `Zoom` / `zoom`：放大、缩小已载入图片
