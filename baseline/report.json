@@ -16,16 +16,43 @@
 		"events": 1,
 		"errors": 65
 	},
+	"protocol": {
+		"postMessage": 10,
+		"request": 5,
+		"onmessage": 3
+	},
+	"dom": {
+		"ids": 40,
+		"classes": 68,
+		"dataAttributes": 2
+	},
+	"upload": {
+		"endpoint": "/api/shearphoto",
+		"method": "POST",
+		"fields": ["userId", "token", "upImg[]", "upImg[]", "upImg[]"]
+	},
 	"golden": {
 		"cases": 16,
 		"files": 51,
 		"bytes": 2616060
 	},
+	"lockfile": {
+		"addedPackages": 25,
+		"removedPackages": 0,
+		"versionChanges": 0,
+		"devDependenciesAdded": ["puppeteer-core"]
+	},
+	"cleanClone": {
+		"npmCiSeconds": 3.1,
+		"buildSeconds": 10.6,
+		"build": "通过"
+	},
 	"notes": [
 		"golden 依赖本机 Chrome，以及 npm run php-dev -- --no-open 提供的 9527 页面与 59527 截图接口。",
 		"复古、粗糙含随机噪点，像素不可重复，因此 8 个特效用例选用确定性特效：美肤、素描、自然增强、紫调、柔焦、黑白、仿lomo、亮白增强。",
 		"两张同传 = 同一会话连续导入 portrait / landscape 两张素材，各保存一次。",
-		"静态图（JPEG / PNG）允许 0.1% 像素差异；GIF 做字节比对。",
+		"静态图（JPEG / PNG）允许 0.1% 像素差异；GIF 做字节比对；视口固定 deviceScaleFactor=1，只比 canvas 导出图。",
+		"golden-check 会把示例页 window.__SP_ERRORS__ 里的运行期错误直接判失败。",
 		"HEIC 解码后按 PNG 输出；透明 PNG 用于覆盖 alpha 通道。"
 	]
 }

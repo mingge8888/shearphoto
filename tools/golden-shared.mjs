@@ -16,7 +16,7 @@ export const materialsDir = path.join(root, "baseline/materials");
 export const baselineGolden = path.join(root, "baseline/golden");
 export const defaultRunDir = path.join(root, ".golden-run");
 export const APP_URL = process.env.SP_GOLDEN_URL || "http://127.0.0.1:9527/";
-export const VIEWPORT = { width: 1440, height: 1000 };
+export const VIEWPORT = { width: 1440, height: 1000, deviceScaleFactor: 1 };
 
 /*固定流程：每个 case 都从素材原图开始，最后保存；two-sources 在同一会话里连续传两张*/
 export const CASES = [
@@ -214,19 +214,33 @@ async function captureTwoSources(page, item) {
 	return groups;
 }
 
+/*读示例页收集到的运行期错误（apps/shearphoto/src/error-collector.js 写入）*/
+export async function readPageErrors(page) {
+	return await page.evaluate(function() {
+		/*收集器被删掉也算失败，避免“没有错误”其实是没装探针*/
+		if (!Array.isArray(window.__SP_ERRORS__)) {
+			return [{ stage: "unknown", message: "错误收集器未加载（window.__SP_ERRORS__ 缺失）", file: "", line: 0 }];
+		}
+		return window.__SP_ERRORS__.map(function(item) {
+			return { stage: item.stage, message: item.message, file: item.file, line: item.line };
+		});
+	});
+}
+
 /*跑完整套固定流程，返回清单（不含时间戳，方便直接 diff）*/
 export async function capture(page) {
 	const manifest = { app: APP_URL, viewport: VIEWPORT, cases: [] };
 	for (const item of CASES) {
 		console.log("[golden] " + item.id);
 		if (item.materials) {
-			manifest.cases.push({ id: item.id, groups: await captureTwoSources(page, item) });
+			const groups = await captureTwoSources(page, item);
+			manifest.cases.push({ id: item.id, groups: groups, errors: await readPageErrors(page) });
 			continue;
 		}
 		await loadMaterial(page, item.material);
 		await applyOps(page, item);
 		const outputs = await saveAndCollect(page);
-		manifest.cases.push({ id: item.id, material: item.material, outputs: outputs });
+		manifest.cases.push({ id: item.id, material: item.material, outputs: outputs, errors: await readPageErrors(page) });
 	}
 	return manifest;
 }
@@ -240,7 +254,7 @@ export function writeManifest(dir, manifest) {
 		app: manifest.app,
 		viewport: manifest.viewport,
 		cases: manifest.cases.map(function(item) {
-			const entry = { id: item.id };
+			const entry = { id: item.id, errors: item.errors || [] };
 			if (item.groups) {
 				entry.groups = item.groups.map(function(group) {
 					return { material: group.material, outputs: writeOutputs(dir, item.id, group.outputs) };
@@ -280,7 +294,9 @@ export function dataUrl(file) {
 	return "data:" + mime + ";base64," + fs.readFileSync(file).toString("base64");
 }
 
-/*浏览器里逐像素比较：返回尺寸与差异像素占比*/
+/*浏览器里逐像素比较：返回尺寸与差异像素占比。
+  只比较插件 canvas 导出的保存文件（JPEG / PNG / GIF 首帧），不用整页截图，避免字体渲染差异误报。
+  视口固定 deviceScaleFactor=1，导出图尺寸不受系统缩放影响。*/
 export async function comparePixels(page, fileA, fileB) {
 	return await page.evaluate(async function(srcA, srcB) {
 		function load(src) {

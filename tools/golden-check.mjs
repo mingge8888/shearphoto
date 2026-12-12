@@ -69,6 +69,14 @@ async function main() {
 		const fresh = await capture(page);
 		writeManifest(runDir, fresh);
 
+		/*示例页收集到的运行期错误一律判失败，不只是打印*/
+		fresh.cases.forEach(function(item) {
+			(item.errors || []).forEach(function(error) {
+				failures.push("运行期错误 " + item.id + " [" + error.stage + "] " + error.message +
+					" @ " + (error.file || "unknown") + ":" + (error.line || 0));
+			});
+		});
+
 		const baseline = readManifest(baselineDir);
 		const current = readManifest(runDir);
 		if (baseline.cases.length !== current.cases.length) {

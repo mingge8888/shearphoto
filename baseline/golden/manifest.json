@@ -2,11 +2,13 @@
 	"app": "http://127.0.0.1:9527/",
 	"viewport": {
 		"width": 1440,
-		"height": 1000
+		"height": 1000,
+		"deviceScaleFactor": 1
 	},
 	"cases": [
 		{
 			"id": "crop-original",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -37,6 +39,7 @@
 		},
 		{
 			"id": "ratio-3-4",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -67,6 +70,7 @@
 		},
 		{
 			"id": "two-sources",
+			"errors": [],
 			"groups": [
 				{
 					"material": "portrait.jpg",
@@ -130,6 +134,7 @@
 		},
 		{
 			"id": "rotate-left",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -160,6 +165,7 @@
 		},
 		{
 			"id": "rotate-right",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -190,6 +196,7 @@
 		},
 		{
 			"id": "effect-美肤",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -220,6 +227,7 @@
 		},
 		{
 			"id": "effect-素描",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -250,6 +258,7 @@
 		},
 		{
 			"id": "effect-自然增强",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -280,6 +289,7 @@
 		},
 		{
 			"id": "effect-紫调",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -310,6 +320,7 @@
 		},
 		{
 			"id": "effect-柔焦",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -340,6 +351,7 @@
 		},
 		{
 			"id": "effect-黑白",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -370,6 +382,7 @@
 		},
 		{
 			"id": "effect-仿lomo",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -400,6 +413,7 @@
 		},
 		{
 			"id": "effect-亮白增强",
+			"errors": [],
 			"material": "portrait.jpg",
 			"outputs": [
 				{
@@ -430,6 +444,7 @@
 		},
 		{
 			"id": "export-gif",
+			"errors": [],
 			"material": "animated.gif",
 			"outputs": [
 				{
@@ -460,6 +475,7 @@
 		},
 		{
 			"id": "heic-load",
+			"errors": [],
 			"material": "sample.heic",
 			"outputs": [
 				{
@@ -490,6 +506,7 @@
 		},
 		{
 			"id": "transparent-png",
+			"errors": [],
 			"material": "transparent.png",
 			"outputs": [
 				{

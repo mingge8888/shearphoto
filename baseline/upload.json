@@ -1,0 +1,31 @@
+{
+	"endpoint": "/api/shearphoto",
+	"method": "POST",
+	"fields": [
+		{
+			"name": "userId",
+			"file": false
+		},
+		{
+			"name": "token",
+			"file": false
+		},
+		{
+			"name": "upImg[]",
+			"file": true
+		},
+		{
+			"name": "upImg[]",
+			"file": true
+		},
+		{
+			"name": "upImg[]",
+			"file": true
+		}
+	],
+	"uniqueNames": [
+		"userId",
+		"token",
+		"upImg[]"
+	]
+}

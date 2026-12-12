@@ -1,0 +1,243 @@
+{
+	"files": [
+		"shearphoto_common/static/js/ShearPhoto.js",
+		"shearphoto_common/static/js/effects-worker.js"
+	],
+	"postMessage": [
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9157,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"id",
+					"name",
+					"type",
+					"quality",
+					"raw",
+					"bitmap"
+				]
+			},
+			"transfer": "[bitmap]"
+		},
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9221,
+			"payload": {
+				"kind": "expression",
+				"expression": "payload"
+			},
+			"transfer": "transfer || []"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 269,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"id",
+					"frames"
+				]
+			},
+			"transfer": "transfer"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 276,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"id",
+					"error"
+				]
+			},
+			"transfer": null
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 310,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"id",
+					"name",
+					"frames"
+				]
+			},
+			"transfer": "payload.map(function(p) { return p.buffer; })"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 563,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"id",
+					"error",
+					"limit"
+				]
+			},
+			"transfer": null
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 573,
+			"payload": {
+				"kind": "expression",
+				"expression": "result"
+			},
+			"transfer": "result.outputs.map(function(item) { return item.gif; })"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 574,
+			"payload": {
+				"kind": "expression",
+				"expression": "result"
+			},
+			"transfer": "[result.gif]"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 575,
+			"payload": {
+				"kind": "expression",
+				"expression": "result"
+			},
+			"transfer": "[result.buffer]"
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 576,
+			"payload": {
+				"kind": "expression",
+				"expression": "result"
+			},
+			"transfer": null
+		}
+	],
+	"request": [
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9232,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"relativeUrl",
+					"sourceId",
+					"buffer",
+					"limits"
+				]
+			},
+			"transfer": "[opts.buffer]"
+		},
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9242,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"relativeUrl",
+					"sourceId",
+					"buffer",
+					"name",
+					"maxColors",
+					"scaleMaxEdge",
+					"wantFrames",
+					"previewMaxColors",
+					"limits"
+				]
+			},
+			"transfer": "[opts.buffer]"
+		},
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9257,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"relativeUrl",
+					"width",
+					"height",
+					"looped",
+					"loopCount",
+					"maxColors",
+					"frames"
+				]
+			},
+			"transfer": "transfer"
+		},
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9270,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"relativeUrl",
+					"sourceId",
+					"buffer",
+					"crop",
+					"rotation",
+					"tiers",
+					"name",
+					"maxColors",
+					"limits"
+				]
+			},
+			"transfer": "[opts.buffer]"
+		},
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9285,
+			"payload": {
+				"kind": "object",
+				"keys": [
+					"type",
+					"relativeUrl",
+					"width",
+					"height",
+					"baseWidth",
+					"baseHeight",
+					"looped",
+					"loopCount",
+					"maxColors",
+					"frames"
+				]
+			},
+			"transfer": "transfer"
+		}
+	],
+	"onmessage": [
+		{
+			"file": "shearphoto_common/static/js/ShearPhoto.js",
+			"line": 9071,
+			"fields": [
+				"id",
+				"error",
+				"limit",
+				"buffer",
+				"width",
+				"height",
+				"blob"
+			]
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 309,
+			"fields": []
+		},
+		{
+			"file": "shearphoto_common/static/js/effects-worker.js",
+			"line": 554,
+			"fields": [
+				"type",
+				"id"
+			]
+		}
+	]
+}
