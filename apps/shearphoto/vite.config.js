@@ -16,8 +16,15 @@ export const SETTINGS = {
 	preview: { host: "127.0.0.1", port: 9528 },
 
 	/*截图接口：所有演示后端共用这一个地址；Vite 把 apiPath / legacyPath 代理到 host:port，换后端不用改前端 uploadUrl。
-	 *port 同时用于 PHP 启动器默认端口、aspx 站点端口和 npm run stop；改这里时记得同步各后端自己的配置文件里的 port*/
-	backend: { host: "127.0.0.1", port: 59527, apiPath: "/api/shearphoto", legacyPath: "/shearphoto.php" },
+	 *port 同时用于 PHP 启动器默认端口、aspx 站点端口和 npm run stop；改这里时记得同步各后端自己的配置文件里的 port
+	 *aspxPage 是 aspx-dev 时 apiPath 重写到的页面，重命名 ASPX 文件时同步改这里*/
+	backend: {
+		host: "127.0.0.1",
+		port: 59527,
+		apiPath: "/api/shearphoto",
+		legacyPath: "/shearphoto.php",
+		aspxPage: "/ShearPhotoUpload.aspx"
+	},
 
 	/*各后端运行目录（相对仓库根目录）：既是启动目录，也是进程工作目录，后端配置里的相对 saveDir 以它为基准*/
 	backendDir: {
@@ -36,6 +43,9 @@ export const SETTINGS = {
 
 	/*静态资源对外前缀：页面里的插件脚本与截图地址都以它为基准；构建产物也输出到 static/，保持同一个前缀*/
 	staticUrl: "/static",
+
+	/*构建时图片压缩缓存目录（相对仓库根目录）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
+	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
 
 	/*前端就绪后是否自动打开浏览器（打开地址固定为 http://127.0.0.1:<frontend.port>/）*/
 	openBrowser: true
@@ -56,9 +66,9 @@ const staticUrl = SETTINGS.staticUrl;
 const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
 
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响。
-  IIS 站点根就是 SETTINGS.backendDir.aspx，页面与 web.config 都在这个目录，所以路径是 /ShearPhotoUpload.aspx*/
+  IIS 站点根就是 SETTINGS.backendDir.aspx，页面与 web.config 都在这个目录，所以路径是 SETTINGS.backend.aspxPage*/
 const aspxMode = process.env.SHEARPHOTO_ASPX === "1";
-const aspxPage = "/ShearPhotoUpload.aspx";
+const aspxPage = SETTINGS.backend.aspxPage;
 const proxyTarget = { target: backendTarget, changeOrigin: true };
 const apiProxy = aspxMode ? { ...proxyTarget, rewrite: function () { return aspxPage; } } : proxyTarget;
 
@@ -330,7 +340,7 @@ export default async function config() {
 				avif: { lossless: true },
 				gif: {},
 				cache: true,
-				cacheLocation: path.join(repoRoot, "node_modules/.cache/shearphoto-images/playground"),
+				cacheLocation: path.join(repoRoot, SETTINGS.imageCacheDir),
 				logStats: true
 			})
 		],
