@@ -1,5 +1,11 @@
 # ShearPhoto ASP.NET WebForms（ASPX）后端
 
+> ## 📌 业务逻辑写在 `ShearPhotoUpload.aspx.cs` 里 class ShearPhoto 的两个方法
+>
+> 打开 `ShearPhotoUpload.aspx.cs`，一路滚到类底部的「业 务 逻 辑 区」就是你要改的地方：
+> `BeforeSave()` 在落盘前执行，可整批拒绝；`AfterSave()` 在落盘后执行，做后置处理。
+> 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。具体约定见下方[业务扩展](#5-业务扩展)。
+
 ## 快速启动（先记这条）
 
 在项目根目录执行一条命令（前端 9527 + ASPX 接口 59527，**仅 Windows**）：
@@ -10,6 +16,8 @@ npm run aspx-dev
 
 它用 IIS Express 托管 `shearphoto_common`（页面在 `/server/aspx/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。**`shearphoto.saveDir` 现在必须写绝对路径**（主程序不再拼接站点根目录），启动前请在 `web.config` 里改好。
 
+> 注意：`npm run dev` **只启动前端 Vite（9527）**，不会启动 ASPX 后端。要连后端请用上面的 `npm run aspx-dev`，或按下文手动部署。
+
 > 限制：ASPX 是 WebForms，需要 Windows + IIS Express（通常随 Visual Studio 安装，可用 `IIS_EXPRESS_BIN` 指定）+ .NET Framework 4.8；macOS / Linux 执行这条命令只会提示并退出，不会启动任何服务。
 > 要部署到自己的 IIS 站点，按本文“部署与运行命令”操作，前端 `uploadUrl` 指向 `/ShearPhotoUpload.aspx`。
 
@@ -18,6 +26,7 @@ npm run aspx-dev
 这是独立实现，不会影响同级目录的 ASP.NET Core 8 后端。两者接口行为一致，但代码分开维护。
 
 - 接口：`POST /ShearPhotoUpload.aspx`
+- 默认地址：`http://127.0.0.1:59527/ShearPhotoUpload.aspx`（`npm run aspx-dev` 时由 Vite 把 `/api/shearphoto` 重写到这里）
 - 校验顺序：数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存
 - 任意一张不合格整批拒绝，不会保存部分文件
 - 不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留
@@ -68,17 +77,23 @@ POST http://<域名或IP>:<端口>/ShearPhotoUpload.aspx
 
 ### 2.3 Web Site 与 Web Application 的区别
 
-页面第一行当前是 Web Application 写法：
+页面第一行当前是 **Web Site 写法**（`CodeFile`：`.aspx.cs` 由 ASP.NET 在首次请求时动态编译，不需要编译、不需要 `bin` 目录）：
+
+```aspx
+<%@ Page Language="C#" AutoEventWireup="false" CodeFile="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
+```
+
+按 2.2 把三个文件复制过去就能直接访问，这也是 IIS Express 演示（`npm run aspx-dev`）用的写法。
+
+如果部署为 **Web Application** 项目（`.cs` 参与项目编译、产物是 `bin` 下的 DLL），要把 `CodeFile` 改成 `CodeBehind`：
 
 ```aspx
 <%@ Page Language="C#" AutoEventWireup="false" CodeBehind="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
 ```
 
-如果部署为 **Web Site** 项目（通常没有 `.designer.cs`），把 `CodeBehind` 改成 `CodeFile`：
+反过来用会上报 `Could not load type 'ShearPhoto.Aspx.ShearPhotoUpload'`（`CodeBehind` 找不到 `bin` 里的类型）或 `Cannot find type`（`CodeFile` 缺 `.aspx.cs`）。
 
-```aspx
-<%@ Page Language="C#" AutoEventWireup="false" CodeFile="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
-```
+> `CodeFile` 走的是 .NET Framework 自带的 C# 5 编译器，所以 `.aspx.cs` 里不能出现 C# 6 及以上语法（异常过滤器 `catch … when`、字符串插值 `$""`、`?.`、`nameof` 等）。当前代码已按 C# 5 写，改动时别引入。
 
 改完必须和 `.aspx.cs` 一起复制到站点目录。
 
@@ -260,7 +275,7 @@ shearphoto_common/server/aspx/web.config
 - `upImg[]`
 - `upImg1`、`upImg2`…`upImgN`
 
-优先级：有 `upImg` 时只用 `upImg`；否则用 `upImg[]`；两者都没有才按数字后缀排序使用 `upImg1~N`。空槽位（没选文件、`filename` 为空）会跳过，但序号照占；带文件名但 0 字节的文件会保留，并在校验时报 `第N张图片：文件大小为 0，请重新选择图片`；同一编号字段重复提交时只保留最后一张。
+优先级：`upImg` 真的带文件时只用 `upImg`；否则用 `upImg[]`；两者都没有才按数字后缀排序使用 `upImg1~N`。空槽位（没选文件、`filename` 为空）会跳过，但序号照占；带文件名但 0 字节的文件会保留，并在校验时报 `第N张图片：文件大小为 0，请重新选择图片`；同一编号字段重复提交时只保留最后一张。
 
 成功返回 HTTP 200：
 
@@ -318,7 +333,7 @@ public void AfterSave(NameValueCollection fields, List<SavedImage> result)
 
 ## 6. 注意事项
 
-1. **未在 Windows 实机验证**：当前 macOS 环境没有 .NET Framework / IIS / Mono；代码已用 .NET 8 + `System.Web` 桩做过语法级编译检查（0 错误），但没有做真实编译和交互测试；部署前请在 Windows + IIS + .NET Framework 4.8 环境验证。
+1. **已在 Windows 实机验证**：`.aspx.cs` 按 C# 5 编写，已在 Windows 环境用 `CodeFile` 动态编译调试通过；部署到自己的 IIS 时，按本文确认应用程序池、`saveDir` 权限和请求体积限制。macOS / Linux 不能运行 ASPX 后端。
 2. **与 ASP.NET Core 版独立**：`server/aspx/` 使用 `System.Web`，和 `server/csharp/` 的 .NET 8 项目是两个平级目录，互不包含对方的 `.cs` 文件。
 3. **端口由 IIS 决定**：ASPX 没有固定端口；访问地址取决于站点绑定。PHP / Java / Python / Node.js / Go / ASP.NET Core 默认共用 59527，和它不直接冲突，但要避免 IIS 绑定端口撞车。
 4. **CodeBehind / CodeFile**：Web Application 用 `CodeBehind`，Web Site 用 `CodeFile`，选错会报“未能加载类型”。

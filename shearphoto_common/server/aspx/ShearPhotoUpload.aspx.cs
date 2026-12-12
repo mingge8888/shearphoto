@@ -1,3 +1,32 @@
+/*
+ * ========================================================================
+ *  ShearPhoto 3.0 正式版 - ASPX 截图接口（WebForms 单文件版）
+ *  纯原生 JavaScript 图片裁剪 / 头像截取插件（ASP.NET WebForms 演示接口）
+ *
+ *  作者：明哥（大头仔）
+ *  联系QQ：399195513
+ *  版权所有 © 2026 ShearPhoto. All Rights Reserved.
+ *  许可证：MIT
+ *
+ *  二次开发请保留本版权与联系方式注释。
+ * ========================================================================
+ *
+ *  ╔══════════════════════════════════════════════════════════════════╗
+ *  ║  业务逻辑写在 class ShearPhoto 最底部的两个方法：                  ║
+ *  ║      BeforeSave(fields, files)    存图之前，可以整批拒绝           ║
+ *  ║      AfterSave(fields, result)    存好之后，入库、记账、发通知     ║
+ *  ║  一路滚到类底部的「业 务 逻 辑 区」，就是你要改的地方。            ║
+ *  ╚══════════════════════════════════════════════════════════════════╝
+ *
+ *  这个文件从上到下就三块：
+ *      1. 异常类（几行，不用管）
+ *      2. class ShearPhoto —— 校验、存图、HTTP 的机器 + 你的业务方法
+ *      3. 最底下入口 —— new ShearPhoto(HttpContext.Current) 再 Handle()，下面没有任何代码
+ *
+ *  配置仍然在同目录 web.config 的 appSettings，只放参数，不放业务。
+ *  只依赖 System.Web，不需要 NuGet 包。
+ */
+
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -5,9 +34,7 @@ using System.Configuration;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Web;
 
 namespace ShearPhoto.Aspx
@@ -21,14 +48,24 @@ namespace ShearPhoto.Aspx
     }
 
     /// <summary>
-    /// ShearPhoto 3.0 截图接口 ASPX 版。
+    /// ShearPhoto 3.0 截图接口 ASPX 版：读配置 → 收文件 → 逐张校验 → 业务前置 → 统一落盘 → 业务后置 → 出 JSON。
     ///
-    /// 一个类包住整个后端：配置读取、请求处理、图片校验、落盘、业务钩子都在这里。
-    /// 业务代码在最底部 BeforeSave / AfterSave。
+    /// 接口：POST multipart/form-data，字段 upImg / upImg[] / upImg1~N，序号对应 upMaxWH 的每一项；
+    ///   成功 200 返回 [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}]，失败 200 返回 {"erro":"文案"}，
+    ///   任意一张不合格整批拒绝，磁盘上不留文件。
+    ///
+    /// 业务代码只改文件底部的 BeforeSave / AfterSave。
     /// </summary>
     public class ShearPhoto
     {
-        private static readonly Regex NumberedField = new Regex(@"^upImg([1-9][0-9]*)$", RegexOptions.Compiled);
+        private const string FieldDirect = "upImg";
+        private const string FieldArray = "upImg[]";
+        private const string NumberedPrefix = "upImg";
+        private const string JsonContentType = "application/json; charset=utf-8";
+
+        /*配置只解析一次：web.config 一改 ASP.NET 会重启应用域，缓存自然失效；解析失败不进缓存，改完立刻生效*/
+        private static Options _cachedOptions;
+
         private readonly HttpContext _context;
         private bool _responded;
 
@@ -37,25 +74,23 @@ namespace ShearPhoto.Aspx
             _context = context;
         }
 
-        /// <summary>
-        /// 入口：处理一次上传：校验全部图片 → 业务前置 → 全部通过后统一保存 → 业务后置
-        /// </summary>
+        /// <summary>入口：处理一次请求。</summary>
         public void Handle()
         {
             HttpContext context = _context;
             try
             {
-                Options options = Options.Load();
+                Options options = GetOptions();
                 ApplyCors(context, options.Cors);
 
-                if (string.Equals(context.Request.HttpMethod, "OPTIONS", StringComparison.OrdinalIgnoreCase))
+                string method = context.Request.HttpMethod;
+                if (string.Equals(method, "OPTIONS", StringComparison.OrdinalIgnoreCase))
                 {
                     context.Response.StatusCode = 204;
-                    _responded = true;
-                    Complete(context);
+                    Finish(context);
                     return;
                 }
-                if (!string.Equals(context.Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(method, "POST", StringComparison.OrdinalIgnoreCase))
                 {
                     context.Response.AddHeader("Allow", "POST, OPTIONS");
                     WriteError(context, "仅支持 POST / OPTIONS");
@@ -67,8 +102,7 @@ namespace ShearPhoto.Aspx
                 {
                     throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
                 }
-                List<SavedImage> result = Process(files, context.Request.Form, options);
-                WriteJson(context, 200, SavedImage.ToJsonArray(result));
+                WriteJson(context, 200, SavedImage.ToJsonArray(Process(files, context.Request.Form, options)));
             }
             catch (ShearPhotoException ex)
             {
@@ -77,8 +111,10 @@ namespace ShearPhoto.Aspx
                     WriteError(context, ex.Message);
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                /*业务错误上面已单独处理；这里记日志，响应文案与其它后端一致*/
+                Trace.TraceError("[aspx] 服务器处理失败：" + ex);
                 if (!_responded)
                 {
                     WriteError(context, "服务器处理失败，请查看后端日志");
@@ -86,9 +122,21 @@ namespace ShearPhoto.Aspx
             }
         }
 
+        private static Options GetOptions()
+        {
+            Options options = _cachedOptions;
+            if (options != null)
+            {
+                return options;
+            }
+            options = Options.Load();
+            _cachedOptions = options;
+            return options;
+        }
+
         private static void ApplyCors(HttpContext context, string cors)
         {
-            if (string.IsNullOrWhiteSpace(cors))
+            if (string.IsNullOrEmpty(cors))
             {
                 return;
             }
@@ -102,8 +150,10 @@ namespace ShearPhoto.Aspx
             }
         }
 
-        private static void Complete(HttpContext context)
+        /*写完就结束请求：Flush 之后 CompleteRequest，后续生命周期事件不再执行*/
+        private void Finish(HttpContext context)
         {
+            _responded = true;
             context.Response.Flush();
             context.ApplicationInstance.CompleteRequest();
         }
@@ -111,11 +161,10 @@ namespace ShearPhoto.Aspx
         private void WriteJson(HttpContext context, int status, string json)
         {
             context.Response.StatusCode = status;
-            context.Response.ContentType = "application/json; charset=utf-8";
+            context.Response.ContentType = JsonContentType;
             context.Response.ContentEncoding = Encoding.UTF8;
             context.Response.Write(json);
-            _responded = true;
-            Complete(context);
+            Finish(context);
         }
 
         private void WriteError(HttpContext context, string message)
@@ -128,49 +177,52 @@ namespace ShearPhoto.Aspx
             return HttpUtility.JavaScriptStringEncode(value ?? "");
         }
 
-        /*upImg 优先；没有 upImg 才用 upImg[]；两者都没有才按数字后缀排序处理。
-         * 空 filename 的槽位（没选文件）跳过但序号照占；带文件名的 0 字节文件保留，交给校验阶段报错。*/
+        /* ══ 请求解析 ══════════════════════════════════════════════════════════ */
+
+        /*字段组优先级：upImg → upImg[] → upImg1~N，取第一个真有文件的组（只有空槽的组直接跳过）。
+         *空 filename 的槽位（没选文件）跳过但序号照占；带文件名的 0 字节文件保留，交给校验阶段报错。*/
         private static List<UploadFile> CollectFiles(HttpRequest request)
         {
-            List<HttpPostedFile> direct = FilesByName(request, "upImg");
-            if (direct.Count == 0)
+            int count = request.Files.Count;
+            if (count == 0)
             {
-                direct = FilesByName(request, "upImg[]");
-            }
-            List<UploadFile> result = new List<UploadFile>();
-            if (direct.Count > 0)
-            {
-                for (int index = 0; index < direct.Count; index++)
-                {
-                    if (!string.IsNullOrEmpty(direct[index].FileName))
-                    {
-                        result.Add(new UploadFile(index, direct[index]));
-                    }
-                }
-                return result;
+                return new List<UploadFile>(0);
             }
 
-            SortedDictionary<int, HttpPostedFile> numbered = new SortedDictionary<int, HttpPostedFile>();
-            for (int i = 0; i < request.Files.Count; i++)
+            string field = PickField(request, count);
+            if (field != null)
             {
-                string field = request.Files.GetKey(i) ?? "";
-                Match matched = NumberedField.Match(field);
-                if (!matched.Success)
+                List<UploadFile> picked = new List<UploadFile>(count);
+                int slot = 0;
+                for (int i = 0; i < count; i++)
                 {
-                    continue;
+                    if (!string.Equals(request.Files.GetKey(i), field, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    HttpPostedFile file = request.Files.Get(i);
+                    if (file != null && !string.IsNullOrEmpty(file.FileName))
+                    {
+                        picked.Add(new UploadFile(slot, file));
+                    }
+                    slot++;
                 }
-                int number;
-                if (!int.TryParse(matched.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out number) ||
-                    number < 1)
-                {
-                    continue;
-                }
+                return picked;
+            }
+
+            /*兜底：upImg1、upImg2… 按数字排，序号就是字段里的数字*/
+            SortedDictionary<int, HttpPostedFile> numbered = new SortedDictionary<int, HttpPostedFile>();
+            for (int i = 0; i < count; i++)
+            {
                 HttpPostedFile file = request.Files.Get(i);
-                if (file != null && !string.IsNullOrEmpty(file.FileName))
+                int number;
+                if (file != null && !string.IsNullOrEmpty(file.FileName) &&
+                    TryParseNumberedField(request.Files.GetKey(i), out number))
                 {
-                    numbered[number - 1] = file;
+                    numbered[number] = file;
                 }
             }
+            List<UploadFile> result = new List<UploadFile>(numbered.Count);
             foreach (KeyValuePair<int, HttpPostedFile> pair in numbered)
             {
                 result.Add(new UploadFile(pair.Key, pair.Value));
@@ -178,26 +230,58 @@ namespace ShearPhoto.Aspx
             return result;
         }
 
-        private static List<HttpPostedFile> FilesByName(HttpRequest request, string field)
+        /*只回答“用哪个字段名”，不搬数据：两遍扫描都在原集合上做，不额外分配列表*/
+        private static string PickField(HttpRequest request, int count)
         {
-            List<HttpPostedFile> result = new List<HttpPostedFile>();
-            for (int i = 0; i < request.Files.Count; i++)
+            bool hasArray = false;
+            for (int i = 0; i < count; i++)
             {
-                if (string.Equals(request.Files.GetKey(i), field, StringComparison.Ordinal))
+                HttpPostedFile file = request.Files.Get(i);
+                if (file == null || string.IsNullOrEmpty(file.FileName))
                 {
-                    HttpPostedFile file = request.Files.Get(i);
-                    if (file != null)
-                    {
-                        result.Add(file);
-                    }
+                    continue;
+                }
+                string key = request.Files.GetKey(i);
+                if (string.Equals(key, FieldDirect, StringComparison.Ordinal))
+                {
+                    return FieldDirect;
+                }
+                if (string.Equals(key, FieldArray, StringComparison.Ordinal))
+                {
+                    hasArray = true;
                 }
             }
-            return result;
+            return hasArray ? FieldArray : null;
         }
 
-        /// <summary>
-        /// 真正的处理：校验 → 业务前置 → 统一保存 → 业务后置
-        /// </summary>
+        /*upImg1~N 的字段名解析：纯字符判断，比正则快，也不产生 Match 临时对象*/
+        private static bool TryParseNumberedField(string field, out int index)
+        {
+            index = 0;
+            int start = NumberedPrefix.Length;
+            if (field == null || field.Length <= start ||
+                string.CompareOrdinal(field, 0, NumberedPrefix, 0, start) != 0 ||
+                field[start] < '1' || field[start] > '9')
+            {
+                return false;
+            }
+            int value = 0;
+            for (int i = start; i < field.Length; i++)
+            {
+                char c = field[i];
+                if (c < '0' || c > '9' || value > 1000)
+                {
+                    return false;
+                }
+                value = value * 10 + (c - '0');
+            }
+            index = value - 1;
+            return true;
+        }
+
+        /* ══ 业务流程 ══════════════════════════════════════════════════════════ */
+
+        /// <summary>校验 → 业务前置 → 统一保存 → 业务后置。</summary>
         private List<SavedImage> Process(List<UploadFile> files, NameValueCollection fields, Options options)
         {
             if (options.MaxCount > 0 && files.Count > options.MaxCount)
@@ -207,10 +291,10 @@ namespace ShearPhoto.Aspx
             }
 
             List<CheckedFile> checkedFiles = new List<CheckedFile>(files.Count);
-            foreach (UploadFile file in files)
+            for (int i = 0; i < files.Count; i++)
             {
-                int limit = LimitFor(file.Index, options);
-                checkedFiles.Add(Validate(file, limit, options));
+                UploadFile file = files[i];
+                checkedFiles.Add(Validate(file, options.LimitFor(file.Index), options));
             }
 
             /*业务前置：返回 false 或抛 ShearPhotoException 就整批拒绝，一张都不存*/
@@ -233,46 +317,27 @@ namespace ShearPhoto.Aspx
             return result;
         }
 
-        /// <summary>
-        /// 给业务看的摘要：不含文件内容，可以安全写日志或入库
-        /// </summary>
+        /// <summary>给业务看的摘要：不含文件内容，可以安全写日志或入库。</summary>
         private static List<BusinessImage> Describe(List<CheckedFile> checkedFiles)
         {
             List<BusinessImage> result = new List<BusinessImage>(checkedFiles.Count);
-            foreach (CheckedFile item in checkedFiles)
+            for (int i = 0; i < checkedFiles.Count; i++)
             {
-                result.Add(new BusinessImage(
-                    item.Index,
-                    item.Data.Length,
-                    item.Info.Ext,
-                    item.Info.Width,
-                    item.Info.Height));
+                CheckedFile item = checkedFiles[i];
+                result.Add(new BusinessImage(item.Index, item.Data.Length, item.Info.Ext, item.Info.Width, item.Info.Height));
             }
             return result;
         }
 
-        private static int LimitFor(int index, Options options)
-        {
-            if (options.PerFileLimits == null)
-            {
-                return options.UniformLimit;
-            }
-            if (index < 0 || index >= options.PerFileLimits.Length)
-            {
-                throw FileError(index, "没有配置宽高限制");
-            }
-            return options.PerFileLimits[index];
-        }
-
+        /*校验顺序：大小 → 真实格式 → 类型白名单 → 宽高 → 比例，任意一张不合格整批拒绝*/
         private static CheckedFile Validate(UploadFile item, int limit, Options options)
         {
             HttpPostedFile file = item.File;
-            if (file.ContentLength == 0)
+            if (file.ContentLength <= 0)
             {
                 throw FileError(item.Index, "文件大小为 0，请重新选择图片");
             }
-            if (options.UploadMaxSize > 0 &&
-                file.ContentLength > (long)options.UploadMaxSize * 1024 * 1024)
+            if (options.UploadMaxSizeBytes > 0 && file.ContentLength > options.UploadMaxSizeBytes)
             {
                 throw FileError(item.Index, "单张大小不能超过 " +
                     options.UploadMaxSize.ToString(CultureInfo.InvariantCulture) + "MB");
@@ -284,6 +349,7 @@ namespace ShearPhoto.Aspx
             {
                 throw FileError(item.Index, "无法识别，请上传有效的图片文件");
             }
+            /*认得出是图片但不支持的类型，单独给“类型不符”，别和“不是图片”混在一起*/
             if (!options.AllowedTypes.Contains(info.Ext))
             {
                 throw FileError(item.Index, "图片类型与后端设置不符");
@@ -300,38 +366,11 @@ namespace ShearPhoto.Aspx
                     info.Height.ToString(CultureInfo.InvariantCulture) +
                     "），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
             }
-            if (options.Proportions.Count > 0)
+            if (options.Proportions.Count > 0 && !options.AcceptsProportion(info.Width, info.Height))
             {
-                double tolerance = ProportionTolerance(info.Width, info.Height, options);
-                bool matched = false;
-                foreach (double proportion in options.Proportions)
-                {
-                    if (Math.Abs(info.Width - info.Height * proportion) <= tolerance + 1e-9)
-                    {
-                        matched = true;
-                        break;
-                    }
-                }
-                if (!matched)
-                {
-                    throw FileError(item.Index, "与后端绑定的比例不一致");
-                }
+                throw FileError(item.Index, "与后端绑定的比例不一致");
             }
             return new CheckedFile(item.Index, data, info);
-        }
-
-        private static double ProportionTolerance(int width, int height, Options options)
-        {
-            if (options.FixedTolerance.HasValue)
-            {
-                return options.FixedTolerance.Value;
-            }
-            double value = Math.Max(0.5, height * 0.01);
-            if (width >= 50 || height >= 50)
-            {
-                value = Math.Max(1, value);
-            }
-            return value;
         }
 
         private static byte[] ReadAllBytes(HttpPostedFile file)
@@ -339,9 +378,10 @@ namespace ShearPhoto.Aspx
             int length = file.ContentLength;
             byte[] data = new byte[length];
             int offset = 0;
+            Stream stream = file.InputStream;
             while (offset < length)
             {
-                int read = file.InputStream.Read(data, offset, length - offset);
+                int read = stream.Read(data, offset, length - offset);
                 if (read <= 0)
                 {
                     break;
@@ -355,6 +395,7 @@ namespace ShearPhoto.Aspx
             return data;
         }
 
+        /*先全写完再返回；中途失败把已写的删掉，避免半套结果留在磁盘上*/
         private static List<SavedImage> SaveAll(List<CheckedFile> checkedFiles, Options options)
         {
             EnsureDirectory(options.SaveDirectoryFullPath);
@@ -362,8 +403,9 @@ namespace ShearPhoto.Aspx
             List<SavedImage> result = new List<SavedImage>(checkedFiles.Count);
             try
             {
-                foreach (CheckedFile item in checkedFiles)
+                for (int i = 0; i < checkedFiles.Count; i++)
                 {
+                    CheckedFile item = checkedFiles[i];
                     string name = GenerateFileName(item.Index, item.Info.Ext);
                     string target = Path.Combine(options.SaveDirectoryFullPath, name);
                     written.Add(target);
@@ -371,28 +413,29 @@ namespace ShearPhoto.Aspx
                     {
                         File.WriteAllBytes(target, item.Data);
                     }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    catch (Exception ex)
                     {
-                        throw FileError(item.Index, "保存失败，请检查目录权限");
+                        /*不用 when 异常过滤器：CodeFile 动态编译走的是 C# 5 编译器，过滤器编译不过*/
+                        if (ex is IOException || ex is UnauthorizedAccessException)
+                        {
+                            throw FileError(item.Index, "保存失败，请检查目录权限");
+                        }
+                        throw;
                     }
-                    result.Add(new SavedImage(
-                        options.UrlBase + name,
-                        name,
-                        item.Info.Width,
-                        item.Info.Height));
+                    result.Add(new SavedImage(options.UrlBase + name, name, item.Info.Width, item.Info.Height));
                 }
             }
             catch
             {
-                foreach (string path in written)
+                for (int i = 0; i < written.Count; i++)
                 {
                     try
                     {
-                        File.Delete(path);
+                        File.Delete(written[i]);
                     }
                     catch
                     {
-                        /*清理失败不覆盖原始错误。*/
+                        /*清理失败不覆盖原始错误*/
                     }
                 }
                 throw;
@@ -408,10 +451,12 @@ namespace ShearPhoto.Aspx
             }
             try
             {
-                if (!Directory.Exists(dir))
+                if (Directory.Exists(dir))
                 {
-                    Directory.CreateDirectory(dir);
+                    return;
                 }
+                Directory.CreateDirectory(dir);
+                /*只在“刚创建”这一下探一次可写性，之后每张图直接写，不再多付两次系统调用*/
                 string probe = Path.Combine(dir, ".shearphoto-write-test-" + Guid.NewGuid().ToString("N"));
                 File.WriteAllText(probe, "");
                 File.Delete(probe);
@@ -422,11 +467,10 @@ namespace ShearPhoto.Aspx
             }
         }
 
+        /*文件名只靠 GUID + 序号：不引入 Random（同一次 tick 里 new Random 会拿到同一个种子，纯浪费）*/
         private static string GenerateFileName(int index, string ext)
         {
-            string stamp = Guid.NewGuid().ToString("N").Substring(0, 16);
-            string random = new Random().Next(100, 1000).ToString(CultureInfo.InvariantCulture);
-            return "shearphoto_" + stamp + "_" + random + "_" +
+            return "shearphoto_" + Guid.NewGuid().ToString("N").Substring(0, 16) + "_" +
                 (index + 1).ToString(CultureInfo.InvariantCulture) + "." + ext;
         }
 
@@ -434,6 +478,8 @@ namespace ShearPhoto.Aspx
         {
             return new ShearPhotoException("第" + (index + 1).ToString(CultureInfo.InvariantCulture) + "张图片：" + message);
         }
+
+        /* ══ 数据模型 ══════════════════════════════════════════════════════════ */
 
         private sealed class UploadFile
         {
@@ -497,7 +543,7 @@ namespace ShearPhoto.Aspx
 
             public static string ToJsonArray(List<SavedImage> items)
             {
-                StringBuilder builder = new StringBuilder();
+                StringBuilder builder = new StringBuilder(64 + items.Count * 96);
                 builder.Append('[');
                 for (int i = 0; i < items.Count; i++)
                 {
@@ -517,18 +563,49 @@ namespace ShearPhoto.Aspx
             }
         }
 
+        /* ══ 配置 ══════════════════════════════════════════════════════════════ */
+
         private sealed class Options
         {
+            private static readonly char[] ListSeparators = { ',', ';', ' ', '\t', '\r', '\n', '[', ']' };
+
             public string SaveDirectoryFullPath { get; private set; }
             public string UrlBase { get; private set; }
             public List<double> Proportions { get; private set; }
             public double? FixedTolerance { get; private set; }
             public HashSet<string> AllowedTypes { get; private set; }
-            public int[] PerFileLimits { get; private set; }
-            public int UniformLimit { get; private set; }
+
+            /*Limits 永远是一个数组：数字写法就是“同一个上限铺满 N 张”，数组写法按位取，校验时不再分支*/
+            public int[] Limits { get; private set; }
             public int MaxCount { get; private set; }
             public int UploadMaxSize { get; private set; }
+            public long UploadMaxSizeBytes { get; private set; }
             public string Cors { get; private set; }
+
+            public int LimitFor(int index)
+            {
+                int[] limits = Limits;
+                if (limits.Length == 0)
+                {
+                    return 0;
+                }
+                return index < limits.Length ? limits[index] : limits[limits.Length - 1];
+            }
+
+            public bool AcceptsProportion(int width, int height)
+            {
+                double tolerance = FixedTolerance.HasValue
+                    ? FixedTolerance.Value
+                    : Math.Max(width >= 50 || height >= 50 ? 1 : 0.5, height * 0.01);
+                for (int i = 0; i < Proportions.Count; i++)
+                {
+                    if (Math.Abs(width - height * Proportions[i]) <= tolerance + 1e-9)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
 
             public static Options Load()
             {
@@ -538,53 +615,74 @@ namespace ShearPhoto.Aspx
                 /*默认参数只写在 web.config 里，代码不兜底：缺哪项直接报错*/
                 options.SaveDirectoryFullPath = ResolveSaveDir(Require(app, "shearphoto.saveDir"));
                 options.UrlBase = Require(app, "shearphoto.saveUrl");
+                options.Proportions = ParseProportions(Require(app, "shearphoto.proportional"));
+                options.FixedTolerance = ParseNonNegativeDouble(Require(app, "shearphoto.proportionalTolerance"));
+                options.AllowedTypes = ParseTypes(Require(app, "shearphoto.imageTypes"));
+                options.UploadMaxSize = ToNonNegativeInt(Require(app, "shearphoto.uploadMaxSize"));
+                options.UploadMaxSizeBytes = (long)options.UploadMaxSize * 1024 * 1024;
+                options.Cors = Require(app, "shearphoto.cors");
+                ParseLimits(options, Require(app, "shearphoto.upMaxWH"), app);
+                return options;
+            }
 
-                options.Proportions = new List<double>();
-                foreach (string item in SplitList(Require(app, "shearphoto.proportional")))
+            /*upMaxWH 两种写法：250 = 统一上限 + upMaxCount 管张数；
+             *  250,100,50 = 第 N 项限制第 N 张，数组长度就是最多张数，upMaxCount 不再读*/
+            private static void ParseLimits(Options options, string raw, NameValueCollection app)
+            {
+                if (raw.IndexOf(',') >= 0 || raw.IndexOf('[') >= 0)
                 {
-                    double? proportion = ParseProportion(item);
-                    if (proportion.HasValue && !options.Proportions.Contains(proportion.Value))
+                    List<string> items = SplitList(raw);
+                    options.Limits = new int[items.Count == 0 ? 1 : items.Count];
+                    for (int i = 0; i < items.Count; i++)
                     {
-                        options.Proportions.Add(proportion.Value);
+                        options.Limits[i] = ToNonNegativeInt(items[i]);
+                    }
+                    options.MaxCount = options.Limits.Length;
+                    return;
+                }
+
+                int limit = ToNonNegativeInt(raw);
+                options.MaxCount = ToNonNegativeInt(Require(app, "shearphoto.upMaxCount"));
+                options.Limits = new int[options.MaxCount > 0 ? options.MaxCount : 1];
+                for (int i = 0; i < options.Limits.Length; i++)
+                {
+                    options.Limits[i] = limit;
+                }
+            }
+
+            private static List<double> ParseProportions(string raw)
+            {
+                List<double> result = new List<double>();
+                List<string> items = SplitList(raw);
+                for (int i = 0; i < items.Count; i++)
+                {
+                    double? proportion = ParseProportion(items[i]);
+                    if (proportion.HasValue && !result.Contains(proportion.Value))
+                    {
+                        result.Add(proportion.Value);
                     }
                 }
-                options.FixedTolerance = ParseNonNegativeDouble(Require(app, "shearphoto.proportionalTolerance"));
+                return result;
+            }
 
-                options.AllowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (string item in SplitList(Require(app, "shearphoto.imageTypes")))
+            /*只认能解析宽高的 4 种格式；jpeg/jpe/jfif 归一成 jpg，其余写法直接忽略*/
+            private static HashSet<string> ParseTypes(string raw)
+            {
+                HashSet<string> result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                List<string> items = SplitList(raw);
+                for (int i = 0; i < items.Count; i++)
                 {
-                    string name = item.Trim().TrimStart('.').ToLowerInvariant();
+                    string name = items[i].TrimStart('.').ToLowerInvariant();
                     if (name == "jpeg" || name == "jpe" || name == "jfif")
                     {
                         name = "jpg";
                     }
                     if (name == "jpg" || name == "png" || name == "gif" || name == "webp")
                     {
-                        options.AllowedTypes.Add(name);
+                        result.Add(name);
                     }
                 }
-
-                string up = Require(app, "shearphoto.upMaxWH");
-                if (up.Contains(",") || up.Contains("["))
-                {
-                    List<string> items = SplitList(up);
-                    if (items.Count == 0)
-                    {
-                        items.Add("0");
-                    }
-                    options.PerFileLimits = items.Select(ToNonNegativeInt).ToArray();
-                    options.MaxCount = options.PerFileLimits.Length;
-                    options.UniformLimit = 0;
-                }
-                else
-                {
-                    options.PerFileLimits = null;
-                    options.UniformLimit = ToNonNegativeInt(up);
-                    options.MaxCount = ToNonNegativeInt(Require(app, "shearphoto.upMaxCount"));
-                }
-                options.UploadMaxSize = ToNonNegativeInt(Require(app, "shearphoto.uploadMaxSize"));
-                options.Cors = Require(app, "shearphoto.cors");
-                return options;
+                return result;
             }
 
             /*配置项必须存在：默认值只写在 web.config 里，代码不兜底*/
@@ -614,12 +712,7 @@ namespace ShearPhoto.Aspx
 
             private static List<string> SplitList(string raw)
             {
-                string value = raw.Replace("[", " ").Replace("]", " ");
-                return value
-                    .Split(new char[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Select(item => item.Trim())
-                    .Where(item => item.Length > 0)
-                    .ToList();
+                return new List<string>(raw.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries));
             }
 
             private static int ToNonNegativeInt(string raw)
@@ -632,6 +725,7 @@ namespace ShearPhoto.Aspx
                 return value;
             }
 
+            /*支持 1、0.75、3/4 三种写法；非法值当作没写*/
             private static double? ParseProportion(string raw)
             {
                 string text = raw.Trim();
@@ -676,6 +770,8 @@ namespace ShearPhoto.Aspx
             }
         }
 
+        /* ══ 图片头解析（只读文件头，不解码像素） ═══════════════════════════════ */
+
         private sealed class ImageInfo
         {
             public ImageInfo(int width, int height, string ext)
@@ -692,115 +788,75 @@ namespace ShearPhoto.Aspx
 
         private static class ImageInfoParser
         {
-            private static readonly byte[] PngSignature = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
-            private static readonly byte[] Bmp = new byte[] { 0x42, 0x4d };
-            private static readonly byte[] Ico = new byte[] { 0x00, 0x00, 0x01, 0x00 };
-            private static readonly byte[] TiffLittle = new byte[] { 0x49, 0x49, 0x2a, 0x00 };
-            private static readonly byte[] TiffBig = new byte[] { 0x4d, 0x4d, 0x00, 0x2a };
-            private static readonly byte[] Psd = new byte[] { 0x38, 0x42, 0x50, 0x53 };
-            private static readonly byte[] Fws = new byte[] { 0x46, 0x57, 0x53 };
-            private static readonly byte[] Cws = new byte[] { 0x43, 0x57, 0x53 };
-            private static readonly byte[] Define = new byte[] { 0x23, 0x64, 0x65, 0x66, 0x69, 0x6e, 0x65 };
+            private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
+
+            /*认得出是图片、但不在 imageTypes 白名单里 → 报“类型不符”而不是“无法识别”。
+             *加一种要拦的格式，往这张表里加一行就行。*/
+            private static readonly byte[][] OtherSignatures =
+            {
+                new byte[] { 0x42, 0x4d },                              /* BMP */
+                new byte[] { 0x00, 0x00, 0x01, 0x00 },                  /* ICO */
+                new byte[] { 0x49, 0x49, 0x2a, 0x00 },                  /* TIFF 小端 */
+                new byte[] { 0x4d, 0x4d, 0x00, 0x2a },                  /* TIFF 大端 */
+                new byte[] { 0x38, 0x42, 0x50, 0x53 },                  /* PSD */
+                new byte[] { 0x46, 0x57, 0x53 },                        /* SWF 未压缩 */
+                new byte[] { 0x43, 0x57, 0x53 },                        /* SWF zlib */
+                new byte[] { 0x23, 0x64, 0x65, 0x66, 0x69, 0x6e, 0x65 } /* GIMP XCF "#define" */
+            };
+
+            /*HEIF / AVIF 家族：ftyp 盒子的 major brand，加格式同样只加一行*/
+            private static readonly string[] IsoBmffBrands = { "avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1" };
 
             public static ImageInfo Read(byte[] data)
             {
-                if (data == null || data.Length == 0)
+                if (data == null || data.Length < 2)
                 {
                     return null;
                 }
-                if (StartsWith(data, PngSignature))
-                {
-                    if (data.Length < 24 || !AsciiEquals(data, 12, "IHDR"))
-                    {
-                        return null;
-                    }
-                    return new ImageInfo((int)ReadUInt32Big(data, 16), (int)ReadUInt32Big(data, 20), "png");
-                }
-                if (AsciiEquals(data, 0, "GIF87a") || AsciiEquals(data, 0, "GIF89a"))
-                {
-                    if (data.Length < 10)
-                    {
-                        return null;
-                    }
-                    return new ImageInfo(ReadUInt16Little(data, 6), ReadUInt16Little(data, 8), "gif");
-                }
-                if (data.Length >= 2 && data[0] == 0xff && data[1] == 0xd8)
+                /*JPEG 最常见，放第一个判断，命中只要比 2 个字节*/
+                if (data[0] == 0xff && data[1] == 0xd8)
                 {
                     int width;
                     int height;
-                    if (!TryJpegSize(data, out width, out height))
-                    {
-                        return null;
-                    }
-                    return new ImageInfo(width, height, "jpg");
+                    return TryJpegSize(data, out width, out height) ? new ImageInfo(width, height, "jpg") : null;
+                }
+                if (StartsWith(data, PngSignature))
+                {
+                    return ReadPng(data);
+                }
+                if (AsciiEquals(data, 0, "GIF87a") || AsciiEquals(data, 0, "GIF89a"))
+                {
+                    return ReadGif(data);
                 }
                 if (data.Length >= 16 && AsciiEquals(data, 0, "RIFF") && AsciiEquals(data, 8, "WEBP"))
                 {
-                    return ReadWebP(data);
+                    return ReadWebp(data);
                 }
-                if (IsOtherImage(data))
-                {
-                    return new ImageInfo(0, 0, "");
-                }
-                return null;
+                return IsKnownOther(data) ? new ImageInfo(0, 0, "") : null;
             }
 
-            private static bool TryJpegSize(byte[] data, out int width, out int height)
+            /*PNG：IHDR 固定是第一个块，宽高在大端 offset 16 / 20*/
+            private static ImageInfo ReadPng(byte[] data)
             {
-                width = 0;
-                height = 0;
-                int position = 2;
-                while (position + 4 <= data.Length)
+                if (data.Length < 24 || !AsciiEquals(data, 12, "IHDR"))
                 {
-                    if (data[position] != 0xff)
-                    {
-                        position++;
-                        continue;
-                    }
-                    byte marker = data[position + 1];
-                    if (marker == 0xff)
-                    {
-                        position++;
-                        continue;
-                    }
-                    if (marker == 0xd8 || marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7))
-                    {
-                        position += 2;
-                        continue;
-                    }
-                    if (marker == 0xda)
-                    {
-                        return false;
-                    }
-                    int segment = ReadUInt16Big(data, position + 2);
-                    if (segment < 2)
-                    {
-                        return false;
-                    }
-                    if (IsJpegSof(marker))
-                    {
-                        if (position + 9 > data.Length)
-                        {
-                            return false;
-                        }
-                        height = ReadUInt16Big(data, position + 5);
-                        width = ReadUInt16Big(data, position + 7);
-                        return true;
-                    }
-                    position += 2 + segment;
+                    return null;
                 }
-                return false;
+                return new ImageInfo((int)ReadUInt32Big(data, 16), (int)ReadUInt32Big(data, 20), "png");
             }
 
-            private static bool IsJpegSof(byte marker)
+            /*GIF：逻辑屏幕描述符紧跟 6 字节签名 + 2 字节版本*/
+            private static ImageInfo ReadGif(byte[] data)
             {
-                return marker == 0xc0 || marker == 0xc1 || marker == 0xc2 || marker == 0xc3 ||
-                       marker == 0xc5 || marker == 0xc6 || marker == 0xc7 || marker == 0xc9 ||
-                       marker == 0xca || marker == 0xcb || marker == 0xcd || marker == 0xce ||
-                       marker == 0xcf;
+                if (data.Length < 10)
+                {
+                    return null;
+                }
+                return new ImageInfo(ReadUInt16Little(data, 6), ReadUInt16Little(data, 8), "gif");
             }
 
-            private static ImageInfo ReadWebP(byte[] data)
+            /*WebP 三种子格式：有损 VP8、无损 VP8L、扩展 VP8X*/
+            private static ImageInfo ReadWebp(byte[] data)
             {
                 if (AsciiEquals(data, 12, "VP8 "))
                 {
@@ -808,10 +864,7 @@ namespace ShearPhoto.Aspx
                     {
                         return null;
                     }
-                    return new ImageInfo(
-                        ReadUInt16Little(data, 26) & 0x3fff,
-                        ReadUInt16Little(data, 28) & 0x3fff,
-                        "webp");
+                    return new ImageInfo(ReadUInt16Little(data, 26) & 0x3fff, ReadUInt16Little(data, 28) & 0x3fff, "webp");
                 }
                 if (AsciiEquals(data, 12, "VP8L"))
                 {
@@ -835,24 +888,86 @@ namespace ShearPhoto.Aspx
                 return null;
             }
 
-            private static bool IsOtherImage(byte[] data)
+            /*按段往后跳，遇到 SOF 取宽高；到 SOS 还没见到 SOF 就放弃*/
+            private static bool TryJpegSize(byte[] data, out int width, out int height)
             {
-                if (StartsWith(data, Bmp) || StartsWith(data, Ico) || StartsWith(data, TiffLittle) ||
-                    StartsWith(data, TiffBig) || StartsWith(data, Psd) || StartsWith(data, Fws) ||
-                    StartsWith(data, Cws) || StartsWith(data, Define))
+                width = 0;
+                height = 0;
+                int position = 2;
+                int length = data.Length;
+                while (position + 4 <= length)
                 {
-                    return true;
+                    if (data[position] != 0xff)
+                    {
+                        position++;
+                        continue;
+                    }
+                    byte marker = data[position + 1];
+                    if (marker == 0xff)
+                    {
+                        position++;
+                        continue;
+                    }
+                    /*无参数段：SOI、TEM、RST0~RST7*/
+                    if (marker == 0xd8 || marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7))
+                    {
+                        position += 2;
+                        continue;
+                    }
+                    if (marker == 0xda)
+                    {
+                        return false;
+                    }
+                    int segment = ReadUInt16Big(data, position + 2);
+                    if (segment < 2)
+                    {
+                        return false;
+                    }
+                    if (IsJpegSof(marker))
+                    {
+                        if (position + 9 > length)
+                        {
+                            return false;
+                        }
+                        height = ReadUInt16Big(data, position + 5);
+                        width = ReadUInt16Big(data, position + 7);
+                        return true;
+                    }
+                    position += 2 + segment;
                 }
-                if (data.Length >= 8 && AsciiEquals(data, 4, "jP  "))
+                return false;
+            }
+
+            private static bool IsJpegSof(byte marker)
+            {
+                return marker == 0xc0 || marker == 0xc1 || marker == 0xc2 || marker == 0xc3 ||
+                       marker == 0xc5 || marker == 0xc6 || marker == 0xc7 || marker == 0xc9 ||
+                       marker == 0xca || marker == 0xcb || marker == 0xcd || marker == 0xce || marker == 0xcf;
+            }
+
+            private static bool IsKnownOther(byte[] data)
+            {
+                for (int i = 0; i < OtherSignatures.Length; i++)
+                {
+                    if (StartsWith(data, OtherSignatures[i]))
+                    {
+                        return true;
+                    }
+                }
+                /*JPEG XL 容器：offset 4 是 "jP  "*/
+                if (AsciiEquals(data, 4, "jP  "))
                 {
                     return true;
                 }
                 if (data.Length >= 12 && AsciiEquals(data, 4, "ftyp"))
                 {
-                    return AsciiEquals(data, 8, "avif") || AsciiEquals(data, 8, "avis") ||
-                           AsciiEquals(data, 8, "heic") || AsciiEquals(data, 8, "heix") ||
-                           AsciiEquals(data, 8, "hevc") || AsciiEquals(data, 8, "hevx") ||
-                           AsciiEquals(data, 8, "mif1") || AsciiEquals(data, 8, "msf1");
+                    for (int i = 0; i < IsoBmffBrands.Length; i++)
+                    {
+                        if (AsciiEquals(data, 8, IsoBmffBrands[i]))
+                        {
+                            return true;
+                        }
+                    }
                 }
                 return false;
             }
@@ -912,37 +1027,19 @@ namespace ShearPhoto.Aspx
             }
         }
 
-        /* ══════════════════════════════════════════════════════════════════════
-         *   业 务 逻 辑 区（类的底部，只改下面两个方法）
+        /* ══ 业务逻辑区（只改下面两个方法） ════════════════════════════════════
+         * BeforeSave（存图前）
+         *   fields  前端表单字段：userid、token 这些
+         *   files   每张图的摘要：index、size、ext、width、height
+         *   返回 true → 继续存；返回 false → 整批拒绝，前端看到“业务校验未通过”；
+         *   抛 ShearPhotoException("文案") → 整批拒绝，前端看到你的文案。两种拒绝都不落盘。
+         *
+         * AfterSave（全部存好后）
+         *   result  已保存的文件：[{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, …]
+         *   这里抛异常只写 Trace，图片已存好、前端照常收到结果；
+         *   需要“入库失败就撤销上传”，把检查放进 BeforeSave。
          * ══════════════════════════════════════════════════════════════════════ */
 
-        /* ══════════════════════════════════════════════════════════════════════
-         *                          接 口 说 明
-         * ----------------------------------------------------------------------
-         * 接收（POST multipart/form-data）
-         *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-         *   fields                       业务参数（表单字段），由前端 extraParams / postData 提交
-         *
-         * 成功：HTTP 200，返回数组，顺序与上传一致
-         *   [{"ImgUrl":"uploads/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-         *   ImgUrl 为相对路径，前端以 relativeUrl 为基准解析
-         *
-         * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-         *   校验不通过不会写入任何文件
-         * ══════════════════════════════════════════════════════════════════════ */
-
-        /* ┌──────────────────────────────────────────────────────────────────┐
-         * │  业 务 逻 辑 ①：存图之前检查                                        │
-         * │                                                                  │
-         * │  fields  就是前端提交的表单字段：userid、token 这些                │
-         * │  files   本次每张图的摘要：index、size、ext、width、height          │
-         * │                                                                  │
-         * │  返回 true                        → 继续存                         │
-         * │  返回 false                       → 整批拒绝，前端：业务校验未通过  │
-         * │  抛 ShearPhotoException("文案")   → 整批拒绝，前端看到你的文案      │
-         * │                                                                  │
-         * │  返回 false 和抛异常这两种拒绝，磁盘上都不会产生文件。              │
-         * └──────────────────────────────────────────────────────────────────┘ */
         public bool BeforeSave(NameValueCollection fields, List<BusinessImage> files)
         {
             // ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
@@ -959,16 +1056,6 @@ namespace ShearPhoto.Aspx
             return true;
         }
 
-        /* ┌──────────────────────────────────────────────────────────────────┐
-         * │  业 务 逻 辑 ②：全部存好之后做事                                    │
-         * │                                                                  │
-         * │  fields  同上                                                      │
-         * │  result  已保存的文件：                                            │
-         * │           [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, ...]      │
-         * │                                                                  │
-         * │  没有返回值；这里抛异常只写 Trace，图片已存好、前端照常收到结果。   │
-         * │  需要"入库失败就撤销上传"，请把检查放到 BeforeSave。               │
-         * └──────────────────────────────────────────────────────────────────┘ */
         public void AfterSave(NameValueCollection fields, List<SavedImage> result)
         {
             // ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓

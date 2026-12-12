@@ -1,1 +1,1 @@
-<%@ Page Language="C#" AutoEventWireup="false" CodeBehind="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
+<%@ Page Language="C#" AutoEventWireup="false" CodeFile="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>

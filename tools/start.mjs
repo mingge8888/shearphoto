@@ -335,6 +335,22 @@ function goCacheEnv(env) {
 
 async function main() {
 	if (!checkNodeVersion()) process.exit(1);
+
+	/*ASPX 的前置条件（Windows + IIS Express）先判：否则 macOS / Linux 或没装 IIS 的机器会先白跑一遍 npm ci，
+	  几分钟后才告诉你跑不起来*/
+	let iisExpress;
+	if (backendKey === "aspx") {
+		if (!isWin) {
+			console.error("[aspx] ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8），当前系统不会启动。");
+			process.exit(1);
+		}
+		iisExpress = findIisExpress();
+		if (!iisExpress) {
+			console.error("[aspx] 未找到 IIS Express：请先安装（通常随 Visual Studio 安装），或用 IIS_EXPRESS_BIN 指定 iisexpress.exe 后重试。");
+			process.exit(1);
+		}
+	}
+
 	if (!backendOnly && !ensureDependencies()) process.exit(1);
 
 	/*未知后端直接提示可选值，避免什么服务都没启动却静默退出*/
@@ -351,20 +367,6 @@ async function main() {
 			runtime = runtimeName === "jdk" ? await ensureJdk() : await ensureRuntime(runtimeName);
 		} catch (error) {
 			console.error("[" + backend + "] " + error.message);
-			process.exit(1);
-		}
-	}
-
-	/*ASPX 版只能在 Windows 上跑：IIS Express + .NET Framework 4.8，macOS / Linux 直接提示不启动*/
-	let iisExpress;
-	if (backendKey === "aspx") {
-		if (!isWin) {
-			console.error("[aspx] ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8），当前系统不会启动。");
-			process.exit(1);
-		}
-		iisExpress = findIisExpress();
-		if (!iisExpress) {
-			console.error("[aspx] 未找到 IIS Express：请先安装（通常随 Visual Studio 安装），或用 IIS_EXPRESS_BIN 指定 iisexpress.exe 后重试。");
 			process.exit(1);
 		}
 	}
