@@ -616,8 +616,8 @@ class ShearPhoto {
 	 *   $_POST                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
 	 *
 	 * 成功：HTTP 200，返回数组，顺序与上传一致
-	 *   [{"ImgUrl":"uploads/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-	 *   ImgUrl 为相对路径，前端以 relativeUrl 为基准解析
+	 *   [{"ImgUrl":"file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
+	 *   ImgUrl 由 saveUrl + 文件名组成，默认相对路径，前端以 relativeUrl 为基准解析
 	 *
 	 * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
 	 *   校验不通过不会写入任何文件
@@ -659,8 +659,8 @@ class ShearPhoto {
 	 *   $_POST                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
 	 *
 	 * 成功：HTTP 200，返回数组，顺序与上传一致
-	 *   [{"ImgUrl":"uploads/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-	 *   ImgUrl 为相对路径，前端以 relativeUrl 为基准解析
+	 *   [{"ImgUrl":"file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
+	 *   ImgUrl 由 saveUrl + 文件名组成，默认相对路径，前端以 relativeUrl 为基准解析
 	 *
 	 * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
 	 *   校验不通过不会写入任何文件
