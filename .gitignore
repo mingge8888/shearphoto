@@ -10,3 +10,4 @@ shearphoto_common/static/file/shearphoto_file/*
 !shearphoto_common/static/file/shearphoto_file/.gitkeep
 runtime/
 tests/
+dist/
