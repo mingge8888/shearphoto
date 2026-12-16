@@ -1,0 +1,30 @@
+/**
+ * 统一设置入口：端口、监听地址、各后端运行目录等可调项只写在
+ * apps/shearphoto/settings.js 的 SETTINGS 里，tools/ 下的启动脚本从这里读取，
+ * 代码里不再写第二份默认值。改完 SETTINGS 重新执行命令生效。
+ */
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+const settingsFile = path.join(projectRoot, "apps", "shearphoto", "settings.js");
+const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
+
+export { SETTINGS };
+
+/*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件*/
+export function urlToFile(url) {
+	const entries = Object.keys(SETTINGS.urlMap).map(function(dir) {
+		return { dir: dir, prefix: SETTINGS.urlMap[dir].replace(/\/$/, "") };
+	}).sort(function(a, b) {
+		return b.prefix.length - a.prefix.length;
+	});
+	for (const entry of entries) {
+		if (url === entry.prefix) return entry.dir;
+		if (url.indexOf(entry.prefix + "/") === 0) {
+			return path.posix.join(entry.dir, url.slice(entry.prefix.length + 1));
+		}
+	}
+	throw new Error("SETTINGS.urlMap 里没有能解析这个地址的映射：" + url);
+}

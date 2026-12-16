@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="renderer" content="webkit" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<title>ShearPhoto 3.0 正式版 · 模块化 ESM 示例</title>
+	<link rel="icon" href="favicon.ico" sizes="any" />
+	<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+	<!--本页无构建：用 type="module" 的内联脚本直接 import 同目录的 ShearPhoto.esm.js-->
+	<!--样式已并入核心，首次 init 自动注入；特效引擎与语言包由核心按需加载-->
+	<style>body{margin:0;background:#f3f5f9}.shearphoto-demo{box-sizing:border-box;color:#1f2937;width:98%;margin:0 auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}.shearphoto-demo-head{justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px;display:flex}.shearphoto-demo-head h1{margin:0 0 6px;font-size:20px}.shearphoto-demo-head p{color:#6b7280;margin:0;font-size:13px}.shearphoto-demo-head p.shearphoto-demo-meta{color:#2563eb;margin-bottom:4px;font-size:12px}.shearphoto-demo-head-actions{flex:none;align-items:center;gap:10px;display:flex}.shearphoto-demo-link{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7 0%,#2563eb 100%);border:1px solid #ffffffb3;border-radius:999px;flex:none;align-items:center;gap:10px;padding:9px 16px 9px 11px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 10px 24px #2563eb59,inset 0 1px #ffffff4d}.shearphoto-demo-link:hover{filter:brightness(1.05);transform:translateY(-2px);box-shadow:0 14px 30px #2563eb73,inset 0 1px #ffffff57}.shearphoto-demo-link:focus-visible{outline-offset:3px;outline:3px solid #1677ff59}.shearphoto-demo-link-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:32px;height:32px;display:flex}.shearphoto-demo-link-text{flex-direction:column;line-height:1.25;display:flex}.shearphoto-demo-link-text strong{letter-spacing:.3px;font-size:14px;font-weight:700}.shearphoto-demo-link-text small{color:#ffffffd9;letter-spacing:.3px;margin-top:2px;font-size:11px}.shearphoto-demo-link-arrow{opacity:.9;flex:none;transition:transform .2s}.shearphoto-demo-link:hover .shearphoto-demo-link-arrow{transform:translate(2px,-2px)}.shearphoto-demo-badge{color:#047857;background:#ecfdf5;border-radius:999px;flex:none;padding:4px 10px;font-size:12px}.shearphoto-demo-stage{justify-content:center;display:flex}.shearphoto-demo-stage>*{min-width:0;max-width:100%}.shearphoto-demo-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 8px 28px #0f172a0f}.shearphoto-demo-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:12px;margin-bottom:14px;padding:12px}.shearphoto-demo-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.shearphoto-demo-panel-head strong{color:#374151;font-size:13px}.shearphoto-demo-panel-head span{color:#8a95a5;font-size:12px}.shearphoto-demo-panel-head span.shearphoto-demo-status{color:#047857}.shearphoto-demo-toolbar{color:#6b7280;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;display:grid}.shearphoto-demo-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.shearphoto-demo-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}@media (max-width:760px){.shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.shearphoto-demo-toolbar{grid-template-columns:1fr}}.shearphoto-demo-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 12px;transition:border-color .2s,color .2s}.shearphoto-demo-toolbar button:hover{color:#2563eb;border-color:#3b82f6}.shearphoto-demo-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:13px}.shearphoto-demo-toolbar select:hover{border-color:#3b82f6}.shearphoto-demo-json{color:#e2e8f0;background:#0f172a;border-radius:10px;margin-top:16px;padding:14px;font-size:12px;line-height:1.6;overflow:auto}.author{background:radial-gradient(circle at 0 0,#3b82f61a,#0000 42%),linear-gradient(135deg,#f8fafc,#eef2f7);border:1px solid #e5e7eb;border-radius:14px;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:18px;padding:14px 16px;display:flex;box-shadow:inset 0 1px #fffc}.author-avatar{box-sizing:border-box;object-fit:cover;background:#fff;border:2px solid #fff;border-radius:50%;flex:none;width:56px;height:56px;box-shadow:0 6px 16px #0f172a2e}.author-info{min-width:0}.author-info h3{color:#1f2937;margin:0 0 4px;font-size:14px;font-weight:600}.author-info p{color:#6b7280;margin:0;font-size:12px}.author-name{color:#4b5563}.author-meta{text-align:right;flex-direction:column;flex:none;gap:4px;margin-left:auto;display:flex}.author-meta p{margin:0}.author-contact{color:#4b5563;font-size:12px}.author-copyright{color:#9ca3af;font-size:11px}@media (max-width:760px){html,body{overflow-x:hidden}.shearphoto-demo{padding:14px 4px}.shearphoto-demo-head{flex-wrap:wrap;align-items:flex-start}.shearphoto-demo-card{padding:6px}.author{gap:12px;margin-top:14px;padding:12px}.author-avatar{width:48px;height:48px}}
+/*顶部横幅：主背景色 #0E9BD1，白字 + 白色胶囊按钮，右侧两个半透明圆形做点缀*/
+.shearphoto-demo-head{color:#fff;padding:22px 26px;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(135deg,#0E9BD1 0%,#0c88b8 55%,#0a7099 100%);box-shadow:0 16px 34px #0e9bd140}
+.shearphoto-demo-head::before,.shearphoto-demo-head::after{content:"";position:absolute;border-radius:50%;background:#ffffff1f;pointer-events:none}
+.shearphoto-demo-head::before{width:220px;height:220px;top:-96px;right:16%}
+.shearphoto-demo-head::after{width:150px;height:150px;bottom:-74px;right:3%}
+.shearphoto-demo-head>div{position:relative;z-index:1}
+.shearphoto-demo-head-main{min-width:0;align-items:center;gap:14px;display:flex}
+.shearphoto-demo-head-avatar{box-sizing:border-box;object-fit:cover;border-radius:50%;flex:none;width:56px;height:56px;background:#fff;border:2px solid #ffffffd9;box-shadow:0 8px 20px #075f8540}
+.shearphoto-demo-head h1{color:#fff;font-size:22px;letter-spacing:.4px;text-shadow:0 1px 2px #075f8533}
+.shearphoto-demo-head p{color:#ffffffe6}
+.shearphoto-demo-head p.shearphoto-demo-meta{color:#ffffffbf}
+.shearphoto-demo-link{color:#0E9BD1;background:#fff;border-color:#ffffffd9;box-shadow:0 10px 22px #075f8542}
+.shearphoto-demo-link:hover{color:#0b86b8;filter:none;transform:translateY(-2px);box-shadow:0 14px 28px #075f8559}
+.shearphoto-demo-link:focus-visible{outline-color:#ffffffa6}
+.shearphoto-demo-link-icon{background:#0e9bd11f}
+.shearphoto-demo-link-text small{color:#0E9BD1;opacity:.78}
+.shearphoto-demo-badge{color:#0E9BD1;background:#fff;box-shadow:0 6px 14px #075f8524}
+.shearphoto-demo-head p a{color:#fff;text-decoration:underline;text-underline-offset:2px}
+.shearphoto-demo-head p a:hover{color:#e6f7ff}
+.shearphoto-demo-head p code{color:#fff;background:#ffffff2e;border-radius:4px;padding:1px 5px;font-size:12px}
+/*两个示例入口：原生用白底蓝字，Vue 用 Vue 品牌绿底白字，一蓝一绿不再同色*/
+.shearphoto-demo-switch{align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;display:flex}
+.shearphoto-demo-head p a.shearphoto-demo-chip{color:#0E9BD1;background:#fff;border:1px solid #ffffffd9;border-radius:999px;align-items:center;gap:6px;padding:4px 12px;font-size:12px;line-height:1.5;text-decoration:none;display:inline-flex;box-shadow:0 6px 14px #075f8524;transition:transform .2s,box-shadow .2s,background-color .2s,color .2s}
+.shearphoto-demo-head p a.shearphoto-demo-chip::before{content:"";background:currentColor;border-radius:50%;width:6px;height:6px}
+.shearphoto-demo-head p a.shearphoto-demo-chip:hover{transform:translateY(-1px);box-shadow:0 10px 18px #075f8540}
+.shearphoto-demo-head p a.shearphoto-demo-chip-native:hover{color:#0b86b8;background:#eaf7fd}
+.shearphoto-demo-head p a.shearphoto-demo-chip-vue{color:#fff;background:#41b883;border-color:#ffffff59}
+.shearphoto-demo-head p a.shearphoto-demo-chip-vue:hover{color:#fff;background:#35a271}
+.shearphoto-demo-card + .shearphoto-demo-card{margin-top:16px}
+@media (max-width:760px){.shearphoto-demo-head{padding:16px 18px;border-radius:12px}.shearphoto-demo-head h1{font-size:19px}.shearphoto-demo-head::before{width:160px;height:160px;top:-80px;right:-30px}.shearphoto-demo-head::after{width:110px;height:110px;bottom:-60px;right:-10px}.shearphoto-demo-head-main{gap:10px}.shearphoto-demo-head-avatar{width:46px;height:46px}}
+/*导航（顶部横幅）：顶部只留约 2px 间距（抵掉容器上内边距的其余部分），四角统一圆角，底部留内容间隔*/
+.shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
+@media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}</style>
+</head>
+
+<body>
+	<div class="shearphoto-demo">
+		<header class="shearphoto-demo-head">
+			<div class="shearphoto-demo-head-main">
+				<img class="shearphoto-demo-head-avatar" src="shearphoto_common/static/images/avatar.png" alt="ShearPhoto 作者头像" width="56" height="56" />
+				<div>
+					<h1>ShearPhoto 3.0 正式版 · 模块化 ESM 示例</h1>
+					<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
+					<p>本页通过 <code>import ShearPhoto from "./shearphoto_common/core/ShearPhoto.esm.js"</code>
+						引入同一个核心，不使用全局 <code>&lt;script src&gt;</code>；三个实例的参数与 Vue 示例一致。</p>
+					<p class="shearphoto-demo-switch">
+						<a class="shearphoto-demo-chip shearphoto-demo-chip-native" href="index.html">原生引入示例</a>
+						<a class="shearphoto-demo-chip shearphoto-demo-chip-vue" href="index-vue.html">Vue 3 示例</a>
+					</p>
+				</div>
+			</div>
+			<div class="shearphoto-demo-head-actions">
+				<a class="shearphoto-demo-link" href="官方开发手册.html" target="_blank" rel="noopener noreferrer"
+					title="在新窗口打开官方开发手册">
+					<span class="shearphoto-demo-link-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+							stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+							<path d="M8 7h8M8 10.5h6" />
+						</svg>
+					</span>
+					<span class="shearphoto-demo-link-text">
+						<strong>官方开发手册</strong>
+						<small>参数 · 回调 · 移动端</small>
+					</span>
+					<svg class="shearphoto-demo-link-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none"
+						stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+						aria-hidden="true">
+						<path d="M7 17 17 7M8 7h9v9" />
+					</svg>
+				</a>
+				<span class="shearphoto-demo-badge" id="demo-ready" hidden>插件已就绪</span>
+			</div>
+		</header>
+
+		<div class="shearphoto-demo-card">
+			<div class="shearphoto-demo-panel">
+				<div class="shearphoto-demo-panel-head">
+					<strong>外部接口调用示例</strong>
+					<span id="demo-status">按钮直接调用纯 JS API，Vue / React 中也可以照此调用</span>
+				</div>
+				<div class="shearphoto-demo-toolbar">
+					<div class="shearphoto-demo-group">
+						<span class="shearphoto-demo-group-label">图片</span>
+						<button type="button" data-action="load">导入图片</button>
+						<button type="button" data-action="import-album">导入相册</button>
+						<button type="button" data-action="external-file">外部选图</button>
+						<button type="button" data-action="again">重新选择</button>
+						<input id="demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden />
+					</div>
+					<div class="shearphoto-demo-group">
+						<span class="shearphoto-demo-group-label">编辑</span>
+						<button type="button" data-action="zoom-in">放大</button>
+						<button type="button" data-action="zoom-out">缩小</button>
+						<select class="shearphoto-demo-effect-select" title="选择后立即调用特效">
+							<option value="" selected disabled>调用特效</option>
+							<option value="美肤">美肤</option>
+							<option value="素描">素描</option>
+							<option value="黑白">黑白</option>
+							<option value="复古">复古</option>
+							<option value="柔焦">柔焦</option>
+							<option value="原图">原图</option>
+						</select>
+						<button type="button" data-action="rotate-left">向左旋转</button>
+						<button type="button" data-action="rotate-right">向右旋转</button>
+						<button type="button" data-action="ratio-1">1:1</button>
+						<button type="button" data-action="ratio-34">3:4</button>
+					</div>
+					<div class="shearphoto-demo-group">
+						<span class="shearphoto-demo-group-label">输出</span>
+						<button type="button" data-action="save">保存截图</button>
+					</div>
+					<div class="shearphoto-demo-group">
+						<span class="shearphoto-demo-group-label">语言</span>
+						<select class="shearphoto-demo-lang-select" title="调用外部接口动态切换语言">
+							<option value="zh" selected>简体中文</option>
+							<option value="zh-TW">繁体中文</option>
+							<option value="en">English</option>
+							<option value="ja">日本語</option>
+							<option value="ko">한국어</option>
+							<option value="ru">Русский</option>
+							<option value="de">Deutsch</option>
+						</select>
+					</div>
+					<div class="shearphoto-demo-group">
+						<span class="shearphoto-demo-group-label">提示</span>
+						<select class="shearphoto-demo-tip-type" title="选择提示类型并呼起">
+							<option value="" selected disabled>呼起提示</option>
+							<option value="info">普通提示</option>
+							<option value="success">成功提示</option>
+							<option value="wait">等待提示</option>
+							<option value="error">错误提示</option>
+						</select>
+						<button type="button" data-action="tip-hide">收起提示</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="shearphoto-demo-stage">
+				<!-- 插件 DOM 会自动生成到这个容器内 -->
+				<div id="shearphoto_module_demo"></div>
+			</div>
+		</div>
+
+		<div class="shearphoto-demo-card">
+			<div class="shearphoto-demo-panel">
+				<div class="shearphoto-demo-panel-head">
+					<strong>实例 2（方形自由截框）</strong>
+					<span>roundCrop: false、previewRound: false，截框与预览都是方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+				</div>
+			</div>
+			<div class="shearphoto-demo-stage">
+				<!-- 第二个实例的容器 -->
+				<div id="shearphoto_module_demo2"></div>
+			</div>
+		</div>
+
+		<div class="shearphoto-demo-card">
+			<div class="shearphoto-demo-panel">
+				<div class="shearphoto-demo-panel-head">
+					<strong>实例 3（3:4 长方形截框 · 关闭特效）</strong>
+					<span>proportional: [0.75, …] 与 preview: [["9%", "12%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+				</div>
+			</div>
+			<div class="shearphoto-demo-stage">
+				<!-- 第三个实例的容器 -->
+				<div id="shearphoto_module_demo3"></div>
+			</div>
+		</div>
+
+		<div class="author">
+			<img class="author-avatar" src="shearphoto_common/static/images/avatar.png" alt="ShearPhoto 作者肖像"
+				width="56" height="56" loading="lazy" decoding="async" />
+			<div class="author-info">
+				<h3>ShearPhoto 作者</h3>
+				<p class="author-name">明哥（大头仔）</p>
+			</div>
+			<div class="author-meta">
+				<p class="author-contact">联系QQ：399195513</p>
+				<p class="author-copyright">版权所有 © 2026 ShearPhoto</p>
+			</div>
+		</div>
+		<pre class="shearphoto-demo-json" id="demo-json" hidden></pre>
+	</div>
+
+	<script type="module">
+		import ShearPhoto from "./shearphoto_common/core/ShearPhoto.esm.js";
+
+		//语言包通过 window.ShearPhoto.addLang 注册；ESM 不挂全局，这里补一个全局引用
+		window.ShearPhoto = ShearPhoto;
+
+		//示例相册：普通图片清单，src 是列表缩略图，url 是点击后载入的原图；换成自己服务器的地址即可
+		const demoAlbum = [
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/1.jpg", url: "shearphoto_common/static/file/shearphoto-photo/1.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/2.jpg", url: "shearphoto_common/static/file/shearphoto-photo/2.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/3.jpg", url: "shearphoto_common/static/file/shearphoto-photo/3.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/4.jpg", url: "shearphoto_common/static/file/shearphoto-photo/4.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/5.jpg", url: "shearphoto_common/static/file/shearphoto-photo/5.gif" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/6.jpg", url: "shearphoto_common/static/file/shearphoto-photo/6.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/7.jpg", url: "shearphoto_common/static/file/shearphoto-photo/7.jpg" },
+			{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/8.jpg", url: "shearphoto_common/static/file/shearphoto-photo/8.jpg" }
+		];
+
+		/*
+		 * ESM 用法与原生用法完全一致，只是把 <script src> 换成了 import。
+		 *
+		 * 参数说明请参考根目录下：官方开发手册.html
+		 * 作者：明哥（大头仔） · 联系QQ：399195513
+		 * 版权所有 © 2026 ShearPhoto
+		 */
+		const badge = document.getElementById("demo-ready");
+		const status = document.getElementById("demo-status");
+		const jsonBox = document.getElementById("demo-json");
+
+		/*顶部状态与结果输出：与 Vue 示例保持一致，只做展示，不影响插件行为*/
+		function showComplete(serverdata) {
+			status.textContent = "已生成 " + serverdata.length + " 种尺寸";
+			status.className = "shearphoto-demo-status";
+			jsonBox.textContent = JSON.stringify(serverdata, null, 2);
+			jsonBox.hidden = false;
+		}
+
+		/*实例 1 参数：与 index-vue.html 的 options 一致（container 由每个实例自己传）*/
+		const options = {
+			//运行时依赖目录：对应仓库 shearphoto_common/core/shearphoto-plugin/
+			pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
+
+			//初始界面语言：中文内置；其它语言由核心按需加载，init 时只请求这一种
+			lang: "zh",
+
+			//脱机模式：false 时走下面的 uploadUrl；改为 true 可脱离后端本地保存
+			localSave: false,
+
+			//截图接口：保留配置；localSave: true 时不会被请求
+			uploadUrl: "/api/shearphoto",
+
+			//需要额外参数时才设置，默认不传
+			extraParams: {
+				userId: 1,
+				token: "demo-token"
+			},
+
+			//提交前钩子：直接修改 postData 即会提交；返回 false 取消本次提交
+			beforeSubmit: (postData) => {
+				console.log("beforeSubmit:", postData);
+				return true;
+			},
+
+			//编辑区尺寸
+			scopeWidth: "500",
+			scopeHeight: "500",
+
+			//[宽高比, 截框初始宽, 截框初始高]；宽高支持百分比，按截图区宽度响应式换算
+			proportional: [1, "35%", "35%"],
+
+			//外部接口操作不显示顶部提示
+			loadTip: false,
+
+			//截框最小尺寸 / 工作图最大尺寸（auto：跟随截图区宽高自动调整）
+			min: 50,
+			max: "auto",
+
+			//HTML5 输出
+			HTML5Quality: 1,
+			HTML5FilesSize: 50,
+			HTML5Effects: true,
+			HTML5ZIP: [1200, 1], //默认最大边压缩到 1200；不需要压缩时改成 false
+
+			//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
+			outputSizes: [250, 100, 50],
+
+			//预览与交互
+			preview: ["12%"],
+			mobilePreview: false,
+
+			traverse: true,
+			translate3d: true,
+			//是否允许拉伸截框（true 显示 8 个拉伸手点）
+			allowResize: true,
+			//预览框圆形
+			previewRound: true,
+			//截框圆形显示
+			roundCrop: true,
+
+			//截图完成回调：内置完成界面默认显示，这里额外把结果显示在页面底部
+			complete: (serverdata) => {
+				console.log("complete:", serverdata);
+				showComplete(serverdata);
+			}
+		};
+
+		//实例 2：方形自由截框与方形预览，其余参数沿用实例 1
+		const squareOptions = Object.assign({}, options, {
+			roundCrop: false,
+			previewRound: false,
+			HTML5Effects: false,
+			proportional: [0, "25%", "25%"],
+			preview: "12%",
+			mobilePreview: "12%"
+		});
+
+		//实例 3：3:4 长方形截框与预览，关闭截图特效，其余参数沿用实例 1
+		const noEffectsOptions = Object.assign({}, options, {
+			proportional: [0.75, "35%"],
+			roundCrop: false,
+			previewRound: false,
+			preview: [["9%", "12%"]],
+			HTML5Effects: false
+		});
+
+		/*相册导入：实例就绪后把 demoAlbum 追加进去*/
+		function importDemoAlbum(instance) {
+			instance.ImportAlbum(demoAlbum, { mode: "append" });
+		}
+
+		ShearPhoto.MINGGE(async () => {
+			//实例 1：外部按钮操作的实例
+			const photo = new ShearPhoto();
+			photo.init(Object.assign({}, options, {
+				container: "shearphoto_module_demo",
+				ready: function (instance) {
+					badge.hidden = false;
+					importDemoAlbum(instance);
+				}
+			}));
+
+			//实例 2：方形自由截框，参数与 index-vue.html 的 squareOptions 一致
+			const squarePhoto = new ShearPhoto();
+			squarePhoto.init(Object.assign({}, squareOptions, {
+				container: "shearphoto_module_demo2",
+				ready: importDemoAlbum
+			}));
+
+			//实例 3：3:4 长方形截框，参数与 index-vue.html 的 noEffectsOptions 一致
+			const noEffectsPhoto = new ShearPhoto();
+			noEffectsPhoto.init(Object.assign({}, noEffectsOptions, {
+				container: "shearphoto_module_demo3",
+				ready: importDemoAlbum
+			}));
+
+			/*
+			 * ImportAlbum 的 album 参数格式：
+			 *   [{ src: "缩略图地址", url: "原图地址" }, ...]
+			 *   src：列表里显示的小图地址（字符串，必填）
+			 *   url：点击后载入的原图地址；字符串 / 返回地址的函数 / thenable；不填时用 src
+			 *   也可直接传字符串数组，此时 src 与 url 用同一个地址
+			 *   还可传 { list: [...], text: "按钮文案", title: "弹窗标题", show: true }
+			 * 第二个参数：{ mode: "append", text: "按钮文案", title: "弹窗标题", show: true }
+			 *   mode：append 追加到现有相册；默认 replace 覆盖
+			 *   text / title / show：本次导入的按钮文案、弹窗标题、入口显隐
+			 * 下面 demo 用的是仓库里的示例图片（static/file/shearphoto-photo），生产改用自己的服务器图片地址
+			 */
+
+			//常用方法演示：与插件内置工具条调用的是同一套 API
+			const actions = {
+				load: async () => {
+					//演示按需加载原图：取清单里第 3 张
+					photo.run(demoAlbum[2].url);
+				},
+				"import-album": async () => {
+					//默认追加导入：把清单前 3 张追加到现有列表
+					photo.ImportAlbum(demoAlbum.slice(0, 3), { mode: "append" });
+				},
+				"external-file": () => {
+					//触发外部 input，选图后交给 loadFile
+					document.getElementById("demo-file-input").click();
+				},
+				"zoom-in": () => {
+					//相对当前大小放大 20%
+					photo.Zoom(1.2);
+				},
+				"zoom-out": () => {
+					//相对当前大小缩小 20%
+					photo.Zoom(1 / 1.2);
+				},
+				save: () => {
+					//extraParams 要显式传入，和插件内置“保存截图”保持一致；第二个参数可临时覆盖发送地址
+					photo.SendServer(photo.arg.extraParams /*, "your/save/api" */);
+				},
+				"rotate-left": () => {
+					photo.Rotate("left");
+				},
+				"rotate-right": () => {
+					photo.Rotate("right");
+				},
+				"ratio-1": () => {
+					photo.SetProportional(1);
+				},
+				"ratio-34": () => {
+					photo.SetProportional(3 / 4);
+				},
+				again: () => {
+					//重新选择时清空上一次的结果展示
+					jsonBox.hidden = true;
+					jsonBox.textContent = "";
+					status.className = "";
+					status.textContent = "按钮直接调用纯 JS API，Vue / React 中也可以照此调用";
+					photo.again();
+				},
+				"tip-hide": () => {
+					photo.hideTip();
+				}
+			};
+
+			document.querySelector(".shearphoto-demo-toolbar").addEventListener("click", (event) => {
+				const action = event.target.getAttribute("data-action");
+				if (action && actions[action]) actions[action]();
+			});
+
+			//调用特效：下拉框选中即调用，选项值可用“美肤”或“美肤效果”
+			document.querySelector(".shearphoto-demo-effect-select").addEventListener("change", function () {
+				photo.ApplyEffect(this.value);
+			});
+
+			//语言：只切换实例 1，核心按需加载选中的语言包；实例 2、3 保持中文
+			document.querySelector(".shearphoto-demo-lang-select").addEventListener("change", function () {
+				const code = this.value;
+				photo.setLang(code).then(function () {
+					//设置成功，实例一已切换语言
+				}, function (error) {
+					console.warn("语言包加载失败：" + code, error);
+				});
+			});
+
+			//顶部提示：选哪种类型就呼起哪种，选完自动回到“呼起提示”
+			document.querySelector(".shearphoto-demo-tip-type").addEventListener("change", function () {
+				if (!this.value) return;
+				photo.showTip("这是一条自定义顶部提示，3 秒后自动收起。", {
+					type: this.value,
+					duration: 3000
+				});
+				this.value = "";
+			});
+
+			//外部 input 选图：调用 loadFile 导入，选完清空 value，方便重复选择同一张图
+			const externalFile = document.getElementById("demo-file-input");
+			externalFile.addEventListener("change", function () {
+				if (this.files && this.files[0]) photo.loadFile(this.files[0]);
+				this.value = "";
+			});
+		});
+	</script>
+</body>
+
+</html>

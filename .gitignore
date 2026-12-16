@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+Desktop.ini
+node_modules/
+# 构建生成：npm run build 之前的 prebuild 自动生成
+packages/shearphoto/src/worker-source.js
+.php-env/
+.trae/
+.screenshots/
+.trae-html-share-packages/
+shearphoto_common/static/file/shearphoto_file/*
+!shearphoto_common/static/file/shearphoto_file/.gitkeep
+runtime/
+dist/

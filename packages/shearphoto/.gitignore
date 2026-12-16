@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+.DS_Store
+
+# npm run build 生成，发布前由 prepublishOnly 自动重建
+dist/

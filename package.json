@@ -1,0 +1,61 @@
+{
+	"name": "shearphoto-workspace",
+	"version": "3.0.5",
+	"private": true,
+	"description": "ShearPhoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"engines": {
+		"node": ">=22.12.0"
+	},
+	"scripts": {
+		"shearphoto": "node tools/start.mjs",
+		"dev": "node tools/start.mjs",
+		"dev:npm": "node tools/start.mjs --pkg npm",
+		"php": "node tools/start.mjs php --backend-only",
+		"py": "node tools/start.mjs python --backend-only",
+		"node": "node tools/start.mjs node --backend-only",
+		"go": "node tools/start.mjs go --backend-only",
+		"java": "node tools/start.mjs java --backend-only",
+		"c#": "node tools/start.mjs c# --backend-only",
+		"rust": "node tools/start.mjs rust --backend-only",
+		"aspx": "node tools/start.mjs aspx --backend-only",
+		"php-dev": "node tools/start.mjs php",
+		"php-dev:npm": "node tools/start.mjs php --pkg npm",
+		"java-dev": "node tools/start.mjs java",
+		"py-dev": "node tools/start.mjs python",
+		"node-dev": "node tools/start.mjs node",
+		"go-dev": "node tools/start.mjs go",
+		"c#-dev": "node tools/start.mjs c#",
+		"rust-dev": "node tools/start.mjs rust",
+		"aspx-dev": "node tools/start.mjs aspx",
+		"dist": "node tools/start.mjs --dist",
+		"php-dist": "node tools/start.mjs php --dist",
+		"java-dist": "node tools/start.mjs java --dist",
+		"node-dist": "node tools/start.mjs node --dist",
+		"go-dist": "node tools/start.mjs go --dist",
+		"c#-dist": "node tools/start.mjs c# --dist",
+		"rust-dist": "node tools/start.mjs rust --dist",
+		"aspx-dist": "node tools/start.mjs aspx --dist",
+		"build": "node tools/build.mjs",
+		"build:esm": "node tools/build-esm.mjs",
+		"css:merge": "node tools/css-merge.mjs",
+		"build:gif": "node tools/build-gif-lib.mjs",
+		"build:lib": "npm run build -w shearphoto",
+		"preview": "npm run preview -w shearphoto-playground",
+		"stop": "node tools/stop-servers.mjs",
+		"doctor": "node tools/doctor.mjs",
+		"clean": "node tools/clean.mjs",
+		"publish:lib": "npm publish -w shearphoto"
+	},
+	"devDependencies": {
+		"acorn": "^8.19.0",
+		"esbuild": "^0.28.2",
+		"sharp": "^0.35.6",
+		"svgo": "^4.1.0",
+		"terser": "^5.51.4",
+		"vite-plugin-image-optimizer": "^2.0.3"
+	}
+}

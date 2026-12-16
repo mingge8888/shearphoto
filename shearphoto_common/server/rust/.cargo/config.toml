@@ -1,0 +1,4 @@
+# 构建缓存统一放仓库根目录的 runtime/，不在后端目录生成 target。
+# 相对路径以本目录（server/rust）为基准；npm run rust / 直接 cargo run 都生效。
+[build]
+target-dir = "../../../runtime/rust/target"
