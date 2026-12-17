@@ -291,12 +291,12 @@ async function startDemo() {
 @media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}
 /*实例一：外部接口操作面板竖排在左，实例放右*/
 .shearphoto-demo-card-instance1{padding:16px}
-.shearphoto-demo-split{display:flex;align-items:flex-start;justify-content:center;gap:24px}
-.shearphoto-demo-panel-side{flex:0 0 248px;box-sizing:border-box;max-height:500px;overflow-y:auto;margin-bottom:0;padding:10px 14px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff;scrollbar-width:thin}
+.shearphoto-demo-split{display:flex;align-items:stretch;justify-content:center;gap:24px}
+.shearphoto-demo-panel-side{display:flex;flex-direction:column;flex:0 0 248px;box-sizing:border-box;margin-bottom:0;padding:10px 14px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:4px;padding:0 2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head strong{color:#1f2937;font-size:13px;letter-spacing:.2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head span{line-height:1.35;color:#8a95a5;font-size:11px}
-.shearphoto-demo-toolbar-side{display:flex;flex-direction:column;gap:0}
+.shearphoto-demo-toolbar-side{display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:0}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:4px;margin:0;padding:6px 0 0;background:none;border:0;border-top:1px solid #e8eef6;border-radius:0;box-shadow:none}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group:first-child{padding-top:0;border-top:0}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group-label{grid-column:1/-1;flex:none;margin:0;color:#8b98ab;font-size:11px;font-weight:600;letter-spacing:.6px;line-height:1.2}
