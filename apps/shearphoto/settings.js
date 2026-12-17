@@ -52,18 +52,43 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*URL 映射：物理目录（相对仓库根目录）→ 对外 URL 前缀。想加别的目录直接在这里加一行，
-	  dev / preview 会逐条挂载成静态目录；第一条放静态资源根，截图地址仍走它的 /static。
+	/*URL 映射：物理路径（相对仓库根目录的目录或单个文件）→ 对外 URL 前缀/完整 URL。
+	  想加别的目录或文件直接在这里加一行，dev / preview 会逐条挂载成静态目录或文件；
+	  第一条放静态资源根，截图地址仍走它的 /static。
 	  - 静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里，存进来就能直接访问；
 	  - 核心目录：dev 下核心与运行时模块的 URL 直接是 /js/...，不再暴露 /@fs 机器路径；
 	  - 图片：/image，与构建产物的 image/ 目录一致；
-	  - 相册：dev 下按 /image/shearphoto-photo 提供，与构建产物里复制出来的位置完全一致。
-	  键必须是相对仓库根的目录，值必须是 / 开头的非根路径*/
+	  - 相册：dev 下按 /image/shearphoto-photo 提供，与构建产物里复制出来的位置完全一致；
+	  - 文件：键写具体文件、值写完整 URL，例如 "官方开发手册.html": "/官方开发手册.html"；
+	    文档与 README 同样按文件映射，手册里的 README、图片和后端手册链接才能正常打开。
+	  键必须是相对仓库根目录的目录或文件，值必须是以 / 开头的非根路径*/
 	urlMap: {
 		"shearphoto_common/static": "/static",
 		"shearphoto_common/core": "/js",
 		"shearphoto_common/static/images": "/image",
-		"shearphoto_common/static/file/shearphoto-photo": "/image/shearphoto-photo"
+		"shearphoto_common/static/file/shearphoto-photo": "/image/shearphoto-photo",
+		/*文档：根目录官方手册 / README 及手册引用的 logo 与后端手册*/
+		"官方开发手册.html": "/官方开发手册.html",
+		"developer-manual.en.html": "/developer-manual.en.html",
+		"README.md": "/README.md",
+		"README.en.md": "/README.en.md",
+		"shearphoto_common/static/images/logo.png": "/shearphoto_common/static/images/logo.png",
+		"shearphoto_common/server/php/PHP后端官方开发手册.html": "/shearphoto_common/server/php/PHP后端官方开发手册.html",
+		"shearphoto_common/server/php/README.md": "/shearphoto_common/server/php/README.md",
+		"shearphoto_common/server/python/Python后端官方开发手册.html": "/shearphoto_common/server/python/Python后端官方开发手册.html",
+		"shearphoto_common/server/python/README.md": "/shearphoto_common/server/python/README.md",
+		"shearphoto_common/server/node/Node.js后端官方开发手册.html": "/shearphoto_common/server/node/Node.js后端官方开发手册.html",
+		"shearphoto_common/server/node/README.md": "/shearphoto_common/server/node/README.md",
+		"shearphoto_common/server/go/Go后端官方开发手册.html": "/shearphoto_common/server/go/Go后端官方开发手册.html",
+		"shearphoto_common/server/go/README.md": "/shearphoto_common/server/go/README.md",
+		"shearphoto_common/server/java/Java后端官方开发手册.html": "/shearphoto_common/server/java/Java后端官方开发手册.html",
+		"shearphoto_common/server/java/README.md": "/shearphoto_common/server/java/README.md",
+		"shearphoto_common/server/csharp/CSharp后端官方开发手册.html": "/shearphoto_common/server/csharp/CSharp后端官方开发手册.html",
+		"shearphoto_common/server/csharp/README.md": "/shearphoto_common/server/csharp/README.md",
+		"shearphoto_common/server/rust/Rust后端官方开发手册.html": "/shearphoto_common/server/rust/Rust后端官方开发手册.html",
+		"shearphoto_common/server/rust/README.md": "/shearphoto_common/server/rust/README.md",
+		"shearphoto_common/server/aspx/ASPX后端官方开发手册.html": "/shearphoto_common/server/aspx/ASPX后端官方开发手册.html",
+		"shearphoto_common/server/aspx/README.md": "/shearphoto_common/server/aspx/README.md"
 	},
 
 	/*核心脚本的对外地址（URL 完整路径）：目录部分用来在 urlMap 里认出核心目录，

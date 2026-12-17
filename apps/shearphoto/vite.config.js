@@ -25,12 +25,19 @@ export { SETTINGS };
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
-/*URL 映射：SETTINGS.urlMap 只解析一次成绝对目录，之后的查找都复用这张表*/
-const urlMappings = Object.keys(SETTINGS.urlMap).map(function(dir) {
-	return { root: path.resolve(repoRoot, dir), urlPrefix: SETTINGS.urlMap[dir] };
+/*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
+const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
+	const root = path.resolve(repoRoot, source);
+	let isFile = false;
+	try {
+		isFile = fs.statSync(root).isFile();
+	} catch (err) {
+		isFile = false;
+	}
+	return { root: root, urlPrefix: SETTINGS.urlMap[source], isFile: isFile };
 });
 if (!urlMappings.length) throw new Error("SETTINGS.urlMap 至少要配置一条映射，例如 { \"shearphoto_common/static\": \"/static\" }");
-/*两套排序各配一个场景：按 URL 前缀查（/image/shearphoto-photo 先于 /image），按物理目录查（子目录先于父目录）*/
+/*两套排序各配一个场景：按 URL 路径查（/image/shearphoto-photo 先于 /image），按物理路径查（子文件/子目录先于父目录）*/
 const mappingsByPrefix = urlMappings.slice().sort(function(a, b) {
 	return b.urlPrefix.length - a.urlPrefix.length;
 });
@@ -38,20 +45,29 @@ const mappingsByRoot = urlMappings.slice().sort(function(a, b) {
 	return b.root.length - a.root.length;
 });
 
-/*URL → 映射项：最长前缀命中，未配置返回 null*/
+/*URL → 映射项：目录按最长前缀命中，文件按完整 URL 精确命中，未配置返回 null*/
 function mappingForUrl(url) {
-	const value = String(url || "");
+	const pathname = String(url || "").split("?")[0];
 	return mappingsByPrefix.find(function(item) {
-		return value.indexOf(item.urlPrefix + "/") === 0;
+		if (item.isFile) return pathname === item.urlPrefix;
+		return pathname.indexOf(item.urlPrefix + "/") === 0;
 	}) || null;
 }
 
-/*磁盘文件 → 映射项：文件必须落在映射目录内，越界返回 null*/
+/*磁盘文件 → 映射项：命中映射文件本身或落在映射目录内，越界返回 null*/
 function mappingForFile(file) {
+	const target = path.resolve(file);
 	return mappingsByRoot.find(function(item) {
-		const relative = path.relative(item.root, file);
+		if (item.isFile) return item.root === target;
+		const relative = path.relative(item.root, target);
 		return relative && relative.indexOf("..") !== 0 && !path.isAbsolute(relative);
 	}) || null;
+}
+
+/*映射项 + 磁盘文件 → 对外 URL：文件用配置的完整 URL，目录拼上相对路径*/
+function mappedFileUrl(mapping, file) {
+	if (mapping.isFile) return mapping.urlPrefix;
+	return mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/");
 }
 
 const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
@@ -184,62 +200,19 @@ function urlMapPlugin() {
 			const file = path.resolve(importerDir(importer), id.split("?")[0]);
 			const mapping = /\.m?js$/i.test(file) ? mappingForFile(file) : null;
 			/*只改脚本模块：CSS / 图片等资源必须留给 Vite 处理，直接走静态目录会变成裸文件*/
-			const next = mapping ?
-				mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/") : null;
+			const next = mapping ? mappedFileUrl(mapping, file) : null;
 			resolved.set(key, next);
 			return next;
 		},
 		load: function(id) {
 			const mapping = mappingForUrl(id);
 			if (!mapping) return null;
-			const file = path.join(mapping.root, id.slice(mapping.urlPrefix.length + 1));
+			const pathname = String(id || "").split("?")[0];
+			const file = mapping.isFile ? mapping.root : path.join(mapping.root, pathname.slice(mapping.urlPrefix.length + 1));
 			return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
 		}
 	};
 }
-
-/*根目录官方文档：dev / preview 下按根路径提供手册、README 及手册引用的图片，
-  让示例页「官方开发手册」链接直接打开仓库根目录的 官方开发手册.html*/
-const ROOT_DOC_FILES = new Set(["官方开发手册.html", "developer-manual.en.html", "README.md", "README.en.md"]);
-const DOC_MIME_TYPES = {
-	".html": "text/html; charset=utf-8",
-	".md": "text/markdown; charset=utf-8",
-	".png": "image/png",
-	".jpg": "image/jpeg",
-	".jpeg": "image/jpeg",
-	".gif": "image/gif",
-	".svg": "image/svg+xml",
-	".webp": "image/webp"
-};
-function serveRootDoc(req, res, next) {
-	if (req.method !== "GET" && req.method !== "HEAD") return next();
-	let pathname;
-	try {
-		pathname = decodeURIComponent(String(req.url || "").split("?")[0]);
-	} catch (err) {
-		return next();
-	}
-	const name = pathname.replace(/^\/+/, "");
-	const isBackendDocAsset = /^shearphoto_common\/.+\.(?:html?|md|png|jpe?g|gif|svg|webp)$/i.test(name);
-	if (!ROOT_DOC_FILES.has(name) && !isBackendDocAsset) return next();
-	const file = path.resolve(repoRoot, name);
-	if (file !== repoRoot && !file.startsWith(repoRoot + path.sep)) return next();
-	if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
-	const buffer = fs.readFileSync(file);
-	res.statusCode = 200;
-	res.setHeader("Content-Type", DOC_MIME_TYPES[path.extname(file).toLowerCase()] || "application/octet-stream");
-	res.setHeader("Content-Length", buffer.length);
-	res.end(req.method === "HEAD" ? undefined : buffer);
-}
-const rootDocsPlugin = {
-	name: "shearphoto-root-docs",
-	configureServer: function(server) {
-		server.middlewares.use(serveRootDoc);
-	},
-	configurePreviewServer: function(server) {
-		server.middlewares.use(serveRootDoc);
-	}
-};
 
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响*/
 const aspxPage = process.env.SHEARPHOTO_ASPX === "1" ? SETTINGS.backend.aspxPage : null;
@@ -284,9 +257,8 @@ export default async function config(configEnv) {
 		plugins: [
 			/*dev 下按 SETTINGS.urlMap 把模块 URL 改成配置的前缀，不暴露本机 /@fs 路径*/
 			urlMapPlugin(),
-			rootDocsPlugin,
 			vue(),
-			/*SETTINGS.urlMap 逐条挂载成静态目录：截图在 /static/file 下，越界文件一律拒绝*/
+			/*SETTINGS.urlMap 逐条挂载成静态目录或单文件：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
 				return shearphotoStatic({ sourceDir: mapping.root, urlPrefix: mapping.urlPrefix });
 			}),

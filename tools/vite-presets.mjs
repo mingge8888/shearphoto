@@ -126,19 +126,14 @@ function listFiles(dir) {
 	}
 }
 
-/*单个静态资源响应：协商缓存 + 可选的长缓存，文件不存在时交回后续中间件*/
-function serveStaticFile(sourceRoot, immutable, req, res, next) {
-	const parts = (req.url || "").split("?");
-	const urlPath = decodeURIComponent(parts[0]);
-	const file = path.join(sourceRoot, urlPath);
-	const relative = path.relative(sourceRoot, file);
-	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
+/*发送磁盘文件：协商缓存 + 可选的长缓存，文件不存在时交回后续中间件*/
+function sendStaticFile(file, immutable, query, req, res, next) {
 	fs.stat(file, function (err, stat) {
 		if (err || !stat.isFile()) return next();
 		/*弱 ETag 由文件大小与修改时间拼成，dev 改文件后立刻失效*/
 		const etag = 'W/"' + stat.size + "-" + stat.mtimeMs + '"';
 		res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
-		res.setHeader("Cache-Control", immutable && hasVersionQuery(parts[1] || "") ?
+		res.setHeader("Cache-Control", immutable && hasVersionQuery(query || "") ?
 			"public, max-age=31536000, immutable" : "no-cache");
 		res.setHeader("ETag", etag);
 		res.setHeader("Last-Modified", stat.mtime.toUTCString());
@@ -148,17 +143,37 @@ function serveStaticFile(sourceRoot, immutable, req, res, next) {
 			return;
 		}
 		res.setHeader("Content-Length", stat.size);
+		if (req.method === "HEAD") {
+			res.end();
+			return;
+		}
 		fs.createReadStream(file).pipe(res);
 	});
 }
 
+/*目录映射请求：解析相对路径并防越界，命中后发送对应文件*/
+function serveStaticFile(sourceRoot, immutable, req, res, next) {
+	const parts = (req.url || "").split("?");
+	let urlPath;
+	try {
+		urlPath = decodeURIComponent(parts[0]);
+	} catch (err) {
+		return next();
+	}
+	const file = path.join(sourceRoot, urlPath);
+	const relative = path.relative(sourceRoot, file);
+	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
+	sendStaticFile(file, immutable, parts[1] || "", req, res, next);
+}
+
 /**
- * 静态目录映射插件：dev 与 preview 都带上 ETag / 304 协商缓存。
+ * 静态映射插件：dev 与 preview 都带上 ETag / 304 协商缓存。
+ * sourceDir 可以是目录（按 urlPrefix 前缀映射子路径），也可以是单个文件（urlPrefix 为完整 URL）。
  * preview 提供的是构建产物，带 ?v= 的运行时脚本按不可变资源长缓存；其余资源一律 no-cache。
  *
  * @param {{ sourceDir?: string, urlPrefix?: string, immutable?: boolean }} options
- *   sourceDir：静态资源目录，相对 Vite root 或绝对路径，默认 public/shearphoto
- *   urlPrefix：对外前缀，必须与页面里运行时模块的访问路径一致，默认 /static
+ *   sourceDir：静态资源目录或单个文件，相对 Vite root 或绝对路径，默认 public/shearphoto
+ *   urlPrefix：目录时是对外前缀，文件时是完整 URL，必须与页面里的访问路径一致，默认 /static
  *   immutable：preview 下是否对带 ?v= 的脚本启用长缓存，默认 true
  */
 export function shearphotoStatic(options) {
@@ -168,17 +183,47 @@ export function shearphotoStatic(options) {
 	const immutable = opts.immutable !== false;
 	/*绝对路径到 configResolved 再解析：Vite 一定会在请求进来前调用它，这里不做无用计算*/
 	let sourceRoot = "";
+	let isFile = false;
+	function serveMappedFile(immutableFlag, req, res, next) {
+		if (req.method !== "GET" && req.method !== "HEAD") return next();
+		const parts = (req.url || "").split("?");
+		let urlPath;
+		try {
+			urlPath = decodeURIComponent(parts[0]);
+		} catch (err) {
+			return next();
+		}
+		if (urlPath !== urlPrefix) return next();
+		sendStaticFile(sourceRoot, immutableFlag, parts[1] || "", req, res, next);
+	}
 	return {
 		name: "shearphoto-static",
 		configResolved: function (config) {
 			sourceRoot = path.resolve(config.root, sourceDir);
+			try {
+				isFile = fs.statSync(sourceRoot).isFile();
+			} catch (err) {
+				isFile = false;
+			}
 		},
 		configureServer: function (server) {
+			if (isFile) {
+				server.middlewares.use(function (req, res, next) {
+					serveMappedFile(false, req, res, next);
+				});
+				return;
+			}
 			server.middlewares.use(urlPrefix, function (req, res, next) {
 				serveStaticFile(sourceRoot, false, req, res, next);
 			});
 		},
 		configurePreviewServer: function (server) {
+			if (isFile) {
+				server.middlewares.use(function (req, res, next) {
+					serveMappedFile(immutable, req, res, next);
+				});
+				return;
+			}
 			server.middlewares.use(urlPrefix, function (req, res, next) {
 				serveStaticFile(sourceRoot, immutable, req, res, next);
 			});
