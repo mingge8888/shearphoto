@@ -51,10 +51,11 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 ### 方法一：直接运行本项目（最简单）
 
-克隆或下载 GitHub 仓库：
+克隆或下载 GitHub / 码云（Gitee）仓库：
 
 ```bash
-git clone https://github.com/mingge8888/shearphoto.git
+git clone https://github.com/mingge8888/shearphoto.git   # GitHub
+git clone https://gitee.com/mingge8888/shearphoto.git    # 码云（Gitee）
 cd shearphoto
 ```
 

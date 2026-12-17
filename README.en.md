@@ -47,10 +47,11 @@ There are no runtime dependencies. Choose the method that fits your project:
 
 ### Option 1: Run this repository directly (easiest)
 
-Clone or download the GitHub repository:
+Clone or download the repository from GitHub or Gitee:
 
 ```bash
-git clone https://github.com/mingge8888/shearphoto.git
+git clone https://github.com/mingge8888/shearphoto.git   # GitHub
+git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
 cd shearphoto
 ```
 
