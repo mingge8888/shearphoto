@@ -36,6 +36,9 @@ function normalizeExtensions(value) {
 	return normalized.length ? new Set(normalized) : null;
 }
 
+/*urlMap 物理路径基准目录：相对仓库根目录或绝对路径，默认项目根目录*/
+const urlMapRoot = path.resolve(repoRoot, SETTINGS.urlMapRoot || ".");
+
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	const target = SETTINGS.urlMap[source];
@@ -44,7 +47,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	if (typeof urlPrefix !== "string") {
 		throw new Error("SETTINGS.urlMap 的值必须是 URL 字符串或 { url, ext }：" + source);
 	}
-	const root = path.resolve(repoRoot, source);
+	const root = path.resolve(urlMapRoot, source);
 	let isFile = false;
 	try {
 		isFile = fs.statSync(root).isFile();

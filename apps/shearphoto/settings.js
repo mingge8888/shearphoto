@@ -52,7 +52,11 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*URL 映射：物理路径（相对仓库根目录的目录或单个文件）→ 对外 URL 前缀/完整 URL。
+	/*urlMap 物理路径基准目录：相对仓库根目录或绝对路径，默认 "." 即项目根目录。
+	  urlMap 的键都相对这个目录解析，例如默认情况下 "shearphoto_common/static" 指向 仓库根/shearphoto_common/static*/
+	urlMapRoot: ".",
+
+	/*URL 映射：物理路径（相对 urlMapRoot 的目录或单个文件）→ 对外 URL 前缀/完整 URL。
 	  想加别的目录或文件直接在这里加一行，dev / preview 会逐条挂载成静态目录或文件；
 	  第一条放静态资源根，截图地址仍走它的 /static。
 	  - 静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里，存进来就能直接访问；
@@ -64,7 +68,7 @@ export const SETTINGS = {
 	  - 后缀限制：值也可以写成 { url, ext }，ext 是允许访问的文件后缀数组（不区分大小写，
 	    可省略点号；省略或空数组表示不限制），例如
 	    "shearphoto_common": { url: "/shearphoto_common", ext: [".html", ".md", ".png"] }。
-	  键必须是相对仓库根目录的目录或文件，值必须是以 / 开头的非根路径*/
+	  键必须是相对 urlMapRoot 的目录或文件，值必须是以 / 开头的非根路径*/
 	urlMap: {
 		"shearphoto_common/static": "/static",
 		"shearphoto_common/core": "/js",
