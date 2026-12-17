@@ -198,6 +198,49 @@ function urlMapPlugin() {
 	};
 }
 
+/*根目录官方文档：dev / preview 下按根路径提供手册、README 及手册引用的图片，
+  让示例页「官方开发手册」链接直接打开仓库根目录的 官方开发手册.html*/
+const ROOT_DOC_FILES = new Set(["官方开发手册.html", "developer-manual.en.html", "README.md", "README.en.md"]);
+const DOC_MIME_TYPES = {
+	".html": "text/html; charset=utf-8",
+	".md": "text/markdown; charset=utf-8",
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif": "image/gif",
+	".svg": "image/svg+xml",
+	".webp": "image/webp"
+};
+function serveRootDoc(req, res, next) {
+	if (req.method !== "GET" && req.method !== "HEAD") return next();
+	let pathname;
+	try {
+		pathname = decodeURIComponent(String(req.url || "").split("?")[0]);
+	} catch (err) {
+		return next();
+	}
+	const name = pathname.replace(/^\/+/, "");
+	const isBackendDocAsset = /^shearphoto_common\/.+\.(?:html?|md|png|jpe?g|gif|svg|webp)$/i.test(name);
+	if (!ROOT_DOC_FILES.has(name) && !isBackendDocAsset) return next();
+	const file = path.resolve(repoRoot, name);
+	if (file !== repoRoot && !file.startsWith(repoRoot + path.sep)) return next();
+	if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+	const buffer = fs.readFileSync(file);
+	res.statusCode = 200;
+	res.setHeader("Content-Type", DOC_MIME_TYPES[path.extname(file).toLowerCase()] || "application/octet-stream");
+	res.setHeader("Content-Length", buffer.length);
+	res.end(req.method === "HEAD" ? undefined : buffer);
+}
+const rootDocsPlugin = {
+	name: "shearphoto-root-docs",
+	configureServer: function(server) {
+		server.middlewares.use(serveRootDoc);
+	},
+	configurePreviewServer: function(server) {
+		server.middlewares.use(serveRootDoc);
+	}
+};
+
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响*/
 const aspxPage = process.env.SHEARPHOTO_ASPX === "1" ? SETTINGS.backend.aspxPage : null;
 
@@ -241,6 +284,7 @@ export default async function config(configEnv) {
 		plugins: [
 			/*dev 下按 SETTINGS.urlMap 把模块 URL 改成配置的前缀，不暴露本机 /@fs 路径*/
 			urlMapPlugin(),
+			rootDocsPlugin,
 			vue(),
 			/*SETTINGS.urlMap 逐条挂载成静态目录：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
