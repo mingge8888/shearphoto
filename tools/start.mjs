@@ -399,6 +399,27 @@ const BACKEND_LABELS = {
 	aspx: "ASP.NET (ASPX)"
 };
 
+/*本机局域网 IPv4：优先真实网卡上的私有地址（192.168 / 10 / 172.16-31），过滤回环与常见虚拟网卡*/
+function localIp() {
+	const virtualName = /(vmware|virtual|vbox|docker|wsl|vethernet|hyper-v|tailscale|zerotier|veth|br-|utun|tun\d|tap|bridge|vmenet|awdl|llw)/i;
+	const candidates = [];
+	for (const [name, items] of Object.entries(os.networkInterfaces())) {
+		for (const item of items || []) {
+			if ((item.family !== "IPv4" && item.family !== 4) || item.internal) continue;
+			if (item.address.indexOf("169.254.") === 0) continue;
+			candidates.push({ name: name, address: item.address });
+		}
+	}
+	const usable = candidates.filter(function (item) {
+		return !virtualName.test(item.name);
+	});
+	const pool = usable.length ? usable : candidates;
+	const privateIp = pool.find(function (item) {
+		return /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(item.address);
+	});
+	return (privateIp || pool[0] || {}).address || "";
+}
+
 /*启动横幅里展示的服务信息：按当前命令实际启动的前端 / 后端组合生成*/
 function startupInfo() {
 	const hasBackend = Boolean(backendKey);
@@ -407,12 +428,15 @@ function startupInfo() {
 	const backendHost = configuredHost === "0.0.0.0" || configuredHost === "::" ? "127.0.0.1" : configuredHost;
 	const backendBase = "http://" + backendHost + ":" + SETTINGS.backend.port;
 	const apiPath = backendKey === "aspx" ? SETTINGS.backend.aspxPage : SETTINGS.backend.apiPath;
+	const ip = localIp();
 	return {
 		backend: hasBackend ? (BACKEND_LABELS[backendKey] || backendKey) : "未启动（仅前端）",
 		mode: isDist ? "生产模式" : "演示模式",
 		backendUrl: hasBackend ? backendBase : "未启动（仅前端）",
 		apiUrl: hasBackend ? backendBase + apiPath : "未启动（仅前端）",
-		frontendUrl: hasFrontend ? "http://127.0.0.1:" + frontendPort + "/" : "未启动（仅后端）"
+		frontendUrl: hasFrontend ? "http://127.0.0.1:" + frontendPort + "/" : "未启动（仅后端）",
+		lanIp: ip,
+		lanUrl: hasFrontend && ip ? "http://" + ip + ":" + frontendPort + "/" : ""
 	};
 }
 
