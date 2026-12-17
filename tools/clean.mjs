@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 一键清理：构建产物、Vite / 图片压缩缓存和演示截图输出。
- * 只删下面清单里的路径，不碰源码、runtime/ 和依赖目录。
+ * 一键清理：构建产物、Vite / 图片压缩缓存、演示截图输出和后端便携运行时。
+ * 只删下面清单里的路径，不碰源码和依赖目录。
  * 运行：npm run clean
  */
 import fs from "node:fs";
@@ -13,7 +13,8 @@ const targets = [
 	["npm 包构建产物", path.join(root, "packages/shearphoto/dist")],
 	["Vite 缓存", path.join(root, "node_modules/.vite")],
 	["Vite 缓存（前端）", path.join(root, SETTINGS.frontendDir, "node_modules/.vite")],
-	["图片压缩缓存", path.join(root, "node_modules/.cache/shearphoto-images")]
+	["图片压缩缓存", path.join(root, "node_modules/.cache/shearphoto-images")],
+	["后端便携运行时", path.join(root, "runtime")]
 ];
 
 let removed = 0;
