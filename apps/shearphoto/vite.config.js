@@ -113,7 +113,7 @@ if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; 
 }
 const pluginOutName = path.basename(SETTINGS.pluginPath);
 /*构建复制项：from 是相对仓库根的目录或单个文件，to 是相对产物根的目标路径；
-  可写字符串、{ from, to } 或数组，省略 to 时按来源同名放置*/
+  可写字符串、{ from, to, isZip } 或数组，省略 to 时按来源同名放置，isZip 默认 false 不压缩*/
 const distRoot = path.join(appRoot, "dist");
 const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
 	const isObject = !!item && typeof item === "object";
@@ -121,7 +121,8 @@ const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
 	const to = (isObject && item.to) || path.basename(from);
 	return {
 		source: path.resolve(repoRoot, from),
-		target: path.join(distRoot, to)
+		target: path.join(distRoot, to),
+		isZip: isObject && item.isZip === true
 	};
 });
 const packageEntry = path.resolve(repoRoot, SETTINGS.packageEntry);
@@ -165,9 +166,10 @@ const IMAGE_COMPRESSION = {
 	".avif": ["avif", { lossless: true }]
 };
 
-/*复制单个文件：图片按构建规则无损压缩，失败或压完更大时回退原图，不阻断构建*/
-async function copyFileWithImages(sharp, source, target) {
-	const rule = IMAGE_COMPRESSION[path.extname(source).toLowerCase()];
+/*复制单个文件：isZip 为 true 时图片按构建规则无损压缩，失败或压完更大时回退原图，不阻断构建；
+  isZip 为 false 时直接原样复制*/
+async function copyFileWithImages(sharp, source, target, isZip) {
+	const rule = isZip ? IMAGE_COMPRESSION[path.extname(source).toLowerCase()] : null;
 	if (rule) {
 		try {
 			const output = await sharp(source)[rule[0]](rule[1]).toBuffer();
@@ -184,27 +186,27 @@ async function copyFileWithImages(sharp, source, target) {
 }
 
 /*复制目录：递归保持目录结构，文件走同一套压缩 / 复制规则*/
-async function copyDirWithImages(sharp, from, to) {
+async function copyDirWithImages(sharp, from, to, isZip) {
 	fs.mkdirSync(to, { recursive: true });
 	for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
 		const source = path.join(from, entry.name);
 		const target = path.join(to, entry.name);
 		if (entry.isDirectory()) {
-			await copyDirWithImages(sharp, source, target);
+			await copyDirWithImages(sharp, source, target, isZip);
 		} else {
-			await copyFileWithImages(sharp, source, target);
+			await copyFileWithImages(sharp, source, target, isZip);
 		}
 	}
 }
 
 /*构建复制：来源是单个文件时只复制该文件，是目录时递归复制目录内容*/
-async function copyAsset(sharp, source, target) {
+async function copyAsset(sharp, source, target, isZip) {
 	if (fs.statSync(source).isFile()) {
 		fs.mkdirSync(path.dirname(target), { recursive: true });
-		await copyFileWithImages(sharp, source, target);
+		await copyFileWithImages(sharp, source, target, isZip);
 		return;
 	}
-	await copyDirWithImages(sharp, source, target);
+	await copyDirWithImages(sharp, source, target, isZip);
 }
 
 /*构建时把 copyPaths 配置的目录 / 文件复制进产物*/
@@ -214,7 +216,7 @@ function packageDemoAssets(sharp) {
 		apply: "build",
 		closeBundle: async function() {
 			for (const item of copyItems) {
-				await copyAsset(sharp, item.source, item.target);
+				await copyAsset(sharp, item.source, item.target, item.isZip);
 			}
 		}
 	};

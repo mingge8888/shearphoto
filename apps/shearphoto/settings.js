@@ -95,8 +95,8 @@ export const SETTINGS = {
 	pluginPath: "shearphoto_common/core/shearphoto-plugin",
 
 	/*构建复制：从 from（相对仓库根目录的目录或单个文件）复制到产物根目录下的 to。
-	  单条、{ from, to } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
-	  省略 to 时按来源同名放置。
+	  单条、{ from, to, isZip } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
+	  省略 to 时按来源同名放置；图片默认不压缩，需要无损压缩时加 isZip: true。
 	  相册：复制到 image/shearphoto-photo，与 dev 的 /image/shearphoto-photo 是同一个 URL*/
 	copyPaths: [
 		//{ from: "shearphoto_common/static/images", to: "image" },
