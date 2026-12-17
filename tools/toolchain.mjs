@@ -17,12 +17,12 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
-import { canRun, isFile, isWin, listDirs, platformKey, sleep, winProgramRoots } from "./util.mjs";
+import { canRun, isFile, isWin, listDirs, platformKey, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
 /*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/appConfig.js 设置底部）：
   支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
 export function runtimeUrl(name) {
-	const table = (SETTINGS && SETTINGS.runtimeDownloads) || {};
+	const table = SETTINGS.runtimeDownloads || {};
 	const entry = table[name];
 	if (typeof entry === "string" && entry.trim()) return entry.trim();
 	if (entry && typeof entry === "object") {
@@ -43,7 +43,7 @@ const RUNTIMES = {
 		versionArgs: ["--version"],
 		names: ["python3.exe", "python.exe", "python3", "python"]
 	},
-	dotnet: { label: ".NET SDK", version: "8.0.428", env: "DOTNET_BIN", versionArgs: ["--version"], names: ["dotnet.exe", "dotnet"] }
+	dotnet: { label: ".NET SDK", version: "8.0.428", env: "DOTNET_BIN", versionArgs: ["--version"], names: ["dotnet.exe", "dotnet"], downloadKey: "csharp" }
 };
 
 /*JDK 走 Adoptium 官方 API：固定 21 LTS*/
@@ -435,8 +435,8 @@ function confirmInstall(def, url) {
 export async function ensureRuntime(name) {
 	const def = RUNTIMES[name];
 	if (!def) throw new Error("未知的运行时：" + name);
-	/*C# 后端的便携 SDK 收在 runtime/csharp 下，下载地址在 SETTINGS.runtimeDownloads.csharp，与其它后端保持一致*/
-	const key = name === "dotnet" ? "csharp" : name;
+	/*downloadKey 用于目录 / 下载地址与后端目录不一致的情况（如 C# 后端的 .NET SDK 收在 runtime/csharp）*/
+	const key = def.downloadKey || name;
 	const dir = path.join(runtimeRoot, key, name + "-" + def.version + "-" + platformKey);
 	const cached = reuse(dir, def.names, def.versionArgs);
 	if (cached) return cached;
@@ -497,7 +497,8 @@ function ensureGnuToolchain(rustup, env) {
   会先命中 GNU 版 link / ld），rustup 已在位时顺手把 gnu 工具链设为默认*/
 async function useMingw(env) {
 	const mingwBin = await ensureMingw();
-	env.PATH = mingwBin + ";" + (process.env.PATH || "");
+	/*env 里还没有 PATH 时沿用当前进程的 PATH，键名跟着当前进程（Windows 上可能是 Path）*/
+	prependEnvPath(env, mingwBin);
 	const rustup = path.join(env.CARGO_HOME, "bin", "rustup.exe");
 	if (isFile(rustup)) ensureGnuToolchain(rustup, env);
 }

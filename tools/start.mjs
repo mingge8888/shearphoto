@@ -63,7 +63,7 @@ import { runtimeEnv } from "./runtime-env.mjs";
 import { phpServerArgs, phpServerDir } from "./php-runtime.mjs";
 import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
-import { canRun, firstExisting, isWin, listDirs, portOpen, sleep, winProgramRoots } from "./util.mjs";
+import { canRun, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
 /*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendDir 的键*/
 const BACKEND_ALIASES = { py: "python", "c#": "csharp" };
@@ -213,15 +213,18 @@ export function shellCommand(cmd, args, win) {
 	return { command: command, args: args.map(quote), shell: true };
 }
 
+function spawnCommand(cmd, args, options) {
+	const target = shellCommand(cmd, args);
+	return spawn(target.command, target.args, Object.assign({}, options, { shell: target.shell }));
+}
+
 /*异步执行并等结果，失败抛给调用方处理（npm ci / 构建 / 同步核心 / 停止旧服务）；
   进程也登记到 children：独立进程组 + 不接 stdin，Ctrl+C / Ctrl+Z 时能立刻整组结束，不留构建残留*/
 function exec(cmd, args) {
 	return new Promise(function (resolve, reject) {
-		const target = shellCommand(cmd, args);
-		const child = spawn(target.command, target.args, {
+		const child = spawnCommand(cmd, args, {
 			cwd: root,
 			stdio: ["ignore", "inherit", "inherit"],
-			shell: target.shell,
 			detached: !isWin
 		});
 		children.push(child);
@@ -288,18 +291,8 @@ function pipeMavenOutput(label, child) {
 	child.once("close", endLine);
 }
 
-function run(label, cmd, args, env, cwd, filter) {
-	const target = shellCommand(cmd, args);
-	const child = spawn(target.command, target.args, {
-		cwd: cwd,
-		/*不接 stdin：Vite 等工具在独立进程组里读终端会被 SIGTTIN 停住；日志照常继承输出*/
-		stdio: filter ? ["ignore", "pipe", "pipe"] : ["ignore", "inherit", "inherit"],
-		env: env,
-		shell: target.shell,
-		/*每个服务独立成组，退出时整组结束，所有后端（含 npm -> vite、cargo -> 二进制）都不会残留*/
-		detached: !isWin
-	});
-	if (filter) filter(label, child);
+/*登记子进程并监听失败 / 退出：任一服务退出都停止其余服务，不留半套环境*/
+function watchChild(child, label) {
 	child.once("error", function (err) {
 		console.error("[" + label + "] 启动失败：" + err.message);
 		shutdown(1);
@@ -311,6 +304,20 @@ function run(label, cmd, args, env, cwd, filter) {
 		}
 	});
 	children.push(child);
+	return child;
+}
+
+function run(label, cmd, args, env, cwd, filter) {
+	const child = spawnCommand(cmd, args, {
+		cwd: cwd,
+		/*不接 stdin：Vite 等工具在独立进程组里读终端会被 SIGTTIN 停住；日志照常继承输出*/
+		stdio: filter ? ["ignore", "pipe", "pipe"] : ["ignore", "inherit", "inherit"],
+		env: env,
+		/*每个服务独立成组，退出时整组结束，所有后端（含 npm -> vite、cargo -> 二进制）都不会残留*/
+		detached: !isWin
+	});
+	if (filter) filter(label, child);
+	watchChild(child, label);
 }
 
 /*IIS Express 是控制台程序：中文日志按系统代码页（GBK）输出，直接继承到 UTF-8 终端会乱码；
@@ -364,17 +371,7 @@ function startAspx(exe, args, env, cwd) {
 	child.stderr.on("data", onData);
 	child.stderr.on("end", onEnd);
 	child.stdin.on("error", function () {});
-	child.once("error", function (err) {
-		console.error("[aspx] 启动失败：" + err.message);
-		shutdown(1);
-	});
-	child.once("exit", function (code) {
-		if (!shuttingDown) {
-			console.error("[aspx] 已退出（code=" + code + "），停止其余服务");
-			shutdown(code);
-		}
-	});
-	children.push(child);
+	watchChild(child, "aspx");
 }
 
 /*调系统默认浏览器打开地址；失败静默，不影响服务*/
@@ -451,10 +448,14 @@ async function waitStartupAndReport() {
 	let backendReady = !needBackend;
 	let waitingLogged = false;
 	/*首次编译 Rust / Java 可能较慢，最多等 10 分钟；任一子进程退出会触发 shutdown，这里立即返回*/
-	for (let i = 0; i < 3000; i++) {
+	const deadline = Date.now() + 10 * 60 * 1000;
+	while (Date.now() < deadline) {
 		if (shuttingDown) return;
-		if (!frontendReady) frontendReady = await portOpen(frontendPort);
-		if (!backendReady) backendReady = await portOpen(SETTINGS.backend.port);
+		const checks = [];
+		/*前端与后端并行探测，不把两边的超时叠加*/
+		if (!frontendReady) checks.push(portOpen(frontendPort).then(function (ok) { frontendReady = ok; }));
+		if (!backendReady) checks.push(portOpen(SETTINGS.backend.port).then(function (ok) { backendReady = ok; }));
+		if (checks.length) await Promise.all(checks);
 		if (frontendReady && backendReady) break;
 		if (needBackend && needFrontend && frontendReady && !waitingLogged) {
 			waitingLogged = true;
@@ -493,37 +494,6 @@ function checkNodeVersion() {
 	if (nodeVersionOk()) return true;
 	console.error("[setup] Node.js 版本过低：当前 " + process.versions.node + "，需要 " + requiredNode.join(".") + " 及以上，请升级后重试。");
 	return false;
-}
-
-function envPathKey(env) {
-	return Object.keys(env).find(function (name) {
-		return name.toLowerCase() === "path";
-	}) || "PATH";
-}
-
-/*把目录加到 PATH 最前面；Windows 环境变量名不区分大小写，父进程传下来的键可能是 Path，
-  直接写 PATH 会多出一个同名键把原值顶掉（拼成 undefined），子进程就找不到 powershell 等命令*/
-export function prependEnvPath(env, dir) {
-	const key = envPathKey(env);
-	const current = env[key];
-	env[key] = current ? dir + path.delimiter + current : dir;
-	return key;
-}
-
-function envPathVariable(env) {
-	return env[envPathKey(env)] || "";
-}
-
-function findInPath(env, name) {
-	for (const dir of envPathVariable(env).split(path.delimiter)) {
-		const clean = dir.replace(/^"|"$/g, "");
-		if (!clean) continue;
-		const candidate = path.join(clean, name);
-		try {
-			if (fs.statSync(candidate).isFile()) return candidate;
-		} catch {}
-	}
-	return "";
 }
 
 /*常见安装目录下的任意 apache-maven-* 版本，按目录名倒序优先较新的*/
@@ -782,93 +752,106 @@ function goCacheEnv(env) {
 	return { ...withTempEnv(env, cache.tmp), GOCACHE: build, GOMODCACHE: mod, GOTMPDIR: cache.tmp };
 }
 
-/*各后端启动前的运行时准备：返回值直接交给对应启动器（路径字符串 / Rust 对象 / ASPX 站点对象）*/
-const PREPARE_BACKEND = {
-	php: function () { return ensureRuntime("php"); },
-	go: function () { return ensureRuntime("go"); },
-	python: function () { return ensureRuntime("python"); },
-	java: function () { return ensureJdk(); },
-	csharp: function () { return ensureRuntime("dotnet"); },
-	rust: function () { return ensureCargo(); },
-	aspx: async function () {
-		const exe = await ensureIisExpress();
-		return { exe: exe, site: prepareAspxSite(exe, path.join(root, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
-	}
-};
-
-/*各后端启动器：新增后端只需要补 PREPARE_BACKEND / LAUNCH_BACKEND 两项*/
-const LAUNCH_BACKEND = {
-	php: function (runtime) {
-		const cache = backendCache("php");
-		console.log("[php] PHP 接口服务已启动（" + runtime + "）");
-		console.log("[php] 接口地址：http://127.0.0.1:" + SETTINGS.backend.port + "/api/shearphoto");
-		run("php", runtime, phpServerArgs(SETTINGS.backend.port, runtime),
-			withTempEnv({ ...process.env, PHP_BIN: runtime }, cache.tmp), phpServerDir);
-	},
-	java: async function (runtime, backendCwd) {
-		const javaEnv = runtimeEnv("java");
-		if (runtime) {
-			javaEnv.JAVA_HOME = runtime;
-			prependEnvPath(javaEnv, path.join(runtime, "bin"));
+/*后端注册表：每个后端只在这里登记一次，prepare 负责准备运行时（可省略），launch 负责启动。
+  prepare 的返回值直接交给 launch（路径字符串 / Rust 对象 / ASPX 站点对象）；新增后端只补一项*/
+const BACKENDS = {
+	php: {
+		prepare: function () { return ensureRuntime("php"); },
+		launch: function (runtime) {
+			const cache = backendCache("php");
+			console.log("[php] PHP 接口服务已启动（" + runtime + "）");
+			console.log("[php] 接口地址：http://127.0.0.1:" + SETTINGS.backend.port + "/api/shearphoto");
+			run("php", runtime, phpServerArgs(SETTINGS.backend.port, runtime),
+				withTempEnv({ ...process.env, PHP_BIN: runtime }, cache.tmp), phpServerDir);
 		}
-		/*Maven 本地仓库、临时文件与构建产物都收在 runtime/java/cache，便携 Maven 放 runtime/java/maven-<版本>，
-		  不写 ~/.m2，也不在后端目录生成 target*/
-		const cache = backendCache("java");
-		const m2 = path.join(cache.dir, "m2");
-		javaEnv.MAVEN_USER_HOME = m2;
-		const mavenArgs = ["-Dmaven.repo.local=" + path.join(m2, "repository"), "spring-boot:run"];
-		if (isWin) {
-			/*不走 mvnw.cmd / mvn.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
-			let mavenDist;
-			try {
-				mavenDist = await ensureWindowsMavenHome(backendCwd);
-			} catch (error) {
-				console.error("[java] " + error.message);
-				shutdown(1);
-				return;
+	},
+	go: {
+		prepare: function () { return ensureRuntime("go"); },
+		launch: function (runtime, backendCwd) {
+			run("go", runtime, ["run", "."], goCacheEnv(runtimeEnv("go")), backendCwd);
+		}
+	},
+	python: {
+		prepare: function () { return ensureRuntime("python"); },
+		launch: function (runtime, backendCwd) {
+			const cache = backendCache("python");
+			run("python", runtime, ["shearphoto.py"], withTempEnv(runtimeEnv("python"), cache.tmp), backendCwd);
+		}
+	},
+	node: {
+		launch: function (_runtime, backendCwd) {
+			const cache = backendCache("node");
+			run("node", process.execPath, ["shearphoto.mjs"], withTempEnv(runtimeEnv("node"), cache.tmp), backendCwd);
+		}
+	},
+	java: {
+		prepare: function () { return ensureJdk(); },
+		launch: async function (runtime, backendCwd) {
+			const javaEnv = runtimeEnv("java");
+			if (runtime) {
+				javaEnv.JAVA_HOME = runtime;
+				prependEnvPath(javaEnv, path.join(runtime, "bin"));
 			}
-			run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenDist, backendCwd, mavenArgs),
-				withTempEnv(javaEnv, cache.tmp), backendCwd);
-		} else {
-			/*-B 关闭 Maven 的交互式传输进度，-Dstyle.color=never 去掉颜色码，方便把下载日志压成一行进度*/
-			const posixArgs = ["-B", "-Dstyle.color=never"].concat(mavenArgs);
-			run("java", findPosixMaven(), posixArgs, withTempEnv(javaEnv, cache.tmp), backendCwd, pipeMavenOutput);
+			/*Maven 本地仓库、临时文件与构建产物都收在 runtime/java/cache，便携 Maven 放 runtime/java/maven-<版本>，
+			  不写 ~/.m2，也不在后端目录生成 target*/
+			const cache = backendCache("java");
+			const m2 = path.join(cache.dir, "m2");
+			javaEnv.MAVEN_USER_HOME = m2;
+			const mavenArgs = ["-Dmaven.repo.local=" + path.join(m2, "repository"), "spring-boot:run"];
+			if (isWin) {
+				/*不走 mvnw.cmd / mvn.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
+				let mavenDist;
+				try {
+					mavenDist = await ensureWindowsMavenHome(backendCwd);
+				} catch (error) {
+					console.error("[java] " + error.message);
+					shutdown(1);
+					return;
+				}
+				run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenDist, backendCwd, mavenArgs),
+					withTempEnv(javaEnv, cache.tmp), backendCwd);
+			} else {
+				/*-B 关闭 Maven 的交互式传输进度，-Dstyle.color=never 去掉颜色码，方便把下载日志压成一行进度*/
+				const posixArgs = ["-B", "-Dstyle.color=never"].concat(mavenArgs);
+				run("java", findPosixMaven(), posixArgs, withTempEnv(javaEnv, cache.tmp), backendCwd, pipeMavenOutput);
+			}
 		}
 	},
-	python: function (runtime, backendCwd) {
-		const cache = backendCache("python");
-		run("python", runtime, ["shearphoto.py"], withTempEnv(runtimeEnv("python"), cache.tmp), backendCwd);
+	csharp: {
+		prepare: function () { return ensureRuntime("dotnet"); },
+		launch: function (runtime, backendCwd) {
+			/*MSBuild 产物收进 runtime/csharp/cache（Directory.Build.props 依据 SHEARPHOTO_ARTIFACTS 重定向），
+			  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
+			const cache = backendCache("csharp");
+			const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
+			env.SHEARPHOTO_ARTIFACTS = cache.dir;
+			env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
+			run("csharp", runtime, ["run"], env, backendCwd);
+		}
 	},
-	node: function (_runtime, backendCwd) {
-		const cache = backendCache("node");
-		run("node", process.execPath, ["shearphoto.mjs"], withTempEnv(runtimeEnv("node"), cache.tmp), backendCwd);
+	rust: {
+		prepare: function () { return ensureCargo(); },
+		launch: function (prepared, backendCwd) {
+			const cache = backendCache("rust");
+			run("rust", prepared.path, ["run"], withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
+		}
 	},
-	go: function (runtime, backendCwd) {
-		run("go", runtime, ["run", "."], goCacheEnv(runtimeEnv("go")), backendCwd);
-	},
-	csharp: function (runtime, backendCwd) {
-		/*MSBuild 产物收进 runtime/csharp/cache（Directory.Build.props 依据 SHEARPHOTO_ARTIFACTS 重定向），
-		  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
-		const cache = backendCache("csharp");
-		const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
-		env.SHEARPHOTO_ARTIFACTS = cache.dir;
-		env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
-		run("csharp", runtime, ["run"], env, backendCwd);
-	},
-	rust: function (prepared, backendCwd) {
-		const cache = backendCache("rust");
-		run("rust", prepared.path, ["run"], withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
-	},
-	aspx: async function (prepared, backendCwd) {
-		/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
-		  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
-		  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
-		const cache = backendCache("aspx");
-		startAspx(prepared.exe, prepared.site.args,
-			{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
-		/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
-		if (!(await warmUpAspx(SETTINGS.backend.port))) {
-			console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
+	aspx: {
+		prepare: async function () {
+			const exe = await ensureIisExpress();
+			return { exe: exe, site: prepareAspxSite(exe, path.join(root, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
+		},
+		launch: async function (prepared, backendCwd) {
+			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
+			  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
+			  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
+			const cache = backendCache("aspx");
+			startAspx(prepared.exe, prepared.site.args,
+				{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
+			/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
+			if (!(await warmUpAspx(SETTINGS.backend.port))) {
+				console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
+			}
 		}
 	}
 };
@@ -884,10 +867,11 @@ async function main() {
 	}
 
 	/*未知后端直接提示可选值，避免什么服务都没启动却静默退出*/
-	if (backend && !SETTINGS.backendDir[backendKey]) {
-		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(SETTINGS.backendDir).join(" / ") + "）");
+	if (backend && (!SETTINGS.backendDir[backendKey] || !BACKENDS[backendKey])) {
+		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(BACKENDS).join(" / ") + "）");
 		process.exit(1);
 	}
+	const backendEntry = backendKey ? BACKENDS[backendKey] : null;
 
 	/*任何启动命令（含 backend-only / dist）都先清掉本项目已有服务、残留进程和端口占用；
 	  放在 npm ci 之前，避免旧进程占着端口或文件锁导致新启动失败*/
@@ -913,27 +897,31 @@ async function main() {
 		}
 	}
 
-	/*后端运行环境准备（系统装了就用，没装就下载便携版）；失败时直接退出，不动现有服务*/
-	let prepared;
-	const prepare = backendKey ? PREPARE_BACKEND[backendKey] : null;
-	if (prepare) {
-		try {
-			prepared = await prepare();
-		} catch (error) {
-			console.error("[" + backend + "] " + error.message);
-			process.exit(1);
-		}
-	}
-
-	/*端口自检：stop-servers 已清理本项目端口，这里仍被占用说明是清不掉的外部进程，给出明确提示*/
-	if (!backendOnly && await portOpen(frontendPort)) {
+	/*端口自检：stop-servers 已清理本项目端口，这里仍被占用说明是清不掉的外部进程，给出明确提示；
+	  放在下载便携运行时之前，端口冲突时不用先白等下载*/
+	const [frontendBusy, backendBusy] = await Promise.all([
+		!backendOnly && portOpen(frontendPort),
+		Boolean(backendKey) && portOpen(SETTINGS.backend.port)
+	]);
+	if (frontendBusy) {
 		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/appConfig.js 的 " +
 			(isDist ? "SETTINGS.preview.port" : "SETTINGS.frontend.port") + " 换一个端口（临时可用 --port）。");
 		process.exit(1);
 	}
-	if (backendKey && await portOpen(SETTINGS.backend.port)) {
+	if (backendBusy) {
 		console.error("[setup] 后端端口 " + SETTINGS.backend.port + " 已被其他程序占用：请关闭它，或同步修改 SETTINGS.backend.port 与该后端配置文件里的 port。");
 		process.exit(1);
+	}
+
+	/*后端运行环境准备（系统装了就用，没装就下载便携版）；失败时直接退出，不动现有服务*/
+	let prepared;
+	if (backendEntry && backendEntry.prepare) {
+		try {
+			prepared = await backendEntry.prepare();
+		} catch (error) {
+			console.error("[" + backend + "] " + error.message);
+			process.exit(1);
+		}
 	}
 
 	/*前端：开发模式先同步包内静态图片再启动 Vite dev；--dist 先完整构建，再启动 preview 预览生产产物；
@@ -977,9 +965,9 @@ async function main() {
 	}
 
 	/*后端：可选*/
-	if (backendKey) {
+	if (backendEntry) {
 		const backendCwd = path.join(root, SETTINGS.backendDir[backendKey]);
-		await LAUNCH_BACKEND[backendKey](prepared, backendCwd);
+		await backendEntry.launch(prepared, backendCwd);
 	}
 
 	/*所有启动命令都等服务就绪后输出启动信息卡（前端命令此时再打开浏览器）*/

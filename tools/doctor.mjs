@@ -4,27 +4,10 @@
  * 运行：npm run doctor
  */
 import fs from "node:fs";
-import net from "node:net";
 import path from "node:path";
-import { SETTINGS, projectRoot as root } from "./settings.mjs";
-
-function portOpen(port) {
-	return new Promise(function (resolve) {
-		const socket = net.createConnection({ host: "127.0.0.1", port: port });
-		socket.setTimeout(500);
-		socket.once("connect", function () {
-			socket.destroy();
-			resolve(true);
-		});
-		socket.once("timeout", function () {
-			socket.destroy();
-			resolve(false);
-		});
-		socket.once("error", function () {
-			resolve(false);
-		});
-	});
-}
+import { ENV_HOME } from "./runtime-env.mjs";
+import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
+import { portOpen } from "./util.mjs";
 
 function row(label, value) {
 	console.log("  " + label.padEnd(18, " ") + value);
@@ -35,18 +18,10 @@ function exists(target) {
 }
 
 const REQUIRED_PACKAGES = ["vite", "vue", "@vitejs/plugin-vue", "vite-plugin-image-optimizer"];
-/*各运行时的环境文件（相对 runtime/），启动时缺失会自动生成*/
-const ENV_FILES = [
-	"php/config/php.ini",
-	"python/config/python.env",
-	"python/config/sitecustomize.py",
-	"node/config/node.env",
-	"go/config/go.env",
-	"dotnet/config/dotnet.env",
-	"java/config/java.env",
-	"rust/config/rust.env",
-	"aspx/config/aspx.env"
-];
+/*各运行时的环境文件（相对 runtime/），与 runtime-env.mjs 的归属表保持一致*/
+const ENV_FILES = Object.keys(ENV_HOME).map(function (name) {
+	return ENV_HOME[name] + "/" + name;
+});
 
 async function main() {
 	console.log("ShearPhoto 环境体检（只读）");
@@ -68,7 +43,7 @@ async function main() {
 	const missing = REQUIRED_PACKAGES.filter(function (name) {
 		return !exists(path.join(root, "node_modules", name, "package.json"));
 	});
-	row("状态", missing.length ? "缺少 " + missing.join("、") + "，执行 npm run shearphoto 会自动 npm ci" : "已安装");
+	row("状态", missing.length ? "缺少 " + missing.join("、") + "，启动任意 npm run 命令会自动 npm ci" : "已安装");
 
 	console.log("");
 	console.log("端口占用");
@@ -113,24 +88,24 @@ async function main() {
 
 	console.log("");
 	console.log("运行环境");
-	const runtimeDir = path.join(root, "runtime");
 	let portable = [];
 	try {
-		/*便携版按后端归位：runtime/php/php-8.5.7-<平台>、runtime/java/jdk-21-<平台>、runtime/rust/rustup*/
-		for (const backend of fs.readdirSync(runtimeDir)) {
-			const backendDir = path.join(runtimeDir, backend);
+		/*便携版按后端归位：runtime/php/php-8.5.7-<平台>、runtime/java/jdk-21-<平台> + maven-<版本>、
+		  runtime/rust/rustup + mingw-<版本>、runtime/aspx/iisexpress*/
+		for (const backend of fs.readdirSync(runtimeRoot)) {
+			const backendDir = path.join(runtimeRoot, backend);
 			if (!fs.statSync(backendDir).isDirectory()) continue;
 			for (const name of fs.readdirSync(backendDir)) {
-				if (/^(php|go|python|dotnet|jdk)-/.test(name) || name === "rustup") {
+				if (/^(php|go|python|dotnet|jdk|maven|mingw)-/.test(name) || name === "rustup" || name === "iisexpress") {
 					portable.push(backend + "/" + name);
 				}
 			}
 		}
 	} catch {}
 	row("当前平台", process.platform + "-" + process.arch);
-	row("便携版", portable.length ? portable.join("、") : "未下载（首次启动对应 *-dev 时会询问是否下载）");
+	row("便携版", portable.length ? portable.join("、") : "未下载（首次启动对应 *-dev 时会自动下载）");
 	const missingEnv = ENV_FILES.filter(function (name) {
-		return !exists(path.join(runtimeDir, name));
+		return !exists(path.join(runtimeRoot, name));
 	});
 	row("运行环境文件", missingEnv.length ? "缺少 " + missingEnv.join("、") + "（启动时自动生成）" : "齐全");
 }

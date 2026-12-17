@@ -7,6 +7,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/*所有后端运行环境的根目录：runtime/<后端>/{config,cache,绿色运行时}*/
+export const runtimeRoot = path.join(projectRoot, "runtime");
 
 const appRoot = path.join(projectRoot, "apps", "shearphoto");
 const settingsFile = path.join(appRoot, "appConfig.js");
@@ -14,23 +16,31 @@ const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
-/*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件*/
+/*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件。
+  映射表只解析一次（按前缀长度倒序），同一进程里多次调用直接复用*/
+let urlEntries = null;
+function urlMapEntries() {
+	if (!urlEntries) {
+		urlEntries = Object.keys(SETTINGS.urlMap).map(function(dir) {
+			const target = SETTINGS.urlMap[dir];
+			const value = typeof target === "string" ? target : target && target.url;
+			return { dir: dir, prefix: String(value || "").replace(/\/$/, "") };
+		}).sort(function(a, b) {
+			return b.prefix.length - a.prefix.length;
+		});
+	}
+	return urlEntries;
+}
+
 export function urlToFile(url) {
 	const mapRoot = path.resolve(appRoot, SETTINGS.urlMapRoot || "../../");
 	const resolveTarget = function(relative) {
 		return path.relative(projectRoot, path.resolve(mapRoot, relative)).split(path.sep).join("/");
 	};
-	const entries = Object.keys(SETTINGS.urlMap).map(function(dir) {
-		const target = SETTINGS.urlMap[dir];
-		const value = typeof target === "string" ? target : target && target.url;
-		return { dir: dir, prefix: String(value || "").replace(/\/$/, "") };
-	}).sort(function(a, b) {
-		return b.prefix.length - a.prefix.length;
-	});
-	for (const entry of entries) {
-		if (url === entry.prefix) return entry.dir;
+	for (const entry of urlMapEntries()) {
+		if (url === entry.prefix) return resolveTarget(entry.dir);
 		if (url.indexOf(entry.prefix + "/") === 0) {
-			return path.posix.join(entry.dir, url.slice(entry.prefix.length + 1));
+			return resolveTarget(path.posix.join(entry.dir, url.slice(entry.prefix.length + 1)));
 		}
 	}
 	throw new Error("SETTINGS.urlMap 里没有能解析这个地址的映射：" + url);

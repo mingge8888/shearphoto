@@ -41,7 +41,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	let isFile = false;
 	try {
 		isFile = fs.statSync(root).isFile();
-	} catch (err) {
+	} catch {
 		isFile = false;
 	}
 	return {
@@ -248,9 +248,11 @@ function urlMapPlugin() {
 			if (!importer || !id || id.charAt(0) === "\0" || /^[a-z][a-z0-9+.-]*:/i.test(id)) return null;
 			/*已经是映射后的短路径：直接接管，不再参与二次解析*/
 			if (mappingForUrl(id)) return id;
-			const key = importer + "\0" + id;
+			/*缓存键用 importer 所在目录：热更新的 ?t= 查询串不会让同一批 import 反复解析*/
+			const dir = importerDir(importer);
+			const key = dir + "\0" + id;
 			if (resolved.has(key)) return resolved.get(key);
-			const file = path.resolve(importerDir(importer), id.split("?")[0]);
+			const file = path.resolve(dir, id.split("?")[0]);
 			const mapping = /\.m?js$/i.test(file) ? mappingForFile(file) : null;
 			/*只改脚本模块：CSS / 图片等资源必须留给 Vite 处理，直接走静态目录会变成裸文件*/
 			const next = mapping ? mappedFileUrl(mapping, file) : null;
