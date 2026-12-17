@@ -24,7 +24,7 @@
  * 1. 引入核心脚本 shearphoto_common/core/ShearPhoto.js
  * 2. 准备容器 <div id="shearphoto_demo1"></div>
  * 3. 初始化实例并传入参数；完整参数见 官方开发手册.html
- * 页面底部的 script 只放 demo 页面布局用的辅助 JS（按钮事件绑定、实例 2/3），可整段删除
+ * 页面底部的 script 只放 demo 页面的按钮事件绑定，可整段删除
  */
 
 /* 示例相册：src 是列表缩略图，url 是点击后载入的原图 */
@@ -39,30 +39,66 @@ const demoAlbum = [
 	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/8.jpg", url: "shearphoto_common/static/file/shearphoto-photo/8.jpg" }
 ];
 
+/* 三个实例共用参数（完整参数见 官方开发手册.html） */
+const baseOptions = {
+	lang: "zh",                      // 界面语言
+	localSave: true,                 // true 脱离后端，只生成 Blob 本地保存
+	uploadUrl: "/api/shearphoto",    // 后端保存接口；localSave: true 时不请求
+	extraParams: { userId: 1, token: "demo-token" }, // 额外提交参数
+	scopeWidth: 500,                 // 编辑区宽
+	scopeHeight: 500,                // 编辑区高
+	proportional: [1, "35%", "35%"], // [宽高比, 截框宽, 截框高]
+	outputSizes: [250, 100, 50],     // 输出尺寸上限（必填，数量=生成张数）
+	preview: ["12%"],                // 预览框尺寸
+	previewRound: true,              // 预览框圆形
+	roundCrop: true,                 // 截框圆形
+	loadTip: false,                  // 外部操作不显示顶部提示
+	HTML5Effects: true,              // 截图特效栏
+	HTML5ZIP: [1200, 1],             // 载入前压缩 [最大边, 质量]
+	translate3d: true,               // 使用 GPU 位移
+	beforeSubmit: function (postData) { return true; }, // 提交前钩子；返回 false 取消提交
+	complete: function (result) { console.log("截图完成", result); } // 截图完成回调
+};
+
+/* 实例就绪：导入示例相册并显示徽章（demo 演示用） */
+function demoReady(instance) {
+	instance.ImportAlbum(demoAlbum, { mode: "append" });
+	const badge = document.getElementById("readyBadge");
+	if (badge) badge.hidden = false;
+}
+
 window.ShearPhoto.MINGGE(function () {
+	// 实例 1：圆形 1:1 截框（左侧外部接口按钮操作的就是这个实例）
 	const photo = new ShearPhoto;
 	window.demoPhoto = photo;
+	photo.init(Object.assign({}, baseOptions, {
+		container: "shearphoto_demo1",
+		ready: demoReady
+	}));
 
-	photo.init({
-		container: "shearphoto_demo1",   // 挂载容器 id
-		uploadUrl: "/api/shearphoto",    // 后端保存接口；localSave: true 时不请求
-		localSave: true,                 // true 脱离后端，只生成 Blob 本地保存
-		extraParams: { userId: 1, token: "demo-token" }, // 额外提交参数
-		scopeWidth: 500,                 // 编辑区宽
-		scopeHeight: 500,                // 编辑区高
-		proportional: [1, "35%", "35%"], // [宽高比, 截框宽, 截框高]
-		outputSizes: [250, 100, 50],     // 输出尺寸上限（必填，数量=生成张数）
-		preview: ["12%"],                // 预览框尺寸
-		previewRound: true,              // 预览框圆形
-		roundCrop: true,                 // 截框圆形
-		loadTip: false,                  // 外部操作不显示顶部提示
-		HTML5Effects: true,              // 截图特效栏
-		HTML5ZIP: [1200, 1],             // 载入前压缩 [最大边, 质量]
-		translate3d: true,               // 使用 GPU 位移
-		lang: "zh",                      // 界面语言
-		beforeSubmit: function (postData) { return true; }, // 提交前钩子；返回 false 取消提交
-		complete: function (result) { console.log("截图完成", result); } // 截图完成回调
-	});
+	// 实例 2：自由方形截框，截框初始宽高为编辑区的 25%
+	const photo2 = new ShearPhoto;
+	photo2.init(Object.assign({}, baseOptions, {
+		container: "shearphoto_demo2",
+		proportional: [0, "25%", "25%"],
+		preview: "12%",
+		mobilePreview: "12%",
+		roundCrop: false,
+		previewRound: false,
+		ready: demoReady
+	}));
+
+	// 实例 3：3:4 长方形截框，关闭截图特效栏
+	const photo3 = new ShearPhoto;
+	photo3.init(Object.assign({}, baseOptions, {
+		container: "shearphoto_demo3",
+		proportional: [0.75, "35%"],
+		preview: [["9%", "12%"]],
+		roundCrop: false,
+		previewRound: false,
+		HTML5Effects: false,
+		ready: demoReady
+	}));
 
 	/* 常用接口：左侧外部接口按钮直接调用（与插件内置工具条同一套 API） */
 	window.demoApi = {
@@ -304,9 +340,9 @@ window.ShearPhoto.MINGGE(function () {
 			</div>
 		</div>
 	</div>
-		<!-- 以下仅 demo 页面布局与交互的辅助 JS（按钮事件绑定、实例 2/3），接口示例与相册数据在页面顶部；已压缩 -->
+				<!-- 以下仅 demo 页面按钮事件绑定的辅助 JS，接口示例、相册数据与各实例调用均在页面顶部；已压缩 -->
 		<script type="text/javascript">
-window.ShearPhoto.MINGGE(function(){var e=window.demoPhoto,o=window.demoApi,t=function(e){e.ImportAlbum(demoAlbum,{mode:"append"});var o=document.getElementById("readyBadge");o&&(o.hidden=!1)};e&&(e.dom?t(e):e.on("ready",t));var n=document.querySelector(".shearphoto-demo-file-input");document.querySelector(".shearphoto-demo-toolbar").addEventListener("click",function(e){var t=e.target.getAttribute("data-action");t&&("external-file"===t?n.click():o&&o[t]&&o[t]())}),document.querySelector(".shearphoto-demo-lang-select").addEventListener("change",function(){var e=this.value;o&&o.lang(e).then(function(){},function(o){console.warn("语言包加载失败："+e,o)})}),document.querySelector(".shearphoto-demo-tip-type").addEventListener("change",function(){this.value&&(o&&o.tip(this.value),this.value="")}),n.addEventListener("change",function(){this.files&&this.files[0]&&o&&o.file(this.files[0]),this.value=""});var i={lang:"zh",localSave:!0,uploadUrl:"/api/shearphoto",extraParams:{userId:1,token:"demo-token"},scopeWidth:"500",scopeHeight:"500",proportional:[1,"35%","35%"],loadTip:!1,HTML5Quality:1,HTML5FilesSize:50,HTML5Effects:!0,HTML5ZIP:[1200,1],outputSizes:[250,100,50],preview:["12%"],mobilePreview:!1,traverse:!0,translate3d:!0,allowResize:!0,previewRound:!0,roundCrop:!0};(new ShearPhoto).init(Object.assign({},i,{container:"shearphoto_demo2",roundCrop:!1,previewRound:!1,proportional:[0,"25%","25%"],preview:"12%",mobilePreview:"12%",ready:t})),(new ShearPhoto).init(Object.assign({},i,{container:"shearphoto_demo3",proportional:[.75,"35%"],roundCrop:!1,previewRound:!1,preview:[["9%","12%"]],HTML5Effects:!1,ready:t}))});
+window.ShearPhoto.MINGGE(function(){var e=window.demoApi,t=document.querySelector(".shearphoto-demo-file-input");document.querySelector(".shearphoto-demo-toolbar").addEventListener("click",function(n){var o=n.target.getAttribute("data-action");o&&("external-file"===o?t.click():e&&e[o]&&e[o]())}),document.querySelector(".shearphoto-demo-lang-select").addEventListener("change",function(){var t=this.value;e&&e.lang(t).then(function(){},function(e){console.warn("语言包加载失败："+t,e)})}),document.querySelector(".shearphoto-demo-tip-type").addEventListener("change",function(){this.value&&(e&&e.tip(this.value),this.value="")}),t.addEventListener("change",function(){this.files&&this.files[0]&&e&&e.file(this.files[0]),this.value=""})});
 		</script>
 </body>
 
