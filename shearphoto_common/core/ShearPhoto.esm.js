@@ -5926,6 +5926,9 @@ function bindAlbumUI(instance, noCamera) {
 /*载图解码完成：进入编辑界面。截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
   run 的 onload 只负责令牌校验与来源替换*/
 function enterEditStage(instance, arg, image, relatImgUrl, done) {
+	/*载图前先记下容器可用宽度：后面创建预览/打开特效栏会改变节点宽度，
+	  若等它撑开后再取宽，会把容器自身的撑开当成可用宽度形成逐帧递增*/
+	const containerWidth = getContainerWidth(arg.container);
 	arg.ImgMain.src = relatImgUrl;
 	instance.ImgScales = StageGeometry.scale(image.width, image.height);
 	instance.min = arg.min;
@@ -5960,7 +5963,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		const previewBase = previewBaseFor(arg, !!arg.mobileUI);
 		if (previewEnabled(arg, !!arg.mobileUI)) {
 			const previewPixels = previewLayout({ preview: clonePreview(previewBase) },
-				getContainerWidth(arg.container), arg.scopeHeight);
+				containerWidth, arg.scopeHeight);
 			if (previewPixels.sizes.length > 0) arg.preview = previewPixels.sizes;
 			instance.preview.run(arg, instance);
 		} else {
@@ -6027,8 +6030,9 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
 	removeClass(arg.scope, "shearphoto-select-mode");
 	instance.zoom();
-	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
-	instance.ResponsiveLayout(getContainerWidth(arg.container));
+	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度；
+	  复用进入编辑前的容器宽度，避免把预览/特效栏刚撑开的节点宽度当成容器可用宽度*/
+	instance.ResponsiveLayout(containerWidth);
 	if (arg.loadTip) {
 		instance.pointhandle(2e3, 10, t("tip.dragHint"), 3, TIP_COLORS.success, "#fff");
 	} else {
@@ -7447,20 +7451,35 @@ class ShearPhoto {
 	/*监听窗口变化，动态切换移动端布局 / 调整编辑区尺寸*/
 	bindResponsive() {
 		const this_ = this;
+		let handleChange;
 		let later;
 		if (this._responsiveBound) return;
 		this._responsiveBound = true;
-		later = function() {
+		handleChange = function(fromObserver) {
 			const arg = this_.arg;
 			let width;
 			let viewportWidth;
 			let viewportHeight;
 			let viewportSize;
+			let root;
+			let rootWidth;
 			if (!arg || !arg.container) return;
 			width = getContainerWidth(arg.container);
 			viewportSize = readViewportSize();
 			viewportWidth = viewportSize[0];
 			viewportHeight = viewportSize[1];
+			/*组件自身重排会把自适应宽度的外部容器撑开/缩回，这类由自身引起的尺寸变化
+			  不再反向触发下一轮排版；外部容器被样式改变时宽度通常不等于组件自身设定宽度*/
+			if (fromObserver && width !== this_._responsiveLastWidth) {
+				root = this_.dom && this_.dom.root;
+				rootWidth = root ? (parseFloat(root.style.width) || 0) : 0;
+				if (rootWidth > 0 && Math.abs(width - rootWidth) <= 2) {
+					this_._responsiveLastWidth = width;
+					this_._responsiveLastViewportWidth = viewportWidth;
+					this_._responsiveLastViewportHeight = viewportHeight;
+					return;
+				}
+			}
 			/*resize 事件和 ResizeObserver 会重复通知同一尺寸，只处理真正变化的宽度/视口*/
 			if (width === this_._responsiveLastWidth &&
 				viewportWidth === this_._responsiveLastViewportWidth &&
@@ -7474,6 +7493,9 @@ class ShearPhoto {
 			/*逐帧重排已经覆盖拖动过程，最后一帧就是最终尺寸，不再额外做 160ms 延时重排*/
 			this_.scheduleResponsiveLayout(width);
 		};
+		later = function() {
+			handleChange(false);
+		};
 		this.addEvent(window, "resize", later);
 		this.addEvent(window, "orientationchange", later);
 		/*保存同一个引用，destroy 时才能正确解绑*/
@@ -7486,7 +7508,9 @@ class ShearPhoto {
 			this._responsiveLastViewportHeight = viewportSize[1];
 		}
 		if (typeof window.ResizeObserver === "function" && this.arg && this.arg.container) {
-			this._resizeObserver = new window.ResizeObserver(later);
+			this._resizeObserver = new window.ResizeObserver(function() {
+				handleChange(true);
+			});
 			this._resizeObserver.observe(this.arg.container);
 		}
 	}
@@ -7518,6 +7542,36 @@ class ShearPhoto {
 		containerWidth = typeof containerWidth === "number" ? containerWidth : getContainerWidth(arg.container);
 		/*容器尚未测量时用视口宽度兜底，避免百分比解析成 0*/
 		if (!(containerWidth > 0)) containerWidth = viewportSize[0];
+		/*外部容器可能由组件内容撑出宽度（如 flex:0 0 auto / inline-block / fit-content）：
+		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸缩住并逐帧回流；
+		  这里按配置的像素宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
+		if (!editing && arg.mobileUI && typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 &&
+			!isMobileLayout(arg, viewportSize)) {
+			const targetOuter = arg._spBaseWidth + 2;
+			if (targetOuter > containerWidth && this.dom && this.dom.root) {
+				const probeRoot = this.dom.root;
+				const probeWidget = probeRoot.parentNode;
+				const rootStyle = probeRoot.style;
+				const widgetStyle = probeWidget && probeWidget.style;
+				const prevRootW = rootStyle.width;
+				const prevWidgetW = widgetStyle ? widgetStyle.width : "";
+				const prevWidgetMax = widgetStyle ? widgetStyle.maxWidth : "";
+				/*移动端类名会把组件锁成 100%，探测前先临时放开，否则自适应容器撑不开*/
+				rootStyle.width = targetOuter + "px";
+				if (widgetStyle) {
+					widgetStyle.width = targetOuter + "px";
+					widgetStyle.maxWidth = "none";
+				}
+				const probedWidth = getContainerWidth(arg.container);
+				/*容器撑开到的宽度（可能被 max-width 限制）只要比当前宽就采用，再按实际宽度夹紧*/
+				if (probedWidth > containerWidth) containerWidth = probedWidth;
+				if (probedWidth < targetOuter - 1) rootStyle.width = prevRootW;
+				if (widgetStyle) {
+					widgetStyle.width = prevWidgetW;
+					widgetStyle.maxWidth = prevWidgetMax;
+				}
+			}
+		}
 		/*特效栏宽度按当前容器宽度重新解析；auto 先让 CSS 撑开，再读实际宽度*/
 		const effectsSetting = effectsWidthSetting(arg);
 		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
