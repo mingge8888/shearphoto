@@ -204,13 +204,13 @@ function formatMegabytes(bytes) {
 	return (value / 1048576).toFixed(1) + "M";
 }
 
-/*下载进度：只显示百分比与已下载大小，行短不会折行滚动。
-  TTY 下用 \r 原地刷新；非 TTY 每 5 秒或进度每涨 10% 打一行，避免日志爆炸。
+/*下载进度：只显示百分比与已下载大小，用 \r 原地刷新同一行，不换行不滚动。
+  不依赖 process.stdout.isTTY：Windows 的 Git Bash / mintty 里原生 node 进程常常检测不到 TTY，
+  按非 TTY 分行输出会看起来一直在滚动，这里统一走单行原地刷新。
   没有 content-length（总大小未知）时只显示已下载大小*/
 function createProgress(label, total) {
-	const tty = Boolean(process.stdout.isTTY);
 	let lastDrawAt = 0;
-	let lastPercent = -1;
+	let drawn = false;
 
 	function line(received) {
 		if (!total) {
@@ -224,22 +224,10 @@ function createProgress(label, total) {
 
 	function draw(received, final) {
 		const now = Date.now();
-		const text = line(received);
-		if (tty) {
-			if (!final && now - lastDrawAt < 120) return;
-			lastDrawAt = now;
-			process.stdout.write("\r" + text + (final ? "\n" : ""));
-			return;
-		}
-		const percent = total ? Math.floor(Math.min(1, received / total) * 100) : -1;
-		if (final) {
-			if (lastPercent === 100) return;
-		} else if (now - lastDrawAt < 5000 && percent < lastPercent + 10) {
-			return;
-		}
+		if (!final && drawn && now - lastDrawAt < 120) return;
 		lastDrawAt = now;
-		lastPercent = percent;
-		console.log(text);
+		process.stdout.write("\r" + line(received) + (final ? "\n" : ""));
+		drawn = true;
 	}
 
 	return {
@@ -249,9 +237,9 @@ function createProgress(label, total) {
 		finish: function (received) {
 			draw(received, true);
 		},
-		/*失败时只把 TTY 的进度行换行结束掉，错误信息从下一行开始打印*/
+		/*失败时把还没结束的进度行换行收尾，错误信息从下一行开始打印*/
 		abort: function () {
-			if (tty) process.stdout.write("\n");
+			if (drawn) process.stdout.write("\n");
 		}
 	};
 }
