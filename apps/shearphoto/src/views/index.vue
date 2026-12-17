@@ -475,7 +475,7 @@ function setPortrait() {
 .shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
 @media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}
 /*内置后端环境：白色信息条，左侧渐变图标徽章 + 标签，右侧状态胶囊（检测中蓝色脉冲 / 已检测绿色 / 未检测到灰色虚线）*/
-.shearphoto-demo-env{background:#fff;border:1px solid #e5eaf1;border-radius:10px;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 10px 8px 8px;display:flex;box-shadow:0 1px 2px #0f172a0a}
+.shearphoto-demo-env{background:#fff;border:1px solid #e5eaf1;border-radius:10px;align-items:center;gap:10px;margin:0 0 10px;padding:8px 10px 8px 8px;display:flex;box-shadow:0 1px 2px #0f172a0a}
 .shearphoto-demo-env:last-child{margin-bottom:0}
 .shearphoto-demo-env-main{align-items:center;gap:10px;min-width:0;display:flex}
 .shearphoto-demo-env-icon{color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0E9BD1 55%,#2563eb 100%);border-radius:8px;flex:none;justify-content:center;align-items:center;width:26px;height:26px;display:flex;box-shadow:0 4px 10px #0e9bd140}
