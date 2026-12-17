@@ -8,14 +8,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const settingsFile = path.join(projectRoot, "apps", "shearphoto", "settings.js");
+const appRoot = path.join(projectRoot, "apps", "shearphoto");
+const settingsFile = path.join(appRoot, "settings.js");
 const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件*/
 export function urlToFile(url) {
-	const mapRoot = path.resolve(projectRoot, SETTINGS.urlMapRoot || ".");
+	const mapRoot = path.resolve(appRoot, SETTINGS.urlMapRoot || "../../");
 	const resolveTarget = function(relative) {
 		return path.relative(projectRoot, path.resolve(mapRoot, relative)).split(path.sep).join("/");
 	};

@@ -52,9 +52,9 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*urlMap 物理路径基准目录：相对仓库根目录或绝对路径，默认 "." 即项目根目录。
+	/*urlMap 物理路径基准目录：相对应用目录（本文件所在目录）或绝对路径，默认 "../../" 即项目根目录。
 	  urlMap 的键都相对这个目录解析，例如默认情况下 "shearphoto_common/static" 指向 仓库根/shearphoto_common/static*/
-	urlMapRoot: ".",
+	urlMapRoot: "../../",
 
 	/*URL 映射：物理路径（相对 urlMapRoot 的目录或单个文件）→ 对外 URL 前缀/完整 URL。
 	  想加别的目录或文件直接在这里加一行，dev / preview 会逐条挂载成静态目录或文件；
