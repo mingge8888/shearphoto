@@ -427,24 +427,35 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 >
 > Documentation conventions: `|` in a type means any one of the listed forms; the Default column matches `window.ShearPhoto.defaults`; **Required** options must be provided to `init`; `false` usually disables the corresponding feature, as stated in each option's description.
 
-### Basic options
+### Mounting and basics
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / shared / lang), resolved against the core JS URL (defaults to the shearphoto-plugin/ directory next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Injects the built-in styles into `<style id="shearphoto-style">` on the first `init`, so no `<link>` is needed; pass `false` when the page already includes the stylesheet |
+| `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
+
+### Upload and saving
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
 | `uploadUrl` | `string` | required when saving | Screenshot endpoint URL; the plugin does not join paths automatically. Initialization works without it, but clicking save shows a tip; not needed when `localSave: true`; see [API contract](#api-contract) |
 | `localSave` | `boolean` | `false` | Detach from the backend: when `true`, screenshots are not uploaded; local Blob URLs are generated and `complete` still fires; see [localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | Extra business fields submitted to the backend; `false` means nothing is attached. Used automatically by the built-in save button only; see [extraParams](#extraparams) |
 | `beforeSubmit` | `function \| false` | `false` | Hook before submitting `(postData, instance)`; modify `postData` directly to take effect; return `false` to cancel; see [beforeSubmit](#beforesubmit) |
+
+### Events and callbacks
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `ready` | `function \| false` | `false` | Plugin-ready callback `(instance)`, fired once after `init` completes; alternatively register `photo.on("ready", fn)` before init; see [Events and hooks overview](#events-and-hooks-overview) |
+| `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. It runs before the built-in completion screen; return `false` to skip that screen; see [complete](#complete) |
 | `fail` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
 | `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
 | `cropChange` | `function \| false` | `false` | Crop-box change hook, signature `(crop, image)`; fires on drag, resize, zoom, rotation and layout changes; `image` also carries the raw preview / original packages; see [cropChange](#cropchange) |
-| `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. It runs before the built-in completion screen; return `false` to skip that screen; see [complete](#complete) |
-| `ready` | `function \| false` | `false` | Plugin-ready callback `(instance)`, fired once after `init` completes; alternatively register `photo.on("ready", fn)` before init; see [Events and hooks overview](#events-and-hooks-overview) |
 
-### Size and ratio
+### Editor and crop box
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
@@ -453,67 +464,76 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `min` | `number` | `50` | Minimum size allowed for the crop box |
 | `max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
+| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
+| `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
+| `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
+| `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
+| `loadTip` | `boolean` | `true` | Whether to show the “可以拖动或拉伸蓝边框进行截图” tip after an image loads; when `false`, the tip is skipped and any loading tip is dismissed as well |
+
+### Preview and appearance
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | Live preview sizes: a number is a square, `[width, height]` is a rectangle, and `"10%"` is relative to the mount container width (both width and height use the container width and are recalculated when it changes); a single non-array number or percentage means one square preview; `false` disables previews; see [preview](#preview) |
 | `previewRound` | `boolean` | `false` | Whether previews are displayed as circles; a true circle at 1:1, an ellipse for other ratios; the saved result screen follows the same style; see [preview](#preview) |
-| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
-| `album` | `array \| { list, text, title, show } \| false` | `false` | Album data in the form `[{ src, url }]`; you can also use `{ list, text, title, show }` to configure the data, button text, dialog title and visibility together; disabled by default; see [album](#album) |
+| `backgroundColor` | `string` | `"#000"` | Mask color |
+| `backgroundOpacity` | `number` | `0.7` | Mask opacity |
+| `Border` | `number` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness |
+| `BorderStyle` | `string` | `"solid"` | Static border style |
+| `BorderColor` | `string` | `"#09F"` | Static border color |
 
-### Mobile options
+### Image sources and toolbar
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | Choose Photo entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; see [selectImage and camera](#selectimage-and-camera) |
+| `camera` | `boolean \| string \| { show, text }` | `true` | Camera entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | Album data in the form `[{ src, url }]`; you can also use `{ list, text, title, show }` to configure the data, button text, dialog title and visibility together; disabled by default; see [album](#album) |
+| `hideSaveAndAgain` | `boolean` | `false` | At initialization, remove the “重新选择” (reselect) and “保存截图” (save) button nodes (including their wrapper) from the bottom toolbar, suitable when an external UI handles saving / reselecting |
+| `hideRotateAndZoom` | `boolean` | `false` | At initialization, remove the left/right rotate buttons and the whole zoom bar (including both magnifier buttons) from the bottom toolbar, suitable when an external UI handles rotating / zooming |
+
+### Import and format limits
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
+| `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
+| `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
+
+### Output and effects
+
+> Uploading always uses HTML5: images are compressed locally in the browser and submitted right after cropping.
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
+| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
+| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
+| `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width |
+| `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
+
+### Mobile
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | Whether to enable the responsive mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileBreakpoint` | `number` | `760` | Viewport width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | Forced device: `"auto"` detects by viewport width; `"mobile"` forces the mobile layout; `"pc"` forces the desktop layout. A forced value takes priority over `mobile: false`, and viewport changes no longer switch the layout |
-| `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
-| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
-| `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | Editor width on mobile; exactly the same rules as `scopeWidth`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; exactly the same rules as `scopeHeight`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | Mobile-only preview configuration: defaults to `false`, which disables previews on mobile (desktop is unaffected); set it to `"auto"` to follow the global `preview`; numbers, percentages, `[width, height]` and arrays follow exactly the same rules as `preview`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
+| `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 
 > `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile; all four follow the same rules: the setting accepts a number, percentage or `"auto"`; percentages and `"auto"` are based on the **mount container width (not the viewport)**, and `"auto"` equals `"100%"`.
 >
 > When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
 >
 > `max` defaults to `"auto"`: the working image takes the largest size that fits inside the crop area (small images are upscaled proportionally) and is recalculated when the window / container size changes. Set a number to cap the longest edge instead, which never upscales.
-
-### HTML5 and compression
-
-> Uploading always uses HTML5: images are compressed locally in the browser and submitted right after cropping.
-
-| Option | Type | Default | Description |
-| --- | --- | :---: | --- |
-| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
-| `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
-| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
-| `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
-| `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
-| `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width |
-| `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
-| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
-| `selectImage` | `boolean \| string \| { show, text }` | `true` | Choose Photo entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; see [selectImage and camera](#selectimage-and-camera) |
-| `camera` | `boolean \| string \| { show, text }` | `true` | Camera entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
-
-### Appearance and interaction
-
-| Option | Type | Default | Description |
-| --- | --- | :---: | --- |
-| `backgroundColor` | `string` | `"#000"` | Mask color |
-| `backgroundOpacity` | `number` | `0.7` | Mask opacity |
-| `Border` | `number` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness |
-| `BorderStyle` | `string` | `"solid"` | Static border style |
-| `BorderColor` | `string` | `"#09F"` | Static border color |
-| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
-| `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
-| `loadTip` | `boolean` | `true` | Whether to show the “可以拖动或拉伸蓝边框进行截图” tip after an image loads; when `false`, the tip is skipped and any loading tip is dismissed as well |
-| `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
-| `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
-| `hideSaveAndAgain` | `boolean` | `false` | At initialization, remove the “重新选择” (reselect) and “保存截图” (save) button nodes (including their wrapper) from the bottom toolbar, suitable when an external UI handles saving / reselecting |
-| `hideRotateAndZoom` | `boolean` | `false` | At initialization, remove the left/right rotate buttons and the whole zoom bar (including both magnifier buttons) from the bottom toolbar, suitable when an external UI handles rotating / zooming |
-| `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
 
 ---
 

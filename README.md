@@ -358,24 +358,35 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 >
 > 文档约定：类型中的 `|` 表示任选其一；默认值列与 `window.ShearPhoto.defaults` 保持一致；标为「必填」的参数必须在 `init` 时提供；`false` 通常表示关闭对应功能，具体以该参数的说明为准。
 
-### 基础参数
+### 基础与挂载
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / shared / lang），相对核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，页面不必再写 `<link>`；页面已自行引入样式时传 `false` 关闭 |
+| `lang` | `string` | `""` | 界面语言，可选 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de`（`zh` 内置；其它语言已注册时初始化时同步切换，未注册时**等插件加载完毕后再按需加载**对应语言包）；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效 |
+
+### 上传与保存
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
 | `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化，但点击保存会提示；`localSave: true` 时不需要；详细请看[接口约定](#api-contract) |
 | `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址并触发 `complete`；详细请看[localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
 | `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子 `(postData, instance)`；修改 `postData` 即生效，返回 `false` 取消提交；详细请看[beforeSubmit](#beforesubmit) |
+
+### 回调与事件
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `ready` | `function \| false` | `false` | 插件加载完毕回调 `(instance)`，`init` 完成后触发一次；也可用 `photo.on("ready", fn)` 在 init 前注册；详细请看[事件与钩子总览](#事件与钩子总览) |
+| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；默认在显示内置完成界面前触发，返回 `false` 可跳过内置界面；详细请看[complete](#complete) |
 | `fail` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `cropChange` | `function \| false` | `false` | 截图框变化钩子，签名 `(crop, image)`；拖动、拉伸、缩放、旋转、布局变化时触发；`image` 内含原样带出的预览图包 / 原图包；详细请看[cropChange](#cropchange) |
-| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；默认在显示内置完成界面前触发，返回 `false` 可跳过内置界面；详细请看[complete](#complete) |
-| `ready` | `function \| false` | `false` | 插件加载完毕回调 `(instance)`，`init` 完成后触发一次；也可用 `photo.on("ready", fn)` 在 init 前注册；详细请看[事件与钩子总览](#事件与钩子总览) |
 
-### 尺寸与比例
+### 编辑区与截框
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
@@ -384,67 +395,76 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `min` | `number` | `50` | 截框允许的最小尺寸 |
 | `max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比缩放到能取到的最大尺寸，并随视口 / 截图区变化自动调整 |
+| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
+| `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
+| `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
+| `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
+| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示，并同时收起加载中的提示 |
+
+### 预览与外观
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | 即时预览尺寸：数字为正方形，`[宽, 高]` 为矩形，`"10%"` 按挂载容器宽度计算（宽高都以容器宽度为基准，容器变化时重算）；非数组直接写数字或百分比时视为一张正方形预览；`false` 关闭；详细请看[preview](#preview) |
 | `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示；详细请看[preview](#preview) |
-| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
-| `album` | `array \| { list, text, title, show } \| false` | `false` | 相册数据，格式 `[{ src, url }]`；也可用 `{ list, text, title, show }` 同时配置数据、按钮文案、弹窗标题和显隐；默认关闭；详细请看[album](#album) |
+| `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
+| `backgroundOpacity` | `number` | `0.7` | 遮罩透明度 |
+| `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
+| `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
+| `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
 
-### 移动端参数
+### 选图入口与工具栏
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | 选择图片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show`（显隐）和 `text`（文案）；详细请看[选图与拍照](#selectimage-与-camera) |
+| `camera` | `boolean \| string \| { show, text }` | `true` | 拍摄照片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show` 和 `text`；HTTP 或浏览器不支持 `getUserMedia` 时自动隐藏；详细请看[摄像头拍照](#摄像头拍照) |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | 相册数据，格式 `[{ src, url }]`；也可用 `{ list, text, title, show }` 同时配置数据、按钮文案、弹窗标题和显隐；默认关闭；详细请看[album](#album) |
+| `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点（含外层容器），适合由外部界面接管保存 / 重选 |
+| `hideRotateAndZoom` | `boolean` | `false` | 初始化时移除底部工具栏的左右旋转按钮和整组缩放条（含两侧放大镜），适合由外部界面接管旋转 / 缩放 |
+
+### 导入与格式限制
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
+| `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
+| `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
+
+### 输出与特效
+
+> 上传方式固定使用 HTML5：图片在浏览器本地压缩、截图后直接提交。
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | :---: | --- |
+| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[outputSizes](#outputsizes) |
+| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
+| `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
+| `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度 |
+| `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名自动省略，不会溢出到截图区 |
+
+### 移动端
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局；详细请看[移动端适配](#移动端适配) |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | 强制设备：`"auto"` 按视口宽度自动判断；`"mobile"` 强制手机端布局；`"pc"` 强制 PC 布局；强制值优先于 `mobile: false`，视口变化不再切换布局 |
-| `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
-| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
-| `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端；详细请看[移动端适配](#移动端适配) |
 | `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 完全同一套逻辑，默认铺满容器，只影响移动端；详细请看[移动端适配](#移动端适配) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览配置：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 才跟随全局 `preview`；也可直接写数字、百分比、`[宽, 高]` 或数组，规则与 `preview` 完全一致；详细请看[移动端适配](#移动端适配) |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
+| `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 
 > `scopeWidth` / `scopeHeight` 只作用于 PC，`mobileScopeWidth` / `mobileScopeHeight` 只作用于移动端，四个参数规则一致：可写数字、百分比或 `"auto"`，百分比与 `"auto"` 都以**挂载容器宽度**（不是视口宽度）为基准，`"auto"` 等同 `"100%"`。
 >
 > 窗口尺寸变化时会自动重算布局并即时切换 PC / 移动端，已载入的图片、旋转和特效都会保留。
 >
 > `max` 默认 `"auto"`：编辑工作图在不超过截图区的前提下取最大尺寸（小图会等比放大），并在窗口 / 容器尺寸变化时自动重算；设为数字时按最长边限制，且不会放大。
-
-### HTML5 与压缩
-
-> 上传方式固定使用 HTML5：图片在浏览器本地压缩、截图后直接提交。
-
-| 参数 | 类型 | 默认值 | 说明 |
-| --- | --- | :---: | --- |
-| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
-| `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
-| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
-| `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
-| `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
-| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[outputSizes](#outputsizes) |
-| `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度 |
-| `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名自动省略，不会溢出到截图区 |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 1]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
-| `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
-| `selectImage` | `boolean \| string \| { show, text }` | `true` | 选择图片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show`（显隐）和 `text`（文案）；详细请看[选图与拍照](#selectimage-与-camera) |
-| `camera` | `boolean \| string \| { show, text }` | `true` | 拍摄照片入口：`false` 隐藏；字符串表示只改按钮文案；对象可同时设置 `show` 和 `text`；HTTP 或浏览器不支持 `getUserMedia` 时自动隐藏；详细请看[摄像头拍照](#摄像头拍照) |
-
-### 外观与交互
-
-| 参数 | 类型 | 默认值 | 说明 |
-| --- | --- | :---: | --- |
-| `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
-| `backgroundOpacity` | `number` | `0.7` | 遮罩透明度 |
-| `Border` | `number` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细 |
-| `BorderStyle` | `string` | `"solid"` | 静态边框样式 |
-| `BorderColor` | `string` | `"#09F"` | 静态边框颜色 |
-| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
-| `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
-| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示，并同时收起加载中的提示 |
-| `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
-| `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
-| `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点（含外层容器），适合由外部界面接管保存 / 重选 |
-| `hideRotateAndZoom` | `boolean` | `false` | 初始化时移除底部工具栏的左右旋转按钮和整组缩放条（含两侧放大镜），适合由外部界面接管旋转 / 缩放 |
-| `lang` | `string` | `""` | 界面语言，可选 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de`（`zh` 内置；其它语言已注册时初始化时同步切换，未注册时**等插件加载完毕后再按需加载**对应语言包）；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效 |
 
 ---
 
