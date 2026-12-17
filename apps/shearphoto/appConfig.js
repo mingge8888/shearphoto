@@ -28,7 +28,7 @@ export const SETTINGS = {
 	backend: {
 		/*后端监听地址与端口；port 同时用于 PHP 启动器、aspx 站点端口和 npm run stop，
 		  改这里时要同步各后端自己的配置文件里的 port*/
-		host: "0.0.0.0",
+		host: "127.0.0.1",
 		port: 59527,
 
 		/*统一接口地址：前端 uploadUrl 用它；Vite 把请求原样转发到后端（aspx 模式会重写，见 aspxPage）*/
