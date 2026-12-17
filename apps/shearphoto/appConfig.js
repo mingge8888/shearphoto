@@ -59,30 +59,32 @@ export const SETTINGS = {
 	  urlMap 的键都相对这个目录解析，例如默认情况下 "shearphoto_common/static" 指向 仓库根/shearphoto_common/static*/
 	urlMapRoot: "../../",
 
-	/*URL 映射：物理路径（相对 urlMapRoot 的目录或单个文件）→ 对外 URL 前缀/完整 URL。
-	  想加别的目录或文件直接在这里加一行，dev / preview 会逐条挂载成静态目录或文件；
-	  第一条放静态资源根，截图地址仍走它的 /static。
-	  - 静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里，存进来就能直接访问；
-	  - 核心目录：dev 下核心与运行时模块的 URL 直接是 /js/...，不再暴露 /@fs 机器路径；
-	  - 图片：/image，与构建产物的 image/ 目录一致；
-	  - 相册：dev 下按 /image/shearphoto-photo 提供，与构建产物里复制出来的位置完全一致；
-	  - 文件：键写具体文件、值写完整 URL，例如 "官方开发手册.html": "/官方开发手册.html"；
-	    文档与 README 同样按文件映射，手册里的 README 与图片才能正常打开；
-	  - 后缀限制：值也可以写成 { url, ext }，ext 是允许访问的文件后缀数组（不区分大小写，
-	    可省略点号；省略或空数组表示不限制），例如
-	    "shearphoto_common": { url: "/shearphoto_common", ext: [".html", ".md", ".png"] }。
-	  键必须是相对 urlMapRoot 的目录或文件，值必须是以 / 开头的非根路径*/
+	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。
+	  写法：键 = 相对 urlMapRoot 的目录或单个文件；值 = 以 / 开头的 URL，或 { url, ext }。
+	  - 目录：整个目录挂到 URL 前缀下；第一条同时作为静态资源根（截图、各后端 saveDir 都在它下面）。
+	  - 文件：只挂这一个文件，键是文件路径，值是完整 URL。
+	  - 后缀限制：值写 { url: "/x", ext: [".html", ".md"] }，ext 不区分大小写、可省略点号；
+	    省略或空数组表示不限制后缀。
+	  示例：
+	    "shearphoto_common/static": "/static"                       // 目录 → /static/...
+	    "官方开发手册.html": "/官方开发手册.html"                    // 文件 → 完整 URL
+	    "shearphoto_common": { url: "/shearphoto_common", ext: [".html", ".md", ".png"] }  // 目录 + 后缀限制
+	*/
 	urlMap: {
+		/*静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里*/
 		"shearphoto_common/static": "/static",
+		/*核心与运行时模块：dev 下 URL 直接是 /js/...，不暴露 /@fs 本机路径*/
 		"shearphoto_common/core": "/js",
+		/*图片：与构建产物 image/ 目录一致*/
 		"shearphoto_common/static/images": "/image",
+		/*相册：与构建产物复制出来的位置一致*/
 		"shearphoto_common/static/file/shearphoto-photo": "/image/shearphoto-photo",
-		/*文档：根目录官方手册 / README；shearphoto_common 仅开放文档和图片后缀，
-		  后端手册、README 与手册引用的 logo 都从这个目录映射访问*/
+		/*根目录官方手册与 README：单文件映射*/
 		"官方开发手册.html": "/官方开发手册.html",
 		"developer-manual.en.html": "/developer-manual.en.html",
 		"README.md": "/README.md",
 		"README.en.md": "/README.en.md",
+		/*后端手册 / README / logo：整个目录只放行文档和图片后缀*/
 		"shearphoto_common": {
 			url: "/shearphoto_common",
 			ext: [".html", ".htm", ".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]
