@@ -153,14 +153,14 @@ function sendStaticFile(file, immutable, query, req, res, next) {
 }
 
 /*允许访问的后缀：统一转成带点的小写 Set；空值不限制*/
-function normalizeExtensions(value) {
-	if (!value) return null;
-	const list = value instanceof Set ? Array.from(value) : (Array.isArray(value) ? value : []);
-	const normalized = list.map(function (item) {
+export function normalizeExtensions(value) {
+	if (!value || (!(value instanceof Set) && !Array.isArray(value))) return null;
+	const normalized = new Set();
+	for (const item of value) {
 		const ext = String(item || "").trim().toLowerCase();
-		return ext && ext.charAt(0) !== "." ? "." + ext : ext;
-	}).filter(Boolean);
-	return normalized.length ? new Set(normalized) : null;
+		if (ext) normalized.add(ext.charAt(0) === "." ? ext : "." + ext);
+	}
+	return normalized.size ? normalized : null;
 }
 
 /*目录映射请求：后缀过滤、解析相对路径并防越界，命中后发送对应文件*/
@@ -199,6 +199,7 @@ export function shearphotoStatic(options) {
 	/*绝对路径到 configResolved 再解析：Vite 一定会在请求进来前调用它，这里不做无用计算*/
 	let sourceRoot = "";
 	let isFile = false;
+	let fileAllowed = true;
 	function serveMappedFile(immutableFlag, req, res, next) {
 		if (req.method !== "GET" && req.method !== "HEAD") return next();
 		const parts = (req.url || "").split("?");
@@ -209,8 +210,20 @@ export function shearphotoStatic(options) {
 			return next();
 		}
 		if (urlPath !== urlPrefix) return next();
-		if (extensions && !extensions.has(path.extname(sourceRoot).toLowerCase())) return next();
 		sendStaticFile(sourceRoot, immutableFlag, parts[1] || "", req, res, next);
+	}
+	function registerMiddleware(server, immutableFlag) {
+		if (isFile) {
+			/*单文件映射只注册一次，后缀不合法时直接不挂载*/
+			if (!fileAllowed) return;
+			server.middlewares.use(function (req, res, next) {
+				serveMappedFile(immutableFlag, req, res, next);
+			});
+			return;
+		}
+		server.middlewares.use(urlPrefix, function (req, res, next) {
+			serveStaticFile(sourceRoot, immutableFlag, extensions, req, res, next);
+		});
 	}
 	return {
 		name: "shearphoto-static",
@@ -221,28 +234,13 @@ export function shearphotoStatic(options) {
 			} catch (err) {
 				isFile = false;
 			}
+			fileAllowed = !isFile || !extensions || extensions.has(path.extname(sourceRoot).toLowerCase());
 		},
 		configureServer: function (server) {
-			if (isFile) {
-				server.middlewares.use(function (req, res, next) {
-					serveMappedFile(false, req, res, next);
-				});
-				return;
-			}
-			server.middlewares.use(urlPrefix, function (req, res, next) {
-				serveStaticFile(sourceRoot, false, extensions, req, res, next);
-			});
+			registerMiddleware(server, false);
 		},
 		configurePreviewServer: function (server) {
-			if (isFile) {
-				server.middlewares.use(function (req, res, next) {
-					serveMappedFile(immutable, req, res, next);
-				});
-				return;
-			}
-			server.middlewares.use(urlPrefix, function (req, res, next) {
-				serveStaticFile(sourceRoot, immutable, extensions, req, res, next);
-			});
+			registerMiddleware(server, immutable);
 		}
 	};
 }

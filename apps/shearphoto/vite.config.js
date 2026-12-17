@@ -13,6 +13,7 @@ import { SETTINGS } from "./settings.js";
 import {
 	imageOptimizerOptions,
 	localOnlyUrls,
+	normalizeExtensions,
 	shearphotoBuild,
 	shearphotoInlineImages,
 	shearphotoServer,
@@ -24,17 +25,6 @@ export { SETTINGS };
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
-
-/*urlMap 访问后缀：支持字符串数组或 Set，统一转成带点的小写 Set；空值表示不限制*/
-function normalizeExtensions(value) {
-	if (!value) return null;
-	const list = value instanceof Set ? Array.from(value) : (Array.isArray(value) ? value : []);
-	const normalized = list.map(function(item) {
-		const ext = String(item || "").trim().toLowerCase();
-		return ext && ext.charAt(0) !== "." ? "." + ext : ext;
-	}).filter(Boolean);
-	return normalized.length ? new Set(normalized) : null;
-}
 
 /*urlMap 物理路径基准目录：相对仓库根目录或绝对路径，默认项目根目录*/
 const urlMapRoot = path.resolve(repoRoot, SETTINGS.urlMapRoot || ".");
@@ -56,39 +46,57 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	}
 	return {
 		root: root,
+		rootDir: isFile ? "" : root + path.sep,
 		urlPrefix: urlPrefix,
+		urlDir: isFile ? "" : urlPrefix + "/",
 		isFile: isFile,
 		extensions: isObject ? normalizeExtensions(target.ext) : null
 	};
 });
 if (!urlMappings.length) throw new Error("SETTINGS.urlMap 至少要配置一条映射，例如 { \"shearphoto_common/static\": \"/static\" }");
-/*两套排序各配一个场景：按 URL 路径查（/image/shearphoto-photo 先于 /image），按物理路径查（子文件/子目录先于父目录）*/
-const mappingsByPrefix = urlMappings.slice().sort(function(a, b) {
+/*文件映射按完整 URL 精确查，目录映射按最长前缀匹配：各拆一张表避免每次请求遍历全部映射*/
+const fileMappingsByUrl = new Map();
+const directoryMappings = [];
+for (const mapping of urlMappings) {
+	if (mapping.isFile) {
+		fileMappingsByUrl.set(mapping.urlPrefix, mapping);
+	} else {
+		directoryMappings.push(mapping);
+	}
+}
+directoryMappings.sort(function(a, b) {
 	return b.urlPrefix.length - a.urlPrefix.length;
 });
 const mappingsByRoot = urlMappings.slice().sort(function(a, b) {
 	return b.root.length - a.root.length;
 });
 
-/*URL → 映射项：目录按最长前缀命中，文件按完整 URL 精确命中；配置了后缀限制时后缀不符也返回 null*/
+/*URL → 映射项：文件走 O(1) Map，目录按最长前缀命中；配置了后缀限制时后缀不符返回 null*/
 function mappingForUrl(url) {
 	const pathname = String(url || "").split("?")[0];
-	const mapping = mappingsByPrefix.find(function(item) {
-		if (item.isFile) return pathname === item.urlPrefix;
-		return pathname.indexOf(item.urlPrefix + "/") === 0;
-	}) || null;
-	if (mapping && mapping.extensions && !mapping.extensions.has(path.extname(pathname).toLowerCase())) return null;
+	let mapping = fileMappingsByUrl.get(pathname);
+	if (!mapping) {
+		for (let i = 0; i < directoryMappings.length; i++) {
+			const item = directoryMappings[i];
+			if (pathname.startsWith(item.urlDir)) {
+				mapping = item;
+				break;
+			}
+		}
+	}
+	if (!mapping) return null;
+	if (mapping.extensions && !mapping.extensions.has(path.extname(pathname).toLowerCase())) return null;
 	return mapping;
 }
 
 /*磁盘文件 → 映射项：命中映射文件本身或落在映射目录内，越界返回 null*/
 function mappingForFile(file) {
 	const target = path.resolve(file);
-	return mappingsByRoot.find(function(item) {
-		if (item.isFile) return item.root === target;
-		const relative = path.relative(item.root, target);
-		return relative && relative.indexOf("..") !== 0 && !path.isAbsolute(relative);
-	}) || null;
+	for (let i = 0; i < mappingsByRoot.length; i++) {
+		const item = mappingsByRoot[i];
+		if (item.isFile ? item.root === target : target.startsWith(item.rootDir)) return item;
+	}
+	return null;
 }
 
 /*映射项 + 磁盘文件 → 对外 URL：文件用配置的完整 URL，目录拼上相对路径*/
@@ -198,7 +206,7 @@ function packageDemoAssets(sharp) {
 	};
 }
 
-/*开发期短路径：SETTINGS.urlMap 里映射的目录，模块 URL 直接是指定前缀（/js/...），不暴露 /@fs 机器路径*/
+/*开发期短路径：SETTINGS.urlMap 里映射的目录或文件，模块 URL 直接是指定前缀/路径，不暴露 /@fs 机器路径*/
 function urlMapPlugin() {
 	/*importer 目录与“importer + 模块”的解析结果都缓存：热更新时同一批 import 不再重复 path.resolve 与前缀扫描*/
 	const importerDirs = new Map();
@@ -236,7 +244,11 @@ function urlMapPlugin() {
 			if (!mapping) return null;
 			const pathname = String(id || "").split("?")[0];
 			const file = mapping.isFile ? mapping.root : path.join(mapping.root, pathname.slice(mapping.urlPrefix.length + 1));
-			return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+			try {
+				return fs.readFileSync(file, "utf8");
+			} catch (err) {
+				return null;
+			}
 		}
 	};
 }
