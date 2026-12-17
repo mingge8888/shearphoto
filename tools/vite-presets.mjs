@@ -406,8 +406,8 @@ export function shearphotoServer(options) {
 	if (!config || !config.target) return {};
 	target = { target: config.target, changeOrigin: true };
 	api = typeof opts.rewrite === "function" ? Object.assign({}, target, { rewrite: opts.rewrite }) : target;
-	if (config.legacyPath !== false) routes[config.legacyPath || "/shearphoto.php"] = target;
-	routes[config.apiPath || "/api/shearphoto"] = api;
+	if (config.legacyPath !== false) routes[config.legacyPath] = target;
+	routes[config.apiPath] = api;
 	return { proxy: routes };
 }
 
