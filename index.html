@@ -171,6 +171,8 @@ window.ShearPhoto.MINGGE(function () {
 .shearphoto-demo-toolbar-side .shearphoto-demo-group button:active{background-color:#0a7099;border-color:#0a7099}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group-single button{grid-column:1/-1}
 .shearphoto-demo-stage-main{order:1;flex:0 1 640px;width:640px;min-width:502px;align-items:flex-start;justify-content:flex-start;padding:0}
+/*挂载容器必须跟随舞台宽度，不能按组件内容收缩，否则 800→200→800 来回切视口后初始界面回不到 500px*/
+.shearphoto-demo-stage-main>div{width:100%}
 /*视口变窄：面板随视口收窄，按钮字号与内边距逐级收紧，整体仍左右居中*/
 @media (min-width:1000px) and (max-width:1120px){
 	.shearphoto-demo-panel-side{padding:12px}
