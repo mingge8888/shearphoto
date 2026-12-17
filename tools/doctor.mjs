@@ -87,9 +87,13 @@ async function main() {
 	row("frontend", SETTINGS.frontend.host + ":" + SETTINGS.frontend.port);
 	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);
 	row("backend", SETTINGS.backend.host + ":" + SETTINGS.backend.port + SETTINGS.backend.apiPath);
-	/*urlMap 逐条打印：物理目录 → 对外前缀，第一条决定构建产物与截图地址*/
+	/*urlMap 逐条打印：物理路径 → 对外 URL（含可选后缀限制），第一条决定构建产物与截图地址*/
 	for (const dir of Object.keys(SETTINGS.urlMap)) {
-		row("urlMap", dir + " → " + SETTINGS.urlMap[dir]);
+		const target = SETTINGS.urlMap[dir];
+		const url = typeof target === "string" ? target : target && target.url;
+		const ext = target && typeof target === "object" && Array.isArray(target.ext) && target.ext.length ?
+			"（仅 " + target.ext.join(", ") + "）" : "";
+		row("urlMap", dir + " → " + url + ext);
 	}
 	row("coreJsUrl", SETTINGS.coreJsUrl);
 	row("pluginPath", SETTINGS.pluginPath);

@@ -44,6 +44,7 @@ const MIME = {
 	".bmp": "image/bmp",
 	".css": "text/css",
 	".gif": "image/gif",
+	".htm": "text/html",
 	".html": "text/html",
 	".ico": "image/x-icon",
 	".jpeg": "image/jpeg",
@@ -151,8 +152,19 @@ function sendStaticFile(file, immutable, query, req, res, next) {
 	});
 }
 
-/*目录映射请求：解析相对路径并防越界，命中后发送对应文件*/
-function serveStaticFile(sourceRoot, immutable, req, res, next) {
+/*允许访问的后缀：统一转成带点的小写 Set；空值不限制*/
+function normalizeExtensions(value) {
+	if (!value) return null;
+	const list = value instanceof Set ? Array.from(value) : (Array.isArray(value) ? value : []);
+	const normalized = list.map(function (item) {
+		const ext = String(item || "").trim().toLowerCase();
+		return ext && ext.charAt(0) !== "." ? "." + ext : ext;
+	}).filter(Boolean);
+	return normalized.length ? new Set(normalized) : null;
+}
+
+/*目录映射请求：后缀过滤、解析相对路径并防越界，命中后发送对应文件*/
+function serveStaticFile(sourceRoot, immutable, extensions, req, res, next) {
 	const parts = (req.url || "").split("?");
 	let urlPath;
 	try {
@@ -163,6 +175,7 @@ function serveStaticFile(sourceRoot, immutable, req, res, next) {
 	const file = path.join(sourceRoot, urlPath);
 	const relative = path.relative(sourceRoot, file);
 	if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return next();
+	if (extensions && !extensions.has(path.extname(file).toLowerCase())) return next();
 	sendStaticFile(file, immutable, parts[1] || "", req, res, next);
 }
 
@@ -171,15 +184,17 @@ function serveStaticFile(sourceRoot, immutable, req, res, next) {
  * sourceDir 可以是目录（按 urlPrefix 前缀映射子路径），也可以是单个文件（urlPrefix 为完整 URL）。
  * preview 提供的是构建产物，带 ?v= 的运行时脚本按不可变资源长缓存；其余资源一律 no-cache。
  *
- * @param {{ sourceDir?: string, urlPrefix?: string, immutable?: boolean }} options
+ * @param {{ sourceDir?: string, urlPrefix?: string, extensions?: string[]|Set<string>|null, immutable?: boolean }} options
  *   sourceDir：静态资源目录或单个文件，相对 Vite root 或绝对路径，默认 public/shearphoto
  *   urlPrefix：目录时是对外前缀，文件时是完整 URL，必须与页面里的访问路径一致，默认 /static
+ *   extensions：允许访问的文件后缀，空值不限制
  *   immutable：preview 下是否对带 ?v= 的脚本启用长缓存，默认 true
  */
 export function shearphotoStatic(options) {
 	const opts = options || {};
 	const urlPrefix = normalizeUrlPrefix(opts.urlPrefix, "/static");
 	const sourceDir = opts.sourceDir || "public/shearphoto";
+	const extensions = normalizeExtensions(opts.extensions);
 	const immutable = opts.immutable !== false;
 	/*绝对路径到 configResolved 再解析：Vite 一定会在请求进来前调用它，这里不做无用计算*/
 	let sourceRoot = "";
@@ -194,6 +209,7 @@ export function shearphotoStatic(options) {
 			return next();
 		}
 		if (urlPath !== urlPrefix) return next();
+		if (extensions && !extensions.has(path.extname(sourceRoot).toLowerCase())) return next();
 		sendStaticFile(sourceRoot, immutableFlag, parts[1] || "", req, res, next);
 	}
 	return {
@@ -214,7 +230,7 @@ export function shearphotoStatic(options) {
 				return;
 			}
 			server.middlewares.use(urlPrefix, function (req, res, next) {
-				serveStaticFile(sourceRoot, false, req, res, next);
+				serveStaticFile(sourceRoot, false, extensions, req, res, next);
 			});
 		},
 		configurePreviewServer: function (server) {
@@ -225,7 +241,7 @@ export function shearphotoStatic(options) {
 				return;
 			}
 			server.middlewares.use(urlPrefix, function (req, res, next) {
-				serveStaticFile(sourceRoot, immutable, req, res, next);
+				serveStaticFile(sourceRoot, immutable, extensions, req, res, next);
 			});
 		}
 	};

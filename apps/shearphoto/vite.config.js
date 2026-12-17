@@ -25,8 +25,25 @@ export { SETTINGS };
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
+/*urlMap 访问后缀：支持字符串数组或 Set，统一转成带点的小写 Set；空值表示不限制*/
+function normalizeExtensions(value) {
+	if (!value) return null;
+	const list = value instanceof Set ? Array.from(value) : (Array.isArray(value) ? value : []);
+	const normalized = list.map(function(item) {
+		const ext = String(item || "").trim().toLowerCase();
+		return ext && ext.charAt(0) !== "." ? "." + ext : ext;
+	}).filter(Boolean);
+	return normalized.length ? new Set(normalized) : null;
+}
+
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
+	const target = SETTINGS.urlMap[source];
+	const isObject = !!target && typeof target === "object";
+	const urlPrefix = isObject ? target.url : target;
+	if (typeof urlPrefix !== "string") {
+		throw new Error("SETTINGS.urlMap 的值必须是 URL 字符串或 { url, ext }：" + source);
+	}
 	const root = path.resolve(repoRoot, source);
 	let isFile = false;
 	try {
@@ -34,7 +51,12 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	} catch (err) {
 		isFile = false;
 	}
-	return { root: root, urlPrefix: SETTINGS.urlMap[source], isFile: isFile };
+	return {
+		root: root,
+		urlPrefix: urlPrefix,
+		isFile: isFile,
+		extensions: isObject ? normalizeExtensions(target.ext) : null
+	};
 });
 if (!urlMappings.length) throw new Error("SETTINGS.urlMap 至少要配置一条映射，例如 { \"shearphoto_common/static\": \"/static\" }");
 /*两套排序各配一个场景：按 URL 路径查（/image/shearphoto-photo 先于 /image），按物理路径查（子文件/子目录先于父目录）*/
@@ -45,13 +67,15 @@ const mappingsByRoot = urlMappings.slice().sort(function(a, b) {
 	return b.root.length - a.root.length;
 });
 
-/*URL → 映射项：目录按最长前缀命中，文件按完整 URL 精确命中，未配置返回 null*/
+/*URL → 映射项：目录按最长前缀命中，文件按完整 URL 精确命中；配置了后缀限制时后缀不符也返回 null*/
 function mappingForUrl(url) {
 	const pathname = String(url || "").split("?")[0];
-	return mappingsByPrefix.find(function(item) {
+	const mapping = mappingsByPrefix.find(function(item) {
 		if (item.isFile) return pathname === item.urlPrefix;
 		return pathname.indexOf(item.urlPrefix + "/") === 0;
 	}) || null;
+	if (mapping && mapping.extensions && !mapping.extensions.has(path.extname(pathname).toLowerCase())) return null;
+	return mapping;
 }
 
 /*磁盘文件 → 映射项：命中映射文件本身或落在映射目录内，越界返回 null*/
@@ -260,7 +284,11 @@ export default async function config(configEnv) {
 			vue(),
 			/*SETTINGS.urlMap 逐条挂载成静态目录或单文件：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
-				return shearphotoStatic({ sourceDir: mapping.root, urlPrefix: mapping.urlPrefix });
+				return shearphotoStatic({
+					sourceDir: mapping.root,
+					urlPrefix: mapping.urlPrefix,
+					extensions: mapping.extensions
+				});
 			}),
 			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成独立文件（产物 image/ 目录）*/
 			shearphotoInlineImages({ imageDir: "image" }),

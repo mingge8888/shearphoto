@@ -16,7 +16,9 @@ export { SETTINGS };
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件*/
 export function urlToFile(url) {
 	const entries = Object.keys(SETTINGS.urlMap).map(function(dir) {
-		return { dir: dir, prefix: SETTINGS.urlMap[dir].replace(/\/$/, "") };
+		const target = SETTINGS.urlMap[dir];
+		const value = typeof target === "string" ? target : target && target.url;
+		return { dir: dir, prefix: String(value || "").replace(/\/$/, "") };
 	}).sort(function(a, b) {
 		return b.prefix.length - a.prefix.length;
 	});

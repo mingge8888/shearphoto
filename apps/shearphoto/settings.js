@@ -60,19 +60,26 @@ export const SETTINGS = {
 	  - 图片：/image，与构建产物的 image/ 目录一致；
 	  - 相册：dev 下按 /image/shearphoto-photo 提供，与构建产物里复制出来的位置完全一致；
 	  - 文件：键写具体文件、值写完整 URL，例如 "官方开发手册.html": "/官方开发手册.html"；
-	    文档与 README 同样按文件映射，手册里的 README 与图片才能正常打开。
+	    文档与 README 同样按文件映射，手册里的 README 与图片才能正常打开；
+	  - 后缀限制：值也可以写成 { url, ext }，ext 是允许访问的文件后缀数组（不区分大小写，
+	    可省略点号；省略或空数组表示不限制），例如
+	    "shearphoto_common": { url: "/shearphoto_common", ext: [".html", ".md", ".png"] }。
 	  键必须是相对仓库根目录的目录或文件，值必须是以 / 开头的非根路径*/
 	urlMap: {
 		"shearphoto_common/static": "/static",
 		"shearphoto_common/core": "/js",
 		"shearphoto_common/static/images": "/image",
 		"shearphoto_common/static/file/shearphoto-photo": "/image/shearphoto-photo",
-		/*文档：根目录官方手册 / README 及手册引用的 logo*/
+		/*文档：根目录官方手册 / README；shearphoto_common 仅开放文档和图片后缀，
+		  后端手册、README 与手册引用的 logo 都从这个目录映射访问*/
 		"官方开发手册.html": "/官方开发手册.html",
 		"developer-manual.en.html": "/developer-manual.en.html",
 		"README.md": "/README.md",
 		"README.en.md": "/README.en.md",
-		"shearphoto_common/static/images/logo.png": "/shearphoto_common/static/images/logo.png"
+		"shearphoto_common": {
+			url: "/shearphoto_common",
+			ext: [".html", ".htm", ".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]
+		}
 	},
 
 	/*核心脚本的对外地址（URL 完整路径）：目录部分用来在 urlMap 里认出核心目录，
