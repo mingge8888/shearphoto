@@ -1,166 +1,64 @@
 #!/usr/bin/env node
 /**
- * 后端运行环境引导：系统装了就直接用；没装就询问用户，确认后下载官方便携版到 runtime/<后端>/ 下。
+ * 后端运行环境引导：系统装了就直接用；没装就自动下载便携版到 runtime/<后端>/ 下（不再询问用户）。
  * 目标：npm run php-dev / go-dev / py-dev / java-dev 在 Windows / macOS / Linux 上只打一条命令就能跑。
+ * 各后端便携版下载地址统一在 apps/shearphoto/settings.js 底部的 SETTINGS.runtimeDownloads 里配置。
  *
  * 环境变量：
  *   PHP_BIN / GO_BIN / PYTHON_BIN   指定可执行文件（优先于自动探测）
  *   JAVA_HOME                       指定 JDK 目录
  *   SHEARPHOTO_PORTABLE=1           忽略系统已装的运行时，统一使用 runtime/ 里的便携版
- *   SHEARPHOTO_INSTALL=1            非交互终端下也直接下载（CI 用）
- *   SHEARPHOTO_NO_DOWNLOAD=1        禁用下载，没装运行时时直接报错
+ *   SHEARPHOTO_NO_DOWNLOAD=1        禁用自动下载，没装运行时时直接报错
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import readline from "node:readline";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { fileURLToPath } from "node:url";
+import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
+import { canRun, isFile, isWin, listDirs, platformKey, winProgramRoots } from "./util.mjs";
 
-const isWin = process.platform === "win32";
-const platformKey = process.platform + "-" + process.arch;
-/*Windows 的 Program Files 可能在别的盘，统一从环境变量取根目录，不写死 C:\Program Files*/
-const winProgramRoots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramW6432].filter(Boolean);
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/settings.js 设置底部）：
+  支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
+export function runtimeUrl(name) {
+	const table = (SETTINGS && SETTINGS.runtimeDownloads) || {};
+	const entry = table[name];
+	if (typeof entry === "string" && entry.trim()) return entry.trim();
+	if (entry && typeof entry === "object") {
+		const value = entry[platformKey];
+		if (typeof value === "string" && value.trim()) return value.trim();
+	}
+	return "";
+}
 
-/*官方便携包：版本固定、下载地址不可变；新增平台只需要补一条 URL*/
+/*各后端的便携运行时元信息（版本号决定目录名，下载地址在设置里配）*/
 const RUNTIMES = {
-	php: {
-		label: "PHP",
-		version: "8.5.7",
-		size: "约 15 MB",
-		env: "PHP_BIN",
-		versionArgs: ["-v"],
-		names: ["php.exe", "php"],
-		urls: {
-			"darwin-x64": "https://dl.static-php.dev/static-php-cli/common/php-8.5.7-cli-macos-x86_64.tar.gz",
-			"darwin-arm64": "https://dl.static-php.dev/static-php-cli/common/php-8.5.7-cli-macos-aarch64.tar.gz",
-			"linux-x64": "https://dl.static-php.dev/static-php-cli/common/php-8.5.7-cli-linux-x86_64.tar.gz",
-			"linux-arm64": "https://dl.static-php.dev/static-php-cli/common/php-8.5.7-cli-linux-aarch64.tar.gz",
-			"win32-x64": "https://dl.static-php.dev/static-php-cli/windows/spc-min/php-8.5.7-cli-win.zip",
-			"win32-arm64": "https://dl.static-php.dev/static-php-cli/windows/spc-min/php-8.5.7-cli-win.zip"
-		}
-	},
-	go: {
-		label: "Go",
-		version: "1.27.5",
-		size: "约 70 MB",
-		env: "GO_BIN",
-		versionArgs: ["version"],
-		names: ["go.exe", "go"],
-		urls: {
-			"darwin-x64": "https://go.dev/dl/go1.27.5.darwin-amd64.tar.gz",
-			"darwin-arm64": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz",
-			"linux-x64": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
-			"linux-arm64": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
-			"win32-x64": "https://go.dev/dl/go1.27.5.windows-amd64.zip",
-			"win32-arm64": "https://go.dev/dl/go1.27.5.windows-arm64.zip"
-		}
-	},
+	php: { label: "PHP", version: "8.5.7", env: "PHP_BIN", versionArgs: ["-v"], names: ["php.exe", "php"] },
+	go: { label: "Go", version: "1.27.5", env: "GO_BIN", versionArgs: ["version"], names: ["go.exe", "go"] },
 	python: {
 		label: "Python",
 		version: "3.12.16",
-		size: "约 22 MB",
 		env: "PYTHON_BIN",
 		versionArgs: ["--version"],
-		names: ["python3.exe", "python.exe", "python3", "python"],
-		urls: {
-			"darwin-x64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-x86_64-apple-darwin-install_only_stripped.tar.gz",
-			"darwin-arm64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-aarch64-apple-darwin-install_only_stripped.tar.gz",
-			"linux-x64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
-			"linux-arm64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
-			"win32-x64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-			"win32-arm64": "https://github.com/astral-sh/python-build-standalone/releases/download/20261210/cpython-3.12.16+20261210-aarch64-pc-windows-msvc-install_only_stripped.tar.gz"
-		}
+		names: ["python3.exe", "python.exe", "python3", "python"]
 	},
-	dotnet: {
-		label: ".NET SDK",
-		version: "8.0.428",
-		size: "约 200 MB",
-		env: "DOTNET_BIN",
-		versionArgs: ["--version"],
-		names: ["dotnet.exe", "dotnet"],
-		urls: {
-			"darwin-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-osx-x64.tar.gz",
-			"darwin-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-osx-arm64.tar.gz",
-			"linux-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-x64.tar.gz",
-			"linux-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
-			"win32-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-win-x64.zip",
-			"win32-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-win-arm64.zip"
-		}
-	}
+	dotnet: { label: ".NET SDK", version: "8.0.428", env: "DOTNET_BIN", versionArgs: ["--version"], names: ["dotnet.exe", "dotnet"] }
 };
 
-/*JDK 走 Adoptium 官方 API：固定 21 LTS，下载地址由 API 按平台重定向*/
-const JDK = {
-	label: "JDK",
-	version: "21",
-	size: "约 190 MB",
-	env: "JAVA_HOME",
-	versionArgs: ["-version"],
-	url: "https://api.adoptium.net/v3/binary/latest/21/ga/" +
-		(process.platform === "darwin" ? "mac" : (isWin ? "windows" : "linux")) + "/" +
-		(process.arch === "arm64" ? "aarch64" : "x64") + "/jdk/hotspot/normal/eclipse"
-};
+/*JDK 走 Adoptium 官方 API：固定 21 LTS*/
+const JDK = { label: "JDK", version: "21", env: "JAVA_HOME", versionArgs: ["-version"] };
 
 /*Rust 官方只有 rustup 安装器，没有便携压缩包：
-  下载 rustup-init 到 runtime/，把 RUSTUP_HOME / CARGO_HOME 都指向 runtime/，
-  用 minimal profile 静默安装 stable 工具链，用户目录不会多出 .cargo / .rustup*/
-const RUST = {
-	label: "Rust",
-	version: "stable",
-	size: "约 300 MB",
-	env: "CARGO_BIN",
-	urls: {
-		"darwin-x64": "https://static.rust-lang.org/rustup/dist/x86_64-apple-darwin/rustup-init",
-		"darwin-arm64": "https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init",
-		"linux-x64": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init",
-		"linux-arm64": "https://static.rust-lang.org/rustup/dist/aarch64-unknown-linux-gnu/rustup-init",
-		"win32-x64": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
-		"win32-arm64": "https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe"
-	}
-};
+  把 stable 工具链以 minimal profile 装进 runtime/rust/rustup（RUSTUP_HOME / CARGO_HOME 都在里面）*/
+const RUST = { label: "Rust", version: "stable", env: "CARGO_BIN" };
 
-/*后端运行环境统一放在仓库根目录的 runtime/（已加入 .gitignore）*/
-function runtimeRoot() {
-	return path.join(projectRoot, "runtime");
-}
+/*Windows 上 Rust 用便携 MinGW-w64 + GNU 工具链，不要求机器装 Visual Studio 或 Windows SDK；
+  ARM64 机器跑 x64 版 MinGW（Windows 自带 x64 模拟），产出 x64 程序，演示够用*/
+const MINGW = { label: "MinGW-w64", version: "15.2.0", env: "" };
 
-/*列出目录下的子目录名；目录不存在或无权限时返回空数组*/
-function listDirs(dir) {
-	try {
-		return fs.readdirSync(dir, { withFileTypes: true })
-			.filter(function (item) {
-				return item.isDirectory();
-			})
-			.map(function (item) {
-				return item.name;
-			});
-	} catch {
-		return [];
-	}
-}
-
-/*路径是否是普通文件（目录不能当可执行文件）*/
-function isFile(target) {
-	try {
-		return fs.statSync(target).isFile();
-	} catch {
-		return false;
-	}
-}
-
-/*命令能否直接执行（用于判断 PATH 里是否装了该工具）*/
-function canRun(cmd, args) {
-	try {
-		execFileSync(cmd, args, { stdio: "ignore" });
-		return true;
-	} catch {
-		return false;
-	}
-}
+/*Windows 用 GNU 工具链编译 Rust：dlltool / ld / gcc 全部来自上面的便携 MinGW*/
+const RUST_GNU_TOOLCHAIN = "stable-x86_64-pc-windows-gnu";
 
 /*在目录树里按相对路径找文件，最多往下找 depth 层（解压后的布局各不相同）*/
 function findFile(root, relative, depth) {
@@ -260,7 +158,7 @@ function systemBinary(name, def) {
 }
 
 /*查找 JDK：JAVA_HOME -> 各系统常见安装目录和 IDE 自带 JBR -> 交给 PATH 的 java*/
-export function findJavaHome() {
+function findJavaHome() {
 	const javaBin = isWin ? "java.exe" : "java";
 	const homes = [];
 	if (process.env.JAVA_HOME) homes.push(process.env.JAVA_HOME);
@@ -300,20 +198,74 @@ export function findJavaHome() {
 	return "";
 }
 
-/*询问用户是否下载：非交互终端只有显式设置 SHEARPHOTO_INSTALL=1 才继续*/
-function askYesNo(question) {
-	if (process.env.SHEARPHOTO_INSTALL) return Promise.resolve(true);
-	if (!process.stdin.isTTY) return Promise.resolve(false);
-	return new Promise(function (resolve) {
-		const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-		rl.question(question, function (answer) {
-			rl.close();
-			resolve(/^y(es)?$/i.test(answer.trim()));
-		});
-	});
+/*字节数格式化：大小与速度统一按 1024 进制显示*/
+function formatBytes(bytes) {
+	const value = Math.max(0, Number(bytes) || 0);
+	if (value < 1024) return Math.round(value) + " B";
+	if (value < 1024 * 1024) return (value / 1024).toFixed(1) + " KB";
+	if (value < 1024 * 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + " MB";
+	return (value / 1024 / 1024 / 1024).toFixed(2) + " GB";
 }
 
-async function download(label, url, dir) {
+/*下载进度：TTY 下用 \r 原地刷新，不会刷屏；非 TTY 每 5 秒或进度每涨 10% 打一行，避免日志爆炸。
+  没有 content-length（总大小未知）时只显示已下载字节与平均速度，不会一直卡在 0%*/
+function createProgress(label, total) {
+	const tty = Boolean(process.stdout.isTTY);
+	const startedAt = Date.now();
+	const barWidth = 16;
+	let lastDrawAt = 0;
+	let lastPercent = -1;
+
+	function line(received) {
+		const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
+		const speed = formatBytes(received / elapsed) + "/s";
+		if (!total) {
+			return "[" + label + "] 已下载 " + formatBytes(received) + "  速度 " + speed;
+		}
+		const ratio = Math.min(1, received / total);
+		const percent = Math.floor(ratio * 100);
+		const filled = Math.round(ratio * barWidth);
+		const bar = "#".repeat(filled) + "-".repeat(barWidth - filled);
+		return "[" + label + "] 下载中 [" + bar + "] " + String(percent).padStart(3, " ") + "%  " +
+			formatBytes(received) + " / " + formatBytes(total) + "  " + speed;
+	}
+
+	function draw(received, final) {
+		const now = Date.now();
+		const text = line(received);
+		if (tty) {
+			if (!final && now - lastDrawAt < 120) return;
+			lastDrawAt = now;
+			/*行尾补空格盖住上一次更长的速度 / 大小文本，切回普通行前换行*/
+			process.stdout.write("\r" + text + " ".repeat(16) + (final ? "\n" : ""));
+			return;
+		}
+		const percent = total ? Math.floor(Math.min(1, received / total) * 100) : -1;
+		if (final) {
+			if (lastPercent === 100) return;
+		} else if (now - lastDrawAt < 5000 && percent < lastPercent + 10) {
+			return;
+		}
+		lastDrawAt = now;
+		lastPercent = percent;
+		console.log(text);
+	}
+
+	return {
+		update: function (received) {
+			draw(received, false);
+		},
+		finish: function (received) {
+			draw(received, true);
+		},
+		/*失败时只把 TTY 的进度行换行结束掉，错误信息从下一行开始打印*/
+		abort: function () {
+			if (tty) process.stdout.write("\n");
+		}
+	};
+}
+
+export async function download(label, url, dir) {
 	let response;
 	/*大文件走 CDN，偶发连接被掐；重试两次比让用户重跑一遍 200MB 划算*/
 	for (let attempt = 1; ; attempt++) {
@@ -333,20 +285,47 @@ async function download(label, url, dir) {
 	if (!response.ok || !response.body) {
 		throw new Error("下载失败（HTTP " + response.status + "）：" + url);
 	}
-	const size = Number(response.headers.get("content-length") || 0);
-	console.log("[" + label + "] 下载中" + (size ? "（约 " + Math.round(size / 1048576) + " MB）" : "") + "…");
+	const total = Number(response.headers.get("content-length") || 0);
 	/*重定向后的最终地址才有真实文件名和扩展名*/
 	const name = path.basename(new URL(response.url).pathname) || "download";
 	const archive = path.join(dir, name);
-	await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(archive));
+	const progress = createProgress(label, total);
+	let received = 0;
+	/*计数流只累计字节并刷新进度，分片直接写给文件，不会把整个安装包读进内存*/
+	const counter = new Transform({
+		transform(chunk, _encoding, callback) {
+			received += chunk.length;
+			progress.update(received);
+			callback(null, chunk);
+		}
+	});
+	try {
+		await pipeline(Readable.fromWeb(response.body), counter, fs.createWriteStream(archive));
+	} catch (error) {
+		progress.abort();
+		fs.rmSync(archive, { force: true });
+		throw new Error("下载中断（已下载 " + formatBytes(received) + (total ? " / " + formatBytes(total) : "") + "）：" +
+			(error && error.message ? error.message : error) + "，请检查网络或磁盘空间后重试。");
+	}
+	progress.finish(received);
 	return archive;
 }
+
+/*Windows 上解压必须交给系统自带的 bsdtar：Git Bash / MSYS 的 GNU tar 会排在 PATH 前面，
+  它把 C:\... 的盘符当成远程主机（Cannot connect to c:），而且不支持解 zip*/
+const TAR_BIN = (function () {
+	if (isWin) {
+		const systemTar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+		if (isFile(systemTar)) return systemTar;
+	}
+	return "tar";
+})();
 
 /*tar 在 macOS / Linux / Windows 10+ 都自带，.tar.gz 和 .zip 都能解；
   压缩包类型看文件头而不是扩展名：Adoptium 下载地址重定向后可能是不带后缀的 GUID 文件名，
   只按 .zip 判断会把 zip 当成 tar.gz 去解（Windows 上 JDK 就是这么挂的）；
   没有 tar（精简版 Linux 容器、Windows 7）时给出可执行的补救办法，而不是抛 ENOENT*/
-function extract(archive, dir) {
+export function extract(archive, dir) {
 	const head = Buffer.alloc(2);
 	try {
 		const fd = fs.openSync(archive, "r");
@@ -357,7 +336,7 @@ function extract(archive, dir) {
 	const isZip = head[0] === 0x50 && head[1] === 0x4b;
 	const args = isZip ? ["-xf", archive, "-C", dir] : ["-xzf", archive, "-C", dir];
 	try {
-		execFileSync("tar", args, { stdio: "inherit" });
+		execFileSync(TAR_BIN, args, { stdio: "inherit" });
 	} catch (error) {
 		if (error && error.code === "ENOENT") {
 			throw new Error("当前系统没有 tar 命令：" + (isWin
@@ -378,22 +357,21 @@ function reuse(dir, names, versionArgs) {
 	}
 	if (!fs.existsSync(dir)) return "";
 	const existing = findBinary(dir, names);
-	if (existing && canRun(existing, versionArgs)) {
+	if (existing && (!versionArgs || canRun(existing, versionArgs))) {
 		fs.writeFileSync(marker, existing);
 		return existing;
 	}
 	return "";
 }
 
-/*下载并解压到 runtime/ 下的指定目录，返回可执行文件路径；已装过就直接复用*/
-async function install(label, version, url, dir, names, versionArgs) {
-	const existing = reuse(dir, names, versionArgs);
-	if (existing) {
-		console.log("[" + label + "] 已就绪：" + existing);
-		return existing;
-	}
-
+/*下载并解压到 runtime/ 下的指定目录，返回可执行文件路径（已装好的由调用方提前 reuse 复用）*/
+async function install(def, url, dir, names, versionArgs) {
+	const label = def.label;
+	const version = def.version;
 	console.log("[" + label + "] 正在下载便携版 " + label + " " + version + " 到 " + path.relative(projectRoot, dir) + " …");
+	/*目录里可能留着上次中断留下的半成品：先清空再解压，否则残留的坏可执行文件会先被 findBinary 找到，
+	  让之后每次都报“无法在当前系统执行”，重新下载也救不回来*/
+	if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 	const archive = await download(label, url, dir);
 	try {
@@ -419,48 +397,50 @@ function markerPath(dir) {
 	return path.join(dir, ".ready");
 }
 
-async function confirmInstall(name, def, url) {
+/*没有可指定路径的环境变量时（如 MinGW），错误提示里不提「用 XXX 指定」*/
+function envHint(def) {
+	return def.env ? "，或用 " + def.env + " 指定" : "";
+}
+
+/*下载前检查：默认一律自动下载；SHEARPHOTO_NO_DOWNLOAD=1 时禁用下载并给出提示*/
+function confirmInstall(def, url) {
 	if (process.env.SHEARPHOTO_NO_DOWNLOAD) {
-		throw new Error("未找到 " + def.label + "，且已设置 SHEARPHOTO_NO_DOWNLOAD 禁用下载。请先安装 " + def.label + "，或用 " + def.env + " 指定。");
+		throw new Error("未找到 " + def.label + "，且已设置 SHEARPHOTO_NO_DOWNLOAD 禁用下载。请先安装 " + def.label + envHint(def) + "。");
 	}
 	if (!url) {
-		throw new Error("暂不支持当前平台（" + platformKey + "）的自动下载，请先安装 " + def.label + "，或用 " + def.env + " 指定。");
-	}
-	const question = "[" + name + "] 未检测到 " + def.label + "，是否下载便携版 " + def.label + " " + def.version +
-		" 到 runtime/ 目录（" + def.size + "，需要联网）？[y/N] ";
-	const accepted = await askYesNo(question);
-	if (!accepted) {
-		throw new Error("已取消安装。请先安装 " + def.label + "，或用 " + def.env + " 指定后重试。");
+		throw new Error("未找到 " + def.label + "，且 SETTINGS.runtimeDownloads 没有配置当前平台（" + platformKey +
+			"）的下载地址。请在 apps/shearphoto/settings.js 里配置，或先安装 " + def.label + envHint(def) + "。");
 	}
 }
 
 /**
  * 返回可用的运行时路径：runtime/ 里装好就直接用，其次是系统已装的，
- * 都没有就询问用户，确认后下载到 runtime/。
- * 用户拒绝、下载失败或平台不支持时抛出带指引的错误。
+ * 都没有就自动下载到 runtime/；下载失败或平台不支持时抛出带指引的错误。
  */
 export async function ensureRuntime(name) {
 	const def = RUNTIMES[name];
 	if (!def) throw new Error("未知的运行时：" + name);
-	const dir = path.join(runtimeRoot(), name, name + "-" + def.version + "-" + platformKey);
+	/*C# 后端的便携 SDK 收在 runtime/csharp 下，下载地址在 SETTINGS.runtimeDownloads.csharp，与其它后端保持一致*/
+	const key = name === "dotnet" ? "csharp" : name;
+	const dir = path.join(runtimeRoot, key, name + "-" + def.version + "-" + platformKey);
 	const cached = reuse(dir, def.names, def.versionArgs);
 	if (cached) return cached;
 	if (!process.env.SHEARPHOTO_PORTABLE) {
 		const system = systemBinary(name, def);
 		if (system) return system;
 	}
-	const url = def.urls[platformKey];
-	await confirmInstall(name, def, url);
-	return install(def.label, def.version, url, dir, def.names, def.versionArgs);
+	const url = runtimeUrl(key);
+	confirmInstall(def, url);
+	return install(def, url, dir, def.names, def.versionArgs);
 }
 
 /**
  * 返回 JDK 根目录：runtime/ 里装好就直接用，其次是系统已装的，
- * 都没有就询问用户，确认后下载到 runtime/；只有 PATH 里的 java 时返回空字符串，交给 Maven 自己找。
+ * 都没有就自动下载到 runtime/；只有 PATH 里的 java 时返回空字符串，交给 Maven 自己找。
  */
 export async function ensureJdk() {
 	const javaName = isWin ? "java.exe" : "java";
-	const dir = path.join(runtimeRoot(), "java", "jdk-" + JDK.version + "-" + platformKey);
+	const dir = path.join(runtimeRoot, "java", "jdk-" + JDK.version + "-" + platformKey);
 	const cached = reuse(dir, [javaName], JDK.versionArgs);
 	if (cached) return path.dirname(path.dirname(cached));
 	if (!process.env.SHEARPHOTO_PORTABLE) {
@@ -468,18 +448,43 @@ export async function ensureJdk() {
 		if (system) return system;
 		if (canRun(javaName, JDK.versionArgs)) return "";
 	}
-	await confirmInstall("java", JDK, JDK.url);
-	const java = await install(JDK.label, JDK.version, JDK.url, dir, [javaName], JDK.versionArgs);
+	const url = runtimeUrl("java");
+	confirmInstall(JDK, url);
+	const java = await install(JDK, url, dir, [javaName], JDK.versionArgs);
 	return path.dirname(path.dirname(java));
 }
 
-/*Windows 是否装了 MSVC C++ 生成工具：cl 在 PATH（开发者命令提示符），或存在 Visual Studio 安装目录*/
-function hasMsvcBuildTools() {
-	if (canRun("where", ["cl"])) return true;
-	for (const root of winProgramRoots) {
-		if (root && listDirs(path.join(root, "Microsoft Visual Studio")).length) return true;
+/*便携 MinGW-w64：返回 bin 目录，gcc / ld / dlltool 都在里面*/
+async function ensureMingw() {
+	const dir = path.join(runtimeRoot, "rust", "mingw-" + MINGW.version);
+	const cached = reuse(dir, ["gcc.exe"], ["--version"]);
+	if (cached) return path.dirname(cached);
+	const url = runtimeUrl("mingw");
+	confirmInstall(MINGW, url);
+	return path.dirname(await install(MINGW, url, dir, ["gcc.exe"], ["--version"]));
+}
+
+/*把 GNU 工具链设为默认：已装过只切默认，没装过才补装（minimal，只多一个 host 工具链）*/
+function ensureGnuToolchain(rustup, env) {
+	const childEnv = { ...process.env, ...env };
+	let installed = "";
+	try {
+		installed = execFileSync(rustup, ["toolchain", "list"], { encoding: "utf8", env: childEnv, stdio: ["ignore", "pipe", "ignore"] });
+	} catch {}
+	if (!installed.includes(RUST_GNU_TOOLCHAIN)) {
+		console.log("[rust] 正在安装 GNU 工具链（" + RUST_GNU_TOOLCHAIN + "）…");
+		execFileSync(rustup, ["toolchain", "install", RUST_GNU_TOOLCHAIN, "--profile", "minimal"], { stdio: "inherit", env: childEnv });
 	}
-	return false;
+	execFileSync(rustup, ["default", RUST_GNU_TOOLCHAIN], { stdio: "ignore", env: childEnv });
+}
+
+/*Windows 上的 GNU 编译链路：MinGW 的 bin 放到 PATH 最前面（否则 Git Bash 的 /usr/bin
+  会先命中 GNU 版 link / ld），rustup 已在位时顺手把 gnu 工具链设为默认*/
+async function useMingw(env) {
+	const mingwBin = await ensureMingw();
+	env.PATH = mingwBin + ";" + (process.env.PATH || "");
+	const rustup = path.join(env.CARGO_HOME, "bin", "rustup.exe");
+	if (isFile(rustup)) ensureGnuToolchain(rustup, env);
 }
 
 /*系统已装的 cargo：CARGO_BIN -> ~/.cargo/bin -> PATH；CARGO_BIN 填错时直接报错，不静默跳过*/
@@ -498,46 +503,52 @@ function findSystemCargo() {
 
 /**
  * 返回 cargo 可执行文件和它需要的环境变量：
- * 优先用系统已装的 Rust；没有就问用户，确认后下载官方 rustup-init，
+ * 优先用系统已装的 Rust；没有就自动下载官方 rustup-init，
  * 以 minimal profile 把 stable 工具链装进 runtime/rust/rustup（RUSTUP_HOME / CARGO_HOME 都在里面）。
+ * Windows 走 GNU 工具链 + 便携 MinGW：不要求机器装 Visual Studio 或 Windows SDK。
  */
 export async function ensureCargo() {
-	const dir = path.join(runtimeRoot(), "rust", "rustup");
+	const dir = path.join(runtimeRoot, "rust", "rustup");
 	const cargoName = isWin ? "cargo.exe" : "cargo";
 	const env = {
 		RUSTUP_HOME: path.join(dir, "home"),
 		CARGO_HOME: path.join(dir, "cargo")
 	};
 	const portable = path.join(env.CARGO_HOME, "bin", cargoName);
-	if (isFile(portable)) return { path: portable, env };
+
+	if (isFile(portable)) {
+		if (isWin) await useMingw(env);
+		return { path: portable, env };
+	}
 	if (!process.env.SHEARPHOTO_PORTABLE) {
 		const system = findSystemCargo();
+		/*系统 cargo 用它自己的工具链，环境变量原样透传*/
 		if (system) return { path: system, env: {} };
 	}
 
-	/*编译 Rust 还要系统具备链接工具，先检查再询问：确认完 300MB 下载才看到报错，等于白问一遍*/
+	/*编译 Rust 还要系统具备链接工具，先检查再下载：省得下完 300MB 才看到报错*/
 	if (process.platform === "darwin" && !canRun("xcode-select", ["-p"])) {
 		throw new Error("macOS 编译 Rust 需要 Xcode Command Line Tools，请先执行 xcode-select --install 后重试。");
 	}
-	/*Windows 默认用 MSVC 工具链：没有 C++ 生成工具时 rustup 能装完但编不了，先挡住，别白下 300MB*/
-	if (isWin && !hasMsvcBuildTools()) {
-		throw new Error("Windows 编译 Rust 需要 MSVC 生成工具：请安装 Visual Studio Build Tools 并勾选“使用 C++ 的桌面开发”，" +
-			"或在“x64 Native Tools 命令提示符”里执行本命令；已装 MinGW 工具链的话请用 CARGO_BIN 指定 cargo 后重试。");
-	}
+	/*Windows 先备好便携 MinGW，rustup-init 装完后直接就能编译*/
+	if (isWin) await useMingw(env);
 
-	const url = RUST.urls[platformKey];
-	await confirmInstall("rust", RUST, url);
+	const url = runtimeUrl("rust");
+	confirmInstall(RUST, url);
 	fs.mkdirSync(dir, { recursive: true });
 	console.log("[" + RUST.label + "] 正在下载官方 rustup 安装器到 " + path.relative(projectRoot, dir) + " …");
 	const installer = await download(RUST.label, url, dir);
 	if (!isWin) fs.chmodSync(installer, 0o755);
+	const args = [
+		"-y",
+		"--no-modify-path",
+		"--profile", "minimal",
+		"--default-toolchain", RUST.version
+	];
+	/*Windows 直接装 GNU host，少下一份 MSVC 工具链*/
+	if (isWin) args.push("--default-host", "x86_64-pc-windows-gnu");
 	try {
-		execFileSync(installer, [
-			"-y",
-			"--no-modify-path",
-			"--profile", "minimal",
-			"--default-toolchain", RUST.version
-		], {
+		execFileSync(installer, args, {
 			stdio: "inherit",
 			env: { ...process.env, ...env }
 		});
@@ -547,6 +558,66 @@ export async function ensureCargo() {
 	if (!isFile(portable)) {
 		throw new Error("Rust 安装完成后找不到 cargo：" + portable);
 	}
+	if (isWin) ensureGnuToolchain(path.join(env.CARGO_HOME, "bin", "rustup.exe"), env);
 	console.log("[" + RUST.label + "] 已就绪：" + portable);
 	return { path: portable, env };
+}
+
+/*IIS Express 官方只发 MSI：用管理安装（msiexec /a）解包到 runtime/aspx/iisexpress，
+  不写注册表、不需要管理员，和 PHP / JDK 的便携运行时一个思路。
+  系统装了（Program Files）就用系统的；SHEARPHOTO_PORTABLE=1 强制用 runtime/ 里的解包版*/
+const IIS_EXPRESS = { label: "IIS Express", version: "10.0.2001", env: "IIS_EXPRESS_BIN" };
+
+/*IIS Express 可执行文件：IIS_EXPRESS_BIN -> Program Files 下的安装目录*/
+function findIisExpress() {
+	const explicit = process.env.IIS_EXPRESS_BIN;
+	if (explicit && isFile(explicit)) return explicit;
+	for (const root of winProgramRoots) {
+		const candidate = path.join(root, "IIS Express", "iisexpress.exe");
+		if (isFile(candidate)) return candidate;
+	}
+	return "";
+}
+
+/**
+ * 返回可用的 iisexpress.exe：系统装了直接用，没装就自动下载官方 MSI 并解包进
+ * runtime/aspx/iisexpress（不注册、不需要管理员）。
+ */
+export async function ensureIisExpress() {
+	if (!isWin) {
+		throw new Error("ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8）");
+	}
+	const system = process.env.SHEARPHOTO_PORTABLE ? "" : findIisExpress();
+	if (system) return system;
+
+	const dir = path.join(runtimeRoot, "aspx", "iisexpress");
+	const cached = reuse(dir, ["iisexpress.exe"]);
+	if (cached) return cached;
+
+	const url = runtimeUrl("aspx");
+	confirmInstall(IIS_EXPRESS, url);
+	console.log("[" + IIS_EXPRESS.label + "] 正在下载 " + IIS_EXPRESS.label + " " + IIS_EXPRESS.version +
+		" 到 " + path.relative(projectRoot, dir) + " …");
+	fs.mkdirSync(dir, { recursive: true });
+	const msi = await download(IIS_EXPRESS.label, url, dir);
+	const msiName = path.basename(msi);
+	const target = path.join(dir, "files");
+	fs.mkdirSync(target, { recursive: true });
+	try {
+		/*管理安装只解包文件，不写注册表；/qn 静默，失败时由 msiexec 返回非 0*/
+		execFileSync("msiexec", ["/a", msi, "/qn", "TARGETDIR=" + target], { stdio: "inherit" });
+	} catch (error) {
+		throw new Error("IIS Express 解包失败（" + error.message + "）：请重试，或改用“以管理员身份运行”的终端再执行本命令。");
+	} finally {
+		fs.rmSync(msi, { force: true });
+		/*管理安装会把 MSI 本身也复制进目标目录，删掉这个安装包，只留解包后的绿色运行时*/
+		fs.rmSync(path.join(target, msiName), { force: true });
+	}
+	const exe = findBinary(dir, ["iisexpress.exe"]);
+	if (!exe) {
+		throw new Error("IIS Express 解包后找不到 iisexpress.exe：" + dir);
+	}
+	fs.writeFileSync(markerPath(dir), exe);
+	console.log("[" + IIS_EXPRESS.label + "] 已就绪：" + exe);
+	return exe;
 }
