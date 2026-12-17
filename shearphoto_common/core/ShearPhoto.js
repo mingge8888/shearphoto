@@ -7570,6 +7570,37 @@ class ShearPhoto {
 		if (!(containerWidth > 0)) containerWidth = viewportSize[0];
 		mobileLayout = isMobileLayout(arg, viewportSize);
 		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
+		/*移动端按容器宽度铺满；容器若是 flex/grid 父级里唯一的自适应子项，容器自身不会随父级变宽，
+		  用探测把父级可用宽度写回，保证视口缩小再放大时初始界面能恢复*/
+		if (mobileLayout && widget && this.dom && this.dom.root) {
+			const containerEl = resolveContainerElement(arg.container);
+			const host = containerEl && containerEl.parentNode;
+			if (host && host.nodeType === 1 && host.children && host.children.length === 1) {
+				const hostStyle = window.getComputedStyle ? window.getComputedStyle(host, null) : null;
+				const hostDisplay = hostStyle ? hostStyle.display : "";
+				if (hostDisplay === "flex" || hostDisplay === "inline-flex" || hostDisplay === "grid" || hostDisplay === "inline-grid") {
+					const hostWidth = getContainerWidth(host);
+					const cStyle = containerEl && window.getComputedStyle ? window.getComputedStyle(containerEl, null) : null;
+					let inset = 0;
+					if (cStyle) {
+						inset = (safeParseFloat(cStyle.marginLeft) || 0) + (safeParseFloat(cStyle.marginRight) || 0) +
+							(safeParseFloat(cStyle.borderLeftWidth) || 0) + (safeParseFloat(cStyle.borderRightWidth) || 0) +
+							(safeParseFloat(cStyle.paddingLeft) || 0) + (safeParseFloat(cStyle.paddingRight) || 0);
+					}
+					const targetContent = hostWidth - inset;
+					if (targetContent > containerWidth) {
+						const prevWidgetW = widget.style.width;
+						const prevWidgetMax = widget.style.maxWidth;
+						widget.style.width = targetContent + "px";
+						widget.style.maxWidth = "none";
+						const probedContent = getContainerWidth(containerEl);
+						widget.style.width = prevWidgetW;
+						widget.style.maxWidth = prevWidgetMax;
+						if (probedContent >= targetContent - 1) containerWidth = probedContent;
+					}
+				}
+			}
+		}
 		/*自适应外部容器上一轮会被组件外框撑大 2px 左右；语言切换/重选等主动重排时
 		  沿用上次的布局基准宽度，不用被自己撑大的容器宽度，避免每次 +2px 累积*/
 		if (!mobileLayout && this._spAutoContainer && this._spDesktopWidth > 0 &&
