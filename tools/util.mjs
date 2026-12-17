@@ -89,6 +89,22 @@ export function findInPath(env, name) {
 	return "";
 }
 
+/*确保文件具备可执行权限（仅 POSIX）：ZIP 下载、从 Windows 拷贝到 Linux/macOS 时常常会丢掉 x 位*/
+export function ensureExecutable(file) {
+	if (isWin) return true;
+	try {
+		fs.accessSync(file, fs.constants.X_OK);
+		return true;
+	} catch {
+		try {
+			fs.chmodSync(file, 0o755);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+}
+
 /*端口是否可连接*/
 export function portOpen(port) {
 	return new Promise(function (resolve) {

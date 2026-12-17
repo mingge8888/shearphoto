@@ -63,7 +63,7 @@ import { runtimeEnv } from "./runtime-env.mjs";
 import { phpServerArgs, phpServerDir } from "./php-runtime.mjs";
 import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
-import { canRun, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
+import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
 /*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendDir 的键*/
 const BACKEND_ALIASES = { py: "python", "c#": "csharp" };
@@ -525,7 +525,10 @@ function findPosixMaven() {
 	]));
 	if (installed) return installed;
 	if (canRun("mvn", ["-v"])) return "mvn";
-	return path.join(root, SETTINGS.backendDir.java, "mvnw");
+	/*项目自带的 mvnw：ZIP 下载或从 Windows 拷贝到 Linux/macOS 可能丢失可执行位，启动前补回*/
+	const mvnw = path.join(root, SETTINGS.backendDir.java, "mvnw");
+	ensureExecutable(mvnw);
+	return mvnw;
 }
 
 /* ── Windows 上直接启动 Maven（不经过 .cmd 批处理）────────────────────────────
