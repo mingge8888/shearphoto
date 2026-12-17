@@ -263,29 +263,33 @@ Notes:
 
 Built-in language and language packs:
 
-| Code | Language | How to load |
+| Code | Language | Loading |
 | --- | --- | --- |
 | `zh` | Simplified Chinese | Built into the main file, no extra script |
-| `zh-TW` | Traditional Chinese | `shearphoto_common/core/shearphoto-plugin/lang/zh-TW.js` |
-| `en` | English | `shearphoto_common/core/shearphoto-plugin/lang/en.js` |
-| `ja` | Japanese | `shearphoto_common/core/shearphoto-plugin/lang/ja.js` |
-| `ko` | Korean | `shearphoto_common/core/shearphoto-plugin/lang/ko.js` |
-| `ru` | Russian | `shearphoto_common/core/shearphoto-plugin/lang/ru.js` |
-| `de` | German | `shearphoto_common/core/shearphoto-plugin/lang/de.js` |
+| `zh-TW` | Traditional Chinese | On demand |
+| `en` | English | On demand |
+| `ja` | Japanese | On demand |
+| `ko` | Korean | On demand |
+| `ru` | Russian | On demand |
+| `de` | German | On demand |
 
-All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand after `ShearPhoto.js`:
+All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand by the core — no manual `<script>` include is needed:
 
 ```html
 <script src="shearphoto_common/core/ShearPhoto.js"></script>
-<script src="shearphoto_common/core/shearphoto-plugin/lang/en.js"></script>
 <script>
-  ShearPhoto.setLang("en"); // true; returns false when the pack is missing
+  var photo = new ShearPhoto;
+  photo.init({
+    container: "my-photo",
+    outputSizes: [250, 100, 50],
+    lang: "en" // the core loads the en pack on demand; omit lang to request none
+  });
 </script>
 ```
 
-Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
+`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `ShearPhoto.loadLang(code)` to preload a pack.
 
-A classic page does not preload packs: Chinese is built in, and `init({ lang })` or `ShearPhoto.loadLang(code)` loads only the selected pack (`lang/<code>.mjs` under `pluginUrl`) on demand. A non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`). With no `lang`, no pack is requested at all.
+Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
 
 Each language module also writes its dictionary to `window.shearphoto.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
 

@@ -496,29 +496,33 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 内置语言与语言包：
 
-| 代码 | 语言 | 引入方式 |
+| 代码 | 语言 | 加载方式 |
 | --- | --- | --- |
 | `zh` | 简体中文 | 主文件内置，无需引入 |
-| `zh-TW` | 繁体中文 | `shearphoto_common/core/shearphoto-plugin/lang/zh-TW.js` |
-| `en` | 英语 | `shearphoto_common/core/shearphoto-plugin/lang/en.js` |
-| `ja` | 日语 | `shearphoto_common/core/shearphoto-plugin/lang/ja.js` |
-| `ko` | 韩语 | `shearphoto_common/core/shearphoto-plugin/lang/ko.js` |
-| `ru` | 俄语 | `shearphoto_common/core/shearphoto-plugin/lang/ru.js` |
-| `de` | 德语 | `shearphoto_common/core/shearphoto-plugin/lang/de.js` |
+| `zh-TW` | 繁体中文 | 按需加载 |
+| `en` | 英语 | 按需加载 |
+| `ja` | 日语 | 按需加载 |
+| `ko` | 韩语 | 按需加载 |
+| `ru` | 俄语 | 按需加载 |
+| `de` | 德语 | 按需加载 |
 
-`zh` 以外的语言包放在 `shearphoto_common/core/shearphoto-plugin/lang/` 下，在 `ShearPhoto.js` 之后按需引入：
+`zh` 以外的语言包放在 `shearphoto_common/core/shearphoto-plugin/lang/` 下，由核心按需加载，不需要手动引入：
 
 ```html
 <script src="shearphoto_common/core/ShearPhoto.js"></script>
-<script src="shearphoto_common/core/shearphoto-plugin/lang/en.js"></script>
 <script>
-  ShearPhoto.setLang("en"); // 返回 true；没有该包时返回 false
+  var photo = new ShearPhoto;
+  photo.init({
+    container: "my-photo",
+    outputSizes: [250, 100, 50],
+    lang: "en" // 核心按需加载 en 语言包；不写 lang 则不请求任何语言包
+  });
 </script>
 ```
 
-语言包按与核心 `LANG.zh` 相同的 key 维护，重复引入是幂等的（同 key 覆盖）。
+`init({ lang })` 或切换语言时，核心只按需请求所选语言的 `lang/<code>.mjs`（`init` 里的非中文语言包会等插件初始化完成（`ready`）之后才请求）；没有设置 `lang` 就一个语言包都不请求，也可以手动调用 `ShearPhoto.loadLang(code)` 预加载某个语言包。
 
-原生页面不需要预加载语言包：核心内置中文，`init({ lang })` 或切换时调用 `ShearPhoto.loadLang(code)` 按需加载单个语言包（`pluginUrl` 下的 `lang/<code>.mjs`）；`init` 里的非中文语言包会等插件初始化完成（`ready`）之后才请求；没有设置 `lang` 就一个语言包都不请求。
+语言包按与核心 `LANG.zh` 相同的 key 维护，重复加载是幂等的（同 key 覆盖）。
 
 语言模块会把字典同时写入 `window.shearphoto.langPacks` 登记表。模块脚本在同一页面只会执行一次；开发热更新或页面里出现第二个核心时，`loadLang` 会先查登记表，命中就直接补注册，**不再请求语言包**。只有 `onload` 后仍未注册才返回失败，不会换地址重复下载。
 
