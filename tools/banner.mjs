@@ -177,7 +177,7 @@ function copyrightLines() {
 	return lines;
 }
 
-/*启动信息卡：居中标题，展示当前后端、后端 / API / 前端地址、本机 IP 与局域网地址*/
+/*启动信息卡：居中标题，展示当前后端、后端 / API / 前端地址与前端页面 IP 地址*/
 function runtimeInfoLines(info) {
 	const rows = [
 		{ label: "当前后端环境", value: info.backend, color: "1;92" },
@@ -185,11 +185,8 @@ function runtimeInfoLines(info) {
 		{ label: "后端地址", value: info.backendUrl },
 		{ label: "后端 API 地址", value: info.apiUrl },
 		{ label: "前端页面地址", value: info.frontendUrl, color: "1;96" },
-		{ label: "本机 IP 地址", value: info.lanIp || "未检测到", color: info.lanIp ? "1;93" : "90" }
+		{ label: "前端页面IP地址", value: info.frontendIpUrl, color: info.frontendIpUrl.indexOf("http://") === 0 ? "1;93" : "90" }
 	];
-	if (info.lanUrl) {
-		rows.push({ label: "局域网地址", value: info.lanUrl, color: "1;93" });
-	}
 	const labelWidth = rows.reduce(function (max, row) {
 		return Math.max(max, displayWidth(row.label));
 	}, 0);
