@@ -12,7 +12,7 @@
  *   node tools/start.mjs go       前端 + Go 后端
  *   node tools/start.mjs c#       前端 + C# 后端
  *   node tools/start.mjs rust     前端 + Rust 后端
- *   node tools/start.mjs aspx     前端 + C# ASPX 后端（仅 Windows，需要 IIS Express）
+ *   node tools/start.mjs aspx     前端 + C# ASPX 后端（仅 Windows，IIS Express 缺失时自动解包到 runtime/）
  *   node tools/start.mjs --dist   构建后预览生产产物
  *   node tools/start.mjs php --dist   构建后预览生产产物 + PHP 后端（其它后端同理）
  *   node tools/start.mjs php --backend-only   只启动 PHP 后端，不启前端（其它后端同理）
@@ -22,44 +22,51 @@
  * 端口、监听地址、各后端运行目录等设置只在 apps/shearphoto/settings.js 的 SETTINGS 里改。
  * --dist 先完整构建一次，再启动 preview 预览生产产物（端口取 SETTINGS.preview.port），后端照常启动；
  *   构建失败会直接停止，不会拿旧产物充数。
- * --backend-only 跳过前端相关的依赖自检、端口检查、构建和启动，只跑后端；
- *   不会结束已经在跑的前端，适合前端已经另开一个终端时单独重启后端。
+ * --backend-only 只启动后端、不启动前端；启动前同样会清理本项目已有服务和端口占用，避免端口冲突。
  *
  * 启动前会先停止本项目已有的 web 服务（前端 / PHP / Java / Python / Node.js / Go / Rust），避免端口冲突。
- * PHP / Go / Python / JDK 运行时由 tools/toolchain.mjs 引导：系统装了就直接用；没装会先询问，
- *   确认后下载官方便携版到仓库根目录的 runtime/，所以 Windows / macOS / Linux 都只需要这一条命令。
+ * PHP / Go / Python / JDK 运行时由 tools/toolchain.mjs 引导：系统装了就直接用；没装就自动下载官方便携版到
+ *   仓库根目录的 runtime/（不再询问用户），所以 Windows / macOS / Linux 都只需要这一条命令。
  *   可用 PHP_BIN / GO_BIN / PYTHON_BIN / JAVA_HOME 指定，SHEARPHOTO_PORTABLE=1 强制用便携版，
- *   SHEARPHOTO_INSTALL=1 非交互终端也直接下载，SHEARPHOTO_NO_DOWNLOAD=1 禁用下载。
+ *   SHEARPHOTO_NO_DOWNLOAD=1 禁用自动下载。
  * Rust 没有官方便携包，同样由 toolchain.mjs 引导：没装 cargo 时下载官方 rustup-init，
  *   把 stable 工具链以 minimal profile 装进 runtime/rust/rustup（RUSTUP_HOME / CARGO_HOME 都在里面）；
  *   可用 CARGO_BIN 指定 cargo 路径。
- * Maven 可选：优先读 MVN_BIN / MAVEN_HOME，再探测常见安装目录和 PATH；都没装时用项目自带的 mvnw。
+ * Maven：Windows 优先用 runtime/java/maven-<版本> 或系统 Maven，直接调用 java.exe（避免批处理 Ctrl+C 询问）；
+ *   macOS / Linux 优先读 MVN_BIN / MAVEN_HOME / 常见安装目录 / PATH，都没装时用项目自带的 mvnw。
  * Node.js 后端直接用当前 node 进程运行，不需要额外环境。
  * 各后端的运行环境设置放在 runtime/<后端>/config/ 下：runtime/php/config/php.ini、runtime/python/config/python.env、
- *   runtime/node/config/node.env、runtime/go/config/go.env、runtime/dotnet/config/dotnet.env、runtime/java/config/java.env、
+ *   runtime/node/config/node.env、runtime/go/config/go.env、runtime/csharp/config/csharp.env、runtime/java/config/java.env、
  *   runtime/rust/config/rust.env、runtime/aspx/config/aspx.env，
  *   启动时自动读取并注入；文件缺失会自动生成，改完重新执行命令生效。
- * ASPX 的动态编译缓存由启动脚本指到 runtime/aspx/cache（通过 TEMP / TMP），后端源码目录不会产生文件。
+ * 各后端的运行时缓存（编译产物、字节码、临时文件等）统一收进 runtime/<后端>/cache/，后端源码目录不会产生缓存文件。
+ * runtime/ 下按后端分文件夹：runtime/<后端>/config（配置）、runtime/<后端>/cache（缓存），
+ *   绿色启动文件（便携版运行时）直接放 runtime/<后端>/ 下，如 runtime/php/php-8.5.7-win32-x64、
+ *   runtime/java/jdk-21-win32-x64、runtime/java/maven-3.9.9、runtime/aspx/iisexpress。
  * 任一子进程退出都会停止其余服务；Ctrl+C / Ctrl+Z / 关闭终端都会整组结束所有后端进程，不留残留。
  * 前端就绪后自动打开浏览器（地址取 SETTINGS.frontend.port，SETTINGS.openBrowser 可关闭）；
  *   带后端时会等后端端口也可连接后再打开，避免首次编译期间页面请求接口出现代理失败。
- * 首次运行自检：Node 版本不够会直接提示升级；前端依赖没装会自动执行 npm ci。
+ * 首次运行自检：Node 版本不够会直接提示升级；项目依赖没装会自动执行 npm ci（无需手动安装，也不询问）。
  * 临时参数（不改 SETTINGS）：--port 9631 临时换前端端口，--no-open 不自动打开浏览器。
  */
 import { spawn, execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ensureCargo, ensureJdk, ensureRuntime } from "./toolchain.mjs";
+import { fileURLToPath } from "node:url";
+import { download, ensureCargo, ensureIisExpress, ensureJdk, ensureRuntime, extract, formatMegabytes } from "./toolchain.mjs";
+import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
+import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
-import { SETTINGS, projectRoot as root } from "./settings.mjs";
+import { phpServerArgs, phpServerDir } from "./php-runtime.mjs";
+import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
+import { ensureDependencies, npmInvocation } from "./deps.mjs";
+import { canRun, firstExisting, isWin, listDirs, portOpen, sleep, winProgramRoots } from "./util.mjs";
 
 /*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendDir 的键*/
 const BACKEND_ALIASES = { py: "python", "c#": "csharp" };
-/*需要自动引导运行时的后端；aspx 与 rust 单独处理*/
-const BACKEND_RUNTIME = { php: "php", go: "go", python: "python", java: "jdk", csharp: "dotnet" };
 
 /*命令行：第一个非选项参数是后端名；--dist 预览生产产物，--backend-only 只启动后端，
   --port 临时换前端端口，--no-open 关闭自动打开*/
@@ -111,30 +118,28 @@ function npmPackageInfo() {
 		return null;
 	}
 }
+
+/*前端 Vite 入口：直接交给当前 node 执行，不再经 npm 生命周期嵌套 cmd.exe / vite.cmd 批处理，
+  Ctrl+C 时不会弹出“Terminate batch job (Y/N)?”询问*/
+function resolveViteBin() {
+	try {
+		const pkgPath = requireFromApp.resolve("vite/package.json");
+		const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+		const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin && pkg.bin.vite;
+		if (bin) return path.resolve(path.dirname(pkgPath), bin);
+	} catch {}
+	throw new Error("找不到 Vite 可执行文件，请先执行 npm ci 重新安装依赖");
+}
 /*前端端口：开发用 SETTINGS.frontend，预览生产产物用 SETTINGS.preview，命令行 --port 可临时覆盖*/
 const frontendPort = cli.port || (isDist ? SETTINGS.preview.port : SETTINGS.frontend.port);
-const isWin = process.platform === "win32";
-const npm = isWin ? "npm.cmd" : "npm";
-/*Windows 的 Program Files 可能在别的盘，统一从环境变量取根目录，不写死 C:\Program Files*/
-const winProgramRoots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramW6432].filter(Boolean);
+/*npm 调用方式统一由 deps.mjs 解析：Windows 上直接跑 npm-cli.js，不经过 cmd.exe*/
+const npm = npmInvocation();
 
 const rootPackage = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const frontendPackage = JSON.parse(fs.readFileSync(path.join(root, SETTINGS.frontendDir, "package.json"), "utf8"));
 const requiredNode = /(\d+)\.(\d+)\.(\d+)/.exec(rootPackage.engines.node).slice(1).map(Number);
-/*前端跑起来必需的依赖直接从两个 package.json 取，不另外维护清单*/
-const REQUIRED_PACKAGES = Array.from(new Set(
-	Object.keys(frontendPackage.dependencies)
-		.concat(Object.keys(frontendPackage.devDependencies), Object.keys(rootPackage.devDependencies))
-));
 
 const children = [];
 let shuttingDown = false;
-
-function sleep(ms) {
-	return new Promise(function (resolve) {
-		setTimeout(resolve, ms);
-	});
-}
 
 /*结束一个子进程的整组：POSIX 用负 PID 杀进程组（npm -> vite、cargo -> 后端二进制都会一起结束），
   Windows 用 taskkill /T；Ctrl+C / Ctrl+Z / 关闭终端时都不留下残留进程*/
@@ -195,36 +200,17 @@ if (!isWin) {
 	});
 }
 
-/*列出目录下的子目录名；目录不存在或无权限时返回空数组*/
-function listDirs(dir) {
-	try {
-		return fs.readdirSync(dir, { withFileTypes: true })
-			.filter(function (item) {
-				return item.isDirectory();
-			})
-			.map(function (item) {
-				return item.name;
-			});
-	} catch {
-		return [];
-	}
-}
-
-/*返回第一个存在的路径，没有就返回空字符串*/
-function firstExisting(paths) {
-	for (const item of paths) {
-		if (item && fs.existsSync(item)) return item;
-	}
-	return "";
-}
-
-/*Windows 上 .cmd / .bat 必须经 shell 启动（Node 18.20.2+ 的安全限制）；命令和参数补引号，路径含空格也不会断开*/
-function shellCommand(cmd, args) {
-	if (!isWin || !/\.(cmd|bat)$/i.test(cmd)) return { command: cmd, args: args, shell: false };
+/*Windows 上 .cmd / .bat 必须经 shell 启动（Node 18.20.2+ 的安全限制）；参数补引号，路径含空格也不会断开。
+  裸命令名（npm.cmd）不能补引号：cmd 会把带引号的命令当相对路径，去当前目录拼 node_modules\npm\bin，报 MODULE_NOT_FOUND*/
+export function shellCommand(cmd, args, win) {
+	const windows = win === undefined ? isWin : win;
+	if (!windows || !/\.(cmd|bat)$/i.test(cmd)) return { command: cmd, args: args, shell: false };
 	const quote = function (value) {
 		return '"' + String(value).replace(/"/g, '""') + '"';
 	};
-	return { command: quote(cmd), args: args.map(quote), shell: true };
+	/*只有含路径分隔符、空白或 cmd 元字符时才给命令名加引号；纯命令名交给 PATH 解析*/
+	const command = /[\s&()^"'\\/]/.test(cmd) ? quote(cmd) : cmd;
+	return { command: command, args: args.map(quote), shell: true };
 }
 
 /*异步执行并等结果，失败抛给调用方处理（npm ci / 构建 / 同步核心 / 停止旧服务）；
@@ -250,28 +236,70 @@ function exec(cmd, args) {
 	});
 }
 
-/*命令能否直接执行（用于判断 PATH 里是否装了该工具）*/
-function canRun(cmd, args) {
-	const target = shellCommand(cmd, args);
-	try {
-		execFileSync(target.command, target.args, { stdio: "ignore", shell: target.shell });
-		return true;
-	} catch {
-		return false;
+/*Maven 下载依赖时每个文件都会打一行 Downloading / Downloaded，几百行会把终端刷屏。
+  接管 Maven 输出：吞掉传输日志、累加已下载字节并用一行进度原地刷新，其它构建与运行日志照常输出*/
+function pipeMavenOutput(label, child) {
+	const units = { B: 1, kB: 1024, KB: 1024, MB: 1024 * 1024, GB: 1024 * 1024 * 1024 };
+	let received = 0;
+	let drawn = false;
+
+	function draw() {
+		process.stdout.write("\r[" + label + "] 正在下载: 已下载 " + formatMegabytes(received));
+		drawn = true;
 	}
+
+	function endLine() {
+		if (!drawn) return;
+		process.stdout.write("\n");
+		drawn = false;
+	}
+
+	function handleLine(raw, isErr) {
+		const text = raw.replace(/\x1b\[[0-9;]*m/g, "");
+		if (/^\[INFO\]\s+Downloading from\s/.test(text)) return;
+		if (/^\[INFO\]\s+Downloaded from\s/.test(text)) {
+			const matched = /\(([\d.]+)\s*(GB|MB|KB|kB|B)\b/.exec(text);
+			if (matched) received += Number(matched[1]) * (units[matched[2]] || 0);
+			draw();
+			return;
+		}
+		/*批量模式下 Maven 会输出空行，直接跳过，避免刷屏*/
+		if (!text.trim()) return;
+		endLine();
+		(isErr ? process.stderr : process.stdout).write(raw + "\n");
+	}
+
+	function listen(stream, isErr) {
+		stream.setEncoding("utf8");
+		let buffer = "";
+		stream.on("data", function (chunk) {
+			buffer += chunk;
+			const lines = buffer.split(/\r\n|\r|\n/);
+			buffer = lines.pop();
+			for (const line of lines) handleLine(line, isErr);
+		});
+		stream.on("end", function () {
+			if (buffer) handleLine(buffer, isErr);
+			buffer = "";
+		});
+	}
+	listen(child.stdout, false);
+	listen(child.stderr, true);
+	child.once("close", endLine);
 }
 
-function run(label, cmd, args, env, cwd) {
+function run(label, cmd, args, env, cwd, filter) {
 	const target = shellCommand(cmd, args);
 	const child = spawn(target.command, target.args, {
 		cwd: cwd,
 		/*不接 stdin：Vite 等工具在独立进程组里读终端会被 SIGTTIN 停住；日志照常继承输出*/
-		stdio: ["ignore", "inherit", "inherit"],
+		stdio: filter ? ["ignore", "pipe", "pipe"] : ["ignore", "inherit", "inherit"],
 		env: env,
 		shell: target.shell,
 		/*每个服务独立成组，退出时整组结束，所有后端（含 npm -> vite、cargo -> 二进制）都不会残留*/
 		detached: !isWin
 	});
+	if (filter) filter(label, child);
 	child.once("error", function (err) {
 		console.error("[" + label + "] 启动失败：" + err.message);
 		shutdown(1);
@@ -285,23 +313,68 @@ function run(label, cmd, args, env, cwd) {
 	children.push(child);
 }
 
-/*前端端口是否已可连接*/
-function portOpen(port) {
-	return new Promise(function (resolve) {
-		const socket = net.createConnection({ host: "127.0.0.1", port: port });
-		socket.setTimeout(500);
-		socket.once("connect", function () {
-			socket.destroy();
-			resolve(true);
-		});
-		socket.once("timeout", function () {
-			socket.destroy();
-			resolve(false);
-		});
-		socket.once("error", function () {
-			resolve(false);
-		});
+/*IIS Express 是控制台程序：中文日志按系统代码页（GBK）输出，直接继承到 UTF-8 终端会乱码；
+  而且它作为控制台程序会进入交互提示（Enter 'Q' to stop IIS Express），收到 Ctrl+C 也不退出。
+  这里用 windowsHide 让它脱离当前控制台，再接管输出：按 GBK 解码成 UTF-8、过滤每条请求的跟踪日志
+  和 Q 提示，Ctrl+C 统一由 start.mjs 结束进程树。*/
+function startAspx(exe, args, env, cwd) {
+	const child = spawn(exe, args, {
+		cwd: cwd,
+		stdio: ["pipe", "pipe", "pipe"],
+		env: env,
+		shell: false,
+		/*脱离当前终端控制台，避免 IIS Express 截获 Ctrl+C 进入 Q 交互模式*/
+		windowsHide: true
 	});
+	const decoder = new TextDecoder("gbk");
+	let pending = "";
+	const handleLine = function (rawLine) {
+		const line = rawLine.replace(/\r$/, "");
+		const trimmed = line.trim();
+		if (!trimmed) {
+			return;
+		}
+		/*原生控制台交互提示：不转发，也不响应输入，退出统一由 start.mjs 控制*/
+		if (/^Enter 'Q' to stop IIS Express$/i.test(trimmed)) {
+			return;
+		}
+		/*每条请求的 IIS Express 跟踪日志太吵，也容易暴露内部路径，直接过滤*/
+		if (/^请求已开始[:：]/.test(trimmed) || /^Response sent:/i.test(trimmed)) {
+			return;
+		}
+		process.stdout.write(line + "\n");
+	};
+	const onData = function (chunk) {
+		pending += decoder.decode(chunk, { stream: true });
+		let index;
+		while ((index = pending.indexOf("\n")) >= 0) {
+			handleLine(pending.slice(0, index));
+			pending = pending.slice(index + 1);
+		}
+	};
+	const onEnd = function () {
+		pending += decoder.decode();
+		if (pending) {
+			handleLine(pending);
+		}
+		pending = "";
+	};
+	child.stdout.on("data", onData);
+	child.stdout.on("end", onEnd);
+	child.stderr.on("data", onData);
+	child.stderr.on("end", onEnd);
+	child.stdin.on("error", function () {});
+	child.once("error", function (err) {
+		console.error("[aspx] 启动失败：" + err.message);
+		shutdown(1);
+	});
+	child.once("exit", function (code) {
+		if (!shuttingDown) {
+			console.error("[aspx] 已退出（code=" + code + "），停止其余服务");
+			shutdown(code);
+		}
+	});
+	children.push(child);
 }
 
 /*调系统默认浏览器打开地址；失败静默，不影响服务*/
@@ -315,34 +388,61 @@ function openBrowser(url) {
 	} catch {}
 }
 
-/*等 Vite 和后端都真正监听后再打开，避免浏览器先于服务启动看到连接失败；
+const BACKEND_LABELS = {
+	php: "PHP",
+	python: "Python",
+	node: "Node.js",
+	go: "Go",
+	java: "Java",
+	csharp: "C#",
+	rust: "Rust",
+	aspx: "ASP.NET (ASPX)"
+};
+
+/*启动横幅里展示的服务信息：按当前命令实际启动的前端 / 后端组合生成*/
+function startupInfo() {
+	const hasBackend = Boolean(backendKey);
+	const hasFrontend = !backendOnly;
+	const configuredHost = SETTINGS.backend.host;
+	const backendHost = configuredHost === "0.0.0.0" || configuredHost === "::" ? "127.0.0.1" : configuredHost;
+	const backendBase = "http://" + backendHost + ":" + SETTINGS.backend.port;
+	const apiPath = backendKey === "aspx" ? SETTINGS.backend.aspxPage : SETTINGS.backend.apiPath;
+	return {
+		backend: hasBackend ? (BACKEND_LABELS[backendKey] || backendKey) : "未启动（仅前端）",
+		mode: isDist ? "生产模式" : "演示模式",
+		backendUrl: hasBackend ? backendBase : "未启动（仅前端）",
+		apiUrl: hasBackend ? backendBase + apiPath : "未启动（仅前端）",
+		frontendUrl: hasFrontend ? "http://127.0.0.1:" + frontendPort + "/" : "未启动（仅后端）"
+	};
+}
+
+/*等 Vite 和后端都真正监听后输出启动信息卡，并按需打开浏览器；
    带后端时一并等后端端口：Rust / Java 等首次编译可能要几十秒，提前打开页面会出现代理失败*/
-async function openFrontendWhenReady() {
-	if (!cli.open) return;
-	const url = "http://127.0.0.1:" + frontendPort + "/";
+async function waitStartupAndReport() {
+	const needFrontend = !backendOnly;
 	const needBackend = !!backendKey;
-	let frontendReady = false;
-	let backendReady = false;
+	const url = "http://127.0.0.1:" + frontendPort + "/";
+	let frontendReady = !needFrontend;
+	let backendReady = !needBackend;
 	let waitingLogged = false;
 	for (let i = 0; i < 600; i++) {
-		frontendReady = await portOpen(frontendPort);
-		backendReady = needBackend ? await portOpen(SETTINGS.backend.port) : true;
-		if (frontendReady && backendReady) {
-			openBrowser(url);
-			console.log((isDist ? "[preview] 生产预览：" : "[dev] Vue 脚手架：") + url);
-			return;
-		}
-		if (needBackend && frontendReady && !waitingLogged) {
+		if (!frontendReady) frontendReady = await portOpen(frontendPort);
+		if (!backendReady) backendReady = await portOpen(SETTINGS.backend.port);
+		if (frontendReady && backendReady) break;
+		if (needBackend && needFrontend && frontendReady && !waitingLogged) {
 			waitingLogged = true;
 			console.log("[start] 等待后端就绪（端口 " + SETTINGS.backend.port + "）…");
 		}
 		await sleep(200);
 	}
-	/*后端超过两分钟仍未就绪也先把页面打开，避免一直卡在等待；后端进度看终端输出*/
-	if (frontendReady) {
-		openBrowser(url);
-		console.log((isDist ? "[preview] 生产预览：" : "[dev] Vue 脚手架：") + url);
+	/*等 Vite / 后端把启动日志刷完再整块输出，避免日志插进卡片把排版冲乱*/
+	await sleep(180);
+	printStartupBanner(startupInfo());
+	if (needBackend && !backendReady) {
 		console.log("[start] 后端端口 " + SETTINGS.backend.port + " 仍未就绪，请检查终端里的后端日志");
+	}
+	if (cli.open && needFrontend && frontendReady) {
+		openBrowser(url);
 	}
 }
 
@@ -361,110 +461,401 @@ function checkNodeVersion() {
 	return false;
 }
 
-function missingPackages() {
-	return REQUIRED_PACKAGES.filter(function (name) {
-		return !fs.existsSync(path.join(root, "node_modules", name, "package.json"));
-	});
+function envPathKey(env) {
+	return Object.keys(env).find(function (name) {
+		return name.toLowerCase() === "path";
+	}) || "PATH";
 }
 
-/*前端依赖没装就自动 npm ci；装完再核对一次，避免 npm 静默失败*/
-async function ensureDependencies() {
-	const missing = missingPackages();
-	if (!missing.length) return true;
-	console.log("[setup] 检测到前端依赖未安装（缺少 " + missing.join("、") + "），先执行 npm ci …");
-	try {
-		await exec(npm, ["ci"]);
-	} catch {
-		console.error("[setup] npm ci 执行失败：请检查网络后重试，或手动在仓库根目录执行 npm ci。");
-		return false;
-	}
-	const still = missingPackages();
-	if (still.length) {
-		console.error("[setup] 依赖安装后仍缺少 " + still.join("、") + "，请手动执行 npm ci。");
-		return false;
-	}
-	return true;
+/*把目录加到 PATH 最前面；Windows 环境变量名不区分大小写，父进程传下来的键可能是 Path，
+  直接写 PATH 会多出一个同名键把原值顶掉（拼成 undefined），子进程就找不到 powershell 等命令*/
+export function prependEnvPath(env, dir) {
+	const key = envPathKey(env);
+	const current = env[key];
+	env[key] = current ? dir + path.delimiter + current : dir;
+	return key;
 }
 
-/*查找 Maven：MVN_BIN -> MAVEN_HOME -> 常见安装目录的任意 apache-maven-* -> PATH -> 项目自带的 mvnw*/
-function findMvn() {
-	const mvnName = isWin ? "mvn.cmd" : "mvn";
-	const explicit = firstExisting([
-		process.env.MVN_BIN,
-		process.env.MAVEN_HOME ? path.join(process.env.MAVEN_HOME, "bin", mvnName) : ""
-	]);
-	if (explicit) return explicit;
+function envPathVariable(env) {
+	return env[envPathKey(env)] || "";
+}
 
-	/*常见安装目录下的任意 apache-maven-* 版本，按目录名倒序优先较新的*/
+function findInPath(env, name) {
+	for (const dir of envPathVariable(env).split(path.delimiter)) {
+		const clean = dir.replace(/^"|"$/g, "");
+		if (!clean) continue;
+		const candidate = path.join(clean, name);
+		try {
+			if (fs.statSync(candidate).isFile()) return candidate;
+		} catch {}
+	}
+	return "";
+}
+
+/*常见安装目录下的任意 apache-maven-* 版本，按目录名倒序优先较新的*/
+function mavenInstallDirs() {
+	const bases = [os.homedir(), "/opt", "/usr/local", "/usr/share"];
+	for (const rootDir of winProgramRoots) bases.push(path.join(rootDir, "Apache"));
 	const installs = [];
-	const mavenBases = [os.homedir(), "/opt", "/usr/local", "/usr/share"];
-	for (const root of winProgramRoots) mavenBases.push(path.join(root, "Apache"));
-	for (const base of mavenBases) {
+	for (const base of bases) {
 		for (const name of listDirs(base)) {
 			if (/^apache-maven-/i.test(name)) installs.push(path.join(base, name));
 		}
 	}
-	installs.sort().reverse();
-	const installed = firstExisting(installs.map(function (dir) {
-		return path.join(dir, "bin", mvnName);
+	return installs.sort().reverse();
+}
+
+/*macOS / Linux 查找 Maven：MVN_BIN -> MAVEN_HOME -> 常见安装目录 -> PATH -> 项目自带的 mvnw*/
+function findPosixMaven() {
+	const explicit = firstExisting([
+		process.env.MVN_BIN,
+		process.env.MAVEN_HOME ? path.join(process.env.MAVEN_HOME, "bin", "mvn") : ""
+	]);
+	if (explicit) return explicit;
+	const installed = firstExisting(mavenInstallDirs().map(function (dir) {
+		return path.join(dir, "bin", "mvn");
 	}).concat([
 		"/opt/homebrew/opt/maven/bin/mvn",
 		"/usr/local/opt/maven/bin/mvn",
 		"/usr/share/maven/bin/mvn"
-	], winProgramRoots.map(function (root) {
-		return path.join(root, "Apache", "maven", "bin", mvnName);
-	})));
+	]));
 	if (installed) return installed;
-
-	/*PATH 里装了 Maven 就直接用；都没装时退回项目自带的 Maven Wrapper（首次会联网下载 Maven）*/
-	if (canRun(mvnName, ["-v"])) return mvnName;
-	return path.join(root, SETTINGS.backendDir.java, isWin ? "mvnw.cmd" : "mvnw");
+	if (canRun("mvn", ["-v"])) return "mvn";
+	return path.join(root, SETTINGS.backendDir.java, "mvnw");
 }
 
-/*查找 IIS Express：IIS_EXPRESS_BIN -> Program Files 下的常见安装目录*/
-function findIisExpress() {
-	return firstExisting([
-		process.env.IIS_EXPRESS_BIN
-	].concat(winProgramRoots.map(function (root) {
-		return path.join(root, "IIS Express", "iisexpress.exe");
-	})));
+/* ── Windows 上直接启动 Maven（不经过 .cmd 批处理）────────────────────────────
+   Windows 的 cmd.exe 执行 mvn.cmd / mvnw.cmd 时收到 Ctrl+C 会弹出
+  “终止批处理操作吗(Y/N)?” 询问；这里定位 Maven 分发目录后直接调用 java.exe
+  运行 classworlds 入口（与 mvn.cmd 等价），Ctrl+C 由 start.mjs 统一结束进程树。*/
+const MAVEN_LAUNCHER = "org.codehaus.plexus.classworlds.launcher.Launcher";
+
+function isMavenHome(dir) {
+	if (!dir || !fs.existsSync(path.join(dir, "bin", "m2.conf"))) return false;
+	try {
+		return fs.readdirSync(path.join(dir, "boot")).some(function (name) {
+			return /^plexus-classworlds-.*\.jar$/.test(name);
+		});
+	} catch {
+		return false;
+	}
 }
 
-/*Go 的编译 / 模块 / 临时缓存统一放 runtime/go，后端源码目录不会多出文件；
-  其余运行时用各自目录下的配置文件（pom.xml / Directory.Build.props / .cargo/config.toml）指定缓存位置*/
-function goCacheEnv(env) {
-	const dir = path.join(root, "runtime", "go");
+/*系统 Maven 所在目录：MVN_BIN / MAVEN_HOME / 常见安装目录 / PATH 里的 mvn.cmd*/
+function findWindowsMavenHome() {
+	const candidates = [];
+	if (process.env.MVN_BIN) candidates.push(process.env.MVN_BIN);
+	if (process.env.MAVEN_HOME) candidates.push(path.join(process.env.MAVEN_HOME, "bin", "mvn.cmd"));
+	for (const dir of mavenInstallDirs()) candidates.push(path.join(dir, "bin", "mvn.cmd"));
+	for (const rootDir of winProgramRoots) candidates.push(path.join(rootDir, "Apache", "maven", "bin", "mvn.cmd"));
+	const fromPath = findInPath(process.env, "mvn.cmd");
+	if (fromPath) candidates.push(fromPath);
+	for (const bin of candidates) {
+		if (!bin) continue;
+		let file = bin;
+		try {
+			if (!fs.existsSync(file)) continue;
+			if (fs.statSync(file).isDirectory()) file = path.join(file, "bin", "mvn.cmd");
+		} catch {
+			continue;
+		}
+		const home = path.dirname(path.dirname(file));
+		if (isMavenHome(home)) return home;
+	}
+	return "";
+}
+
+function readMavenWrapper(backendCwd) {
+	const result = { url: "", sha256: "" };
+	try {
+		const text = fs.readFileSync(path.join(backendCwd, ".mvn", "wrapper", "maven-wrapper.properties"), "utf8");
+		for (const line of text.split(/\r?\n/)) {
+			const trimmed = line.trim();
+			if (!trimmed || trimmed.startsWith("#")) continue;
+			const index = trimmed.indexOf("=");
+			if (index <= 0) continue;
+			const key = trimmed.slice(0, index).trim();
+			const value = trimmed.slice(index + 1).trim();
+			if (key === "distributionUrl" && value) result.url = value;
+			else if (key === "distributionSha256Sum" && value) result.sha256 = value;
+		}
+	} catch {}
+	return result;
+}
+
+/*Maven 绿色运行时统一放 runtime/java/maven-<版本>，与 JDK 并列*/
+function mavenLayout(backendCwd) {
+	const wrapper = readMavenWrapper(backendCwd);
+	const fileName = wrapper.url.slice(wrapper.url.lastIndexOf("/") + 1);
+	const main = fileName.replace(/\.[^.]+$/, "").replace(/-bin$/, "");
+	if (!main) {
+		throw new Error("找不到 Maven Wrapper 配置：请检查 .mvn/wrapper/maven-wrapper.properties 里的 distributionUrl");
+	}
+	return {
+		home: path.join(runtimeRoot, "java", "maven-" + main.replace(/^apache-maven-/, "")),
+		url: wrapper.url,
+		sha256: wrapper.sha256
+	};
+}
+
+function findMavenHomeIn(dir, depth) {
+	if (isMavenHome(dir)) return dir;
+	if (depth <= 0) return "";
+	for (const name of listDirs(dir)) {
+		const found = findMavenHomeIn(path.join(dir, name), depth - 1);
+		if (found) return found;
+	}
+	return "";
+}
+
+/*没有系统 Maven 时把 Maven 下载解压到 runtime/java/maven-<版本>，全程走 Node + 系统 tar，不执行批处理脚本*/
+async function ensureWindowsMavenHome(backendCwd) {
+	const system = findWindowsMavenHome();
+	if (system) return system;
+	const maven = mavenLayout(backendCwd);
+	if (isMavenHome(maven.home)) return maven.home;
+
+	fs.mkdirSync(path.dirname(maven.home), { recursive: true });
+	const staging = path.join(runtimeRoot, "java", "cache", "tmp", ".maven-download-" + process.pid);
+	fs.rmSync(staging, { recursive: true, force: true });
+	fs.mkdirSync(staging, { recursive: true });
+	console.log("[java] 正在下载 Maven 到 " + path.relative(root, maven.home) + " …");
+	try {
+		const archive = await download("Maven", maven.url, staging);
+		if (maven.sha256) {
+			const actual = crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+			if (actual.toLowerCase() !== maven.sha256.toLowerCase()) {
+				throw new Error("Maven 压缩包 SHA-256 校验失败");
+			}
+		}
+		extract(archive, staging);
+		fs.rmSync(archive, { force: true });
+		const found = findMavenHomeIn(staging, 2);
+		if (!found) throw new Error("Maven 解压后找不到 bin/m2.conf");
+		fs.rmSync(maven.home, { recursive: true, force: true });
+		fs.renameSync(found, maven.home);
+		if (!isMavenHome(maven.home)) throw new Error("Maven 安装不完整");
+		return maven.home;
+	} catch (error) {
+		throw new Error(error.message + "（可手动下载 " + maven.url + " 解压到 " + path.relative(root, maven.home) + "）");
+	} finally {
+		fs.rmSync(staging, { recursive: true, force: true });
+	}
+}
+
+function findJavaExe(javaEnv) {
+	const home = javaEnv.JAVA_HOME || process.env.JAVA_HOME;
+	if (home) {
+		const candidate = path.join(home, "bin", isWin ? "java.exe" : "java");
+		if (fs.existsSync(candidate)) return candidate;
+	}
+	const found = findInPath(javaEnv, isWin ? "java.exe" : "java");
+	if (found) return found;
+	return isWin ? "java.exe" : "java";
+}
+
+/*按 shell / mvn.cmd 的规则拆 MAVEN_OPTS 这类用空格分隔的 JVM 参数，支持双引号包住带空格的路径*/
+function splitCommandLine(value) {
+	const result = [];
+	let current = "";
+	let quote = "";
+	for (const ch of String(value || "")) {
+		if (quote) {
+			if (ch === quote) quote = "";
+			else current += ch;
+		} else if (ch === '"' || ch === "'") {
+			quote = ch;
+		} else if (/\s/.test(ch)) {
+			if (current) {
+				result.push(current);
+				current = "";
+			}
+		} else {
+			current += ch;
+		}
+	}
+	if (current) result.push(current);
+	return result;
+}
+
+/*与 Maven 自带 mvn.cmd 的 java 调用保持一致：.mvn/jvm.config + MAVEN_OPTS + classworlds 入口*/
+function mavenJavaArgs(javaEnv, mavenHome, backendCwd, mavenArgs) {
+	const args = [];
+	const jvmConfig = path.join(backendCwd, ".mvn", "jvm.config");
+	if (fs.existsSync(jvmConfig)) {
+		for (const line of fs.readFileSync(jvmConfig, "utf8").split(/\r?\n/)) {
+			const trimmed = line.trim();
+			if (trimmed && !trimmed.startsWith("#")) args.push(...splitCommandLine(trimmed));
+		}
+	}
+	for (const key of ["MAVEN_OPTS", "MAVEN_DEBUG_OPTS"]) {
+		if (javaEnv[key]) args.push(...splitCommandLine(javaEnv[key]));
+	}
+	let classworlds = "";
+	try {
+		const jar = fs.readdirSync(path.join(mavenHome, "boot")).find(function (name) {
+			return /^plexus-classworlds-.*\.jar$/.test(name);
+		});
+		if (jar) classworlds = path.join(mavenHome, "boot", jar);
+	} catch {}
+	if (!classworlds) throw new Error("Maven 目录缺少 boot/plexus-classworlds-*.jar：" + mavenHome);
+	args.push(
+		"-classpath", classworlds,
+		"-Dclassworlds.conf=" + path.join(mavenHome, "bin", "m2.conf"),
+		"-Dmaven.home=" + mavenHome,
+		"-Dlibrary.jansi.path=" + path.join(mavenHome, "lib", "jansi-native"),
+		"-Dmaven.multiModuleProjectDirectory=" + backendCwd,
+		MAVEN_LAUNCHER
+	);
+	if (javaEnv.MAVEN_ARGS) args.push(...splitCommandLine(javaEnv.MAVEN_ARGS));
+	args.push(...mavenArgs);
+	return args;
+}
+
+/*每个后端的运行时缓存统一收进 runtime/<后端>/cache：源码目录不会产生缓存文件；
+   tmp 是给 TMP / TEMP / TMPDIR 用的临时目录，同样放在 cache 下；同一后端重复取直接复用*/
+const backendCaches = new Map();
+function backendCache(name) {
+	const cached = backendCaches.get(name);
+	if (cached) return cached;
+	const dir = path.join(runtimeRoot, name, "cache");
 	const tmp = path.join(dir, "tmp");
 	fs.mkdirSync(tmp, { recursive: true });
-	return { ...env, GOCACHE: path.join(dir, "cache"), GOMODCACHE: path.join(dir, "mod"), GOTMPDIR: tmp };
+	const value = { dir: dir, tmp: tmp };
+	backendCaches.set(name, value);
+	return value;
 }
+
+/*把临时目录环境变量指到后端自己的 cache/tmp，运行时及其子进程都不会往源码目录或系统临时目录写缓存*/
+function withTempEnv(env, tmp) {
+	return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp };
+}
+
+/*Go 的构建 / 模块 / 临时缓存统一收进 runtime/go/cache，后端源码目录不会多出文件*/
+function goCacheEnv(env) {
+	const cache = backendCache("go");
+	const build = path.join(cache.dir, "build");
+	const mod = path.join(cache.dir, "mod");
+	fs.mkdirSync(build, { recursive: true });
+	fs.mkdirSync(mod, { recursive: true });
+	return { ...withTempEnv(env, cache.tmp), GOCACHE: build, GOMODCACHE: mod, GOTMPDIR: cache.tmp };
+}
+
+/*各后端启动前的运行时准备：返回值直接交给对应启动器（路径字符串 / Rust 对象 / ASPX 站点对象）*/
+const PREPARE_BACKEND = {
+	php: function () { return ensureRuntime("php"); },
+	go: function () { return ensureRuntime("go"); },
+	python: function () { return ensureRuntime("python"); },
+	java: function () { return ensureJdk(); },
+	csharp: function () { return ensureRuntime("dotnet"); },
+	rust: function () { return ensureCargo(); },
+	aspx: async function () {
+		const exe = await ensureIisExpress();
+		return { exe: exe, site: prepareAspxSite(exe, path.join(root, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
+	}
+};
+
+/*各后端启动器：新增后端只需要补 PREPARE_BACKEND / LAUNCH_BACKEND 两项*/
+const LAUNCH_BACKEND = {
+	php: function (runtime) {
+		const cache = backendCache("php");
+		console.log("[php] PHP 接口服务已启动（" + runtime + "）");
+		console.log("[php] 接口地址：http://127.0.0.1:" + SETTINGS.backend.port + "/api/shearphoto");
+		run("php", runtime, phpServerArgs(SETTINGS.backend.port, runtime),
+			withTempEnv({ ...process.env, PHP_BIN: runtime }, cache.tmp), phpServerDir);
+	},
+	java: async function (runtime, backendCwd) {
+		const javaEnv = runtimeEnv("java");
+		if (runtime) {
+			javaEnv.JAVA_HOME = runtime;
+			prependEnvPath(javaEnv, path.join(runtime, "bin"));
+		}
+		/*Maven 本地仓库、临时文件与构建产物都收在 runtime/java/cache，便携 Maven 放 runtime/java/maven-<版本>，
+		  不写 ~/.m2，也不在后端目录生成 target*/
+		const cache = backendCache("java");
+		const m2 = path.join(cache.dir, "m2");
+		javaEnv.MAVEN_USER_HOME = m2;
+		const mavenArgs = ["-Dmaven.repo.local=" + path.join(m2, "repository"), "spring-boot:run"];
+		if (isWin) {
+			/*不走 mvnw.cmd / mvn.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
+			let mavenDist;
+			try {
+				mavenDist = await ensureWindowsMavenHome(backendCwd);
+			} catch (error) {
+				console.error("[java] " + error.message);
+				shutdown(1);
+				return;
+			}
+			run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenDist, backendCwd, mavenArgs),
+				withTempEnv(javaEnv, cache.tmp), backendCwd);
+		} else {
+			/*-B 关闭 Maven 的交互式传输进度，-Dstyle.color=never 去掉颜色码，方便把下载日志压成一行进度*/
+			const posixArgs = ["-B", "-Dstyle.color=never"].concat(mavenArgs);
+			run("java", findPosixMaven(), posixArgs, withTempEnv(javaEnv, cache.tmp), backendCwd, pipeMavenOutput);
+		}
+	},
+	python: function (runtime, backendCwd) {
+		const cache = backendCache("python");
+		run("python", runtime, ["shearphoto.py"], withTempEnv(runtimeEnv("python"), cache.tmp), backendCwd);
+	},
+	node: function (_runtime, backendCwd) {
+		const cache = backendCache("node");
+		run("node", process.execPath, ["shearphoto.mjs"], withTempEnv(runtimeEnv("node"), cache.tmp), backendCwd);
+	},
+	go: function (runtime, backendCwd) {
+		run("go", runtime, ["run", "."], goCacheEnv(runtimeEnv("go")), backendCwd);
+	},
+	csharp: function (runtime, backendCwd) {
+		/*MSBuild 产物收进 runtime/csharp/cache（Directory.Build.props 依据 SHEARPHOTO_ARTIFACTS 重定向），
+		  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
+		const cache = backendCache("csharp");
+		const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
+		env.SHEARPHOTO_ARTIFACTS = cache.dir;
+		env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
+		run("csharp", runtime, ["run"], env, backendCwd);
+	},
+	rust: function (prepared, backendCwd) {
+		const cache = backendCache("rust");
+		run("rust", prepared.path, ["run"], withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
+	},
+	aspx: async function (prepared, backendCwd) {
+		/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
+		  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
+		  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
+		const cache = backendCache("aspx");
+		startAspx(prepared.exe, prepared.site.args,
+			{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
+		/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
+		if (!(await warmUpAspx(SETTINGS.backend.port))) {
+			console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
+		}
+	}
+};
 
 async function main() {
 	if (!checkNodeVersion()) process.exit(1);
 
-	/*ASPX 的前置条件（Windows + IIS Express）先判：否则 macOS / Linux 或没装 IIS 的机器会先白跑一遍 npm ci，
-	  几分钟后才告诉你跑不起来*/
-	let iisExpress;
-	if (backendKey === "aspx") {
-		if (!isWin) {
-			console.error("[aspx] ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8），当前系统不会启动。");
-			process.exit(1);
-		}
-		iisExpress = findIisExpress();
-		if (!iisExpress) {
-			console.error("[aspx] 未找到 IIS Express：ASPX 依赖系统的 IIS Express + .NET Framework 4.8（官方没有绿色版，runtime/ 里装不了），" +
-				"请先安装（通常随 Visual Studio 安装），或用 IIS_EXPRESS_BIN 指定 iisexpress.exe 后重试。");
-			process.exit(1);
-		}
+	/*ASPX 只能在 Windows 上跑，先判掉：否则 macOS / Linux 会先白跑一遍 npm ci。
+	  IIS Express 本身在下面按需引导（系统装了就用，没装就解包官方 MSI 到 runtime/）*/
+	if (backendKey === "aspx" && !isWin) {
+		console.error("[aspx] ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8），当前系统不会启动。");
+		process.exit(1);
 	}
-
-	if (!backendOnly && !(await ensureDependencies())) process.exit(1);
 
 	/*未知后端直接提示可选值，避免什么服务都没启动却静默退出*/
 	if (backend && !SETTINGS.backendDir[backendKey]) {
 		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(SETTINGS.backendDir).join(" / ") + "）");
 		process.exit(1);
 	}
+
+	/*任何启动命令（含 backend-only / dist）都先清掉本项目已有服务、残留进程和端口占用；
+	  放在 npm ci 之前，避免旧进程占着端口或文件锁导致新启动失败*/
+	try {
+		await exec(process.execPath, [path.join(root, "tools/stop-servers.mjs")]);
+	} catch {}
+
+	/*所有启动命令（含 --backend-only）首次运行都自动 npm ci，不允许因缺少依赖在启动阶段报错*/
+	if (!(await ensureDependencies())) process.exit(1);
 
 	/*包来源自检：npm 模式必须已经装好正式包（apps/shearphoto 依赖 shearphoto-npm），提前报错，不让 Vite 半路失败*/
 	if (!backendOnly) {
@@ -481,39 +872,19 @@ async function main() {
 		}
 	}
 
-	/*后端运行时：系统装了就用，没装就下载便携版；失败时直接退出，不动现有服务*/
-	const runtimeName = BACKEND_RUNTIME[backendKey];
-	let runtime;
-	if (runtimeName) {
+	/*后端运行环境准备（系统装了就用，没装就下载便携版）；失败时直接退出，不动现有服务*/
+	let prepared;
+	const prepare = backendKey ? PREPARE_BACKEND[backendKey] : null;
+	if (prepare) {
 		try {
-			runtime = runtimeName === "jdk" ? await ensureJdk() : await ensureRuntime(runtimeName);
+			prepared = await prepare();
 		} catch (error) {
 			console.error("[" + backend + "] " + error.message);
 			process.exit(1);
 		}
 	}
 
-	/*Rust 与其它后端一样自动引导：系统装了 cargo 就直接用，没装就下载官方 rustup 装进 runtime/；
-	  失败时提前退出，不动现有服务*/
-	let cargo;
-	if (backendKey === "rust") {
-		try {
-			cargo = await ensureCargo();
-		} catch (error) {
-			console.error("[rust] " + error.message);
-			process.exit(1);
-		}
-	}
-
-	/*先停止本项目已有的 web 服务，再启动；纯后端模式不动正在运行的前端，只保证后端端口可用*/
-	if (!backendOnly) {
-		try {
-			await exec(process.execPath, [path.join(root, "tools/stop-servers.mjs")]);
-		} catch {}
-		await sleep(300);
-	}
-
-	/*端口自检：stop 之后仍被占用，说明是别的程序；不去强杀，直接提示*/
+	/*端口自检：stop-servers 已清理本项目端口，这里仍被占用说明是清不掉的外部进程，给出明确提示*/
 	if (!backendOnly && await portOpen(frontendPort)) {
 		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/settings.js 的 " +
 			(isDist ? "SETTINGS.preview.port" : "SETTINGS.frontend.port") + " 换一个端口（临时可用 --port）。");
@@ -529,61 +900,60 @@ async function main() {
 	if (!backendOnly) {
 		const frontendEnv = backendKey === "aspx" ? { ...process.env, SHEARPHOTO_ASPX: "1" } : process.env;
 		const frontendCwd = path.join(root, SETTINGS.frontendDir);
+		const viteBin = resolveViteBin();
+		const predevScript = path.join(frontendCwd, "scripts", "predev.mjs");
 		if (isDist) {
 			console.log("[build] 构建生产产物");
 			try {
 				/*npm 模式只构建演示站本身（消费正式包），不重新构建工作区里的包*/
-				await exec(npm, useNpmPackage ? ["run", "build:npm", "-w", "shearphoto-playground"] : ["run", "build"]);
+				await exec(npm.command, npm.args.concat(useNpmPackage ?
+					["run", "build:npm", "-w", "shearphoto-playground"] : ["run", "build"]));
 			} catch {
 				console.error("[build] 生产构建失败，停止启动");
 				shutdown(1);
 				return;
 			}
-			run("preview", npm, ["run", "preview", "--", "--port", String(frontendPort)], frontendEnv, frontendCwd);
+			try {
+				await exec(process.execPath, [predevScript, "preview"]);
+			} catch {
+				console.error("[preview] 静态资源同步失败，停止启动");
+				shutdown(1);
+				return;
+			}
+			run("preview", process.execPath, [viteBin, "preview", "--port", String(frontendPort)], frontendEnv, frontendCwd);
 		} else {
-			const devArgs = ["run", "dev", "--", "--port", String(frontendPort)];
+			try {
+				await exec(process.execPath, [predevScript]);
+			} catch {
+				console.error("[frontend] 静态资源同步失败，停止启动");
+				shutdown(1);
+				return;
+			}
+			const devArgs = [viteBin, "--port", String(frontendPort)];
 			if (useNpmPackage) devArgs.push("--mode", "npm");
-			run("frontend", npm, devArgs, frontendEnv, frontendCwd);
+			run("frontend", process.execPath, devArgs, frontendEnv, frontendCwd);
 		}
-		/*前端与后端端口都就绪后再打开浏览器；后端在下面按分支并行启动*/
-		openFrontendWhenReady();
 	}
 
 	/*后端：可选*/
 	if (backendKey) {
 		const backendCwd = path.join(root, SETTINGS.backendDir[backendKey]);
-		if (backendKey === "php") {
-			run("php", process.execPath, [path.join(root, "tools/php-server.mjs")], { ...process.env, PHP_BIN: runtime }, root);
-		} else if (backendKey === "java") {
-			const javaEnv = runtimeEnv("java");
-			if (runtime) {
-				javaEnv.JAVA_HOME = runtime;
-				javaEnv.PATH = path.join(runtime, "bin") + path.delimiter + javaEnv.PATH;
-			}
-			run("java", findMvn(), ["spring-boot:run"], javaEnv, backendCwd);
-		} else if (backendKey === "python") {
-			run("python", runtime, ["shearphoto.py"], runtimeEnv("python"), backendCwd);
-		} else if (backendKey === "node") {
-			run("node", process.execPath, ["shearphoto.mjs"], runtimeEnv("node"), backendCwd);
-		} else if (backendKey === "go") {
-			run("go", runtime, ["run", "."], goCacheEnv(runtimeEnv("go")), backendCwd);
-		} else if (backendKey === "csharp") {
-			run("csharp", runtime, ["run"], runtimeEnv("dotnet"), backendCwd);
-		} else if (backendKey === "rust") {
-			run("rust", cargo.path, ["run"], { ...runtimeEnv("rust"), ...cargo.env }, backendCwd);
-		} else if (backendKey === "aspx") {
-			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
-			  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
-			  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
-			const aspxCache = path.join(root, "runtime/aspx/cache");
-			fs.mkdirSync(aspxCache, { recursive: true });
-			run("aspx", iisExpress, ["/path:" + path.join(root, SETTINGS.backendDir.aspx), "/port:" + SETTINGS.backend.port],
-				{ ...runtimeEnv("aspx"), TEMP: aspxCache, TMP: aspxCache }, backendCwd);
-		}
+		await LAUNCH_BACKEND[backendKey](prepared, backendCwd);
+	}
+
+	/*所有启动命令都等服务就绪后输出启动信息卡（前端命令此时再打开浏览器）*/
+	if (!shuttingDown) {
+		waitStartupAndReport();
 	}
 }
 
-main().catch(function (error) {
-	console.error("[start] " + error.message);
-	shutdown(1);
-});
+/*直接执行时才启动服务；被测试脚本 import 时只导出 shellCommand 等工具函数*/
+const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
+const selfPath = fileURLToPath(import.meta.url);
+const invokedDirectly = entryPath && (isWin ? entryPath.toLowerCase() === selfPath.toLowerCase() : entryPath === selfPath);
+if (invokedDirectly) {
+	main().catch(function (error) {
+		console.error("[start] " + error.message);
+		shutdown(1);
+	});
+}

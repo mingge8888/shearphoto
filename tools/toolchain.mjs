@@ -199,7 +199,7 @@ function findJavaHome() {
 }
 
 /*下载大小统一按 M 显示，保留一位小数*/
-function formatMegabytes(bytes) {
+export function formatMegabytes(bytes) {
 	const value = Math.max(0, Number(bytes) || 0);
 	return (value / 1048576).toFixed(1) + "M";
 }
