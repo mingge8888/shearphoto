@@ -107,5 +107,77 @@ export const SETTINGS = {
 	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
 
 	/*前端与后端端口都就绪后是否自动打开浏览器（地址固定为 http://127.0.0.1:<frontend.port>/，命令行 --no-open 可临时关闭）*/
-	openBrowser: true
+	openBrowser: true,
+
+	/*各后端便携运行时（绿色版）下载地址：首次启动对应后端且系统没装该环境时，自动下载并解压到 runtime/<后端>/。
+	  优先使用国内镜像 / CDN（均已验证可下载），没有可用国内源时使用官方 CDN。
+	  可按后端改成自己的镜像 / 内网地址：值写字符串 = 所有平台统一用该地址；写对象 = 按“平台-架构”分别指定，
+	  未配置的平台会提示缺少下载地址。平台键：win32-x64 / win32-arm64 / darwin-x64 / darwin-arm64 / linux-x64 / linux-arm64。
+	  node 后端直接复用当前 Node.js，不需要下载。*/
+	runtimeDownloads: {
+		/*PHP 后端：静态 PHP CLI 压缩包（官方 CDN）*/
+		php: {
+			"darwin-x64": "https://files.static-php.dev/static-php-cli/common/php-8.5.7-cli-macos-x86_64.tar.gz",
+			"darwin-arm64": "https://files.static-php.dev/static-php-cli/common/php-8.5.7-cli-macos-aarch64.tar.gz",
+			"linux-x64": "https://files.static-php.dev/static-php-cli/common/php-8.5.7-cli-linux-x86_64.tar.gz",
+			"linux-arm64": "https://files.static-php.dev/static-php-cli/common/php-8.5.7-cli-linux-aarch64.tar.gz",
+			"win32-x64": "https://files.static-php.dev/static-php-cli/windows/spc-min/php-8.5.7-cli-win.zip",
+			"win32-arm64": "https://files.static-php.dev/static-php-cli/windows/spc-min/php-8.5.7-cli-win.zip"
+		},
+		/*Go 后端：阿里云镜像*/
+		go: {
+			"darwin-x64": "https://mirrors.aliyun.com/golang/go1.27.5.darwin-amd64.tar.gz",
+			"darwin-arm64": "https://mirrors.aliyun.com/golang/go1.27.5.darwin-arm64.tar.gz",
+			"linux-x64": "https://mirrors.aliyun.com/golang/go1.27.5.linux-amd64.tar.gz",
+			"linux-arm64": "https://mirrors.aliyun.com/golang/go1.27.5.linux-arm64.tar.gz",
+			"win32-x64": "https://mirrors.aliyun.com/golang/go1.27.5.windows-amd64.zip",
+			"win32-arm64": "https://mirrors.aliyun.com/golang/go1.27.5.windows-arm64.zip"
+		},
+		/*Python 后端：南大镜像站（python-build-standalone）*/
+		python: {
+			"darwin-x64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-x86_64-apple-darwin-install_only_stripped.tar.gz",
+			"darwin-arm64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-aarch64-apple-darwin-install_only_stripped.tar.gz",
+			"linux-x64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+			"linux-arm64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+			"win32-x64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+			"win32-arm64": "https://mirror.nju.edu.cn/github-release/astral-sh/python-build-standalone/20261210/cpython-3.12.16%2B20261210-aarch64-pc-windows-msvc-install_only_stripped.tar.gz"
+		},
+		/*C# 后端：.NET SDK 压缩包（微软官方 CDN）*/
+		csharp: {
+			"darwin-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-osx-x64.tar.gz",
+			"darwin-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-osx-arm64.tar.gz",
+			"linux-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-x64.tar.gz",
+			"linux-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-linux-arm64.tar.gz",
+			"win32-x64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-win-x64.zip",
+			"win32-arm64": "https://builds.dotnet.microsoft.com/dotnet/Sdk/8.0.428/dotnet-sdk-8.0.428-win-arm64.zip"
+		},
+		/*Java 后端：南大镜像站 Adoptium JDK 21（-win32-arm64 镜像内为 21.0.12.1_1）*/
+		java: {
+			"darwin-x64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/x64/mac/OpenJDK21U-jdk_x64_mac_hotspot_21.0.13.1_2.tar.gz",
+			"darwin-arm64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/aarch64/mac/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz",
+			"linux-x64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/x64/linux/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+			"linux-arm64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/aarch64/linux/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz",
+			"win32-x64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/x64/windows/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+			"win32-arm64": "https://mirrors.nju.edu.cn/adoptium/21/jdk/aarch64/windows/OpenJDK21U-jdk_aarch64_windows_hotspot_21.0.12.1_1.zip"
+		},
+		/*Rust 后端：rsproxy.cn 镜像的 rustup-init（工具链下载也在 toolchain.mjs 里指到同一镜像）*/
+		rust: {
+			"darwin-x64": "https://rsproxy.cn/rustup/dist/x86_64-apple-darwin/rustup-init",
+			"darwin-arm64": "https://rsproxy.cn/rustup/dist/aarch64-apple-darwin/rustup-init",
+			"linux-x64": "https://rsproxy.cn/rustup/dist/x86_64-unknown-linux-gnu/rustup-init",
+			"linux-arm64": "https://rsproxy.cn/rustup/dist/aarch64-unknown-linux-gnu/rustup-init",
+			"win32-x64": "https://rsproxy.cn/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
+			"win32-arm64": "https://rsproxy.cn/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe"
+		},
+		/*Rust（Windows）编译依赖的便携 MinGW-w64 工具链（GitHub 国内代理）*/
+		mingw: {
+			"win32-x64": "https://gh-proxy.org/https://github.com/brechtsanders/winlibs_mingw/releases/download/15.2.0posix-13.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-15.2.0-mingw-w64ucrt-13.0.0-r2.zip",
+			"win32-arm64": "https://gh-proxy.org/https://github.com/brechtsanders/winlibs_mingw/releases/download/15.2.0posix-13.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-15.2.0-mingw-w64ucrt-13.0.0-r2.zip"
+		},
+		/*ASPX 后端（Windows）：IIS Express MSI 安装包（微软官方 CDN）*/
+		aspx: {
+			"win32-x64": "https://download.microsoft.com/download/C/E/8/CE8D18F5-D4C0-45B5-B531-ADECD637A1AA/iisexpress_amd64_en-US.msi",
+			"win32-arm64": "https://download.microsoft.com/download/C/E/8/CE8D18F5-D4C0-45B5-B531-ADECD637A1AA/iisexpress_amd64_en-US.msi"
+		}
+	}
 };

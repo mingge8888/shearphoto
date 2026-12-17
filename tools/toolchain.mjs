@@ -527,7 +527,10 @@ export async function ensureCargo() {
 	const cargoName = isWin ? "cargo.exe" : "cargo";
 	const env = {
 		RUSTUP_HOME: path.join(dir, "home"),
-		CARGO_HOME: path.join(dir, "cargo")
+		CARGO_HOME: path.join(dir, "cargo"),
+		/*rustup-init 下载工具链与更新也走 rsproxy 国内镜像，避免再直连 static.rust-lang.org*/
+		RUSTUP_DIST_SERVER: "https://rsproxy.cn",
+		RUSTUP_UPDATE_ROOT: "https://rsproxy.cn/rustup"
 	};
 	const portable = path.join(env.CARGO_HOME, "bin", cargoName);
 
