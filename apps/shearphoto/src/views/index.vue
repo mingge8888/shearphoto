@@ -42,7 +42,12 @@
 					<span v-else>按钮直接调用组件方法，效果与插件内置工具条一致</span>
 				</div>
 				<div class="shearphoto-demo-env">
-					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-main">
+						<span class="shearphoto-demo-env-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01" /></svg>
+						</span>
+						<span class="shearphoto-demo-env-label">内置后端环境</span>
+					</span>
 					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[options.uploadUrl].status">{{ backendEnvs[options.uploadUrl].text }}</span>
 				</div>
 				<div class="shearphoto-demo-toolbar">
@@ -116,7 +121,12 @@
 					<span>roundCrop: false、previewRound: false，截框与预览都是自由方形 ，其余参数与实例 1 一致</span>
 				</div>
 				<div class="shearphoto-demo-env">
-					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-main">
+						<span class="shearphoto-demo-env-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01" /></svg>
+						</span>
+						<span class="shearphoto-demo-env-label">内置后端环境</span>
+					</span>
 					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[squareOptions.uploadUrl].status">{{ backendEnvs[squareOptions.uploadUrl].text }}</span>
 				</div>
 			</div>
@@ -132,7 +142,12 @@
 					<span>proportional: [0.75, …] 与 preview: [["18%", "24%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
 				</div>
 				<div class="shearphoto-demo-env">
-					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-main">
+						<span class="shearphoto-demo-env-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01" /></svg>
+						</span>
+						<span class="shearphoto-demo-env-label">内置后端环境</span>
+					</span>
 					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[noEffectsOptions.uploadUrl].status">{{ backendEnvs[noEffectsOptions.uploadUrl].text }}</span>
 				</div>
 			</div>
@@ -459,13 +474,16 @@ function setPortrait() {
 /*导航（顶部横幅）：顶部只留约 2px 间距（抵掉容器上内边距的其余部分），四角统一圆角，底部留内容间隔*/
 .shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
 @media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}
-/*内置后端环境：标签 + 状态胶囊（检测中脉冲 / 已检测绿色 / 未检测到灰色虚线）*/
-.shearphoto-demo-env{flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;display:flex}
+/*内置后端环境：白色信息条，左侧渐变图标徽章 + 标签，右侧状态胶囊（检测中蓝色脉冲 / 已检测绿色 / 未检测到灰色虚线）*/
+.shearphoto-demo-env{background:#fff;border:1px solid #e5eaf1;border-radius:10px;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 10px 8px 8px;display:flex;box-shadow:0 1px 2px #0f172a0a}
 .shearphoto-demo-env:last-child{margin-bottom:0}
-.shearphoto-demo-env-label{color:#64748b;letter-spacing:.3px;font-size:12px}
-.shearphoto-demo-env-chip{color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;border-radius:999px;align-items:center;gap:6px;padding:3px 10px 3px 8px;font-size:12px;font-weight:600;line-height:1.4;display:inline-flex}
+.shearphoto-demo-env-main{align-items:center;gap:10px;min-width:0;display:flex}
+.shearphoto-demo-env-icon{color:#fff;background:linear-gradient(135deg,#38bdf8 0%,#0E9BD1 55%,#2563eb 100%);border-radius:8px;flex:none;justify-content:center;align-items:center;width:26px;height:26px;display:flex;box-shadow:0 4px 10px #0e9bd140}
+.shearphoto-demo-env-label{color:#475569;letter-spacing:.5px;font-size:12px;font-weight:600}
+.shearphoto-demo-env-chip{color:#0369a1;background:#f0f9ff;border:1px solid #bae6fd;border-radius:999px;align-items:center;gap:6px;flex:none;padding:3px 11px 3px 9px;font-size:12px;font-weight:600;line-height:1.5;display:inline-flex}
 .shearphoto-demo-env-chip::before{content:"";background:currentColor;border-radius:50%;flex:none;width:6px;height:6px;animation:shearphoto-demo-env-pulse 1s ease-in-out infinite}
-.shearphoto-demo-env-chip.is-ok{color:#047857;background:#ecfdf5;border-color:#a7f3d0}
-.shearphoto-demo-env-chip.is-none{color:#64748b;background:#f1f5f9;border-color:#cbd5e1;border-style:dashed}
-.shearphoto-demo-env-chip.is-ok::before,.shearphoto-demo-env-chip.is-none::before{animation:none}
+.shearphoto-demo-env-chip.is-ok{color:#047857;background:linear-gradient(180deg,#f0fdf4,#dcfce7);border-color:#86efac}
+.shearphoto-demo-env-chip.is-ok::before{animation:none;box-shadow:0 0 0 3px #10b9812e}
+.shearphoto-demo-env-chip.is-none{color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1}
+.shearphoto-demo-env-chip.is-none::before{animation:none;opacity:.6}
 @keyframes shearphoto-demo-env-pulse{50%{opacity:.25}}</style>
