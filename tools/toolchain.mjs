@@ -198,36 +198,28 @@ function findJavaHome() {
 	return "";
 }
 
-/*字节数格式化：大小与速度统一按 1024 进制显示*/
-function formatBytes(bytes) {
+/*下载大小统一按 M 显示，保留一位小数*/
+function formatMegabytes(bytes) {
 	const value = Math.max(0, Number(bytes) || 0);
-	if (value < 1024) return Math.round(value) + " B";
-	if (value < 1024 * 1024) return (value / 1024).toFixed(1) + " KB";
-	if (value < 1024 * 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + " MB";
-	return (value / 1024 / 1024 / 1024).toFixed(2) + " GB";
+	return (value / 1048576).toFixed(1) + "M";
 }
 
-/*下载进度：TTY 下用 \r 原地刷新，不会刷屏；非 TTY 每 5 秒或进度每涨 10% 打一行，避免日志爆炸。
-  没有 content-length（总大小未知）时只显示已下载字节与平均速度，不会一直卡在 0%*/
+/*下载进度：只显示百分比与已下载大小，行短不会折行滚动。
+  TTY 下用 \r 原地刷新；非 TTY 每 5 秒或进度每涨 10% 打一行，避免日志爆炸。
+  没有 content-length（总大小未知）时只显示已下载大小*/
 function createProgress(label, total) {
 	const tty = Boolean(process.stdout.isTTY);
-	const startedAt = Date.now();
-	const barWidth = 16;
 	let lastDrawAt = 0;
 	let lastPercent = -1;
 
 	function line(received) {
-		const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
-		const speed = formatBytes(received / elapsed) + "/s";
 		if (!total) {
-			return "[" + label + "] 已下载 " + formatBytes(received) + "  速度 " + speed;
+			return "[" + label + "] 正在下载: 已下载 " + formatMegabytes(received);
 		}
 		const ratio = Math.min(1, received / total);
 		const percent = Math.floor(ratio * 100);
-		const filled = Math.round(ratio * barWidth);
-		const bar = "#".repeat(filled) + "-".repeat(barWidth - filled);
-		return "[" + label + "] 下载中 [" + bar + "] " + String(percent).padStart(3, " ") + "%  " +
-			formatBytes(received) + " / " + formatBytes(total) + "  " + speed;
+		return "[" + label + "] 正在下载: 已下 " + percent + "%, " +
+			formatMegabytes(received) + "/" + formatMegabytes(total);
 	}
 
 	function draw(received, final) {
@@ -236,8 +228,7 @@ function createProgress(label, total) {
 		if (tty) {
 			if (!final && now - lastDrawAt < 120) return;
 			lastDrawAt = now;
-			/*行尾补空格盖住上一次更长的速度 / 大小文本，切回普通行前换行*/
-			process.stdout.write("\r" + text + " ".repeat(16) + (final ? "\n" : ""));
+			process.stdout.write("\r" + text + (final ? "\n" : ""));
 			return;
 		}
 		const percent = total ? Math.floor(Math.min(1, received / total) * 100) : -1;
@@ -304,7 +295,7 @@ export async function download(label, url, dir) {
 	} catch (error) {
 		progress.abort();
 		fs.rmSync(archive, { force: true });
-		throw new Error("下载中断（已下载 " + formatBytes(received) + (total ? " / " + formatBytes(total) : "") + "）：" +
+		throw new Error("下载中断（已下载 " + formatMegabytes(received) + (total ? "/" + formatMegabytes(total) : "") + "）：" +
 			(error && error.message ? error.message : error) + "，请检查网络或磁盘空间后重试。");
 	}
 	progress.finish(received);
