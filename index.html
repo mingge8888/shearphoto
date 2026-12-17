@@ -170,7 +170,7 @@ window.ShearPhoto.MINGGE(function () {
 .shearphoto-demo-toolbar-side .shearphoto-demo-group select:hover{background-color:#0c88b8;border-color:#0c88b8;box-shadow:0 6px 14px #0e9bd140}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group button:active{background-color:#0a7099;border-color:#0a7099}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group-single button{grid-column:1/-1}
-.shearphoto-demo-stage-main{order:1;flex:0 0 auto;min-width:0;align-items:flex-start;justify-content:center;padding:0}
+.shearphoto-demo-stage-main{order:1;flex:0 1 640px;width:640px;min-width:502px;align-items:flex-start;justify-content:flex-start;padding:0}
 /*视口变窄：面板随视口收窄，按钮字号与内边距逐级收紧，整体仍左右居中*/
 @media (min-width:1000px) and (max-width:1120px){
 	.shearphoto-demo-panel-side{padding:12px}
@@ -194,6 +194,10 @@ window.ShearPhoto.MINGGE(function () {
 @media (max-width:955px){
 	.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
 	.shearphoto-demo-panel-side{flex:0 0 328px;width:328px;min-width:328px;max-width:none}
+}
+/*移动端核心组件宽度为 100%：舞台必须有明确宽度，否则会和百分比宽度互相撑大导致布局爆炸*/
+@media (max-width:760px){
+	.shearphoto-demo-stage-main{flex:0 0 100%;width:100%;min-width:0}
 }
 @media (max-width:560px){
 	.shearphoto-demo-card-instance1{padding:8px}
