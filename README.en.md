@@ -43,17 +43,38 @@ ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for de
 
 ## Installation
 
-No runtime dependencies. Pick the integration that fits your project:
+There are no runtime dependencies. Choose the method that fits your project:
 
-| Method | Use case | Install |
-| --- | --- | --- |
-| npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto`, see [Vue 3 Usage](#vue-3-usage) |
-| Static files | Plain HTML / traditional pages | Copy `shearphoto_common/`, include the CSS and JS, see [Quick Start](#quick-start) |
-| Source | Local preview and development | `npm run dev` (installs dependencies and starts; `npm run shearphoto` is an alias), see [Local Development](#local-development) |
+### Option 1: Run this repository directly (easiest)
+
+Clone or download the GitHub repository:
+
+```bash
+git clone https://github.com/mingge8888/shearphoto.git
+cd shearphoto
+```
+
+Then run the following in the project root (dependencies are installed automatically on first run; there is no need to run `npm ci` manually):
+
+```bash
+npm run dev          # frontend demo only (default http://127.0.0.1:9527/)
+npm run php-dev      # frontend + PHP backend (saving screenshots needs a backend)
+npm run py-dev       # same for other backends: py-dev / node-dev / go-dev / java-dev / c#-dev / rust-dev / aspx-dev
+```
+
+You can also download the ZIP from GitHub, extract it and run the same commands in the root directory. See [Local Development](#local-development) for all backend and production-preview commands, and [Backend Documentation](#backend-documentation) for the API contract.
+
+### Option 2: npm package (Vue 3 / Vite / Webpack projects)
 
 ```bash
 npm install shearphoto
 ```
+
+See [Vue 3 Usage](#vue-3-usage).
+
+### Option 3: Static files (plain HTML / traditional pages)
+
+Copy `shearphoto_common/` into a web-accessible location and include the CSS and JS; see [Quick Start](#quick-start).
 
 > The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
 

@@ -47,17 +47,38 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 ## 安装
 
-运行时零依赖，按项目形态选择接入方式：
+运行时零依赖，按使用方式选择接入方法：
 
-| 方式 | 适用场景 | 安装 |
-| --- | --- | --- |
-| npm 包 | Vue 3 / Vite / Webpack 项目 | `npm install shearphoto`，详见 [Vue 3 用法](#vue-3-用法) |
-| 静态文件 | 原生 HTML / 传统页面 | 复制 `shearphoto_common/`，引入 CSS 与 JS，详见 [快速开始](#快速开始) |
-| 源码运行 | 本地体验与二次开发 | `npm run dev`（自动装依赖并启动；`npm run shearphoto` 等价），详见 [本地运行](#本地运行) |
+### 方法一：直接运行本项目（最简单）
+
+克隆或下载 GitHub 仓库：
+
+```bash
+git clone https://github.com/mingge8888/shearphoto.git
+cd shearphoto
+```
+
+在项目根目录执行以下命令即可（首次运行会自动安装依赖，无需手动执行 `npm ci`）：
+
+```bash
+npm run dev          # 只启动前端演示站（默认 http://127.0.0.1:9527/）
+npm run php-dev      # 前端 + PHP 后端（保存截图需要后端）
+npm run py-dev       # 其他后端同理：py-dev / node-dev / go-dev / java-dev / c#-dev / rust-dev / aspx-dev
+```
+
+也可以直接下载 GitHub 仓库 ZIP 解压，进入根目录执行同样的命令。全部后端命令及生产预览命令见[本地运行](#本地运行)，接口说明见[后端接口文档](#后端接口文档)。
+
+### 方法二：npm 包（Vue 3 / Vite / Webpack 项目）
 
 ```bash
 npm install shearphoto
 ```
+
+详见 [Vue 3 用法](#vue-3-用法)。
+
+### 方法三：静态文件（原生 HTML / 传统页面）
+
+复制 `shearphoto_common/` 到站点可访问位置，引入 CSS 与 JS，详见[快速开始](#快速开始)。
 
 > 包内附带 TypeScript 类型声明（`index.d.ts`），无需额外安装类型包。本地开发需要 Node.js >= 22.12，运行时没有 Node 依赖。
 
