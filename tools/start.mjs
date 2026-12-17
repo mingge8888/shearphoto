@@ -441,8 +441,8 @@ function startupInfo() {
 	};
 }
 
-/*等 Vite 和后端都真正监听后输出启动信息卡，并按需打开浏览器；
-   带后端时一并等后端端口：Rust / Java 等首次编译可能要几十秒，提前打开页面会出现代理失败*/
+/*等前端和后端都真正监听后，才在启动流程的最后阶段输出启动信息卡并打开浏览器；
+   便携运行时下载、服务启动都在调用这里之前完成，超时 / 端口未就绪 / 子进程提前退出都不会输出启动卡片*/
 async function waitStartupAndReport() {
 	const needFrontend = !backendOnly;
 	const needBackend = !!backendKey;
@@ -450,7 +450,9 @@ async function waitStartupAndReport() {
 	let frontendReady = !needFrontend;
 	let backendReady = !needBackend;
 	let waitingLogged = false;
-	for (let i = 0; i < 600; i++) {
+	/*首次编译 Rust / Java 可能较慢，最多等 10 分钟；任一子进程退出会触发 shutdown，这里立即返回*/
+	for (let i = 0; i < 3000; i++) {
+		if (shuttingDown) return;
 		if (!frontendReady) frontendReady = await portOpen(frontendPort);
 		if (!backendReady) backendReady = await portOpen(SETTINGS.backend.port);
 		if (frontendReady && backendReady) break;
@@ -460,13 +462,20 @@ async function waitStartupAndReport() {
 		}
 		await sleep(200);
 	}
+	if (shuttingDown) return;
+	/*没有真正启动成功（超时 / 端口未就绪）不显示启动信息卡，避免看起来像启动成功*/
+	if ((needFrontend && !frontendReady) || (needBackend && !backendReady)) {
+		const missing = [];
+		if (needFrontend && !frontendReady) missing.push("前端端口 " + frontendPort);
+		if (needBackend && !backendReady) missing.push("后端端口 " + SETTINGS.backend.port);
+		console.error("[start] 启动未完成：" + missing.join("、") + " 仍未就绪，请检查上面的日志");
+		return;
+	}
 	/*等 Vite / 后端把启动日志刷完再整块输出，避免日志插进卡片把排版冲乱*/
 	await sleep(180);
+	if (shuttingDown) return;
 	printStartupBanner(startupInfo());
-	if (needBackend && !backendReady) {
-		console.log("[start] 后端端口 " + SETTINGS.backend.port + " 仍未就绪，请检查终端里的后端日志");
-	}
-	if (cli.open && needFrontend && frontendReady) {
+	if (cli.open && needFrontend) {
 		openBrowser(url);
 	}
 }
