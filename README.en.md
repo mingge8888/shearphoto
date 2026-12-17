@@ -78,6 +78,8 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only).
 
+The first `npm run` command installs project dependencies automatically, so there is no need to run `npm ci` manually.
+
 Frontend only:
 
 ```bash

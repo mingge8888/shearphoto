@@ -82,6 +82,8 @@ npm install shearphoto
 
 环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。
 
+首次运行任意 `npm run` 命令会自动安装项目依赖，不需要手动执行 `npm ci`。
+
 只启动前端：
 
 ```bash
