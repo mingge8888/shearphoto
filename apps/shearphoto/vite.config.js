@@ -105,7 +105,9 @@ function mappedFileUrl(mapping, file) {
 	return mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/");
 }
 
-const backendTarget = "http://" + SETTINGS.backend.host + ":" + SETTINGS.backend.port;
+/*Vite 代理连接地址：0.0.0.0 / :: 表示监听所有网卡，本机连接仍走 127.0.0.1*/
+const backendHost = SETTINGS.backend.host === "0.0.0.0" || SETTINGS.backend.host === "::" ? "127.0.0.1" : SETTINGS.backend.host;
+const backendTarget = "http://" + backendHost + ":" + SETTINGS.backend.port;
 /*核心脚本地址来自 SETTINGS.coreJsUrl：目录部分用于在 urlMap 里认出核心目录，文件名不参与映射*/
 const coreUrlPrefix = path.posix.dirname(SETTINGS.coreJsUrl);
 if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; })) {
