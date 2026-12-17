@@ -180,15 +180,26 @@ window.ShearPhoto.MINGGE(function () {
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 8px;font-size:14px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 18px 0 5px;background-position:right 4px center}
 }
+/*视口变窄：继续缩小左侧面板与按钮尺寸，保持实例居中*/
 @media (max-width:1399px){
-	.shearphoto-demo-split{display:flex;flex-direction:column;align-items:stretch;gap:14px}
-	.shearphoto-demo-panel-side{flex:none;max-width:none;width:100%}
-	.shearphoto-demo-toolbar-side{flex:none;gap:10px}
-	.shearphoto-demo-row{flex-wrap:wrap}
-	.shearphoto-demo-row .shearphoto-demo-group{flex:1 1 220px!important}
+	.shearphoto-demo-panel-side{padding:12px 10px}
+	.shearphoto-demo-row{gap:8px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}
+	.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 112px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group button,
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}
+}
+@media (min-width:1320px) and (max-width:1399px){
+	.shearphoto-demo-split{column-gap:clamp(20px,2vw,32px)}
+}
+/*已经缩到最小：不再把面板放到实例上方，改为实例向右靠，极窄时在卡片内横向滚动*/
+@media (max-width:1319px){
+	.shearphoto-demo-split{display:flex;align-items:stretch;justify-content:flex-start;gap:clamp(20px,2.2vw,28px);overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
+	.shearphoto-demo-panel-side{grid-column:auto;justify-self:auto;flex:0 0 328px;width:328px;min-width:328px;max-width:none}
+	.shearphoto-demo-stage-main{grid-column:auto;flex:0 0 auto}
 }
 @media (max-width:560px){
-	.shearphoto-demo-toolbar-side .shearphoto-demo-group{grid-template-columns:1fr}
 	.shearphoto-demo-card-instance1{padding:8px}
 }
 </style>
