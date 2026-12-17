@@ -43,7 +43,9 @@ ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for de
 
 ## Installation
 
-There are no runtime dependencies. Choose the method that fits your project:
+There are no runtime dependencies. Choose the method that fits your project.
+
+Online demos (GitHub Pages): [Basic example](https://mingge8888.github.io/shearphoto/index.html) · [ES Module example](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 example](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### Option 1: Run this repository directly (easiest)
 

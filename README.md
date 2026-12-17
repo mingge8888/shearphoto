@@ -47,7 +47,9 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 ## 安装
 
-运行时零依赖，按使用方式选择接入方法：
+运行时零依赖，按使用方式选择接入方法。
+
+在线演示（GitHub Pages）：[基础示例](https://mingge8888.github.io/shearphoto/index.html) · [ES Module 示例](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 示例](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### 方法一：直接运行本项目（最简单）
 
