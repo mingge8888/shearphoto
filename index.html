@@ -24,11 +24,23 @@
  * 1. 引入核心脚本 shearphoto_common/core/ShearPhoto.js
  * 2. 准备容器 <div id="shearphoto_demo1"></div>
  * 3. 初始化实例并传入参数；完整参数见 官方开发手册.html
- * 页面底部的 script 只放 demo 页面布局用的辅助 JS（示例相册、按钮事件绑定、实例 2/3），可整段删除
+ * 页面底部的 script 只放 demo 页面布局用的辅助 JS（按钮事件绑定、实例 2/3），可整段删除
  */
+
+/* 示例相册：src 是列表缩略图，url 是点击后载入的原图 */
+const demoAlbum = [
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/1.jpg", url: "shearphoto_common/static/file/shearphoto-photo/1.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/2.jpg", url: "shearphoto_common/static/file/shearphoto-photo/2.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/3.jpg", url: "shearphoto_common/static/file/shearphoto-photo/3.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/4.jpg", url: "shearphoto_common/static/file/shearphoto-photo/4.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/5.jpg", url: "shearphoto_common/static/file/shearphoto-photo/5.gif" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/6.jpg", url: "shearphoto_common/static/file/shearphoto-photo/6.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/7.jpg", url: "shearphoto_common/static/file/shearphoto-photo/7.jpg" },
+	{ src: "shearphoto_common/static/file/shearphoto-photo/thumb/8.jpg", url: "shearphoto_common/static/file/shearphoto-photo/8.jpg" }
+];
+
 window.ShearPhoto.MINGGE(function () {
 	const photo = new ShearPhoto;
-	const demoAlbum = window.demoAlbum; // 示例相册数据在页面底部 script
 	window.demoPhoto = photo;
 
 	photo.init({
@@ -288,9 +300,9 @@ window.ShearPhoto.MINGGE(function () {
 			</div>
 		</div>
 	</div>
-		<!-- 以下仅 demo 页面布局与交互的辅助 JS（示例相册、按钮事件绑定、实例 2/3），接口示例在页面顶部；已压缩 -->
+		<!-- 以下仅 demo 页面布局与交互的辅助 JS（按钮事件绑定、实例 2/3），接口示例与相册数据在页面顶部；已压缩 -->
 		<script type="text/javascript">
-window.demoAlbum=[{src:"shearphoto_common/static/file/shearphoto-photo/thumb/1.jpg",url:"shearphoto_common/static/file/shearphoto-photo/1.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/2.jpg",url:"shearphoto_common/static/file/shearphoto-photo/2.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/3.jpg",url:"shearphoto_common/static/file/shearphoto-photo/3.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/4.jpg",url:"shearphoto_common/static/file/shearphoto-photo/4.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/5.jpg",url:"shearphoto_common/static/file/shearphoto-photo/5.gif"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/6.jpg",url:"shearphoto_common/static/file/shearphoto-photo/6.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/7.jpg",url:"shearphoto_common/static/file/shearphoto-photo/7.jpg"},{src:"shearphoto_common/static/file/shearphoto-photo/thumb/8.jpg",url:"shearphoto_common/static/file/shearphoto-photo/8.jpg"}],window.ShearPhoto.MINGGE(function(){var o=window.demoPhoto,e=window.demoApi,t=window.demoAlbum,h=function(o){o.ImportAlbum(t,{mode:"append"});var e=document.getElementById("readyBadge");e&&(e.hidden=!1)};o&&(o.dom?h(o):o.on("ready",h));var r=document.querySelector(".shearphoto-demo-file-input");document.querySelector(".shearphoto-demo-toolbar").addEventListener("click",function(o){var t=o.target.getAttribute("data-action");t&&("external-file"===t?r.click():e&&e[t]&&e[t]())}),document.querySelector(".shearphoto-demo-effect-select").addEventListener("change",function(){e&&e.effect(this.value)}),document.querySelector(".shearphoto-demo-lang-select").addEventListener("change",function(){var o=this.value;e&&e.lang(o).then(function(){},function(e){console.warn("语言包加载失败："+o,e)})}),document.querySelector(".shearphoto-demo-tip-type").addEventListener("change",function(){this.value&&(e&&e.tip(this.value),this.value="")}),r.addEventListener("change",function(){this.files&&this.files[0]&&e&&e.file(this.files[0]),this.value=""});var a={lang:"zh",localSave:!0,uploadUrl:"/api/shearphoto",extraParams:{userId:1,token:"demo-token"},scopeWidth:"500",scopeHeight:"500",proportional:[1,"35%","35%"],loadTip:!1,HTML5Quality:1,HTML5FilesSize:50,HTML5Effects:!0,HTML5ZIP:[1200,1],outputSizes:[250,100,50],preview:["12%"],mobilePreview:!1,traverse:!0,translate3d:!0,allowResize:!0,previewRound:!0,roundCrop:!0};(new ShearPhoto).init(Object.assign({},a,{container:"shearphoto_demo2",roundCrop:!1,previewRound:!1,proportional:[0,"25%","25%"],preview:"12%",mobilePreview:"12%",ready:h})),(new ShearPhoto).init(Object.assign({},a,{container:"shearphoto_demo3",proportional:[.75,"35%"],roundCrop:!1,previewRound:!1,preview:[["9%","12%"]],HTML5Effects:!1,ready:h}))});
+window.ShearPhoto.MINGGE(function(){var e=window.demoPhoto,o=window.demoApi,t=function(e){e.ImportAlbum(demoAlbum,{mode:"append"});var o=document.getElementById("readyBadge");o&&(o.hidden=!1)};e&&(e.dom?t(e):e.on("ready",t));var n=document.querySelector(".shearphoto-demo-file-input");document.querySelector(".shearphoto-demo-toolbar").addEventListener("click",function(e){var t=e.target.getAttribute("data-action");t&&("external-file"===t?n.click():o&&o[t]&&o[t]())}),document.querySelector(".shearphoto-demo-effect-select").addEventListener("change",function(){o&&o.effect(this.value)}),document.querySelector(".shearphoto-demo-lang-select").addEventListener("change",function(){var e=this.value;o&&o.lang(e).then(function(){},function(o){console.warn("语言包加载失败："+e,o)})}),document.querySelector(".shearphoto-demo-tip-type").addEventListener("change",function(){this.value&&(o&&o.tip(this.value),this.value="")}),n.addEventListener("change",function(){this.files&&this.files[0]&&o&&o.file(this.files[0]),this.value=""});var i={lang:"zh",localSave:!0,uploadUrl:"/api/shearphoto",extraParams:{userId:1,token:"demo-token"},scopeWidth:"500",scopeHeight:"500",proportional:[1,"35%","35%"],loadTip:!1,HTML5Quality:1,HTML5FilesSize:50,HTML5Effects:!0,HTML5ZIP:[1200,1],outputSizes:[250,100,50],preview:["12%"],mobilePreview:!1,traverse:!0,translate3d:!0,allowResize:!0,previewRound:!0,roundCrop:!0};(new ShearPhoto).init(Object.assign({},i,{container:"shearphoto_demo2",roundCrop:!1,previewRound:!1,proportional:[0,"25%","25%"],preview:"12%",mobilePreview:"12%",ready:t})),(new ShearPhoto).init(Object.assign({},i,{container:"shearphoto_demo3",proportional:[.75,"35%"],roundCrop:!1,previewRound:!1,preview:[["9%","12%"]],HTML5Effects:!1,ready:t}))});
 		</script>
 </body>
 
