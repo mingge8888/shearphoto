@@ -18,7 +18,7 @@ export const SETTINGS = {
 
 	/*前端生产预览服务器（npm run dist / npm run preview）：提供 apps/shearphoto/dist 的构建产物；
 	  strictPort 同样为 true：9528 被旧进程占着时直接报错，不会悄悄换端口让人以为卡在旧页面上*/
-	preview: { host: "127.0.0.1", port: 9528, strictPort: true },
+	preview: { host: "0.0.0.0", port: 9528, strictPort: true },
 
 	/*构建产物资源前缀（Vite base）："./" = 相对路径，dist 放到任意子目录都能加载 js/css/favicon；
 	  "/" = 站点根目录。dev 始终按 "/" 处理，不受这里影响*/
