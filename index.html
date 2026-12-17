@@ -147,10 +147,10 @@ window.ShearPhoto.MINGGE(function () {
 /*导航（顶部横幅）：顶部只留约 2px 间距（抵掉容器上内边距的其余部分），四角统一圆角，底部留内容间隔*/
 .shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
 @media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}
-/*实例一：实例在左，外部接口操作面板放右侧并留出间距*/
+/*实例一：实例在左、外部接口操作面板在右，两者作为整体左右居中*/
 .shearphoto-demo-card-instance1{padding:16px}
-.shearphoto-demo-split{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;column-gap:clamp(28px,2.5vw,48px)}
-.shearphoto-demo-panel-side{display:flex;flex-direction:column;grid-column:3;grid-row:1;justify-self:start;width:100%;max-width:600px;box-sizing:border-box;margin-bottom:0;padding:12px 16px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff}
+.shearphoto-demo-split{display:flex;align-items:stretch;justify-content:center;gap:clamp(24px,2.5vw,48px)}
+.shearphoto-demo-panel-side{display:flex;flex-direction:column;order:2;flex:0 1 600px;width:600px;min-width:328px;max-width:600px;box-sizing:border-box;margin-bottom:0;padding:12px 16px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:10px;padding:0 2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head strong{color:#1f2937;font-size:14px;letter-spacing:.2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head span{line-height:1.4;color:#8a95a5;font-size:12px}
@@ -170,8 +170,9 @@ window.ShearPhoto.MINGGE(function () {
 .shearphoto-demo-toolbar-side .shearphoto-demo-group select:hover{background-color:#0c88b8;border-color:#0c88b8;box-shadow:0 6px 14px #0e9bd140}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group button:active{background-color:#0a7099;border-color:#0a7099}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group-single button{grid-column:1/-1}
-.shearphoto-demo-stage-main{grid-column:2;grid-row:1;min-width:0;align-items:flex-start;justify-content:center;padding:0}
-@media (min-width:1400px) and (max-width:1660px){
+.shearphoto-demo-stage-main{order:1;flex:0 0 auto;min-width:0;align-items:flex-start;justify-content:center;padding:0}
+/*视口变窄：面板随视口收窄，按钮字号与内边距逐级收紧，整体仍左右居中*/
+@media (min-width:1000px) and (max-width:1120px){
 	.shearphoto-demo-panel-side{padding:12px}
 	.shearphoto-demo-row{gap:10px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:12px 10px;gap:7px}
@@ -180,8 +181,7 @@ window.ShearPhoto.MINGGE(function () {
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 8px;font-size:14px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 18px 0 5px;background-position:right 4px center}
 }
-/*视口变窄：继续缩小右侧面板与按钮尺寸，保持实例居中*/
-@media (max-width:1399px){
+@media (max-width:999px){
 	.shearphoto-demo-panel-side{padding:12px 10px}
 	.shearphoto-demo-row{gap:8px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}
@@ -190,14 +190,10 @@ window.ShearPhoto.MINGGE(function () {
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}
 }
-@media (min-width:1320px) and (max-width:1399px){
-	.shearphoto-demo-split{column-gap:clamp(20px,2vw,32px)}
-}
-/*已经缩到最小：实例靠左、面板在右，不换行；极窄时在卡片内横向滚动*/
-@media (max-width:1319px){
-	.shearphoto-demo-split{display:flex;align-items:stretch;justify-content:flex-start;gap:clamp(20px,2.2vw,28px);overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
-	.shearphoto-demo-stage-main{grid-column:auto;order:1;flex:0 0 auto}
-	.shearphoto-demo-panel-side{grid-column:auto;justify-self:auto;order:2;flex:0 0 328px;width:328px;min-width:328px;max-width:none}
+/*面板已缩到最小宽度：保持实例在左、面板在右并排，极窄时在卡片内横向滚动*/
+@media (max-width:955px){
+	.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
+	.shearphoto-demo-panel-side{flex:0 0 328px;width:328px;min-width:328px;max-width:none}
 }
 @media (max-width:560px){
 	.shearphoto-demo-card-instance1{padding:8px}
