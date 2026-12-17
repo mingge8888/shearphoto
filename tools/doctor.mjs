@@ -97,8 +97,8 @@ async function main() {
 	}
 	row("coreJsUrl", SETTINGS.coreJsUrl);
 	row("pluginPath", SETTINGS.pluginPath);
-	row("imagesPath", [].concat(SETTINGS.imagesPath).map(function(item) {
-		return typeof item === "string" ? item : (item.path + (item.out ? " → " + item.out : ""));
+	row("copyPaths", [].concat(SETTINGS.copyPaths || []).map(function(item) {
+		return typeof item === "string" ? item : (item.from + (item.to ? " → " + item.to : ""));
 	}).join(", "));
 	row("coreCssUrl", SETTINGS.coreCssUrl);
 	row("packageEntry", SETTINGS.packageEntry);

@@ -112,13 +112,16 @@ if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; 
 	throw new Error("SETTINGS.urlMap 里缺少核心目录映射：urlPrefix 需要等于 " + coreUrlPrefix);
 }
 const pluginOutName = path.basename(SETTINGS.pluginPath);
-/*示例图片目录：配置里是相对仓库根的路径，可写字符串或 { path, out }；产物落在 dist/<out 或目录名>*/
-const demoImages = [].concat(SETTINGS.imagesPath).map(function(item) {
-	const isObject = typeof item !== "string";
-	const source = isObject ? item.path : item;
+/*构建复制项：from 是相对仓库根的目录或单个文件，to 是相对产物根的目标路径；
+  可写字符串、{ from, to } 或数组，省略 to 时按来源同名放置*/
+const distRoot = path.join(appRoot, "dist");
+const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
+	const isObject = !!item && typeof item === "object";
+	const from = isObject ? item.from : item;
+	const to = (isObject && item.to) || path.basename(from);
 	return {
-		root: path.resolve(repoRoot, source),
-		outName: (isObject && item.out) || path.basename(source)
+		source: path.resolve(repoRoot, from),
+		target: path.join(distRoot, to)
 	};
 });
 const packageEntry = path.resolve(repoRoot, SETTINGS.packageEntry);
@@ -162,45 +165,56 @@ const IMAGE_COMPRESSION = {
 	".avif": ["avif", { lossless: true }]
 };
 
-/*逐文件复制并压缩：目标目录结构与来源一致；单张压缩失败或压完更大时回退原图，不阻断构建*/
-async function copyImages(sharp, sourceRoot, destRoot) {
-	async function walk(from, to) {
-		fs.mkdirSync(to, { recursive: true });
-		for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-			const source = path.join(from, entry.name);
-			const target = path.join(to, entry.name);
-			if (entry.isDirectory()) {
-				await walk(source, target);
-				continue;
+/*复制单个文件：图片按构建规则无损压缩，失败或压完更大时回退原图，不阻断构建*/
+async function copyFileWithImages(sharp, source, target) {
+	const rule = IMAGE_COMPRESSION[path.extname(source).toLowerCase()];
+	if (rule) {
+		try {
+			const output = await sharp(source)[rule[0]](rule[1]).toBuffer();
+			/*已压过的 JPEG 用 quality 100 重编码会膨胀，只采用更小的结果*/
+			if (output.length < fs.statSync(source).size) {
+				fs.writeFileSync(target, output);
+				return;
 			}
-			const rule = IMAGE_COMPRESSION[path.extname(entry.name).toLowerCase()];
-			if (rule) {
-				try {
-					const output = await sharp(source)[rule[0]](rule[1]).toBuffer();
-					/*已压过的 JPEG 用 quality 100 重编码会膨胀，只采用更小的结果*/
-					if (output.length < fs.statSync(source).size) {
-						fs.writeFileSync(target, output);
-						continue;
-					}
-				} catch {
-					/*压缩失败走下面的原图复制*/
-				}
-			}
-			fs.copyFileSync(source, target);
+		} catch {
+			/*压缩失败走下面的原图复制*/
 		}
 	}
-	await walk(sourceRoot, destRoot);
+	fs.copyFileSync(source, target);
 }
 
-/*示例图片（含相册）构建时复制进产物：静态目录 = 示例图 + 相册，两者同一套复制 / 压缩规则*/
+/*复制目录：递归保持目录结构，文件走同一套压缩 / 复制规则*/
+async function copyDirWithImages(sharp, from, to) {
+	fs.mkdirSync(to, { recursive: true });
+	for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+		const source = path.join(from, entry.name);
+		const target = path.join(to, entry.name);
+		if (entry.isDirectory()) {
+			await copyDirWithImages(sharp, source, target);
+		} else {
+			await copyFileWithImages(sharp, source, target);
+		}
+	}
+}
+
+/*构建复制：来源是单个文件时只复制该文件，是目录时递归复制目录内容*/
+async function copyAsset(sharp, source, target) {
+	if (fs.statSync(source).isFile()) {
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		await copyFileWithImages(sharp, source, target);
+		return;
+	}
+	await copyDirWithImages(sharp, source, target);
+}
+
+/*构建时把 copyPaths 配置的目录 / 文件复制进产物*/
 function packageDemoAssets(sharp) {
-	const distRoot = path.join(appRoot, "dist");
 	return {
 		name: "shearphoto-package-assets",
 		apply: "build",
 		closeBundle: async function() {
-			for (const item of demoImages) {
-				await copyImages(sharp, item.root, path.join(distRoot, item.outName));
+			for (const item of copyItems) {
+				await copyAsset(sharp, item.source, item.target);
 			}
 		}
 	};

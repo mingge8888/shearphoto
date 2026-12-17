@@ -94,12 +94,13 @@ export const SETTINGS = {
 	  dev 下由 urlMap 的核心映射直接读取；目录改名后构建输出自动跟随*/
 	pluginPath: "shearphoto_common/core/shearphoto-plugin",
 
-	/*示例图片目录（相对仓库根目录；字符串、{ path, out } 或数组）：
-	  构建时逐项复制到 <产物根>/<out>，out 可指定子路径；dev 下由 urlMap 的静态映射直接读取。
-	  相册也在这里：复制到 image/shearphoto-photo，与 dev 的 /image/shearphoto-photo 是同一个 URL*/
-	imagesPath: [
-		//{ path: "shearphoto_common/static/images", out: "image" },
-		{ path: "shearphoto_common/static/file/shearphoto-photo", out: "image/shearphoto-photo" }
+	/*构建复制：从 from（相对仓库根目录的目录或单个文件）复制到产物根目录下的 to。
+	  单条、{ from, to } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
+	  省略 to 时按来源同名放置。
+	  相册：复制到 image/shearphoto-photo，与 dev 的 /image/shearphoto-photo 是同一个 URL*/
+	copyPaths: [
+		//{ from: "shearphoto_common/static/images", to: "image" },
+		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "image/shearphoto-photo" }
 	],
 
 	/*路径别名（值相对应用目录 apps/shearphoto）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
