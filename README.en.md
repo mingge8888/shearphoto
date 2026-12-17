@@ -49,7 +49,7 @@ No runtime dependencies. Pick the integration that fits your project:
 | --- | --- | --- |
 | npm package | Vue 3 / Vite / Webpack projects | `npm install shearphoto`, see [Vue 3 Usage](#vue-3-usage) |
 | Static files | Plain HTML / traditional pages | Copy `shearphoto_common/`, include the CSS and JS, see [Quick Start](#quick-start) |
-| Source | Local preview and development | `npm run shearphoto` (installs dependencies and starts), see [Local Development](#local-development) |
+| Source | Local preview and development | `npm run dev` (installs dependencies and starts; `npm run shearphoto` is an alias), see [Local Development](#local-development) |
 
 ```bash
 npm install shearphoto
@@ -68,7 +68,7 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 | Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
 | ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
-| Vue 3 (single-file component) | `index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:9527/` |
+| Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
 
@@ -76,16 +76,44 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 ## Local Development
 
-Requirements: Node.js >= 22.12.
+Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only).
+
+Frontend only:
 
 ```bash
-npm run shearphoto          # start the demo and open the browser (http://127.0.0.1:9527/)
-npm run shearphoto -- php   # start the PHP demo backend too; saving needs a backend
+npm run dev          # start the Vite dev server and open the browser (http://127.0.0.1:9527/)
+npm run dist         # build for production and start the local preview (http://127.0.0.1:9528/)
 ```
 
-Saving screenshots requires one of the demo backends (PHP / Python / Node.js / Go / Java / C# / Rust / ASPX); see [Backend Documentation](#backend-documentation) for the API contract.
+Start the frontend together with a demo backend (saving screenshots needs a backend):
 
-For deployment, put `apps/shearphoto/dist/` at the site root and merge `shearphoto_common/static/` into the site's `static/`; the upload endpoint is provided by your backend and passed through `uploadUrl`.
+```bash
+npm run php-dev      # frontend + PHP backend (development mode)
+npm run py-dev       # frontend + Python backend
+npm run node-dev     # frontend + Node.js backend
+npm run go-dev       # frontend + Go backend
+npm run java-dev     # frontend + Java backend
+npm run c#-dev       # frontend + C# backend
+npm run rust-dev     # frontend + Rust backend
+npm run aspx-dev     # frontend + ASPX backend (Windows only)
+```
+
+Build for production, preview, and start the matching backend:
+
+```bash
+npm run php-dist     # build + preview + PHP backend
+npm run py-dist      # build + preview + Python backend
+npm run node-dist    # build + preview + Node.js backend
+npm run go-dist      # build + preview + Go backend
+npm run java-dist    # build + preview + Java backend
+npm run c#-dist      # build + preview + C# backend
+npm run rust-dist    # build + preview + Rust backend
+npm run aspx-dist    # build + preview + ASPX backend (Windows only)
+```
+
+> `npm run shearphoto` is an alias for `npm run dev`; `npm run <backend>` (for example `npm run php`) starts only the backend; `npm run stop` stops all project services. See [Backend Documentation](#backend-documentation) for the API contract.
+
+Build and deployment: `npm run build` outputs `apps/shearphoto/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
 
 ---
 
@@ -173,7 +201,6 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
-      //Static asset directory: required
       //Output size limits: required
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -236,12 +263,12 @@ A classic page does not preload packs: Chinese is built in, and `init({ lang })`
 
 Each language module also writes its dictionary to `window.shearphoto.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
 
-Packs ship with the other runtime modules under `pluginUrl`, and each language is emitted as both `.js` and `.mjs`. ESM projects copy `core/shearphoto-plugin/lang` into their static directory, import the pack and register it with `addLang`:
+No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
 
 ```js
 import { ShearPhoto, addLang } from "shearphoto";
-// Language packs ship with the runtime modules, e.g. copied to public/static/core/shearphoto-plugin/lang/
-import en from "./public/static/core/shearphoto-plugin/lang/en.mjs";
+// Native ESM / repository demos can import by path without copying files
+import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
 addLang("en", en);
 
@@ -293,7 +320,6 @@ The corresponding options:
 
 ```js
 const options = {
-  //Static asset directory: required, points to public/shearphoto_common/static/
   //Output size limits: required; the array length is the number of images generated and uploaded
   outputSizes: [250, 100, 50],
   //Screenshot endpoint: required when saving
@@ -352,7 +378,7 @@ function fail(error) {
 
 > `container` is injected by the component automatically — **do not pass it yourself**.
 
-See [index.vue](index.vue) in the repository root for a complete runnable example, including annotations for every option, events and ref method calls.
+See [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue) for a complete runnable example, including annotations for every option, events and ref method calls.
 
 ### Events
 
@@ -1580,7 +1606,7 @@ photo.on("fail", function (error, instance) {
 </script>
 ```
 
-> Runnable versions of all of these APIs are available in the four examples: `index.html`, `index-module.html`, `index-vue.html` and `index.vue`.
+> Runnable versions of all of these APIs are available in the four examples: `index.html`, `index-module.html`, `index-vue.html` and `apps/shearphoto/src/views/index.vue`.
 
 ### Static API: Load External Scripts on Demand
 

@@ -53,7 +53,7 @@ ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | --- | --- | --- |
 | npm 包 | Vue 3 / Vite / Webpack 项目 | `npm install shearphoto`，详见 [Vue 3 用法](#vue-3-用法) |
 | 静态文件 | 原生 HTML / 传统页面 | 复制 `shearphoto_common/`，引入 CSS 与 JS，详见 [快速开始](#快速开始) |
-| 源码运行 | 本地体验与二次开发 | `npm run shearphoto`（自动装依赖并启动），详见 [本地运行](#本地运行) |
+| 源码运行 | 本地体验与二次开发 | `npm run dev`（自动装依赖并启动；`npm run shearphoto` 等价），详见 [本地运行](#本地运行) |
 
 ```bash
 npm install shearphoto
@@ -72,7 +72,7 @@ npm install shearphoto
 | 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
-| Vue 3（单文件组件） | `index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) | `http://127.0.0.1:9527/` |
+| Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[本地运行](#本地运行)。
 
@@ -80,16 +80,44 @@ npm install shearphoto
 
 ## 本地运行
 
-环境要求：Node.js >= 22.12。
+环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。
+
+只启动前端：
 
 ```bash
-npm run shearphoto          # 启动演示站并自动打开浏览器（默认 http://127.0.0.1:9527/）
-npm run shearphoto -- php   # 同时启动 PHP 演示后端；保存截图需要后端
+npm run dev          # 启动前端开发服务器并自动打开浏览器（默认 http://127.0.0.1:9527/）
+npm run dist         # 构建生产产物并启动本地预览（默认 http://127.0.0.1:9528/）
 ```
 
-保存截图需要启动任意一个演示后端（PHP / Python / Node.js / Go / Java / C# / Rust / ASPX），接口地址与字段见[后端接口文档](#后端接口文档)。
+启动前端并同时启动一个演示后端（保存截图需要后端）：
 
-部署时把 `apps/shearphoto/dist/` 放到站点根目录，再把 `shearphoto_common/static/` 合并进站点的 `static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
+```bash
+npm run php-dev      # 前端 + PHP 后端（开发模式）
+npm run py-dev       # 前端 + Python 后端
+npm run node-dev     # 前端 + Node.js 后端
+npm run go-dev       # 前端 + Go 后端
+npm run java-dev     # 前端 + Java 后端
+npm run c#-dev       # 前端 + C# 后端
+npm run rust-dev     # 前端 + Rust 后端
+npm run aspx-dev     # 前端 + ASPX 后端（仅 Windows）
+```
+
+构建生产产物并预览，同时启动对应后端：
+
+```bash
+npm run php-dist     # 构建 + 预览 + PHP 后端
+npm run py-dist      # 构建 + 预览 + Python 后端
+npm run node-dist    # 构建 + 预览 + Node.js 后端
+npm run go-dist      # 构建 + 预览 + Go 后端
+npm run java-dist    # 构建 + 预览 + Java 后端
+npm run c#-dist      # 构建 + 预览 + C# 后端
+npm run rust-dist    # 构建 + 预览 + Rust 后端
+npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
+```
+
+> `npm run shearphoto` 等价于 `npm run dev`；`npm run <后端>`（如 `npm run php`）只启动对应后端、不启动前端；`npm run stop` 可停止本项目所有服务。接口地址与字段见[后端接口文档](#后端接口文档)。
+
+构建与部署：`npm run build` 生成 `apps/shearphoto/dist/`，核心 JS/CSS、运行时模块与示例图片均已打进产物，直接把 `dist/` 目录部署到站点根目录即可，不需要再复制 `shearphoto_common/static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
 
 ---
 
@@ -177,7 +205,6 @@ photo.run("photo/1.jpg");
     var photo = new ShearPhoto;
     photo.init({
       container: "my-photo",
-      //静态资源目录：必填
       //输出尺寸上限：必填
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -224,7 +251,6 @@ npm install shearphoto
 
 ```js
 const options = {
-  //静态资源目录：必填，指向 public/shearphoto_common/static/
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
   outputSizes: [250, 100, 50],
   //截图接口：保存时必填
@@ -283,7 +309,7 @@ function fail(error) {
 
 > `container` 由组件自动注入，**不要自己传**。
 
-完整可运行示例见根目录 [index.vue](index.vue)，包含全部参数注解、事件和 ref 方法调用。
+完整可运行示例见 [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue)，包含全部参数注解、事件和 ref 方法调用。
 
 ### 事件
 
@@ -450,12 +476,12 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 语言模块会把字典同时写入 `window.shearphoto.langPacks` 登记表。模块脚本在同一页面只会执行一次；开发热更新或页面里出现第二个核心时，`loadLang` 会先查登记表，命中就直接补注册，**不再请求语言包**。只有 `onload` 后仍未注册才返回失败，不会换地址重复下载。
 
-与其它运行时模块一起部署在 `pluginUrl` 下，语言包同时产出 `.js` 与 `.mjs`。ESM 项目把 `core/shearphoto-plugin/lang` 复制到自己的静态目录后直接引入，再交给 `addLang` 注册：
+不需要复制语言包：npm 包里的运行时模块（含语言包）由核心按需动态 `import()` 加载；原生页面部署 `shearphoto_common` 时语言包也已经在 `pluginUrl` 指向的 `lang/` 目录下。需要手动注册时直接引入对应 `.mjs` 并交给 `addLang`：
 
 ```js
 import { ShearPhoto, addLang } from "shearphoto";
-// 语言包随运行时模块部署，例如复制到 public/static/core/shearphoto-plugin/lang/
-import en from "./public/static/core/shearphoto-plugin/lang/en.mjs";
+// 原生 ESM / 仓库示例可直接按路径引入，不需要额外复制
+import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
 addLang("en", en);
 
@@ -518,7 +544,7 @@ photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 
 
 可选，用于指定**运行时模块目录**（effects、gif、heic、shared 与 `lang/`），默认 `"shearphoto-plugin"`，相对核心 JS 地址解析；与后端接口 `uploadUrl` 相互独立。
 
-- 相对路径按页面地址解析，不拼接任何前缀；也支持根路径（`/static/core/shearphoto-plugin`）和 CDN 地址；
+- 相对路径按核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/）；也支持根路径（`/static/core/shearphoto-plugin`）和 CDN 地址；
 - `run` / `load` 的图片地址和相册的 `src` / `url` 都原样使用，不与 `pluginUrl` 拼接。
 
 ```js
@@ -527,7 +553,6 @@ photo.init({
   pluginUrl: "/static/core/shearphoto-plugin",
   outputSizes: [250, 100, 50]
 });
-```
 ```
 
 <a id="api-contract"></a>
@@ -1581,7 +1606,7 @@ photo.on("fail", function (error, instance) {
 </script>
 ```
 
-> 以上接口在四个示例中都有可运行版本：`index.html`、`index-module.html`、`index-vue.html`、`index.vue`。
+> 以上接口在四个示例中都有可运行版本：`index.html`、`index-module.html`、`index-vue.html`、`apps/shearphoto/src/views/index.vue`。
 
 ### 静态接口：按需加载外部脚本
 
