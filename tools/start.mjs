@@ -56,7 +56,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { download, ensureCargo, ensureIisExpress, ensureJdk, ensureRuntime, extract, formatMegabytes } from "./toolchain.mjs";
+import { download, ensureCargo, ensureIisExpress, ensureJdk, ensureRuntime, extract, formatMegabytes, manualDownloadError } from "./toolchain.mjs";
 import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
 import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
@@ -621,7 +621,13 @@ async function ensureWindowsMavenHome(backendCwd) {
 	fs.mkdirSync(staging, { recursive: true });
 	console.log("[java] 正在下载 Maven 到 " + path.relative(root, maven.home) + " …");
 	try {
-		const archive = await download("Maven", maven.url, staging);
+		let archive;
+		try {
+			archive = await download("Maven", maven.url, staging);
+		} catch (error) {
+			throw manualDownloadError(error, "Maven", maven.url, maven.home,
+				"下载 Maven 压缩包后解压到上述目录（目录内应有 bin/m2.conf），放好后重新执行当前启动命令");
+		}
 		if (maven.sha256) {
 			const actual = crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
 			if (actual.toLowerCase() !== maven.sha256.toLowerCase()) {
@@ -637,6 +643,7 @@ async function ensureWindowsMavenHome(backendCwd) {
 		if (!isMavenHome(maven.home)) throw new Error("Maven 安装不完整");
 		return maven.home;
 	} catch (error) {
+		if (error && error.manual) throw error;
 		throw new Error(error.message + "（可手动下载 " + maven.url + " 解压到 " + path.relative(root, maven.home) + "）");
 	} finally {
 		fs.rmSync(staging, { recursive: true, force: true });

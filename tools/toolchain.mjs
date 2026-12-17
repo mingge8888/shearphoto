@@ -17,7 +17,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
-import { canRun, isFile, isWin, listDirs, platformKey, winProgramRoots } from "./util.mjs";
+import { canRun, isFile, isWin, listDirs, platformKey, sleep, winProgramRoots } from "./util.mjs";
 
 /*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/settings.js 设置底部）：
   支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
@@ -244,25 +244,38 @@ function createProgress(label, total) {
 	};
 }
 
-export async function download(label, url, dir) {
-	let response;
-	/*大文件走 CDN，偶发连接被掐；重试两次比让用户重跑一遍 200MB 划算*/
-	for (let attempt = 1; ; attempt++) {
-		try {
-			response = await fetch(url);
-			break;
-		} catch (error) {
-			if (attempt >= 3) {
-				throw new Error("下载失败（网络错误：" + error.message + "）：" + url + "，请检查网络后重试。");
-			}
-			console.log("[" + label + "] 连接中断，重试第 " + attempt + " 次…");
-			await new Promise(function (resolve) {
-				setTimeout(resolve, 1000 * attempt);
-			});
-		}
-	}
+const DOWNLOAD_ATTEMPTS = 3;
+
+/*错误文案：保留主信息并带上 fetch 的底层原因（如 DNS 解析失败），方便判断网络问题*/
+function errorText(error) {
+	if (!error) return "未知错误";
+	const message = error.message ? String(error.message) : String(error);
+	const cause = error.cause && error.cause.message ? String(error.cause.message) : "";
+	return cause && message.indexOf(cause) === -1 ? message + "（" + cause + "）" : message;
+}
+
+/*连续下载失败后的统一收尾：清空放置目录里的残留文件，并给出手动下载地址、放置目录与操作步骤*/
+export function manualDownloadError(error, label, url, dir, steps) {
+	/*清空失败目录里的残留；删不掉也不能挡住后面的手动下载提示*/
+	try {
+		fs.rmSync(dir, { recursive: true, force: true });
+	} catch {}
+	const result = new Error(
+		errorText(error) + "\n" +
+		"请手动下载 " + label + "：\n" +
+		"  下载地址：" + url + "\n" +
+		"  放置目录：" + dir + "（已清空该目录内的残留文件）\n" +
+		"  操作方法：" + steps
+	);
+	result.manual = true;
+	return result;
+}
+
+/*单次下载：请求、写入文件并显示进度；失败时清理半截文件，由 download() 统一决定是否重试*/
+async function downloadOnce(label, url, dir) {
+	const response = await fetch(url);
 	if (!response.ok || !response.body) {
-		throw new Error("下载失败（HTTP " + response.status + "）：" + url);
+		throw new Error("HTTP " + response.status);
 	}
 	const total = Number(response.headers.get("content-length") || 0);
 	/*重定向后的最终地址才有真实文件名和扩展名*/
@@ -284,10 +297,27 @@ export async function download(label, url, dir) {
 		progress.abort();
 		fs.rmSync(archive, { force: true });
 		throw new Error("下载中断（已下载 " + formatMegabytes(received) + (total ? "/" + formatMegabytes(total) : "") + "）：" +
-			(error && error.message ? error.message : error) + "，请检查网络或磁盘空间后重试。");
+			errorText(error));
 	}
 	progress.finish(received);
 	return archive;
+}
+
+export async function download(label, url, dir) {
+	let reason = "";
+	/*连接失败、HTTP 错误、下载中途断流都算一次失败；连续 3 次失败后把原因交给调用方做手动下载指引*/
+	for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
+		try {
+			return await downloadOnce(label, url, dir);
+		} catch (error) {
+			reason = errorText(error);
+			if (attempt < DOWNLOAD_ATTEMPTS) {
+				console.log("[" + label + "] 第 " + attempt + " 次下载失败（" + reason + "），" + attempt + " 秒后重试…");
+				await sleep(1000 * attempt);
+			}
+		}
+	}
+	throw new Error("已连续 " + DOWNLOAD_ATTEMPTS + " 次下载失败：" + reason);
 }
 
 /*Windows 上解压必须交给系统自带的 bsdtar：Git Bash / MSYS 的 GNU tar 会排在 PATH 前面，
@@ -352,7 +382,13 @@ async function install(def, url, dir, names, versionArgs) {
 	  让之后每次都报“无法在当前系统执行”，重新下载也救不回来*/
 	if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
-	const archive = await download(label, url, dir);
+	let archive;
+	try {
+		archive = await download(label, url, dir);
+	} catch (error) {
+		throw manualDownloadError(error, label, url, dir,
+			"下载压缩包后解压到上述目录（目录内应能找到 " + names.join(" 或 ") + "），放好后重新执行当前启动命令");
+	}
 	try {
 		extract(archive, dir);
 	} finally {
@@ -516,7 +552,13 @@ export async function ensureCargo() {
 	confirmInstall(RUST, url);
 	fs.mkdirSync(dir, { recursive: true });
 	console.log("[" + RUST.label + "] 正在下载官方 rustup 安装器到 " + path.relative(projectRoot, dir) + " …");
-	const installer = await download(RUST.label, url, dir);
+	let installer;
+	try {
+		installer = await download(RUST.label, url, dir);
+	} catch (error) {
+		throw manualDownloadError(error, RUST.label, url, dir,
+			"下载 rustup-init 安装器后运行它完成 Rust 安装（Windows 为 rustup-init.exe；macOS / Linux 先 chmod +x），完成后重新执行当前启动命令");
+	}
 	if (!isWin) fs.chmodSync(installer, 0o755);
 	const args = [
 		"-y",
@@ -578,7 +620,15 @@ export async function ensureIisExpress() {
 	console.log("[" + IIS_EXPRESS.label + "] 正在下载 " + IIS_EXPRESS.label + " " + IIS_EXPRESS.version +
 		" 到 " + path.relative(projectRoot, dir) + " …");
 	fs.mkdirSync(dir, { recursive: true });
-	const msi = await download(IIS_EXPRESS.label, url, dir);
+	let msi;
+	try {
+		msi = await download(IIS_EXPRESS.label, url, dir);
+	} catch (error) {
+		const extractDir = path.join(dir, "files");
+		throw manualDownloadError(error, IIS_EXPRESS.label, url, dir,
+			"下载 MSI 后放到上述目录并解包到 " + extractDir +
+			"（可执行 msiexec /a <MSI 文件> /qn TARGETDIR=\"" + extractDir + "\"），或者直接安装 IIS Express，完成后重新执行当前启动命令");
+	}
 	const msiName = path.basename(msi);
 	const target = path.join(dir, "files");
 	fs.mkdirSync(target, { recursive: true });
