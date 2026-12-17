@@ -1,10 +1,13 @@
 /* ╔═══════════════════════════════════════════════════════════════════════════════════╗
  * ║  手动设置项  SETTINGS                                                             ║
  * ║                                                                                   ║
- * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里。                         ║
+ * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里；npm 包相关设置在        ║
+ * ║  npmConfig.js（自动合并进 SETTINGS）。                                            ║
  * ║  vite.config.js 与 tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。  ║
- * ║  本文件只放数据、不 import 任何模块：tools/ 读端口时不必加载 Vite 配置。          ║
+ * ║  本文件只放数据、不 import 构建依赖：tools/ 读端口时不必加载 Vite 配置。          ║
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
+import { NPM_CONFIG } from "./npmConfig.js";
+
 export const SETTINGS = {
 	/*前端 Vue 脚手架目录（相对仓库根目录）：npm run dev / build 都在这个目录里跑 Vite*/
 	frontendDir: "apps/shearphoto",
@@ -86,13 +89,9 @@ export const SETTINGS = {
 		}
 	},
 
-	/*核心脚本的对外地址（URL 完整路径）：目录部分用来在 urlMap 里认出核心目录，
-	  同时也是构建时运行时模块的落点前缀；改这里要同步改 urlMap 里的值，两处必须一致*/
-	coreJsUrl: "/js/ShearPhoto.js",
-
-	/*运行时模块目录（相对仓库根目录的完整路径）：构建时插件 chunk 输出到 <核心前缀>/<目录名>，
-	  dev 下由 urlMap 的核心映射直接读取；目录改名后构建输出自动跟随*/
-	pluginPath: "shearphoto_common/core/shearphoto-plugin",
+	/*npm 包相关设置（核心脚本 / 样式 / 插件地址、包源码与产物目录）统一在 npmConfig.js，
+	  这里合并进 SETTINGS，vite.config.js 与 tools/ 继续通过 SETTINGS 读取*/
+	...NPM_CONFIG,
 
 	/*构建复制：从 from（相对仓库根目录的目录或单个文件）复制到产物根目录下的 to。
 	  单条、{ from, to, isZip } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
@@ -110,19 +109,6 @@ export const SETTINGS = {
 	alias: {
 		"@img": "public/img"
 	},
-
-	/*核心样式文件的对外地址（URL 完整路径）：css:merge 按 urlMap 反查仓库内源码。
-	  注意：npm 包的 dist/chunks/css/shearphoto.css 由包内固定相对路径生成，不受这里影响；
-	  改了这个地址却没同步包内路径，会出现"核心内联样式"与"dist 样式文件"来源不一致*/
-	coreCssUrl: "/static/css/ShearPhoto.css",
-
-	/*npm 包源码入口（相对仓库根目录）：dev 别名到它，改核心源码即时热更新*/
-	packageEntry: "packages/shearphoto/src/index.js",
-
-	/*npm 包构建产物目录（相对仓库根目录）：演示站构建时从它拿核心 js / 核心 css / 插件，
-	  模拟 npm install shearphoto 的新用户（新用户没有源码，只能消费包产物）；
-	  构建前必须先构建 npm 包，npm run build 已按“先包后演示站”串行*/
-	packageDist: "packages/shearphoto/dist",
 
 	/*构建时图片压缩缓存目录（相对仓库根目录）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
 	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
