@@ -7513,6 +7513,33 @@ class ShearPhoto {
 			this._resizeObserver.observe(this.arg.container);
 		}
 	}
+	/*记录本轮响应式之后的容器状态：移动端维护 widget 像素宽度断环，桌面端恢复内联样式并记录
+	  上次布局基准宽度/是否为自适应容器，供下次主动重排和跨断点恢复使用*/
+	syncResponsiveBoxState(widget, containerWidth, mobileLayout) {
+		const arg = this.arg;
+		let root;
+		let outer;
+		let actualWidth;
+		if (mobileLayout) {
+			if (widget && arg._spMobileWidgetSaved) {
+				widget.style.width = containerWidth + "px";
+				widget.style.maxWidth = "none";
+			}
+			return;
+		}
+		root = this.dom && this.dom.root;
+		outer = root ? parseFloat(root.style.width) || 0 : 0;
+		if (widget && arg._spMobileWidgetSaved) {
+			widget.style.width = arg._spMobileWidgetSaved.width;
+			widget.style.maxWidth = arg._spMobileWidgetSaved.maxWidth;
+			arg._spMobileWidgetSaved = null;
+		}
+		actualWidth = getContainerWidth(arg.container);
+		this._spDesktopWidth = containerWidth;
+		this._spDesktopOuter = outer > 0 ? outer : containerWidth;
+		/*容器最终宽度跟着组件外框走，说明是 flex:0 0 auto 这类自适应外部容器*/
+		this._spAutoContainer = outer > 0 && Math.abs(actualWidth - outer) <= 1;
+	}
 	/*按当前容器和视口重新计算布局；containerWidth 由调用方传入时复用，避免重复读取布局*/
 	ResponsiveLayout(containerWidth) {
 		const arg = this.arg;
@@ -7541,13 +7568,21 @@ class ShearPhoto {
 		containerWidth = typeof containerWidth === "number" ? containerWidth : getContainerWidth(arg.container);
 		/*容器尚未测量时用视口宽度兜底，避免百分比解析成 0*/
 		if (!(containerWidth > 0)) containerWidth = viewportSize[0];
+		mobileLayout = isMobileLayout(arg, viewportSize);
+		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
+		/*自适应外部容器上一轮会被组件外框撑大 2px 左右；语言切换/重选等主动重排时
+		  沿用上次的布局基准宽度，不用被自己撑大的容器宽度，避免每次 +2px 累积*/
+		if (!mobileLayout && this._spAutoContainer && this._spDesktopWidth > 0 &&
+			this._spDesktopOuter > 0 && Math.abs(containerWidth - this._spDesktopOuter) <= 2) {
+			containerWidth = this._spDesktopWidth;
+		}
 		/*外部容器可能由组件内容撑出宽度（如 flex:0 0 auto / inline-block / fit-content）：
-		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸缩住并逐帧回流；
-		  这里按配置的像素宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
-		if (!editing && arg.mobileUI && typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 &&
-			!isMobileLayout(arg, viewportSize)) {
-			const targetOuter = arg._spBaseWidth + 2;
-			if (targetOuter > containerWidth && this.dom && this.dom.root) {
+		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸/编辑宽度缩住并逐帧回流；
+		  这里按配置宽度或上次桌面布局宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
+		if (arg.mobileUI && !mobileLayout && this.dom && this.dom.root) {
+			let targetOuter = typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
+			if (this._spDesktopWidth > targetOuter) targetOuter = this._spDesktopWidth;
+			if (targetOuter > containerWidth) {
 				const probeRoot = this.dom.root;
 				const probeWidget = probeRoot.parentNode;
 				const rootStyle = probeRoot.style;
@@ -7571,9 +7606,22 @@ class ShearPhoto {
 				}
 			}
 		}
+		/*移动端 widget 用 100% 宽度；若外部容器宽度由内容撑出，会形成百分比循环，
+		  这里给 widget 明确的像素宽度断开循环；切回 PC 后恢复原样式*/
+		if (widget) {
+			if (mobileLayout) {
+				if (!arg._spMobileWidgetSaved) {
+					arg._spMobileWidgetSaved = { width: widget.style.width, maxWidth: widget.style.maxWidth };
+				}
+				widget.style.width = containerWidth + "px";
+				widget.style.maxWidth = "none";
+			} else if (arg._spMobileWidgetSaved) {
+				widget.style.width = containerWidth + "px";
+				widget.style.maxWidth = "none";
+			}
+		}
 		/*特效栏宽度按当前容器宽度重新解析；auto 先让 CSS 撑开，再读实际宽度*/
 		const effectsSetting = effectsWidthSetting(arg);
-		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		const effectsMax = effectsMaxWidth(containerWidth);
 		arg.effectsWidth = effectsSetting;
 		/*特效区最大宽度 = 容器宽度 × 0.2：上限写进 CSS 变量，auto 撑开时也在这里截断，文字用省略号*/
@@ -7588,7 +7636,6 @@ class ShearPhoto {
 			/*syncEffectsWidth 只在状态变化时写 class/变量：稳态下这里读宽度不会触发写后读的强制同步布局*/
 			arg._spEffectsWidth = clampEffectsWidth(measureEffectsWidth(arg, effectsShown), containerWidth);
 		}
-		mobileLayout = isMobileLayout(arg, viewportSize);
 		/*预览单格白边框占用：移动端 1px×2，桌面 2px×2；排列和占位宽度都按这个值算*/
 		const previewBorder = previewBorderWidth(mobileLayout);
 		/*当前布局没有预览配置时，预览不占布局宽度，也不做排列计算*/
@@ -7717,6 +7764,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			}
 			/*截图区尺寸没变，但特效区、工具条、滑块与完成界面可能随视口/语言变化*/
 			finishResponsiveLayout(this, effectsShown, true);
+			this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
 			return;
 		}
 		arg.scopeWidth = size.width;
@@ -7737,6 +7785,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		}
 		this.resizeLayout();
 		finishResponsiveLayout(this, effectsShown, false);
+		this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
 	}
 	/*切换移动端 / 桌面端标记，并调整选图层的归属*/
 	applyMobile(mobile) {
@@ -8747,6 +8796,9 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		if (!this.arg || this._destroyed) return;
 		/*已在初始界面时只做清理，不再重复弹出选图提示*/
 		const initialNoImage = !this.artworkW || !this.artworkH;
+		/*重置前先记下容器宽度：close_/reset 会按旧 scopeWidth 收窄节点，
+		  自适应宽度的外部容器会跟着变窄，之后再取宽就回不到初始尺寸*/
+		const containerWidth = getContainerWidth(this.arg.container);
 		this.cancelSave();
 		this.clearComplete();
 		/*与插件内置“重新选择”保持一致：关闭预览、重置特效栏、释放旧图片地址*/
@@ -8764,7 +8816,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		this._gifRemoteUrl = false;
 		this.reset();
 		/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
-		this.ResponsiveLayout(getContainerWidth(this.arg.container));
+		this.ResponsiveLayout(containerWidth);
 		/*释放旧图引用，避免大图常驻内存*/
 		this.HTML5.Images = false;
 		/*外部直接调用 again() 时同步回到选图提示；初始界面调用不再提示*/
