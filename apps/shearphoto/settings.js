@@ -78,7 +78,7 @@ export const SETTINGS = {
 	  构建时逐项复制到 <产物根>/<out>，out 可指定子路径；dev 下由 urlMap 的静态映射直接读取。
 	  相册也在这里：复制到 image/shearphoto-photo，与 dev 的 /image/shearphoto-photo 是同一个 URL*/
 	imagesPath: [
-		{ path: "shearphoto_common/static/images", out: "image" },
+		//{ path: "shearphoto_common/static/images", out: "image" },
 		{ path: "shearphoto_common/static/file/shearphoto-photo", out: "image/shearphoto-photo" }
 	],
 
