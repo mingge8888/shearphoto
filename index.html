@@ -340,9 +340,48 @@ window.ShearPhoto.MINGGE(function () {
 			</div>
 		</div>
 	</div>
-				<!-- 以下仅 demo 页面按钮事件绑定的辅助 JS，接口示例、相册数据与各实例调用均在页面顶部；已压缩 -->
+						<!-- 以下仅 demo 页面按钮事件绑定的辅助 JS，接口示例、相册数据与各实例调用均在页面顶部 -->
 		<script type="text/javascript">
-window.ShearPhoto.MINGGE(function(){var e=window.demoApi,t=document.querySelector(".shearphoto-demo-file-input");document.querySelector(".shearphoto-demo-toolbar").addEventListener("click",function(n){var o=n.target.getAttribute("data-action");o&&("external-file"===o?t.click():e&&e[o]&&e[o]())}),document.querySelector(".shearphoto-demo-lang-select").addEventListener("change",function(){var t=this.value;e&&e.lang(t).then(function(){},function(e){console.warn("语言包加载失败："+t,e)})}),document.querySelector(".shearphoto-demo-tip-type").addEventListener("change",function(){this.value&&(e&&e.tip(this.value),this.value="")}),t.addEventListener("change",function(){this.files&&this.files[0]&&e&&e.file(this.files[0]),this.value=""})});
+/* demo 页面按钮事件绑定：只负责把点击/选择转发给顶部 demoApi，可按需删除 */
+(function () {
+	window.ShearPhoto.MINGGE(function () {
+		const api = window.demoApi;
+		const fileInput = document.querySelector(".shearphoto-demo-file-input");
+
+		// 外部接口工具条按钮：data-action 对应顶部 demoApi 里的方法名
+		document.querySelector(".shearphoto-demo-toolbar").addEventListener("click", function (event) {
+			const action = event.target.getAttribute("data-action");
+			if (!action) return;
+			if (action === "external-file") {
+				fileInput.click();
+				return;
+			}
+			if (api && api[action]) api[action]();
+		});
+
+		// 切换语言
+		document.querySelector(".shearphoto-demo-lang-select").addEventListener("change", function () {
+			const code = this.value;
+			if (!api) return;
+			api.lang(code).then(function () {}, function (error) {
+				console.warn("语言包加载失败：" + code, error);
+			});
+		});
+
+		// 顶部提示类型：选完自动回到“呼起提示”
+		document.querySelector(".shearphoto-demo-tip-type").addEventListener("change", function () {
+			if (!this.value) return;
+			if (api) api.tip(this.value);
+			this.value = "";
+		});
+
+		// 外部 input 选图：选完清空 value，方便重复选择同一张图
+		fileInput.addEventListener("change", function () {
+			if (this.files && this.files[0] && api) api.file(this.files[0]);
+			this.value = "";
+		});
+	});
+})();
 		</script>
 </body>
 
