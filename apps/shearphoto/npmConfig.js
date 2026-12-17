@@ -2,7 +2,7 @@
  * ║  npm 包设置  NPM_CONFIG                                                           ║
  * ║                                                                                   ║
  * ║  核心脚本 / 样式 / 插件与 npm 包（packages/shearphoto）对接的路径和地址。          ║
- * ║  settings.js 会自动合并进 SETTINGS，vite.config.js 与 tools/ 照常读取。            ║
+ * ║  appConfig.js 会自动合并进 SETTINGS，vite.config.js 与 tools/ 照常读取。           ║
  * ║  本文件只放数据、不 import 任何模块。                                              ║
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 export const NPM_CONFIG = {

@@ -19,7 +19,7 @@
  *   node tools/start.mjs --pkg npm   前端改消费 npm 安装的正式包（apps/shearphoto 依赖 shearphoto-npm，npm install 即可）
  *   node tools/start.mjs php --pkg npm   + PHP 后端；任何后端 / --dist 都可以叠加 --pkg npm
  *
- * 端口、监听地址、各后端运行目录等设置只在 apps/shearphoto/settings.js 的 SETTINGS 里改。
+ * 端口、监听地址、各后端运行目录等设置只在 apps/shearphoto/appConfig.js 的 SETTINGS 里改。
  * --dist 先完整构建一次，再启动 preview 预览生产产物（端口取 SETTINGS.preview.port），后端照常启动；
  *   构建失败会直接停止，不会拿旧产物充数。
  * --backend-only 只启动后端、不启动前端；启动前同样会清理本项目已有服务和端口占用，避免端口冲突。
@@ -927,7 +927,7 @@ async function main() {
 
 	/*端口自检：stop-servers 已清理本项目端口，这里仍被占用说明是清不掉的外部进程，给出明确提示*/
 	if (!backendOnly && await portOpen(frontendPort)) {
-		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/settings.js 的 " +
+		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/appConfig.js 的 " +
 			(isDist ? "SETTINGS.preview.port" : "SETTINGS.frontend.port") + " 换一个端口（临时可用 --port）。");
 		process.exit(1);
 	}

@@ -2,7 +2,7 @@
 /**
  * 后端运行环境引导：系统装了就直接用；没装就自动下载便携版到 runtime/<后端>/ 下（不再询问用户）。
  * 目标：npm run php-dev / go-dev / py-dev / java-dev 在 Windows / macOS / Linux 上只打一条命令就能跑。
- * 各后端便携版下载地址统一在 apps/shearphoto/settings.js 底部的 SETTINGS.runtimeDownloads 里配置。
+ * 各后端便携版下载地址统一在 apps/shearphoto/appConfig.js 底部的 SETTINGS.runtimeDownloads 里配置。
  *
  * 环境变量：
  *   PHP_BIN / GO_BIN / PYTHON_BIN   指定可执行文件（优先于自动探测）
@@ -19,7 +19,7 @@ import { pipeline } from "node:stream/promises";
 import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
 import { canRun, isFile, isWin, listDirs, platformKey, sleep, winProgramRoots } from "./util.mjs";
 
-/*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/settings.js 设置底部）：
+/*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/appConfig.js 设置底部）：
   支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
 export function runtimeUrl(name) {
 	const table = (SETTINGS && SETTINGS.runtimeDownloads) || {};
@@ -424,7 +424,7 @@ function confirmInstall(def, url) {
 	}
 	if (!url) {
 		throw new Error("未找到 " + def.label + "，且 SETTINGS.runtimeDownloads 没有配置当前平台（" + platformKey +
-			"）的下载地址。请在 apps/shearphoto/settings.js 里配置，或先安装 " + def.label + envHint(def) + "。");
+			"）的下载地址。请在 apps/shearphoto/appConfig.js 里配置，或先安装 " + def.label + envHint(def) + "。");
 	}
 }
 

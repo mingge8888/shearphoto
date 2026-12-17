@@ -82,7 +82,7 @@ async function main() {
 	}
 
 	console.log("");
-	console.log("当前设置（apps/shearphoto/settings.js 的 SETTINGS）");
+	console.log("当前设置（apps/shearphoto/appConfig.js 的 SETTINGS）");
 	row("frontendDir", SETTINGS.frontendDir);
 	row("frontend", SETTINGS.frontend.host + ":" + SETTINGS.frontend.port);
 	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);

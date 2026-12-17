@@ -2,13 +2,13 @@
  * ║  Vite 装配                                                                        ║
  * ║                                                                                   ║
  * ║  这里只放插件、别名与 dev / preview 接线；端口、接口地址、静态资源目录等可调项     ║
- * ║  全部在 settings.js 的 SETTINGS 里改，tools/ 下的启动脚本同样只读那一份。          ║
+ * ║  全部在 appConfig.js 的 SETTINGS 里改，tools/ 下的启动脚本同样只读那一份。         ║
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { SETTINGS } from "./settings.js";
+import { SETTINGS } from "./appConfig.js";
 /*通用能力全部来自仓库内的构建预设：静态映射 / 缓存头 / base64 外置 / 构建参数 / 接口代理*/
 import {
 	imageOptimizerOptions,
@@ -26,7 +26,7 @@ export { SETTINGS };
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
-/*urlMap 物理路径基准目录：相对应用目录（settings.js 所在目录）或绝对路径，默认 "../../" 即项目根目录*/
+/*urlMap 物理路径基准目录：相对应用目录（appConfig.js 所在目录）或绝对路径，默认 "../../" 即项目根目录*/
 const urlMapRoot = path.resolve(appRoot, SETTINGS.urlMapRoot || "../../");
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
