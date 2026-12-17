@@ -3306,12 +3306,14 @@ function setPointStyle(point, position, backgroundColor, color) {
 	}
 }
 
-/*视口尺寸：一次读取宽高，容器兜底和断点判断共用*/
+/*视口尺寸：一次读取宽高，容器兜底和断点判断共用；
+  取 window.innerWidth/innerHeight 与 @media 断点一致，不用会扣掉滚动条占位的 clientWidth/clientHeight，
+  否则横/竖滚动条出现时会导致断点提前触发或误判*/
 function readViewportSize() {
 	const root = document.documentElement;
 	return [
-		(root && root.clientWidth) || window.innerWidth || 0,
-		(root && root.clientHeight) || window.innerHeight || 0
+		window.innerWidth || (root && root.clientWidth) || 0,
+		window.innerHeight || (root && root.clientHeight) || 0
 	];
 }
 
@@ -7452,10 +7454,12 @@ class ShearPhoto {
 			let width;
 			let viewportWidth;
 			let viewportHeight;
+			let viewportSize;
 			if (!arg || !arg.container) return;
 			width = getContainerWidth(arg.container);
-			viewportWidth = document.documentElement.clientWidth || window.innerWidth || 0;
-			viewportHeight = document.documentElement.clientHeight || window.innerHeight || 0;
+			viewportSize = readViewportSize();
+			viewportWidth = viewportSize[0];
+			viewportHeight = viewportSize[1];
 			/*resize 事件和 ResizeObserver 会重复通知同一尺寸，只处理真正变化的宽度/视口*/
 			if (width === this_._responsiveLastWidth &&
 				viewportWidth === this_._responsiveLastViewportWidth &&
@@ -7475,9 +7479,10 @@ class ShearPhoto {
 		this._responsiveHandler = later;
 		/*记录初始尺寸，跳过 ResizeObserver 对初始布局的重复通知*/
 		if (this.arg && this.arg.container) {
+			const viewportSize = readViewportSize();
 			this._responsiveLastWidth = getContainerWidth(this.arg.container);
-			this._responsiveLastViewportWidth = document.documentElement.clientWidth || window.innerWidth || 0;
-			this._responsiveLastViewportHeight = document.documentElement.clientHeight || window.innerHeight || 0;
+			this._responsiveLastViewportWidth = viewportSize[0];
+			this._responsiveLastViewportHeight = viewportSize[1];
 		}
 		if (typeof window.ResizeObserver === "function" && this.arg && this.arg.container) {
 			this._resizeObserver = new window.ResizeObserver(later);
