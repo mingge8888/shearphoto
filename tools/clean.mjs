@@ -2,7 +2,7 @@
 /**
  * 一键清理：构建产物、Vite / 图片压缩缓存、演示截图输出和后端便携运行时。
  * 只删下面清单里的路径，不碰源码和依赖目录。
- * 运行：npm run clean
+ * 运行：npm run clean；npm run cleanAll（--all）会连 .git 一起删掉。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,6 +16,10 @@ const targets = [
 	["图片压缩缓存", path.join(root, "node_modules/.cache/shearphoto-images")],
 	["后端便携运行时", path.join(root, "runtime")]
 ];
+/*--all（npm run cleanAll）：在常规清理基础上连 .git 一起删掉*/
+if (process.argv.includes("--all")) {
+	targets.push(["Git 仓库（.git）", path.join(root, ".git")]);
+}
 
 let removed = 0;
 

@@ -51,6 +51,7 @@
 		"stop": "node tools/stop-servers.mjs",
 		"doctor": "node tools/doctor.mjs",
 		"clean": "node tools/clean.mjs",
+		"cleanAll": "node tools/clean.mjs --all",
 		"publish:lib": "npm publish -w shearphoto"
 	},
 	"devDependencies": {
