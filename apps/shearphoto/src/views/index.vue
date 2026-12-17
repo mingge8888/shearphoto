@@ -41,7 +41,10 @@
 					<span v-if="completeData" class="shearphoto-demo-status">已生成 {{ completeData.length }} 种尺寸</span>
 					<span v-else>按钮直接调用组件方法，效果与插件内置工具条一致</span>
 				</div>
-				<p class="demo-env"></p>
+				<div class="shearphoto-demo-env">
+					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[options.uploadUrl].status">{{ backendEnvs[options.uploadUrl].text }}</span>
+				</div>
 				<div class="shearphoto-demo-toolbar">
 					<div class="shearphoto-demo-group">
 						<span class="shearphoto-demo-group-label">图片</span>
@@ -112,6 +115,10 @@
 					<strong>实例 2（自由方形截框 ）</strong>
 					<span>roundCrop: false、previewRound: false，截框与预览都是自由方形 ，其余参数与实例 1 一致</span>
 				</div>
+				<div class="shearphoto-demo-env">
+					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[squareOptions.uploadUrl].status">{{ backendEnvs[squareOptions.uploadUrl].text }}</span>
+				</div>
 			</div>
 			<div class="shearphoto-demo-stage">
 				<ShearPhoto :options="squareOptions" @ready="importDemoAlbum" />
@@ -123,6 +130,10 @@
 				<div class="shearphoto-demo-panel-head">
 					<strong>实例 3（3:4 长方形截框 · 关闭特效）</strong>
 					<span>proportional: [0.75, …] 与 preview: [["18%", "24%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+				</div>
+				<div class="shearphoto-demo-env">
+					<span class="shearphoto-demo-env-label">内置后端环境</span>
+					<span class="shearphoto-demo-env-chip" :class="'is-' + backendEnvs[noEffectsOptions.uploadUrl].status">{{ backendEnvs[noEffectsOptions.uploadUrl].text }}</span>
 				</div>
 			</div>
 			<div class="shearphoto-demo-stage">
@@ -294,6 +305,23 @@ const noEffectsOptions = Object.assign({}, options, {
 	HTML5Effects: false
 });
 
+/*内置后端环境：GET 各实例的 uploadUrl 探测一次，后端返回 { backend, name }；探测不到显示"未检测到"*/
+const backendEnvs = ref({});
+function detectBackend(url) {
+	if (backendEnvs.value[url]) return;
+	backendEnvs.value[url] = { status: "loading", text: "检测中…" };
+	fetch(url, { cache: "no-store" })
+		.then(function (response) { return response.ok ? response.json() : null; })
+		.then(function (data) {
+			const name = data && typeof data.name === "string" ? data.name.trim() : "";
+			backendEnvs.value[url] = name ? { status: "ok", text: name } : { status: "none", text: "未检测到" };
+		})
+		.catch(function () {
+			backendEnvs.value[url] = { status: "none", text: "未检测到" };
+		});
+}
+[options, squareOptions, noEffectsOptions].forEach(function (item) { detectBackend(item.uploadUrl); });
+
 const pretty = computed(() => {
 	return completeData.value ? JSON.stringify(completeData.value, null, 2) : "";
 });
@@ -430,4 +458,14 @@ function setPortrait() {
 @media (max-width:760px){.shearphoto-demo-head{padding:16px 18px;border-radius:12px}.shearphoto-demo-head h1{font-size:19px}.shearphoto-demo-head::before{width:160px;height:160px;top:-80px;right:-30px}.shearphoto-demo-head::after{width:110px;height:110px;bottom:-60px;right:-10px}.shearphoto-demo-head-main{gap:10px}.shearphoto-demo-head-avatar{width:46px;height:46px}}
 /*导航（顶部横幅）：顶部只留约 2px 间距（抵掉容器上内边距的其余部分），四角统一圆角，底部留内容间隔*/
 .shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
-@media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}</style>
+@media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}
+/*内置后端环境：标签 + 状态胶囊（检测中脉冲 / 已检测绿色 / 未检测到灰色虚线）*/
+.shearphoto-demo-env{flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;display:flex}
+.shearphoto-demo-env:last-child{margin-bottom:0}
+.shearphoto-demo-env-label{color:#64748b;letter-spacing:.3px;font-size:12px}
+.shearphoto-demo-env-chip{color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;border-radius:999px;align-items:center;gap:6px;padding:3px 10px 3px 8px;font-size:12px;font-weight:600;line-height:1.4;display:inline-flex}
+.shearphoto-demo-env-chip::before{content:"";background:currentColor;border-radius:50%;flex:none;width:6px;height:6px;animation:shearphoto-demo-env-pulse 1s ease-in-out infinite}
+.shearphoto-demo-env-chip.is-ok{color:#047857;background:#ecfdf5;border-color:#a7f3d0}
+.shearphoto-demo-env-chip.is-none{color:#64748b;background:#f1f5f9;border-color:#cbd5e1;border-style:dashed}
+.shearphoto-demo-env-chip.is-ok::before,.shearphoto-demo-env-chip.is-none::before{animation:none}
+@keyframes shearphoto-demo-env-pulse{50%{opacity:.25}}</style>
