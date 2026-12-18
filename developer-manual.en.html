@@ -269,6 +269,43 @@
 			text-decoration: underline;
 		}
 
+		/* Body language switch link: standalone pill matching the top navigation style */
+		.markdown-body p.manual-lang-row a {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			margin-left: 6px;
+			padding: 3px 12px;
+			border: 1px solid rgba(37, 99, 235, .22);
+			border-radius: 999px;
+			background: linear-gradient(135deg, #f0f7ff, #e0efff);
+			color: #1d6fe0;
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 1.5;
+			vertical-align: 1px;
+			box-shadow: 0 4px 10px rgba(37, 99, 235, .12);
+			transition: transform .2s, box-shadow .2s, background-color .2s, border-color .2s, color .2s;
+		}
+
+		.markdown-body p.manual-lang-row a::before {
+			content: "";
+			flex: none;
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			background: currentColor;
+		}
+
+		.markdown-body p.manual-lang-row a:hover {
+			border-color: rgba(37, 99, 235, .45);
+			background: linear-gradient(135deg, #e6f2ff, #d2e7ff);
+			color: #1558c0;
+			text-decoration: none;
+			transform: translateY(-1px);
+			box-shadow: 0 8px 16px rgba(37, 99, 235, .2);
+		}
+
 		.markdown-body strong {
 			color: #111827;
 		}
@@ -619,6 +656,15 @@
 				article.querySelectorAll("img").forEach(function (img) {
 					img.loading = img.closest(".author") ? "eager" : "lazy";
 					img.decoding = "async";
+				});
+
+				/* Tag the top language-switch paragraph so the language link renders as a pill button */
+				article.querySelectorAll("p").forEach(function (p) {
+					if (!p.querySelector("a")) return;
+					var text = p.textContent.replace(/\s+/g, " ").trim();
+					if (/^语言\s*\/\s*Language/.test(text) || /^Language\s*[:：]/.test(text)) {
+						p.classList.add("manual-lang-row");
+					}
 				});
 			}
 
