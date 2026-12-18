@@ -1822,8 +1822,9 @@
 	width: var(--shearphoto-mobile-row-width, 100%) !important;
 	max-width: 100%;
 	margin-left: 0;
-	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中*/
-	margin-right: var(--shearphoto-mobile-preview-offset, 0px);
+	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中；
+	  需要 !important 覆盖 JS 初始化写入的内联 margin-right: 0，否则预览显示时整条会往右偏*/
+	margin-right: var(--shearphoto-mobile-preview-offset, 0px) !important;
 	padding: 12px 0 0;
 	box-sizing: border-box;
 }
