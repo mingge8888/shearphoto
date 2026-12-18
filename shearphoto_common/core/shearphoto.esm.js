@@ -447,6 +447,8 @@ class DragMoveHandler {
 		this._this = this_;
 		this._apply = apply;
 		this._state = state;
+		/*记录绑定时使用的事件数组，清理一律用记录值，避免 eveMold 被新手势覆盖后删错监听*/
+		this._events = null;
 		this._pendingEve = null;
 		this._rafId = 0;
 		this._frame = this._onFrame.bind(this);
@@ -537,30 +539,35 @@ function applyMoveDivDrag(state, eve) {
 	const iT = clampRange(eveclientY - state.disY, -state.shifting[1], state.maxT);
 	this_.HTML5.setLT(state.argform, iL + "px", iT + "px");
 	const moveFun = state.MoveFun;
-	moveFun(iL, iT, state.MoveScale);
+	if (state.MoveCtx) moveFun(state.MoveCtx, iL, iT, state.MoveScale);
+	else moveFun(iL, iT, state.MoveScale);
 	return false;
 }
 
 /*绑定拖动结束事件：document / window 双绑，触摸同时锁页面手势*/
 function bindDragEnd(this_) {
+	const events = this_.eveMold;
 	const oldUp = this_.DomUpEve;
 	if (oldUp) {
+		/*清理旧监听用旧 handler 记录的事件数组，避免 eveMold 已被新手势覆盖后删错监听*/
+		const oldEvents = oldUp._events || events;
 		/*上一轮拖动未正常结束：先释放它持有的页面手势锁，避免重复锁计数泄漏*/
 		if (oldUp._pageLocked) {
 			oldUp._pageLocked = false;
 			unlockPageGesture();
 		}
-		this_.delEvent(document, this_.eveMold[2], oldUp);
-		this_.delEvent(window, this_.eveMold[2], oldUp);
+		this_.delEvent(document, oldEvents[2], oldUp);
+		this_.delEvent(window, oldEvents[2], oldUp);
 		this_.delEvent(window, "blur", oldUp);
 		/*上一轮触摸可能遗留 touchcancel，避免多次触发结束回调*/
-		if (this_.eveMold[0] === "touchstart") this_.delEvent(document, "touchcancel", oldUp);
+		if (oldEvents[0] === "touchstart") this_.delEvent(document, "touchcancel", oldUp);
 	}
 	const up = this_.DomUpEve = this_.DomUp();
-	this_.addEvent(document, this_.eveMold[2], up);
-	this_.addEvent(window, this_.eveMold[2], up);
+	up._events = events;
+	this_.addEvent(document, events[2], up);
+	this_.addEvent(window, events[2], up);
 	this_.addEvent(window, "blur", up);
-	if (this_.eveMold[0] === "touchstart") {
+	if (events[0] === "touchstart") {
 		up._pageLocked = true;
 		lockPageGesture();
 		this_.addEvent(document, "touchcancel", up);
@@ -574,7 +581,10 @@ function cancelDragMove(this_, keepListener) {
 	if (!move) return false;
 	/*取消合并到下一帧的残留移动，避免解绑后旧坐标仍写回 DOM*/
 	move.cancel();
-	if (keepListener !== true) this_.delEvent(document, this_.eveMold[1], move);
+	if (keepListener !== true) {
+		const events = move._events || this_.eveMold;
+		this_.delEvent(document, events[1], move);
+	}
 	return true;
 }
 
@@ -584,10 +594,12 @@ function unbindDrag(this_) {
 	if (this_.eveMold) {
 		cancelDragMove(this_);
 		if (up) {
-			this_.delEvent(document, this_.eveMold[2], up);
-			this_.delEvent(window, this_.eveMold[2], up);
+			/*删监听用 up 绑定时记录的事件数组，兼容尚未记录 _events 的旧处理器*/
+			const events = up._events || this_.eveMold;
+			this_.delEvent(document, events[2], up);
+			this_.delEvent(window, events[2], up);
 			this_.delEvent(window, "blur", up);
-			if (this_.eveMold[0] === "touchstart") this_.delEvent(document, "touchcancel", up);
+			if (events[0] === "touchstart") this_.delEvent(document, "touchcancel", up);
 		}
 	}
 	this_.DomMoveEve = false;
@@ -725,6 +737,8 @@ class DragEndHandler {
 		this._afterFlush = afterFlush || null;
 		this._done = false;
 		this._pageLocked = false;
+		/*记录绑定时使用的事件数组，清理一律用记录值*/
+		this._events = null;
 	}
 	handleEvent() {
 		return this.finish();
@@ -7985,6 +7999,144 @@ class CropResizeDownHandler {
 	}
 }
 
+/*缩放条轨道事件处理器：鼠标与触摸共用同一实例，按事件类型分发到共享函数，状态放在 zoom state 上*/
+class ZoomTrackHandler {
+	constructor(state) {
+		this._state = state;
+	}
+	handleEvent(event) {
+		const state = this._state;
+		const type = event.type;
+		if (type === "mousedown" || type === "touchstart") zoomTrackStart(state, event);
+		else if (type === "mousemove" || type === "touchmove") zoomTrackMove(state, event);
+		else if (type === "mouseup" || type === "touchend" || type === "touchcancel") zoomEndTrackDrag(state, event);
+		else if (type === "blur") zoomStopTrackDrag(state);
+	}
+}
+
+/*缩放条拖动共享函数：原 zoom() 内闭包按 D3 提升为顶层函数，每次缩放的独立状态通过 state 显式传入*/
+function zoomPoint(event) {
+	if (event && event.touches) return event.touches.length ? event.touches[0] : null;
+	return event || null;
+}
+
+function zoomApplyTrackPoint(state, point) {
+	const zoom = state.zoom;
+	const rect = state.trackRect || state.track.getBoundingClientRect();
+	const barWidth = state.barWidth;
+	const maxL = Math.max(0, zoom.ReckonWH.W - barWidth);
+	let L = point.clientX - rect.left - barWidth / 2;
+	const top = state.barTop;
+	L = L < 0 ? 0 : (L > maxL ? maxL : L);
+	/*走统一的位置写入，兼容 translate3d 与 left 两种模式，避免直接改 left 造成偏移叠加*/
+	zoom.HTML5.setLT(state.Draggable, L + "px", top + "px");
+	zoomMoveFun(state, L);
+}
+
+function zoomStopTrackDrag(state) {
+	const trackDrag = state.trackDrag;
+	if (!trackDrag) return;
+	const handler = state.handler;
+	const instance = state.this_;
+	let i;
+	for (i = 0; i < trackDrag.moves.length; i++) instance.delEvent(document, trackDrag.moves[i], handler);
+	for (i = 0; i < trackDrag.ends.length; i++) {
+		instance.delEvent(document, trackDrag.ends[i], handler);
+	}
+	instance.delEvent(window, "blur", handler);
+	state.trackRect = null;
+	state.trackDrag = null;
+}
+
+function zoomEndTrackDrag(state, event) {
+	if (state.trackDrag && event) {
+		const point = event.changedTouches && event.changedTouches[0] ? event.changedTouches[0] : event;
+		if (point && isNumber(point.clientX)) zoomApplyTrackPoint(state, point);
+	}
+	zoomStopTrackDrag(state);
+}
+
+function zoomTrackMove(state, event) {
+	const instance = state.this_;
+	if (!state.trackDrag || instance.pinchActive || instance._saving) return;
+	const point = zoomPoint(event);
+	let now;
+	if (!point) return;
+	event.cancelable && event.preventDefault && event.preventDefault();
+	now = Date.now();
+	if (now - state.trackLast < 15) return;
+	state.trackLast = now;
+	zoomApplyTrackPoint(state, point);
+}
+
+function zoomTrackStart(state, event) {
+	const instance = state.this_;
+	const target = event.target || event.srcElement;
+	const point = zoomPoint(event);
+	let i;
+	if (!point || target === state.Draggable || instance.pinchActive || instance._saving) return;
+	/*正在拖动截框或手柄时，第二根手指不要再来抢滑块*/
+	if (instance.DomMoveEve || (instance.MoveDiv && instance.MoveDiv.DomMoveEve)) return;
+	if (event.touches && event.touches.length > 1) return;
+	event.cancelable && event.preventDefault && event.preventDefault();
+	zoomStopTrackDrag(state);
+	state.trackRect = state.track.getBoundingClientRect();
+	zoomApplyTrackPoint(state, point);
+	state.trackLast = Date.now();
+	state.trackDrag = event.touches
+		? { moves: ["touchmove"], ends: ["touchend", "touchcancel"] }
+		: { moves: ["mousemove"], ends: ["mouseup"] };
+	instance.addEvent(document, state.trackDrag.moves[0], state.handler);
+	for (i = 0; i < state.trackDrag.ends.length; i++) instance.addEvent(document, state.trackDrag.ends[i], state.handler);
+	instance.addEvent(window, "blur", state.handler);
+}
+
+function zoomUnbindTrack(state) {
+	zoomStopTrackDrag(state);
+	state.this_.delEvent(state.track, "mousedown", state.handler);
+	state.this_.delEvent(state.track, "touchstart", state.handler);
+}
+
+function zoomMoveFun(state, L) {
+	const this_ = state.this_;
+	const bisect = state.bisect;
+	const zoom = state.zoom;
+	const Draggable = state.Draggable;
+	let schedule;
+	if (L < bisect) schedule = Math.round(state.Zoomout * L + 10) / 100;
+	else schedule = Math.round(L * state.magnify - 100) / 100;
+	let W = Math.round(this_.artworkW * schedule),
+		H = Math.round(this_.artworkH * schedule);
+	W < state.MW && (W = state.MW, H = Math.round(W / this_.ImgScales));
+	H < state.MH && (H = state.MH, W = Math.round(H * this_.ImgScales));
+	const IMGWH = this_.ImgRotateFun(W, H);
+	this_.ImgWidth = IMGWH[0];
+	this_.ImgHeight = IMGWH[1];
+	setImageSize(this_.arg, W, H);
+	setPreviewWH(this_, W, H);
+	this_.setinitial(this_.arg, true);
+	/*移动端轨道加高到 40px 后，拖动仍只允许横向；纵向强制居中，
+	  否则手指上下滑动会把蓝色滑块拖离轨道*/
+	zoom.HTML5.setLT(Draggable, L + "px", state.barTop + "px");
+}
+
+function zoomDivDownFun(this_, state) {
+	const instance = state.this_;
+	instance.saveL = instance.formLeft + instance.relatL;
+	instance.saveT = instance.formTop + instance.relatT;
+}
+
+/*缩放条统一解绑：原 zoomEve 闭包提升为共享函数，从实例的 _zoomState 读取本次缩放状态*/
+function zoomCleanup() {
+	const state = this._zoomState;
+	if (!state) return;
+	this._zoomState = null;
+	const zoom = state.zoom;
+	zoom.delDownEve();
+	if (zoom.eveMold) unbindDrag(zoom);
+	zoomUnbindTrack(state);
+}
+
 class shearphoto {
 	constructor() {
 		this.transform = this.DomMoveEve = this.DomUpEve = this.MoveDivEve = this.zoomEve = this.eveMold = false;
@@ -8040,6 +8192,9 @@ class shearphoto {
 		this.preview.WH = [];
 		this.preview.parentNodes = false;
 		this.preview.arg = false;
+		this.preview._arg = false;
+		this.preview._main = false;
+		this.preview._clipNodes = null;
 		this.preview.EffTrue = false;
 	}
 	transformFun() {
@@ -9878,15 +10033,13 @@ class shearphoto {
 	}
 	zoom() {
 		const this_ = this;
-		let zoom;
-		let zoomMoveFun;
-		if (!this_.arg || !this_.arg.ZoomDist || !this_.arg.ZoomBar) return;
-		/*重建前先清理上一轮缩放条拖动与轨道监听，避免重复绑定泄漏*/
+		/*重建前先清理上一轮缩放条拖动与轨道监听，避免重复绑定泄漏；先清理再判断参数，arg 失效时旧监听也能解绑*/
 		if (isFunction(this_.zoomEve)) {
 			this_.zoomEve();
 			this_.zoomEve = false;
 		}
-		zoom = new shearphoto.MoveDiv();
+		if (!this_.arg || !this_.arg.ZoomDist || !this_.arg.ZoomBar) return;
+		const zoom = new shearphoto.MoveDiv();
 		zoom._size_(this_.arg.ZoomDist);
 		zoom.selectionempty = this_.selectionempty;
 		zoom.HTML5 = this.HTML5;
@@ -9894,40 +10047,37 @@ class shearphoto {
 		const track = this_.arg.ZoomDist;
 		let MH;
 		let MW;
-
-		function SetMHW(PRO) {
-			if (PRO) {
-				MH = this_.min;
-				MW = Math.round(MH * PRO);
-				if (MW < this_.min) {
-					MW = this_.min;
-					MH = Math.round(MW / PRO);
-				}
-			} else {
-				MW = MH = this_.min;
+		const PRO = this_.arg.proportional[0];
+		if (PRO) {
+			MH = this_.min;
+			MW = Math.round(MH * PRO);
+			if (MW < this_.min) {
+				MW = this_.min;
+				MH = Math.round(MW / PRO);
 			}
+		} else {
+			MW = MH = this_.min;
 		}
-		SetMHW(this_.arg.proportional[0]);
 		/*保持原变量语义：先声明后赋值，zoomMoveFun 在赋值点之前被调用时读到 undefined 而不是抛 TDZ*/
-		let zoomMAx, bisect, magnify, Zoomout;
-		zoomMoveFun = function(L) {
-			let schedule;
-			if (L < bisect) schedule = Math.round(Zoomout * L + 10) / 100;
-			else schedule = Math.round(L * magnify - 100) / 100;
-			let W = Math.round(this_.artworkW * schedule),
-				H = Math.round(this_.artworkH * schedule);
-			W < MW && (W = MW, H = Math.round(W / this_.ImgScales));
-			H < MH && (H = MH, W = Math.round(H * this_.ImgScales));
-			const IMGWH = this_.ImgRotateFun(W, H);
-			this_.ImgWidth = IMGWH[0];
-			this_.ImgHeight = IMGWH[1];
-			setImageSize(this_.arg, W, H);
-			setPreviewWH(this_, W, H);
-			this_.setinitial(this_.arg, true);
-			/*移动端轨道加高到 40px 后，拖动仍只允许横向；纵向强制居中，
-			  否则手指上下滑动会把蓝色滑块拖离轨道*/
-			zoom.HTML5.setLT(Draggable, L + "px", barTop + "px");
+		const state = {
+			this_: this_,
+			zoom: zoom,
+			track: track,
+			Draggable: Draggable,
+			MW: MW,
+			MH: MH,
+			bisect: undefined,
+			magnify: undefined,
+			Zoomout: undefined,
+			barTop: undefined,
+			barWidth: undefined,
+			/*缓存轨道位置：拖动过程中页面不会移动，避免每个 touchmove 都强制重排*/
+			trackDrag: null,
+			trackLast: 0,
+			trackRect: null,
+			handler: null
 		};
+		state.handler = new ZoomTrackHandler(state);
 		zoom.run({
 			to: [Draggable],
 			form: Draggable,
@@ -9936,106 +10086,29 @@ class shearphoto {
 			shifting: new Array(),
 			center: 1,
 			zIndex: 100,
-			DivDownFun: function() {
-				this_.saveL = this_.formLeft + this_.relatL;
-				this_.saveT = this_.formTop + this_.relatT;
-			},
+			DivDownFun: zoomDivDownFun,
+			DivDownFunCtx: state,
 			cursor: "pointer",
-			MoveFun: zoomMoveFun
+			MoveFun: zoomMoveFun,
+			MoveCtx: state
 		});
-		zoomMAx = zoom.ReckonWH.W - zoom.DivW;
-		bisect = zoomMAx * .5;
-		magnify = 200 / bisect;
-		Zoomout = 90 / bisect;
+		const zoomMAx = zoom.ReckonWH.W - zoom.DivW;
+		state.bisect = zoomMAx * .5;
+		state.magnify = 200 / state.bisect;
+		state.Zoomout = 90 / state.bisect;
 		/*记录本次布局的可移动距离，resize 还原滑块时与拖动映射保持一致*/
 		this._zoomMaxL = zoomMAx;
-		this._zoomBisect = bisect;
+		this._zoomBisect = state.bisect;
 		/*缓存滑块尺寸和纵向位置，拖动过程中不再反复读取布局*/
-		const barWidth = Draggable.offsetWidth,
-			barTop = Math.max(0, Math.round((track.clientHeight - Draggable.offsetHeight) / 2));
-		this._zoomBarWidth = barWidth;
-		this._zoomBarTop = barTop;
+		state.barWidth = Draggable.offsetWidth;
+		state.barTop = Math.max(0, Math.round((track.clientHeight - Draggable.offsetHeight) / 2));
+		this._zoomBarWidth = state.barWidth;
+		this._zoomBarTop = state.barTop;
 		/*进度条支持点击 / 拖动跳转；触摸事件使用 passive:false，并由 track 接管整段拖动*/
-		let trackDrag = null,
-			trackLast = 0,
-			/*缓存轨道位置：拖动过程中页面不会移动，避免每个 touchmove 都强制重排*/
-			trackRect = null;
-
-		function zoomPoint(event) {
-			if (event && event.touches) return event.touches.length ? event.touches[0] : null;
-			return event || null;
-		}
-		function applyTrackPoint(point) {
-			const rect = trackRect || track.getBoundingClientRect();
-			const maxL = Math.max(0, zoom.ReckonWH.W - barWidth);
-			let L = point.clientX - rect.left - barWidth / 2;
-			const top = barTop;
-			L = L < 0 ? 0 : (L > maxL ? maxL : L);
-			/*走统一的位置写入，兼容 translate3d 与 left 两种模式，避免直接改 left 造成偏移叠加*/
-			zoom.HTML5.setLT(Draggable, L + "px", top + "px");
-			zoomMoveFun(L);
-		}
-		function stopTrackDrag() {
-			if (!trackDrag) return;
-			let i;
-			for (i = 0; i < trackDrag.moves.length; i++) this_.delEvent(document, trackDrag.moves[i], trackMove);
-			for (i = 0; i < trackDrag.ends.length; i++) {
-				this_.delEvent(document, trackDrag.ends[i], endTrackDrag);
-			}
-			this_.delEvent(window, "blur", stopTrackDrag);
-			trackRect = null;
-			trackDrag = null;
-		}
-		function endTrackDrag(event) {
-			if (trackDrag && event) {
-				const point = event.changedTouches && event.changedTouches[0] ? event.changedTouches[0] : event;
-				if (point && isNumber(point.clientX)) applyTrackPoint(point);
-			}
-			stopTrackDrag();
-		}
-		function trackMove(event) {
-			if (!trackDrag || this_.pinchActive || this_._saving) return;
-			const point = zoomPoint(event);
-			let now;
-			if (!point) return;
-			event.cancelable && event.preventDefault && event.preventDefault();
-			now = Date.now();
-			if (now - trackLast < 15) return;
-			trackLast = now;
-			applyTrackPoint(point);
-		}
-		function trackStart(event) {
-			const target = event.target || event.srcElement;
-			const point = zoomPoint(event);
-			let i;
-			if (!point || target === Draggable || this_.pinchActive || this_._saving) return;
-			/*正在拖动截框或手柄时，第二根手指不要再来抢滑块*/
-			if (this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve)) return;
-			if (event.touches && event.touches.length > 1) return;
-			event.cancelable && event.preventDefault && event.preventDefault();
-			stopTrackDrag();
-			trackRect = track.getBoundingClientRect();
-			applyTrackPoint(point);
-			trackLast = Date.now();
-			trackDrag = event.touches
-				? { moves: ["touchmove"], ends: ["touchend", "touchcancel"] }
-				: { moves: ["mousemove"], ends: ["mouseup"] };
-			this_.addEvent(document, trackDrag.moves[0], trackMove);
-			for (i = 0; i < trackDrag.ends.length; i++) this_.addEvent(document, trackDrag.ends[i], endTrackDrag);
-			this_.addEvent(window, "blur", stopTrackDrag);
-		}
-		function unbindTrack() {
-			stopTrackDrag();
-			this_.delEvent(track, "mousedown", trackStart);
-			this_.delEvent(track, "touchstart", trackStart);
-		}
-		this_.addEvent(track, "mousedown", trackStart);
-		this_.addEvent(track, "touchstart", trackStart);
-		this_.zoomEve = function() {
-			zoom.delDownEve();
-			if (zoom.eveMold) unbindDrag(zoom);
-			unbindTrack();
-		};
+		this_._zoomState = state;
+		this_.addEvent(track, "mousedown", state.handler);
+		this_.addEvent(track, "touchstart", state.handler);
+		this_.zoomEve = zoomCleanup;
 	}
 	PointerShape(Shape) {
 		this.arg.scope.style.cursor = this.arg.form.style.cursor = Shape;
@@ -10371,7 +10444,9 @@ class shearphoto {
 			startH: this_.formAllH
 		};
 		bindDragEnd(this_);
-		return new DragMoveHandler(this_, applyCropResizeDrag, state);
+		const handler = new DragMoveHandler(this_, applyCropResizeDrag, state);
+		handler._events = this_.eveMold;
+		return handler;
 	}
 	defaultShear() {
 		this.cancelPinch();
@@ -11382,7 +11457,7 @@ class MoveDivDownHandler {
 				disX = gesture.clientX - formLeft,
 				disY = gesture.clientY - formTop;
 
-			isFunction(this_.arg.DivDownFun) && this_.arg.DivDownFun(this_);
+			isFunction(this_.arg.DivDownFun) && this_.arg.DivDownFun(this_, this_.arg.DivDownFunCtx);
 			/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
 			cancelDragMove(this_);
 			this_.DomMoveEve = this_.DomMove(this_, disX, disY);
@@ -11454,9 +11529,12 @@ class MoveDiv {
 			maxL: maxL,
 			maxT: maxT,
 			MoveFun: MoveFun,
+			MoveCtx: this_.arg.MoveCtx,
 			MoveScale: [maxL, maxT]
 		};
-		return new DragMoveHandler(this_, applyMoveDivDrag, state);
+		const handler = new DragMoveHandler(this_, applyMoveDivDrag, state);
+		handler._events = this_.eveMold;
+		return handler;
 	}
 	et() {
 		const cursor = this.arg.cursor || "move";
