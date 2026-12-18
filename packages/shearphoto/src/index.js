@@ -33,7 +33,7 @@ var pluginModules = {
 };
 
 /*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
-  Worker 只加载 heic-worker-source（解码库 + Worker 消息入口）；
+  Worker 只加载虚拟模块生成的 heic-worker chunk（解码库 + Worker 消息入口）；
   主线程兜底只导入自包含的 shearphoto-heic.js，两边互不加载对方脚本*/
 var heicSource = "";
 var heicSourceTask = null;
@@ -41,7 +41,7 @@ var heicWorkerUrl = "";
 function loadHeicSource() {
 	if (heicSource) return Promise.resolve(heicSource);
 	if (heicSourceTask) return heicSourceTask;
-	heicSourceTask = import("./heic-worker-source.js").then(function(mod) {
+	heicSourceTask = import("virtual:shearphoto-heic-worker").then(function(mod) {
 		heicSource = mod.default || "";
 		heicSourceTask = null;
 		return heicSource;
@@ -69,8 +69,8 @@ function loadHeicScript() {
 	return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
 }
 
-/*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），不占首屏：
-  组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回空串，核心自动回退主线程*/
+/*Worker 源码单独成 chunk（虚拟模块经 Vite 直接生成进 dist），不占首屏：
+  组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回 Promise，核心等待源码就绪后再创建 Worker*/
 var workerSource = "";
 var workerUrl = "";
 var workerTask = null;
@@ -84,7 +84,7 @@ function workerSupported() {
 function warmWorkerSource() {
 	if (workerSource) return Promise.resolve(workerSource);
 	if (workerTask) return workerTask;
-	workerTask = import("./worker-source.js").then(function(mod) {
+	workerTask = import("virtual:shearphoto-gif-effects-worker").then(function(mod) {
 		workerSource = mod.default;
 		return workerSource;
 	}, function(error) {
