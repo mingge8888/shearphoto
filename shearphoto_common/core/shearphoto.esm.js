@@ -21,17 +21,9 @@ const __shearphotocore = (function(window) {
 let shearphotouid = 0;
 /*存活实例集合：语言切换后特效名长度会变，需要通知每个实例按新文案重算布局*/
 const LIVE_INSTANCES = new Set();
-/*核心自身地址：pluginUrl 为相对路径时以它为基准，例如核心在 a/core/shearphoto.js 时，
-  pluginUrl 默认 "shearphoto-plugin" 解析到 a/core/shearphoto-plugin/；模块化导入或内联脚本没有 currentScript，回退页面基准*/
-const CORE_BASE = (function() {
-	if (typeof document === "undefined" || !document) return "";
-	const script = document.currentScript;
-	const src = script && typeof script.src === "string" ? script.src.split(/[?#]/)[0] : "";
-	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
-})();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
 const WORKER_VERSION = "3.0.8";
-/*插件包与依赖文件名统一写死在这里：全部拼在 pluginUrl 目录下，不在别处散落依赖路径*/
+/*插件包与依赖文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
 const PLUGIN_FILES = {
 	effects: "shearphoto-effects.js",
 	gif: "shearphoto-gif.js",
@@ -591,15 +583,6 @@ function shearClone(source) {
 function safeParseFloat(value) {
 	if (typeof value === "symbol") return NaN;
 	return parseFloat(String(value));
-}
-
-/*补全相对路径；绝对地址、根路径、data/blob 原样返回*/
-function resolveUrl(base, url) {
-	url = String(url || "");
-	if (/^(https?:)?\/\//i.test(url) || url.charAt(0) === "/" || /^(data|blob):/i.test(url)) {
-		return url;
-	}
-	return base + url;
 }
 
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
@@ -6013,24 +5996,15 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 
 
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
-/*插件依赖目录：相对路径以核心 JS 自身地址为基准；/ 开头或 http(s):// 原样使用；默认 shearphoto-plugin*/
-let pluginBaseKey = null;
-let pluginBaseValue = "";
+/*插件依赖目录：依赖文件名都写死在 PLUGIN_FILES，统一直接拼在 pluginUrl 参数后面，不做其他路径推导*/
 function pluginBase() {
 	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
-	if (pluginUrl !== pluginBaseKey) {
-		let dir = pluginUrl;
-		/*只有相对路径才拼核心目录：绝对地址与协议地址保持原样*/
-		if (CORE_BASE && dir.charAt(0) !== "/" && !/^(https?:)?\/\//i.test(dir)) dir = CORE_BASE + dir;
-		pluginBaseValue = dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
-		pluginBaseKey = pluginUrl;
-	}
-	return pluginBaseValue;
+	return pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/";
 }
 
-/*依赖地址：文件名只从 PLUGIN_FILES 取，统一拼在 pluginUrl 目录下；versioned 为脚本加 ?v= 缓存失效*/
+/*依赖地址：文件名只从 PLUGIN_FILES 取，直接拼在 pluginUrl 目录下；versioned 为脚本加 ?v= 缓存失效*/
 function pluginUrlOf(file, versioned) {
-	const url = resolveUrl(pluginBase(), file);
+	const url = pluginBase() + file;
 	return versioned ? `${url}?v=${WORKER_VERSION}` : url;
 }
 
@@ -6109,7 +6083,7 @@ const shearphotodefaults = {
 	localSave: false,
 	/*后端截图提交地址；localSave 为 false 时必填，不做自动拼接*/
 	uploadUrl: "",
-	/*模块依赖目录：PLUGIN_FILES 里的插件包 / Worker 与 lang/ 全部拼在它下面；相对路径按核心 JS 的地址解析（默认即核心同级 shearphoto-plugin/），也可以写绝对地址（http(s):// 或 / 开头）*/
+	/*模块依赖目录：PLUGIN_FILES 里的插件包 / Worker 与 lang/ 全部直接拼在它后面；默认相对当前页面地址解析，也可写根路径或 http(s):// 地址*/
 	pluginUrl: "shearphoto-plugin",
 	/*是否在第一次 init 时把内置样式注入 <style>；页面已自行引入样式时可传 false 关闭*/
 	injectCss: true,

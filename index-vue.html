@@ -218,7 +218,7 @@
 
 				/* 三个实例共用参数（完整参数见 官方开发手册.html） */
 				const baseOptions = {
-					pluginUrl: "shearphoto_common/core/shearphoto-plugin/", // 运行时依赖目录：组件以模块方式加载没有当前脚本地址可推导，显式指向核心同级的插件目录
+					pluginUrl: "shearphoto_common/core/shearphoto-plugin/", // 运行时依赖目录：插件包、Worker 与语言包全部拼在这个路径下
 					lang: "zh",                                  // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de
 					localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
 					uploadUrl: "/api/shearphoto",                // 截图上传接口地址；localSave: true 时不请求后端
