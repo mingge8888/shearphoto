@@ -19,7 +19,7 @@ const WORKER_VIRTUAL = {
 	gifEffects: "virtual:shearphoto-gif-effects-worker",
 	heic: "virtual:shearphoto-heic-worker"
 };
-function workerSourcePlugin() {
+export function workerSourcePlugin() {
 	const files = {
 		gifEffects: resolve(pluginDir, "shearphoto-gif-effects-worker.js"),
 		heic: resolve(pluginDir, "shearphoto-heic-worker.js")
