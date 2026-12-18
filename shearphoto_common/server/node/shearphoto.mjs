@@ -12,19 +12,12 @@
  *  二次开发请保留本版权与联系方式注释。
  * ========================================================================
  *
- *  ╔══════════════════════════════════════════════════════════════════╗
- *  ║  业务逻辑写在 class ShearPhoto 最底部的两个方法：                  ║
- *  ║      beforeSave({ fields, files })    存图之前，可以整批拒绝       ║
- *  ║      afterSave({ fields, result })    存好之后，入库、记账、发通知 ║
- *  ║  一路滚到类底部的「业 务 逻 辑 区」，就是你要改的地方。            ║
- *  ╚══════════════════════════════════════════════════════════════════╝
+ *  文件从上到下只有三块：
+ *    1. ShearPhotoError：业务异常，抛出后前端收到 {"erro": "..."} 文案
+ *    2. class ShearPhoto：HTTP、校验、保存 + 类底部的 beforeSave / afterSave
+ *    3. 文件最后两行入口：new ShearPhoto(shearConfig) 再调用 handle()
  *
- *  这个文件从上到下就三块：
- *      1. 异常类（1 行，不用管）
- *      2. class ShearPhoto —— 校验、存图、HTTP 的机器 + 你的业务方法
- *      3. 最底下两行入口 —— new ShearPhoto(shearConfig) 再 handle()，下面没有任何代码
- *
- *  配置仍然在同目录 shearphoto.config.mjs，只放参数，不放业务。
+ *  配置在同目录 shearphoto.config.mjs（只放参数）；接口字段与返回格式见类底部“业务逻辑区”。
  *  只依赖 Node.js 内置模块，不需要 npm install。
  */
 
@@ -35,13 +28,13 @@ import path from "node:path";
 
 import { CONFIG as shearConfig } from "./shearphoto.config.mjs";
 
-// 接口路径：与 Java 版保持一致
+// 接口路径：与其它后端保持一致
 const API_PATH = "/api/shearphoto";
 
-/** 真正允许通过校验的格式 */
+/** 允许通过校验的图片类型 */
 const SUPPORTED_TYPES = new Set(["jpg", "png", "gif", "webp"]);
 
-/** 上传错误码对应的提示；本服务里只有"请求体被截断"会出现 */
+/** 本服务解析 multipart 时只会上报错误码 3（请求体被截断） */
 const UPLOAD_ERRORS = { 3: "文件只有部分被上传" };
 
 /** 请求体超限或中途断开时的提示 */
@@ -54,6 +47,29 @@ const HEADER_SPLIT_LF = Buffer.from("\n\n");
 /** upImg1、upImg2……upImgN 编号字段 */
 const NUMBERED_FIELD = /^upImg([1-9][0-9]*)$/;
 
+/** JPEG 帧头标记（SOF0~SOF15，排除 DHT / JPG / DAC） */
+const JPEG_SOF_MARKERS = new Set([
+	0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
+	0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf
+]);
+
+/** 其它图片格式识别：HEIF / AVIF 品牌标识 */
+const HEIF_BRANDS = new Set(["avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1"]);
+
+/** Content-Disposition 参数正则缓存：name / filename 这类固定 key 只编译一次 */
+const HEADER_PARAM_PATTERNS = new Map();
+function headerParamPatterns(key) {
+	let patterns = HEADER_PARAM_PATTERNS.get(key);
+	if (!patterns) {
+		patterns = {
+			plain: new RegExp("(?:^|;)\\s*" + key + "\\s*=\\s*(?:\"([^\"]*)\"|([^;]*))", "i"),
+			extended: new RegExp("(?:^|;)\\s*" + key + "\\*\\s*=\\s*([^;]*)", "i")
+		};
+		HEADER_PARAM_PATTERNS.set(key, patterns);
+	}
+	return patterns;
+}
+
 /** 业务错误：统一返回 HTTP 200 + {"erro": "..."} */
 class ShearPhotoError extends Error {}
 
@@ -65,35 +81,43 @@ class ShearPhoto {
 	 */
 	constructor(config) {
 		this.config = config;
+		this._initialized = false;
 	}
 
 	/**
-	 * 启动时把配置一次性解析完，请求过程中不再重复计算
-	 * @throws {ShearPhotoError} saveDir / saveUrl 未配置时
+	 * 启动时把配置一次性解析完并缓存，请求过程中不再重复读配置、重复换算
+	 * @throws {ShearPhotoError} saveDir / saveUrl 未配置或 imageTypes 非法时
 	 */
 	_init() {
 		this.host = this._configText("host");
-		this.saveDir = this._resolveSaveDir();
-		this.urlBase = this._resolveSaveUrl();
+		this.saveDir = this._requiredText("saveDir", "请先在 shearphoto.config.mjs 中配置 saveDir");
+		this.urlBase = this._requiredText("saveUrl", "请先在 shearphoto.config.mjs 中配置 saveUrl");
 		this.cors = this._configText("cors");
-		this.maxSizeMb = Math.trunc(Number(this._config("uploadMaxSize")));
-		this.postMaxBytes = Math.trunc(Number(this._config("postMaxSize"))) * 1024 * 1024;
+		this.corsHeaders = this._buildCorsHeaders();
+		this.maxSizeMb = Math.max(0, this._toInt(this._config("uploadMaxSize")));
+		this.maxSizeBytes = this.maxSizeMb * 1024 * 1024;
+		this.postMaxBytes = Math.max(0, this._toInt(this._config("postMaxSize"))) * 1024 * 1024;
 		this.rule = this._uploadRule();
 		this.proportions = this._proportions();
 		this.allowed = this._allowedImageTypes();
 		this.fixedTolerance = this._fixedTolerance();
+		this._initialized = true;
+	}
+
+	/** 惰性初始化：HTTP 启动或直接调用 validate / save 时都能拿到配置 */
+	_ensureInit() {
+		if (!this._initialized) this._init();
 	}
 
 	/**
 	 * 入口：建 HTTP 服务并开始监听
-	 * 底部两行 new + handle() 调的就是这里；端口、路由、异常都在这和下面的私有方法里
 	 */
 	handle() {
 		let port;
 		try {
-			this._init();
+			this._ensureInit();
 			const rawPort = process.argv[2] !== undefined ? process.argv[2] : this._config("port");
-			port = Math.trunc(Number(rawPort));
+			port = this._toInt(rawPort);
 			if (port < 1 || port > 65535) {
 				console.log("[node] 端口无效：" + rawPort);
 				process.exit(1);
@@ -102,7 +126,6 @@ class ShearPhoto {
 			console.error("[node] 启动失败：" + (error && error.message ? error.message : error));
 			process.exit(1);
 		}
-		const host = this.host;
 
 		const service = this;
 		const server = http.createServer(function (req, res) {
@@ -114,19 +137,20 @@ class ShearPhoto {
 			console.error("[node] 启动失败：" + error.message);
 			process.exit(1);
 		});
-		server.listen(port, host, function () {
-			console.log("[node] 接口服务已启动：http://" + host + ":" + port + API_PATH);
+		server.listen(port, this.host, function () {
+			console.log("[node] 接口服务已启动：http://" + service.host + ":" + port + API_PATH);
 			console.log("[node] 业务逻辑写在这里：shearphoto_common/server/node/shearphoto.mjs 类底部的 beforeSave / afterSave");
 		});
 	}
 
 
-	/* ── 以下都是机器，新手不用改 ─────────────────────────────────────── */
+	/* ── 以下为校验与保存实现，业务开发一般不用改 ─────────────────────── */
 
 	/**
 	 * 单次请求的处理流程：传输 -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应
 	 */
 	async _handleRequest(req, res) {
+		this._ensureInit();
 		const reply = this._createResponder(res);
 		req.on("error", function () {});
 		res.on("error", function () {});
@@ -134,7 +158,7 @@ class ShearPhoto {
 			console.log("[node] " + req.method + " " + req.url + " " + res.statusCode);
 		});
 		try {
-			// 跨域配置：cors 留空表示同源部署，不输出任何 CORS 头
+			// OPTIONS 预检：配置了 cors 才返回 204
 			if (req.method === "OPTIONS" && this.cors) {
 				reply.noContent();
 				return;
@@ -145,7 +169,7 @@ class ShearPhoto {
 				return;
 			}
 
-			// 仅探测后端环境：GET 直接返回名称，不读请求体、不写文件、不产生上传日志
+			// 后端环境探测：GET 直接返回名称，不读请求体、不写文件
 			if (req.method === "GET") {
 				reply.json({ backend: "node", name: "Node.js" });
 				return;
@@ -153,13 +177,13 @@ class ShearPhoto {
 
 			const body = await this._readBody(req);
 			const parsed = this._parseUploads(req, body);
-			// 与 PHP 的 checkPostSize 一致：请求体带长度却解析不出任何字段，按数据被截断处理
-			if (!parsed.hasFields && this._contentLength(req) > 0) throw new ShearPhotoError(POST_MAX_MESSAGE);
+			// 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
+			if (!parsed.hasFields && body.length) throw new ShearPhotoError(POST_MAX_MESSAGE);
 
-			// 1) 校验：任意一张不合格就整批拒绝，此时磁盘上还没有本次的文件
+			// 1) 校验：任意一张不合格整批拒绝，此时磁盘上还没有本次的文件
 			const checked = this.validate(parsed.uploads);
 
-			// 2) 业务前置：鉴权、配额、审核等，返回 false 或抛错即整批拒绝，磁盘上不会留下文件
+			// 2) 业务前置：返回 false 或抛错即整批拒绝，磁盘上不会留下文件
 			const accepted = await this.beforeSave({
 				fields: parsed.fields,
 				files: this.describe(checked)
@@ -187,9 +211,9 @@ class ShearPhoto {
 		}
 	}
 
-	/** 绑定到一个响应对象上的输出器：后面只管调用 */
+	/** 绑定到一个响应对象上的输出器：直接复用启动时缓存的 CORS 头 */
 	_createResponder(res) {
-		const base = this._corsHeaders();
+		const base = this.corsHeaders;
 		const send = function (status, headers, body) {
 			res.writeHead(status, Object.assign(headers, base));
 			res.end(body);
@@ -207,8 +231,8 @@ class ShearPhoto {
 		};
 	}
 
-	/** 按配置生成 CORS 头；留空表示同源部署，不输出任何头 */
-	_corsHeaders() {
+	/** 启动时按配置生成 CORS 头并缓存；留空表示同源部署，不输出任何头 */
+	_buildCorsHeaders() {
 		if (!this.cors) return {};
 		const headers = {
 			"Access-Control-Allow-Origin": this.cors,
@@ -240,7 +264,7 @@ class ShearPhoto {
 				if (!oversized) chunks.push(chunk);
 			}
 		} catch {
-			// 请求体中途断开：按 PHP 的行为当作数据被截断
+			// 请求体中途断开：按其它后端的行为当作数据被截断
 			throw new ShearPhotoError(POST_MAX_MESSAGE);
 		}
 		if (oversized) throw new ShearPhotoError(POST_MAX_MESSAGE);
@@ -271,25 +295,27 @@ class ShearPhoto {
 	 * @throws {ShearPhotoError} 任意一张不合格
 	 */
 	validate(uploads) {
+		this._ensureInit();
 		if (!uploads.length) throw new ShearPhotoError("没有接收到上传文件，请至少上传 1 张图片");
-		const rule = this.rule;
-		if (rule.maxCount > 0 && uploads.length > rule.maxCount) {
-			throw new ShearPhotoError("最多只能上传 " + rule.maxCount + " 张图片，本次上传了 " + uploads.length + " 张");
+		const total = uploads.length;
+		const maxCount = this.rule.maxCount;
+		if (maxCount > 0 && total > maxCount) {
+			throw new ShearPhotoError("最多只能上传 " + maxCount + " 张图片，本次上传了 " + total + " 张");
 		}
 		const checked = [];
 		for (const upload of uploads) {
-			checked.push({ upload: upload, info: this._validateFile(upload, this._limitFor(rule, upload.index)) });
+			checked.push({ upload: upload, info: this._validateFile(upload, this._limitFor(upload.index)) });
 		}
 		return checked;
 	}
 
 	/** 第 index 张图的宽高上限：数字写法统一，数组写法按序号取，缺项直接报错 */
-	_limitFor(rule, index) {
-		if (rule.uniform) return rule.limit;
-		if (index < 0 || index >= rule.limits.length) {
+	_limitFor(index) {
+		if (this.rule.uniform) return this.rule.limit;
+		if (index < 0 || index >= this.rule.limits.length) {
 			throw this._fileError(index, "没有配置宽高限制");
 		}
-		return rule.limits[index];
+		return this.rule.limits[index];
 	}
 
 	/**
@@ -315,6 +341,7 @@ class ShearPhoto {
 	 * @returns {Array<object>}
 	 */
 	save(checked) {
+		this._ensureInit();
 		this._prepareDir();
 		const result = [];
 		const written = [];
@@ -350,7 +377,7 @@ class ShearPhoto {
 		if (upload.error) throw this._fileError(index, UPLOAD_ERRORS[upload.error] || "上传失败");
 		const size = upload.data.length;
 		if (size <= 0) throw this._fileError(index, "文件大小为 0，请重新选择图片");
-		if (this.maxSizeMb > 0 && size > this.maxSizeMb * 1024 * 1024) {
+		if (this.maxSizeBytes > 0 && size > this.maxSizeBytes) {
 			throw this._fileError(index, "单张大小不能超过 " + this.maxSizeMb + "MB");
 		}
 		const info = this._readImageInfo(upload.data);
@@ -366,14 +393,11 @@ class ShearPhoto {
 		if (this.proportions.length) {
 			let tolerance = this.fixedTolerance;
 			if (tolerance === null) {
-				// auto 分三档：
-				// 1. 至少 0.5px，容纳整数像素四舍五入；
-				// 2. 输出大于等于 50px 时放宽到 1px，容纳宽高分别取整造成的 1px 差异；
-				// 3. 大图保留 1% 容差
+				// auto 容差：至少 0.5px；宽或高达到 50px 时至少 1px；大图按高度 1% 放宽
 				tolerance = Math.max(0.5, info.height * 0.01);
-				if (Math.max(info.width, info.height) >= 50) tolerance = Math.max(1, tolerance);
+				if (info.width >= 50 || info.height >= 50) tolerance = Math.max(1, tolerance);
 			}
-			// 多个比例时任意一项匹配即通过；在像素空间比较，浮点误差远小于 0.5px 容差
+			// 多个比例任意一项匹配即通过；在像素空间比较，浮点误差远小于 0.5px 容差
 			let matched = false;
 			for (const proportion of this.proportions) {
 				if (Math.abs(info.width - info.height * proportion) <= tolerance + 1e-9) {
@@ -408,27 +432,26 @@ class ShearPhoto {
 		};
 	}
 
-	/** 目录不存在就递归创建，创建不了或不可写时给明确原因 */
+	/** 目录不存在就递归创建；被文件占用、不可创建或不可写时给出明确原因 */
 	_prepareDir() {
+		const dir = this.saveDir;
 		let mkdirError = null;
-		// 路径被文件占用时直接提示，避免创建目录报一个含糊的错误
-		if (fs.existsSync(this.saveDir) && !fs.statSync(this.saveDir).isDirectory()) {
+		if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) {
 			throw new ShearPhotoError("截图目录路径被文件占用，请检查 saveDir 配置");
 		}
-		// 递归创建，支持 uploads/2026/12 这类多级目录
-		if (!fs.existsSync(this.saveDir)) {
+		if (!fs.existsSync(dir)) {
 			try {
-				fs.mkdirSync(this.saveDir, { recursive: true, mode: 0o755 });
+				fs.mkdirSync(dir, { recursive: true, mode: 0o755 });
 			} catch (error) {
 				mkdirError = error;
 			}
 		}
-		if (!fs.existsSync(this.saveDir)) {
-			if (mkdirError) console.error("[node] 创建目录失败：" + this.saveDir + " " + (mkdirError.code || mkdirError));
+		if (!fs.existsSync(dir)) {
+			if (mkdirError) console.error("[node] 创建目录失败：" + dir + " " + (mkdirError.code || mkdirError));
 			throw new ShearPhotoError("截图目录创建失败，请检查 saveDir 配置和目录权限");
 		}
 		try {
-			fs.accessSync(this.saveDir, fs.constants.W_OK);
+			fs.accessSync(dir, fs.constants.W_OK);
 		} catch {
 			throw new ShearPhotoError("截图目录不可写，请检查 saveDir 配置和目录权限");
 		}
@@ -468,10 +491,12 @@ class ShearPhoto {
 
 	/** 读取 Content-Disposition 里的参数；不存在返回 null */
 	_headerParam(value, key) {
-		const plain = new RegExp("(?:^|;)\\s*" + key + "\\s*=\\s*(?:\"([^\"]*)\"|([^;]*))", "i").exec(value);
+		if (!value) return null;
+		const patterns = headerParamPatterns(key);
+		const plain = patterns.plain.exec(value);
 		if (plain) return (plain[1] !== undefined ? plain[1] : plain[2]).trim();
 		// RFC 2231 写法：filename*=UTF-8''%E4%B8%AD.jpg
-		const extended = new RegExp("(?:^|;)\\s*" + key + "\\*\\s*=\\s*([^;]*)", "i").exec(value);
+		const extended = patterns.extended.exec(value);
 		if (!extended) return null;
 		const raw = extended[1].trim();
 		const parts = raw.split("'");
@@ -525,7 +550,7 @@ class ShearPhoto {
 							error: truncated ? 3 : 0
 						});
 					} else {
-						// 普通字段保留下来交给业务使用，不再只记一个布尔值
+						// 普通字段保留下来交给业务使用
 						fields[name] = chunk.subarray(split.bodyStart).toString("utf8");
 					}
 				}
@@ -594,6 +619,7 @@ class ShearPhoto {
 			size = this._webpSize(data);
 			ext = "webp";
 		} else if (this._isOtherImage(data)) {
+			// 是图片但类型不在允许列表，ext 留空，后续按"图片类型与后端设置不符"拒绝
 			return { width: 0, height: 0, ext: "" };
 		} else {
 			return null;
@@ -617,11 +643,6 @@ class ShearPhoto {
 	}
 
 	_jpegSize(data) {
-		// JPEG 帧头标记（SOF0~SOF15，排除 DHT / JPG / DAC）
-		const JPEG_SOF_MARKERS = new Set([
-			0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
-			0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf
-		]);
 		const length = data.length;
 		let position = 2;
 		while (position + 4 <= length) {
@@ -674,9 +695,8 @@ class ShearPhoto {
 	}
 
 	/**
-	 * PHP 的 getimagesize 还能识别这些真实图片格式，但它们不在允许列表里。
-	 * 只需要认出"这是图片"，宽高不解析，校验时会在类型那一步被拒绝，
-	 * 这样错误提示是"图片类型与后端设置不符"而不是"无法识别"。
+	 * 识别不在允许列表里的常见图片格式（BMP / ICO / TIFF / PSD / SWF / XBM / JPEG2000 / HEIC/AVIF）。
+	 * 只判断"是图片"，宽高不解析，后续类型校验会返回"图片类型与后端设置不符"。
 	 */
 	_isOtherImage(data) {
 		if (data.toString("latin1", 0, 2) === "BM") return true;
@@ -686,16 +706,13 @@ class ShearPhoto {
 		if (head3 === "FWS" || head3 === "CWS") return true;
 		if (data.toString("latin1", 0, 7) === "#define") return true;
 		if (data.toString("latin1", 4, 8) === "jP  ") return true;
-		if (data.toString("latin1", 4, 8) === "ftyp") {
-			const brand = data.toString("latin1", 8, 12);
-			if (["avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) return true;
-		}
+		if (data.toString("latin1", 4, 8) === "ftyp" && HEIF_BRANDS.has(data.toString("latin1", 8, 12))) return true;
 		return false;
 	}
 
-	/* ── 配置解析：把 shearphoto.config.mjs 变成运行时能用的值 ───────────────────── */
+	/* ── 配置解析：把 shearphoto.config.mjs 变成运行时直接复用的值 ───────────── */
 
-	/** 读取配置项：默认参数只写在 shearphoto.config.mjs 里，代码不兜底，缺哪项直接报错 */
+	/** 读取配置项：默认参数只写在 shearphoto.config.mjs，代码不兜底，缺项直接报错 */
 	_config(key) {
 		if (!Object.prototype.hasOwnProperty.call(this.config, key)) {
 			throw new ShearPhotoError("请先在 shearphoto.config.mjs 中配置 " + key);
@@ -709,6 +726,13 @@ class ShearPhoto {
 		return value === null || value === undefined ? "" : String(value).trim();
 	}
 
+	/** 读取必填文本配置；为空时抛出指定提示 */
+	_requiredText(key, message) {
+		const value = this._configText(key);
+		if (!value) throw new ShearPhotoError(message);
+		return value;
+	}
+
 	/** 对应 PHP 的 is_numeric：数字或纯数字字符串 */
 	_isNumeric(value) {
 		if (typeof value === "boolean") return false;
@@ -719,14 +743,21 @@ class ShearPhoto {
 		return Number.isFinite(Number(text));
 	}
 
-	/** 单个比例值：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 null */
+	/** 对应 PHP 的 (int) 转换：数字字符串截断取整，非法值返回 0 */
+	_toInt(value) {
+		if (typeof value === "boolean") return value ? 1 : 0;
+		const text = value === null || value === undefined ? "" : String(value).trim();
+		const number = typeof value === "number" ? value : Number(text);
+		return Number.isFinite(number) ? Math.trunc(number) : 0;
+	}
+
+	/** 解析单个比例：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 null */
 	_parseProportion(value) {
 		if (typeof value !== "string" && typeof value !== "number") return null;
 		const text = String(value).trim();
 		const slash = text.indexOf("/");
 		let number;
 		if (slash !== -1) {
-			// 支持 "3/4" 这种分数写法
 			const left = text.slice(0, slash).trim();
 			const right = text.slice(slash + 1).trim();
 			if (!this._isNumeric(left) || !this._isNumeric(right)) return null;
@@ -743,51 +774,31 @@ class ShearPhoto {
 	}
 
 	/**
-	 * 保存目录：原样使用，主程序不做任何拼接；相对路径按进程工作目录解析
-	 * @throws {ShearPhotoError} 未配置时抛出
-	 */
-	_resolveSaveDir() {
-		const directory = this._configText("saveDir");
-		if (!directory) throw new ShearPhotoError("请先在 shearphoto.config.mjs 中配置 saveDir");
-		return directory;
-	}
-
-	/** 返回给前端的图片 URL 前缀：原样使用，主程序不补斜杠、不改分隔符，必须是可直接访问的完整地址 */
-	_resolveSaveUrl() {
-		const url = this._configText("saveUrl");
-		if (!url) throw new ShearPhotoError("请先在 shearphoto.config.mjs 中配置 saveUrl");
-		return url;
-	}
-
-	/**
-	 * 读取上传规则：
-	 * - upMaxWH 为数组时，第 N 项对应第 N 张的宽高上限，数组长度即最多张数，upMaxCount 忽略；
-	 * - upMaxWH 为数字时，所有图片宽高统一限制为该数字，最多张数由 upMaxCount 控制（0 不限制）。
+	 * 上传规则：
+	 * - upMaxWH 为数组：第 N 项限制第 N 张，数组长度即最多张数（upMaxCount 忽略）
+	 * - upMaxWH 为数字：所有图片统一上限，最多张数由 upMaxCount 控制（0 不限制）
 	 */
 	_uploadRule() {
 		const value = this._config("upMaxWH");
 		if (Array.isArray(value)) {
-			const limits = value.map(function (item) {
-				return Math.max(0, Math.trunc(Number(item)));
-			});
+			const limits = value.map((item) => Math.max(0, this._toInt(item)));
 			return { uniform: false, limit: 0, limits: limits, maxCount: limits.length };
 		}
 		return {
 			uniform: true,
-			limit: Math.max(0, Math.trunc(Number(value))),
+			limit: Math.max(0, this._toInt(value)),
 			limits: [],
-			maxCount: Math.max(0, Math.trunc(Number(this._config("upMaxCount"))))
+			maxCount: Math.max(0, this._toInt(this._config("upMaxCount")))
 		};
 	}
 
-	/** 截图比例列表：支持单个值或数组；数组时每张图片符合任意一项即可；空列表表示不校验比例 */
+	/** 比例列表：支持单值或数组；非法项跳过并去重；空列表表示不校验比例 */
 	_proportions() {
 		const value = this._config("proportional");
 		const items = Array.isArray(value) ? value : [value];
 		const list = [];
 		for (const item of items) {
 			const number = this._parseProportion(item);
-			// 跳过非法项并去重，避免报错信息里出现重复比例
 			if (number !== null && !list.includes(number)) list.push(number);
 		}
 		return list;
@@ -805,12 +816,14 @@ class ShearPhoto {
 		return null;
 	}
 
-	/** 读取允许的图片类型，仅以配置的 imageTypes 为准；jpeg / jpe / jfif 统一成 jpg */
+	/** 读取允许的图片类型，仅以 imageTypes 数组为准；jpeg / jpe / jfif 统一成 jpg */
 	_allowedImageTypes() {
 		const value = this._config("imageTypes");
-		const items = Array.isArray(value) ? value : [];
+		if (!Array.isArray(value)) {
+			throw new ShearPhotoError("shearphoto.config.mjs 的 imageTypes 必须是数组");
+		}
 		const allowed = new Set();
-		for (const item of items) {
+		for (const item of value) {
 			let name = String(item).trim().toLowerCase().replace(/^\.+/, "");
 			if (name === "jpeg" || name === "jpe" || name === "jfif") name = "jpg";
 			if (SUPPORTED_TYPES.has(name)) allowed.add(name);
@@ -819,45 +832,35 @@ class ShearPhoto {
 	}
 
 	/* ══════════════════════════════════════════════════════════════════
-	 *   业 务 逻 辑 区（类的底部，只改下面两个方法）
+	 *   业 务 逻 辑 区：只需要改下面两个方法
+	 *
+	 *   接口（POST multipart/form-data）
+	 *     文件字段：upImg / upImg[] / upImg1~N，按顺序对应 upMaxWH 每一项
+	 *     业务参数：fields，即表单普通字段（前端 extraParams 或 SendServer(postData) 提交）
+	 *
+	 *   成功：HTTP 200，返回数组，顺序与上传一致
+	 *     [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg",
+	 *       "ImgWidth":250,"ImgHeight":250}, ...]
+	 *     ImgUrl = saveUrl + 文件名，前端原样使用
+	 *
+	 *   失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
+	 *     校验不通过不会写入任何文件
 	 * ══════════════════════════════════════════════════════════════════ */
 
-	/* ──────────────────────────────────────────────────────────────────────
-	 *                          接 口 说 明
-	 * ----------------------------------------------------------------------
-	 * 接收（POST multipart/form-data）
-	 *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-	 *   fields                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
-	 *
-	 * 成功：HTTP 200，返回数组，顺序与上传一致
-	 *   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-	 *   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
-	 *
-	 * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-	 *   校验不通过不会写入任何文件
-	 * ────────────────────────────────────────────────────────────────────── */
-
-	/* ┌──────────────────────────────────────────────────────────────────┐
-	 * │  业 务 逻 辑 ①：存图之前检查                                        │
-	 * │                                                                  │
-	 * │  fields  就是前端提交的业务参数：userid、token 这些表单字段         │
-	 * │  files   本次每张图的摘要：index、size、ext、width、height          │
-	 * │                                                                  │
-	 * │  返回 true 或什么都不返回（undefined）→ 继续存                     │
-	 * │  返回 false                          → 整批拒绝，前端：业务校验未通过│
-	 * │  抛 ShearPhotoError("文案")          → 整批拒绝，前端看到你的文案   │
-	 * │                                                                  │
-	 * │  上面三种拒绝，磁盘上都不会产生文件。                              │
-	 * └──────────────────────────────────────────────────────────────────┘ */
+	/**
+	 * 存图之前调用：返回 false 或抛出 ShearPhotoError 都会整批拒绝，磁盘上不会产生文件。
+	 * @param {{ fields: object, files: Array<{index:number, size:number, ext:string, width:number, height:number}> }} params
+	 * @returns {Promise<boolean|undefined>|boolean|undefined} true / undefined 继续；false 整批拒绝
+	 */
 	async beforeSave({ fields, files }) {
-		/* ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓ */
+		/* 在这里写你的校验：登录、配额、内容审核、去重等 */
 
-		// 例：没登录就别传
+		// 例：未登录直接拒绝，前端看到自定义文案
 		// if (!fields.userid) {
 		//     throw new ShearPhotoError("请先登录");
 		// }
 		//
-		// 例：配额不够就拒绝
+		// 例：配额不够返回 false
 		// if (user.remaining < files.length) {
 		//     return false;
 		// }
@@ -865,35 +868,16 @@ class ShearPhoto {
 		return true;
 	}
 
-	/* ──────────────────────────────────────────────────────────────────────
-	 *                          接 口 说 明
-	 * ----------------------------------------------------------------------
-	 * 接收（POST multipart/form-data）
-	 *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-	 *   fields                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
-	 *
-	 * 成功：HTTP 200，返回数组，顺序与上传一致
-	 *   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-	 *   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
-	 *
-	 * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-	 *   校验不通过不会写入任何文件
-	 * ────────────────────────────────────────────────────────────────────── */
-
-	/* ┌──────────────────────────────────────────────────────────────────┐
-	 * │  业 务 逻 辑 ②：全部存好之后做事                                    │
-	 * │                                                                  │
-	 * │  fields  同上                                                      │
-	 * │  result  已保存的文件：                                            │
-	 * │           [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, ...]      │
-	 * │                                                                  │
-	 * │  没有返回值；这里抛错只写日志，图片已经存好、前端照常收到结果。      │
-	 * │  需要"入库失败就撤销上传"，请把检查放到 beforeSave。               │
-	 * └──────────────────────────────────────────────────────────────────┘ */
+	/**
+	 * 全部存好之后调用：入库、记账、发通知等后置处理。
+	 * 这里抛错只记日志，图片已经存好、前端照常收到结果；需要失败时撤销上传请放到 beforeSave。
+	 * @param {{ fields: object, result: Array<{ImgUrl:string, ImgName:string, ImgWidth:number, ImgHeight:number}> }} params
+	 * @returns {Promise<void>|void}
+	 */
 	async afterSave({ fields, result }) {
-		/* ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓ */
+		/* 在这里写你的后置处理：入库、记账、发消息等 */
 
-		// 例：把地址写进数据库
+		// 例：把保存结果写进数据库
 		// await saveAvatarToDatabase(Number(fields.userid), result);
 	}
 }
