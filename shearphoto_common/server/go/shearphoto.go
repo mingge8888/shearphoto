@@ -12,7 +12,7 @@
  * ========================================================================
  *
  *  ╔══════════════════════════════════════════════════════════════════╗
- *  ║  业务逻辑写在文件最底部、struct ShearPhoto 的两个方法：            ║
+ *  ║  业务逻辑写在文件最底部、struct shearphoto 的两个方法：            ║
  *  ║      beforeSave(fields, files)   存图之前，可以整批拒绝            ║
  *  ║      afterSave(fields, result)   存好之后，入库、记账、发通知      ║
  *  ║  一路滚到「业 务 逻 辑 区」，就是你要改的地方。                     ║
@@ -20,7 +20,7 @@
  *
  *  这个文件从上到下就三块：
  *      1. 几个数据结构（上传项、校验结果、返回结构，不用管）
- *      2. ShearPhoto 的构造函数和方法 —— 校验、存图、HTTP 的机器 + 你的业务方法
+ *      2. shearphoto 的构造函数和方法 —— 校验、存图、HTTP 的机器 + 你的业务方法
  *      3. 最底下两行入口 —— new 再 Handle()，下面没有任何代码
  *
  *  配置仍在 shearphoto.config.go / shearphoto.config.json，只放参数，不放业务。
@@ -62,20 +62,20 @@ const (
 var pngSignature = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 var jpegSignature = []byte{0xff, 0xd8}
 
-/*ShearPhotoError 统一转成 HTTP 200 + {"erro":"..."}，与 PHP/Python/Node 一致。*/
-type ShearPhotoError struct {
+/*shearphotoError 统一转成 HTTP 200 + {"erro":"..."}，与 PHP/Python/Node 一致。*/
+type shearphotoError struct {
 	Message string
 }
 
-func (e *ShearPhotoError) Error() string {
+func (e *shearphotoError) Error() string {
 	return e.Message
 }
 
-func (s *ShearPhoto) photoError(format string, args ...interface{}) error {
-	return &ShearPhotoError{Message: fmt.Sprintf(format, args...)}
+func (s *shearphoto) photoError(format string, args ...interface{}) error {
+	return &shearphotoError{Message: fmt.Sprintf(format, args...)}
 }
 
-func (s *ShearPhoto) fileError(index int, format string, args ...interface{}) error {
+func (s *shearphoto) fileError(index int, format string, args ...interface{}) error {
 	return s.photoError("第%d张图片：%s", index+1, fmt.Sprintf(format, args...))
 }
 
@@ -129,7 +129,7 @@ func (r uploadRule) limitFor(index int) (int, error) {
 	return r.limits[index], nil
 }
 
-type ShearPhoto struct {
+type shearphoto struct {
 	cfg           Config
 	rule          uploadRule
 	proportions   []float64
@@ -138,8 +138,8 @@ type ShearPhoto struct {
 	numberedField *regexp.Regexp
 }
 
-/*NewShearPhoto 读配置、解析规则；参数不合法就打印原因并退出，和旧版启动行为一致。*/
-func NewShearPhoto() *ShearPhoto {
+/*newshearphoto 读配置、解析规则；参数不合法就打印原因并退出，和旧版启动行为一致。*/
+func newshearphoto() *shearphoto {
 	cfg, err := loadConfig(configPath())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[go] 配置加载失败："+err.Error())
@@ -154,7 +154,7 @@ func NewShearPhoto() *ShearPhoto {
 		cfg.Port = port
 	}
 
-	photo := &ShearPhoto{
+	photo := &shearphoto{
 		cfg:           cfg,
 		numberedField: regexp.MustCompile(`^upImg([1-9][0-9]*)$`),
 	}
@@ -166,7 +166,7 @@ func NewShearPhoto() *ShearPhoto {
 }
 
 /*Handle 建 HTTP 服务并开始监听。*/
-func (s *ShearPhoto) Handle() {
+func (s *shearphoto) Handle() {
 	mux := http.NewServeMux()
 	mux.Handle(apiPath, s)
 
@@ -180,7 +180,7 @@ func (s *ShearPhoto) Handle() {
 }
 
 /*ServeHTTP 是接口入口：只接受 POST / OPTIONS，成功和失败都返回 JSON。*/
-func (s *ShearPhoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *shearphoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.applyCORS(w)
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
@@ -199,7 +199,7 @@ func (s *ShearPhoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	payload, err := s.handleRequest(w, r)
 	if err != nil {
-		var expected *ShearPhotoError
+		var expected *shearphotoError
 		message := "服务器处理失败，请查看后端日志"
 		if errors.As(err, &expected) {
 			message = expected.Error()
@@ -213,7 +213,7 @@ func (s *ShearPhoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 /*handleRequest 解析 multipart，把文件列表和普通表单字段交给 process。*/
-func (s *ShearPhoto) handleRequest(w http.ResponseWriter, r *http.Request) ([]SavedImage, error) {
+func (s *shearphoto) handleRequest(w http.ResponseWriter, r *http.Request) ([]SavedImage, error) {
 	contentType := strings.TrimSpace(strings.ToLower(r.Header.Get("Content-Type")))
 	if !strings.HasPrefix(contentType, "multipart/form-data") {
 		return nil, s.photoError("没有接收到上传文件，请至少上传 1 张图片")
@@ -245,7 +245,7 @@ func (s *ShearPhoto) handleRequest(w http.ResponseWriter, r *http.Request) ([]Sa
 }
 
 /*字段优先级与 Java 一致：upImg 优先；没有 upImg 才看 upImg[]；两者都没有才看 upImg1~N。*/
-func (s *ShearPhoto) collectFiles(form *multipart.Form) []uploadedFile {
+func (s *shearphoto) collectFiles(form *multipart.Form) []uploadedFile {
 	if form == nil {
 		return nil
 	}
@@ -288,7 +288,7 @@ func (s *ShearPhoto) collectFiles(form *multipart.Form) []uploadedFile {
 }
 
 /*process：校验 -> 业务前置 -> 落盘 -> 业务后置。*/
-func (s *ShearPhoto) process(files []uploadedFile, fields map[string]string) ([]SavedImage, error) {
+func (s *shearphoto) process(files []uploadedFile, fields map[string]string) ([]SavedImage, error) {
 	checked, err := s.validate(files)
 	if err != nil {
 		return nil, err
@@ -331,7 +331,7 @@ func describe(checked []checkedFile) []BusinessImage {
 }
 
 /*validate 先完整校验，不写文件；任意一张失败都整批拒绝。*/
-func (s *ShearPhoto) validate(files []uploadedFile) ([]checkedFile, error) {
+func (s *shearphoto) validate(files []uploadedFile) ([]checkedFile, error) {
 	if len(files) == 0 {
 		return nil, s.photoError("没有接收到上传文件，请至少上传 1 张图片")
 	}
@@ -355,7 +355,7 @@ func (s *ShearPhoto) validate(files []uploadedFile) ([]checkedFile, error) {
 }
 
 /*validateFile 校验单张图片：大小 -> 真实格式 -> 允许类型 -> 宽高 -> 比例。*/
-func (s *ShearPhoto) validateFile(file uploadedFile, limit int) (imageInfo, error) {
+func (s *shearphoto) validateFile(file uploadedFile, limit int) (imageInfo, error) {
 	index := file.index
 	if file.header.Size == 0 {
 		return imageInfo{}, s.fileError(index, "文件大小为 0，请重新选择图片")
@@ -401,7 +401,7 @@ func (s *ShearPhoto) validateFile(file uploadedFile, limit int) (imageInfo, erro
 }
 
 /*saveAll 全部校验通过后再落盘；任意一张失败会清掉本批已写文件。*/
-func (s *ShearPhoto) saveAll(checked []checkedFile) ([]SavedImage, error) {
+func (s *shearphoto) saveAll(checked []checkedFile) ([]SavedImage, error) {
 	if err := s.prepareDir(s.cfg.saveDirAbs); err != nil {
 		return nil, err
 	}
@@ -459,7 +459,7 @@ func copyUpload(source multipart.File, target string) error {
 	return destination.Close()
 }
 
-func (s *ShearPhoto) prepareDir(dir string) error {
+func (s *shearphoto) prepareDir(dir string) error {
 	info, err := os.Stat(dir)
 	if err == nil && !info.IsDir() {
 		return s.photoError("截图目录路径被文件占用，请检查 saveDir 配置")
@@ -486,7 +486,7 @@ func (s *ShearPhoto) prepareDir(dir string) error {
 	return nil
 }
 
-func (s *ShearPhoto) generateFileName(index int, ext string) (string, error) {
+func (s *shearphoto) generateFileName(index int, ext string) (string, error) {
 	var randomBytes [2]byte
 	if _, err := rand.Read(randomBytes[:]); err != nil {
 		return "", err
@@ -495,7 +495,7 @@ func (s *ShearPhoto) generateFileName(index int, ext string) (string, error) {
 	return fmt.Sprintf("shearphoto_%x_%d_%d.%s", time.Now().UnixNano(), random, index+1, ext), nil
 }
 
-func (s *ShearPhoto) buildUploadRule() uploadRule {
+func (s *shearphoto) buildUploadRule() uploadRule {
 	raw := strings.TrimSpace(string(s.cfg.UpMaxWH))
 	if strings.Contains(raw, ",") || strings.Contains(raw, "[") {
 		items := s.splitList(raw)
@@ -511,14 +511,14 @@ func (s *ShearPhoto) buildUploadRule() uploadRule {
 	return uploadRule{uniform: true, limit: s.toNonNegativeInt(raw), maxCount: s.cfg.UpMaxCount}
 }
 
-func (s *ShearPhoto) splitList(raw string) []string {
+func (s *shearphoto) splitList(raw string) []string {
 	value := strings.NewReplacer("[", "", "]", "").Replace(raw)
 	return strings.FieldsFunc(value, func(r rune) bool {
 		return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' || r == '\r'
 	})
 }
 
-func (s *ShearPhoto) toNonNegativeInt(raw string) int {
+func (s *shearphoto) toNonNegativeInt(raw string) int {
 	number, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || number < 0 {
 		return 0
@@ -526,7 +526,7 @@ func (s *ShearPhoto) toNonNegativeInt(raw string) int {
 	return number
 }
 
-func (s *ShearPhoto) parseProportions(raw string) []float64 {
+func (s *shearphoto) parseProportions(raw string) []float64 {
 	result := make([]float64, 0)
 	seen := make(map[float64]bool)
 	for _, item := range s.splitList(raw) {
@@ -539,7 +539,7 @@ func (s *ShearPhoto) parseProportions(raw string) []float64 {
 	return result
 }
 
-func (s *ShearPhoto) parseProportion(raw string) (float64, bool) {
+func (s *shearphoto) parseProportion(raw string) (float64, bool) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
 		return 0, false
@@ -565,7 +565,7 @@ func (s *ShearPhoto) parseProportion(raw string) (float64, bool) {
 	return number, true
 }
 
-func (s *ShearPhoto) fixedTolerance(raw string) *float64 {
+func (s *shearphoto) fixedTolerance(raw string) *float64 {
 	value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
 	if err != nil || !s.finite(value) || value < 0 {
 		return nil
@@ -573,7 +573,7 @@ func (s *ShearPhoto) fixedTolerance(raw string) *float64 {
 	return &value
 }
 
-func (s *ShearPhoto) proportionTolerance(width, height int) float64 {
+func (s *shearphoto) proportionTolerance(width, height int) float64 {
 	if s.fixed != nil {
 		return *s.fixed
 	}
@@ -584,7 +584,7 @@ func (s *ShearPhoto) proportionTolerance(width, height int) float64 {
 	return value
 }
 
-func (s *ShearPhoto) allowedTypes(raw string) map[string]bool {
+func (s *shearphoto) allowedTypes(raw string) map[string]bool {
 	allowed := make(map[string]bool)
 	for _, item := range s.splitList(raw) {
 		name := strings.ToLower(strings.TrimSpace(item))
@@ -601,11 +601,11 @@ func (s *ShearPhoto) allowedTypes(raw string) map[string]bool {
 	return allowed
 }
 
-func (s *ShearPhoto) finite(value float64) bool {
+func (s *shearphoto) finite(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
-func (s *ShearPhoto) applyCORS(w http.ResponseWriter) {
+func (s *shearphoto) applyCORS(w http.ResponseWriter) {
 	value := strings.TrimSpace(s.cfg.Cors)
 	if value == "" {
 		return
@@ -620,7 +620,7 @@ func (s *ShearPhoto) applyCORS(w http.ResponseWriter) {
 	}
 }
 
-func (s *ShearPhoto) writeJSON(w http.ResponseWriter, status int, payload interface{}) {
+func (s *shearphoto) writeJSON(w http.ResponseWriter, status int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	encoder := json.NewEncoder(w)
@@ -629,7 +629,7 @@ func (s *ShearPhoto) writeJSON(w http.ResponseWriter, status int, payload interf
 }
 
 /*readImageInfo 只按文件内容识别真实格式与宽高，不看扩展名和上传时声明的 MIME。*/
-func (s *ShearPhoto) readImageInfo(reader io.Reader) (imageInfo, error) {
+func (s *shearphoto) readImageInfo(reader io.Reader) (imageInfo, error) {
 	data, err := io.ReadAll(io.LimitReader(reader, headerPeek))
 	if err != nil {
 		return imageInfo{}, err
@@ -646,7 +646,7 @@ func (s *ShearPhoto) readImageInfo(reader io.Reader) (imageInfo, error) {
 }
 
 /*parseImageInfo 从已读入的字节里识别真实格式与宽高。*/
-func (s *ShearPhoto) parseImageInfo(data []byte) (imageInfo, error) {
+func (s *shearphoto) parseImageInfo(data []byte) (imageInfo, error) {
 	if bytes.HasPrefix(data, pngSignature) {
 		if len(data) < 24 || !bytes.Equal(data[12:16], []byte("IHDR")) {
 			return imageInfo{}, errors.New("invalid png")
@@ -684,7 +684,7 @@ func (s *ShearPhoto) parseImageInfo(data []byte) (imageInfo, error) {
 	return imageInfo{}, errors.New("unrecognized image")
 }
 
-func (s *ShearPhoto) jpegSize(data []byte) (int, int, bool) {
+func (s *shearphoto) jpegSize(data []byte) (int, int, bool) {
 	position := 2
 	for position+4 <= len(data) {
 		if data[position] != 0xff {
@@ -720,7 +720,7 @@ func (s *ShearPhoto) jpegSize(data []byte) (int, int, bool) {
 	return 0, 0, false
 }
 
-func (s *ShearPhoto) isJPEGSOF(marker byte) bool {
+func (s *shearphoto) isJPEGSOF(marker byte) bool {
 	switch marker {
 	case 0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7,
 		0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf:
@@ -730,7 +730,7 @@ func (s *ShearPhoto) isJPEGSOF(marker byte) bool {
 	}
 }
 
-func (s *ShearPhoto) webpSize(data []byte) (imageInfo, error) {
+func (s *shearphoto) webpSize(data []byte) (imageInfo, error) {
 	chunk := string(data[12:16])
 	switch chunk {
 	case "VP8 ":
@@ -760,7 +760,7 @@ func (s *ShearPhoto) webpSize(data []byte) (imageInfo, error) {
 	}
 }
 
-func (s *ShearPhoto) isOtherImageSignature(data []byte) bool {
+func (s *shearphoto) isOtherImageSignature(data []byte) bool {
 	if bytes.HasPrefix(data, []byte("BM")) || bytes.HasPrefix(data, []byte{0x00, 0x00, 0x01, 0x00}) {
 		return true
 	}
@@ -827,7 +827,7 @@ func (s *ShearPhoto) isOtherImageSignature(data []byte) bool {
  * │                                                                  │
  * │  两种拒绝，磁盘上都不会产生文件。                                  │
  * └──────────────────────────────────────────────────────────────────┘ */
-func (s *ShearPhoto) beforeSave(fields map[string]string, files []BusinessImage) (bool, error) {
+func (s *shearphoto) beforeSave(fields map[string]string, files []BusinessImage) (bool, error) {
 	// ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
 
 	// 例：没登录就别传
@@ -868,7 +868,7 @@ func (s *ShearPhoto) beforeSave(fields map[string]string, files []BusinessImage)
  * │  返回 nil；这里返回 error 只记日志，图片已存好、前端照常收到结果。  │
  * │  需要"入库失败就撤销上传"，请把检查放到 beforeSave。               │
  * └──────────────────────────────────────────────────────────────────┘ */
-func (s *ShearPhoto) afterSave(fields map[string]string, result []SavedImage) error {
+func (s *shearphoto) afterSave(fields map[string]string, result []SavedImage) error {
 	// ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓
 
 	// 例：把地址写进数据库
@@ -878,6 +878,6 @@ func (s *ShearPhoto) afterSave(fields map[string]string, result []SavedImage) er
 }
 
 func main() {
-	shearPhoto := NewShearPhoto()
-	shearPhoto.Handle()
+	shearphoto := newshearphoto()
+	shearphoto.Handle()
 }

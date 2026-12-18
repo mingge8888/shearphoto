@@ -59,7 +59,7 @@ Vite 已把 `/api/shearphoto` 代理到 `127.0.0.1:59527`，不需要改前端�
 cd shearphoto_common/server/csharp
 dotnet build
 dotnet publish -c Release -o ./publish
-cd publish && dotnet ShearPhoto.Api.dll
+cd publish && dotnet shearphoto.Api.dll
 ```
 
 `bin/`、`obj/`、`publish/` 都是生成目录，不要提交。
@@ -256,7 +256,7 @@ SHEARPHOTO_CONFIG=/path/to/custom.json dotnet run
 
 ## 4. 业务扩展
 
-业务代码只写 `ShearPhoto.cs` 里 `class ShearPhoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
+业务代码只写 `shearphoto.cs` 里 `class shearphoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
 
 ```csharp
 // 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
@@ -265,7 +265,7 @@ public bool BeforeSave(Dictionary<string, string> fields, List<BusinessImage> fi
     // fields: {"userid": "42", "token": "…"}
     // files:  [{ Index: 0, Size: 12823, Ext: "jpg", Width: 250, Height: 250 }]
     return true;   // false → 整批拒绝，前端收到「业务校验未通过」
-                   // throw new ShearPhotoException("请先登录") → 整批拒绝，前端看到你的文案
+                   // throw new shearphotoException("请先登录") → 整批拒绝，前端看到你的文案
 }
 
 // 业务②：全部落盘成功之后调用；抛异常只记日志，不影响本次响应
@@ -281,7 +281,7 @@ public void AfterSave(Dictionary<string, string> fields, List<SavedImage> result
 | --- | --- |
 | `true` | 继续保存（默认行为） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new ShearPhotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
+| `throw new shearphotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
 
 两种拒绝都发生在写盘之前，磁盘上不会留下文件。`AfterSave` 抛异常时只打印 `[csharp] AfterSave 失败，图片已保存：…`，本次仍返回成功。
 
@@ -296,7 +296,7 @@ public void AfterSave(Dictionary<string, string> fields, List<SavedImage> result
 5. **预览依赖静态映射**：接口只返回 `ImgUrl`；开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 6. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。
 7. **不要改 ASPX 版来实现这里的功能**：`server/aspx/` 是 WebForms 独立实现，用的是 `System.Web`，不能混进 .NET 8 项目。
-8. **业务扩展位置**：写在 `ShearPhoto.cs` 里 `class ShearPhoto` 最底部的 `BeforeSave` / `AfterSave`，上面全是机器方法，新手不用动；具体约定见[业务扩展](#4-业务扩展)。
+8. **业务扩展位置**：写在 `shearphoto.cs` 里 `class shearphoto` 最底部的 `BeforeSave` / `AfterSave`，上面全是机器方法，新手不用动；具体约定见[业务扩展](#4-业务扩展)。
 
 ## 6. 相关文档
 

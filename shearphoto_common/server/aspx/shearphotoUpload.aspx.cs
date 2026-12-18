@@ -12,7 +12,7 @@
  * ========================================================================
  *
  *  ╔══════════════════════════════════════════════════════════════════╗
- *  ║  业务逻辑写在 class ShearPhoto 最底部的两个方法：                  ║
+ *  ║  业务逻辑写在 class shearphoto 最底部的两个方法：                  ║
  *  ║      BeforeSave(fields, files)    存图之前，可以整批拒绝           ║
  *  ║      AfterSave(fields, result)    存好之后，入库、记账、发通知     ║
  *  ║  一路滚到类底部的「业 务 逻 辑 区」，就是你要改的地方。            ║
@@ -20,8 +20,8 @@
  *
  *  这个文件从上到下就三块：
  *      1. 异常类（几行，不用管）
- *      2. class ShearPhoto —— 校验、存图、HTTP 的机器 + 你的业务方法
- *      3. 最底下入口 —— new ShearPhoto(HttpContext.Current) 再 Handle()，下面没有任何代码
+ *      2. class shearphoto —— 校验、存图、HTTP 的机器 + 你的业务方法
+ *      3. 最底下入口 —— new shearphoto(HttpContext.Current) 再 Handle()，下面没有任何代码
  *
  *  配置仍然在同目录 web.config 的 appSettings，只放参数，不放业务。
  *  只依赖 System.Web，不需要 NuGet 包。
@@ -37,12 +37,12 @@ using System.IO;
 using System.Text;
 using System.Web;
 
-namespace ShearPhoto.Aspx
+namespace shearphoto.Aspx
 {
     /* 业务错误：抛它，前端就收到你的文案。 */
-    public class ShearPhotoException : Exception
+    public class shearphotoException : Exception
     {
-        public ShearPhotoException(string message) : base(message)
+        public shearphotoException(string message) : base(message)
         {
         }
     }
@@ -56,7 +56,7 @@ namespace ShearPhoto.Aspx
     ///
     /// 业务代码只改文件底部的 BeforeSave / AfterSave。
     /// </summary>
-    public class ShearPhoto
+    public class shearphoto
     {
         private const string FieldDirect = "upImg";
         private const string FieldArray = "upImg[]";
@@ -69,7 +69,7 @@ namespace ShearPhoto.Aspx
         private readonly HttpContext _context;
         private bool _responded;
 
-        public ShearPhoto(HttpContext context)
+        public shearphoto(HttpContext context)
         {
             _context = context;
         }
@@ -106,11 +106,11 @@ namespace ShearPhoto.Aspx
                 List<UploadFile> files = CollectFiles(context.Request);
                 if (files.Count == 0)
                 {
-                    throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
+                    throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
                 }
                 WriteJson(context, 200, SavedImage.ToJsonArray(Process(files, context.Request.Form, options)));
             }
-            catch (ShearPhotoException ex)
+            catch (shearphotoException ex)
             {
                 if (!_responded)
                 {
@@ -279,7 +279,7 @@ namespace ShearPhoto.Aspx
         {
             if (options.MaxCount > 0 && files.Count > options.MaxCount)
             {
-                throw new ShearPhotoException("最多只能上传 " + options.MaxCount.ToString(CultureInfo.InvariantCulture) +
+                throw new shearphotoException("最多只能上传 " + options.MaxCount.ToString(CultureInfo.InvariantCulture) +
                     " 张图片，本次上传了 " + files.Count.ToString(CultureInfo.InvariantCulture) + " 张");
             }
 
@@ -290,10 +290,10 @@ namespace ShearPhoto.Aspx
                 checkedFiles.Add(Validate(file, options.LimitFor(file.Index), options));
             }
 
-            /*业务前置：返回 false 或抛 ShearPhotoException 就整批拒绝，一张都不存*/
+            /*业务前置：返回 false 或抛 shearphotoException 就整批拒绝，一张都不存*/
             if (!BeforeSave(fields, Describe(checkedFiles)))
             {
-                throw new ShearPhotoException("业务校验未通过");
+                throw new shearphotoException("业务校验未通过");
             }
 
             List<SavedImage> result = SaveAll(checkedFiles, options);
@@ -383,7 +383,7 @@ namespace ShearPhoto.Aspx
             }
             if (offset != length)
             {
-                throw new ShearPhotoException("读取上传文件失败");
+                throw new shearphotoException("读取上传文件失败");
             }
             return data;
         }
@@ -440,7 +440,7 @@ namespace ShearPhoto.Aspx
         {
             if (File.Exists(dir))
             {
-                throw new ShearPhotoException("截图目录路径被文件占用，请检查 saveDir 配置");
+                throw new shearphotoException("截图目录路径被文件占用，请检查 saveDir 配置");
             }
             try
             {
@@ -456,7 +456,7 @@ namespace ShearPhoto.Aspx
             }
             catch
             {
-                throw new ShearPhotoException("截图目录创建失败或不可写，请检查 saveDir 配置和目录权限");
+                throw new shearphotoException("截图目录创建失败或不可写，请检查 saveDir 配置和目录权限");
             }
         }
 
@@ -467,9 +467,9 @@ namespace ShearPhoto.Aspx
                 (index + 1).ToString(CultureInfo.InvariantCulture) + "." + ext;
         }
 
-        private static ShearPhotoException FileError(int index, string message)
+        private static shearphotoException FileError(int index, string message)
         {
-            return new ShearPhotoException("第" + (index + 1).ToString(CultureInfo.InvariantCulture) + "张图片：" + message);
+            return new shearphotoException("第" + (index + 1).ToString(CultureInfo.InvariantCulture) + "张图片：" + message);
         }
 
         /* ══ 数据模型 ══════════════════════════════════════════════════════════ */
@@ -684,7 +684,7 @@ namespace ShearPhoto.Aspx
                 string value = app[key];
                 if (value == null)
                 {
-                    throw new ShearPhotoException("请先在 web.config 中配置 " + key);
+                    throw new shearphotoException("请先在 web.config 中配置 " + key);
                 }
                 return value.Trim();
             }
@@ -694,7 +694,7 @@ namespace ShearPhoto.Aspx
             {
                 if (raw.Length == 0)
                 {
-                    throw new ShearPhotoException("请先配置 saveDir");
+                    throw new shearphotoException("请先配置 saveDir");
                 }
                 if (Path.IsPathRooted(raw))
                 {
@@ -703,7 +703,7 @@ namespace ShearPhoto.Aspx
                 string pageDir = Path.GetDirectoryName(context.Request.PhysicalPath);
                 if (string.IsNullOrEmpty(pageDir))
                 {
-                    throw new ShearPhotoException("无法解析 saveDir 的相对路径，请改成绝对路径");
+                    throw new shearphotoException("无法解析 saveDir 的相对路径，请改成绝对路径");
                 }
                 return Path.GetFullPath(Path.Combine(pageDir, raw));
             }
@@ -1030,7 +1030,7 @@ namespace ShearPhoto.Aspx
          *   fields  前端表单字段：userid、token 这些
          *   files   每张图的摘要：index、size、ext、width、height
          *   返回 true → 继续存；返回 false → 整批拒绝，前端看到“业务校验未通过”；
-         *   抛 ShearPhotoException("文案") → 整批拒绝，前端看到你的文案。两种拒绝都不落盘。
+         *   抛 shearphotoException("文案") → 整批拒绝，前端看到你的文案。两种拒绝都不落盘。
          *
          * AfterSave（全部存好后）
          *   result  已保存的文件：[{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, …]
@@ -1060,7 +1060,7 @@ namespace ShearPhoto.Aspx
             // 例：没登录就别传
             // if (string.IsNullOrEmpty(fields["userid"]))
             // {
-            //     throw new ShearPhotoException("请先登录");
+            //     throw new shearphotoException("请先登录");
             // }
             //
             // 例：配额不够就拒绝
@@ -1094,13 +1094,13 @@ namespace ShearPhoto.Aspx
     }
 
     /* 最底下两行入口：new 再 Handle()，下面没有任何代码 */
-    public partial class ShearPhotoUpload : System.Web.UI.Page
+    public partial class shearphotoUpload : System.Web.UI.Page
     {
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            ShearPhoto shearPhoto = new ShearPhoto(HttpContext.Current);
-            shearPhoto.Handle();
+            shearphoto shearphoto = new shearphoto(HttpContext.Current);
+            shearphoto.Handle();
         }
     }
 }

@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>ShearPhoto.Api</RootNamespace>
-    <AssemblyName>ShearPhoto.Api</AssemblyName>
+    <RootNamespace>shearphoto.Api</RootNamespace>
+    <AssemblyName>shearphoto.Api</AssemblyName>
   </PropertyGroup>
 </Project>

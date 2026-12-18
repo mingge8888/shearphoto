@@ -88,7 +88,7 @@ java -jar target/shearphoto-backend-3.0.3.jar
 shearphoto_common/server/java/src/main/resources/application.yml
 ```
 
-`ShearPhotoProperties.java` 只是配置绑定类和缺省兜底，不是日常配置入口。
+`shearphotoProperties.java` 只是配置绑定类和缺省兜底，不是日常配置入口。
 
 ### 2.1 参数总表
 
@@ -280,7 +280,7 @@ spring:
 3. **静态预览**：接口只返回 `ImgUrl`，图片能否显示取决于前端静态资源是否映射到该路径。开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 4. **整批失败**：校验在写文件之前完成，任意一张不合格不会留下半成品；浏览器 Network 里看到的 `erro` 会直接显示在插件界面。
 5. **格式差异**：Java 版没有内置 WebP 解码器，需要 WebP 时请额外安装 ImageIO 插件，或改用 Python / Node.js / PHP / Go / C# 后端。
-6. **不要改绑定类**：默认值写在 `application.yml`，不要修改 `ShearPhotoProperties.java` 里的兜底值。
+6. **不要改绑定类**：默认值写在 `application.yml`，不要修改 `shearphotoProperties.java` 里的兜底值。
 7. **业务扩展**：在上传成功分支中读取已校验的文件信息和业务参数，再输出 JSON；不要在输出前 `System.out.print` 或写其他内容，否则会破坏 JSON 响应。
 
 ## 5. 相关文档

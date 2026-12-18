@@ -13,25 +13,25 @@
  * ========================================================================
  *
  *  文件从上到下只有三块：
- *    1. ShearPhotoException：业务异常，抛出后前端收到 erro 文案
- *    2. class ShearPhoto：校验 + 保存 + 输出；业务逻辑在类底部的 beforeSave / afterSave
- *    3. 文件最后两行：new ShearPhoto($shearConfig) 再调用 handle()
+ *    1. shearphotoException：业务异常，抛出后前端收到 erro 文案
+ *    2. class shearphoto：校验 + 保存 + 输出；业务逻辑在类底部的 beforeSave / afterSave
+ *    3. 文件最后两行：new shearphoto($shearConfig) 再调用 handle()
  *
  *  配置在同目录 shearphoto.config.php（只放参数）；接口字段与返回格式见类底部“业务逻辑区”。
  */
 
-/* 读取配置：$ShearPhoto["config"] 来自同目录 shearphoto.config.php */
+/* 读取配置：$shearphoto["config"] 来自同目录 shearphoto.config.php */
 require __DIR__ . "/shearphoto.config.php";
-$shearConfig = $ShearPhoto["config"];
+$shearConfig = $shearphoto["config"];
 
 /**
  * 业务异常：抛出后前端收到你的文案。
- * 例：throw new ShearPhotoException("登录状态已失效，请重新登录");
+ * 例：throw new shearphotoException("登录状态已失效，请重新登录");
  */
-class ShearPhotoException extends Exception {
+class shearphotoException extends Exception {
 }
 
-class ShearPhoto {
+class shearphoto {
 
 	/*图片格式表：扩展名 => 真实类型编号 / MIME；新增格式在这里补一行*/
 	private const IMAGE_TYPES = array(
@@ -68,7 +68,7 @@ class ShearPhoto {
 
 	public function __construct($config) {
 		if (!is_array($config)) {
-			throw new ShearPhotoException("shearphoto.config.php 配置无效");
+			throw new shearphotoException("shearphoto.config.php 配置无效");
 		}
 		$this->config = $config;
 		/*所有配置在构造时一次解析完并缓存：请求过程中不再重复读配置、重复建表*/
@@ -113,7 +113,7 @@ class ShearPhoto {
 
 		try {
 			$this->respond($this->process());
-		} catch (ShearPhotoException $error) {
+		} catch (shearphotoException $error) {
 			$this->respond(array("erro" => $error->getMessage()));
 		} catch (Throwable $error) {
 			error_log("[php] 服务器处理失败：" . $error->getMessage() . "\n" . $error->getTraceAsString());
@@ -129,9 +129,9 @@ class ShearPhoto {
 		$files = self::collectUploads($_FILES);
 		$checked = $this->validateAll($files);
 
-		/*业务前置：返回 false 或抛 ShearPhotoException 就整批拒绝，一张都不存*/
+		/*业务前置：返回 false 或抛 shearphotoException 就整批拒绝，一张都不存*/
 		if ($this->beforeSave($_POST, $this->describe($checked)) === false) {
-			throw new ShearPhotoException("业务校验未通过");
+			throw new shearphotoException("业务校验未通过");
 		}
 
 		$result = $this->saveAll($checked);
@@ -201,12 +201,12 @@ class ShearPhoto {
 	 */
 	private function validateAll($files) {
 		if (!$files) {
-			throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
+			throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
 		}
 		$total = count($files);
 		$maxCount = $this->rule["maxCount"];
 		if ($maxCount > 0 && $total > $maxCount) {
-			throw new ShearPhotoException("最多只能上传 " . $maxCount . " 张图片，本次上传了 " . $total . " 张");
+			throw new shearphotoException("最多只能上传 " . $maxCount . " 张图片，本次上传了 " . $total . " 张");
 		}
 		$checked = array();
 		foreach ($files as $file) {
@@ -253,7 +253,7 @@ class ShearPhoto {
 	 * 单张图片错误：统一带“第 N 张图片：”前缀
 	 */
 	private function fileError($index, $message) {
-		throw new ShearPhotoException("第" . ((int) $index + 1) . "张图片：" . $message);
+		throw new shearphotoException("第" . ((int) $index + 1) . "张图片：" . $message);
 	}
 
 	/**
@@ -261,7 +261,7 @@ class ShearPhoto {
 	 */
 	private function checkPostSize() {
 		if (empty($_POST) && empty($_FILES) && !empty($_SERVER["CONTENT_LENGTH"])) {
-			throw new ShearPhotoException("上传数据超过 PHP 的 post_max_size 限制，请调整 php.ini");
+			throw new shearphotoException("上传数据超过 PHP 的 post_max_size 限制，请调整 php.ini");
 		}
 	}
 
@@ -341,7 +341,7 @@ class ShearPhoto {
 	 */
 	private function configValue($key) {
 		if (!array_key_exists($key, $this->config)) {
-			throw new ShearPhotoException("请先在 shearphoto.config.php 中配置 " . $key);
+			throw new shearphotoException("请先在 shearphoto.config.php 中配置 " . $key);
 		}
 		return $this->config[$key];
 	}
@@ -359,7 +359,7 @@ class ShearPhoto {
 	private function requiredText($key, $message) {
 		$value = $this->configText($key);
 		if ($value === "") {
-			throw new ShearPhotoException($message);
+			throw new shearphotoException($message);
 		}
 		return $value;
 	}
@@ -555,13 +555,13 @@ class ShearPhoto {
 	private function prepareDir() {
 		$dir = $this->saveDir;
 		if (file_exists($dir) && !is_dir($dir)) {
-			throw new ShearPhotoException("截图目录路径被文件占用，请检查 saveDir 配置");
+			throw new shearphotoException("截图目录路径被文件占用，请检查 saveDir 配置");
 		}
 		if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-			throw new ShearPhotoException("截图目录创建失败，请检查 saveDir 配置和目录权限");
+			throw new shearphotoException("截图目录创建失败，请检查 saveDir 配置和目录权限");
 		}
 		if (!is_writable($dir)) {
-			throw new ShearPhotoException("截图目录不可写，请检查 saveDir 配置和目录权限");
+			throw new shearphotoException("截图目录不可写，请检查 saveDir 配置和目录权限");
 		}
 	}
 
@@ -571,7 +571,7 @@ class ShearPhoto {
 	private function allowedImageTypes() {
 		$config = $this->configValue("imageTypes");
 		if (!is_array($config)) {
-			throw new ShearPhotoException("shearphoto.config.php 的 imageTypes 必须是数组");
+			throw new shearphotoException("shearphoto.config.php 的 imageTypes 必须是数组");
 		}
 		$allowed = array();
 		foreach ($config as $type) {
@@ -603,7 +603,7 @@ class ShearPhoto {
 	 * ══════════════════════════════════════════════════════════════ */
 
 	/**
-	 * 存图之前：返回 false 或抛 ShearPhotoException 会整批拒绝（磁盘上不会产生文件）
+	 * 存图之前：返回 false 或抛 shearphotoException 会整批拒绝（磁盘上不会产生文件）
 	 *
 	 * @param array $fields $_POST 表单字段（userid、token 等）
 	 * @param array $files  每张图摘要：[index, size, ext, width, height]
@@ -614,7 +614,7 @@ class ShearPhoto {
 
 		// 例：未登录直接拒绝，前端看到自定义文案
 		// if (empty($fields["userid"])) {
-		//     throw new ShearPhotoException("请先登录");
+		//     throw new shearphotoException("请先登录");
 		// }
 		//
 		// 例：配额不够返回 false
@@ -640,5 +640,5 @@ class ShearPhoto {
 	}
 }
 
-$shearPhoto = new ShearPhoto($shearConfig);
-$shearPhoto->handle();
+$shearphoto = new shearphoto($shearConfig);
+$shearphoto->handle();

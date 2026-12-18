@@ -14,7 +14,7 @@
  *
  *  本文件只放配置值，不要在这里写业务逻辑。
  *  业务逻辑（登录、配额、审核、入库、记账）写在同目录 shearphoto.php 中
- *  class ShearPhoto 底部的 beforeSave / afterSave 两个方法里。
+ *  class shearphoto 底部的 beforeSave / afterSave 两个方法里。
  *
  *  接口行为：
  *    - 只校验图片类型、大小、宽高和比例，通过后原样保存
@@ -22,7 +22,7 @@
  *    - 任意一张不合格整批拒绝，不会只保存其中一部分
  */
 
-$ShearPhoto["config"] = array(
+$shearphoto["config"] = array(
 
 	/*截图保存目录：必填，程序原样使用、不做拼接
 	 *相对路径按进程工作目录解析（npm run php-dev 从 server/php 启动）

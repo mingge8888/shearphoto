@@ -12,7 +12,7 @@
  * ========================================================================
  *
  *  ╔══════════════════════════════════════════════════════════════════╗
- *  ║  业务逻辑写在 impl ShearPhoto 最底部的两个方法：                   ║
+ *  ║  业务逻辑写在 impl shearphoto 最底部的两个方法：                   ║
  *  ║      beforeSave(&fields, &files)   存图之前，可以整批拒绝          ║
  *  ║      afterSave(&fields, &result)   存好之后，入库、记账、发通知    ║
  *  ║  一路滚到「业 务 逻 辑 区」，就是你要改的地方。                     ║
@@ -20,7 +20,7 @@
  *
  *  这个文件从上到下就三块：
  *      1. 几个数据结构（上传项、校验结果、返回结构，不用管）
- *      2. struct ShearPhoto + impl —— 校验、存图、HTTP 的机器 + 你的业务方法
+ *      2. struct shearphoto + impl —— 校验、存图、HTTP 的机器 + 你的业务方法
  *      3. 最底下两行入口 —— new 再 handle()，下面没有任何代码
  *
  *  配置仍在 shearphoto.config.rs / shearphoto.config.json，只放参数，不放业务。
@@ -112,11 +112,12 @@ struct ParsedForm {
     fields: HashMap<String, String>,
 }
 
-pub struct ShearPhoto {
+#[allow(non_camel_case_types)]
+pub struct shearphoto {
     config: Config,
 }
 
-impl ShearPhoto {
+impl shearphoto {
     /** 入口 ①：读配置；读不到就打印原因并退出，和旧版启动行为一致 */
     pub fn new() -> Self {
         let config = match config::load() {
@@ -145,7 +146,7 @@ impl ShearPhoto {
         );
 
         let app = Router::new()
-            .route(API_PATH, any(ShearPhoto::api))
+            .route(API_PATH, any(shearphoto::api))
             .with_state(Arc::new(self));
         if let Err(err) = axum::serve(listener, app).await {
             eprintln!("[rust] 服务退出：{}", err);
@@ -156,7 +157,7 @@ impl ShearPhoto {
     /* ── 以下都是机器，新手不用改 ─────────────────────────────────────── */
 
     /** HTTP 入口：路由、跨域、读请求、调业务、回 JSON */
-    async fn api(State(service): State<Arc<ShearPhoto>>, request: Request) -> Response {
+    async fn api(State(service): State<Arc<shearphoto>>, request: Request) -> Response {
         let (parts, body) = request.into_parts();
 
         if parts.method == Method::OPTIONS {
@@ -870,6 +871,6 @@ impl ShearPhoto {
 
 #[tokio::main]
 async fn main() {
-    let shear_photo = ShearPhoto::new();
-    shear_photo.handle().await;
+    let shearphoto = shearphoto::new();
+    shearphoto.handle().await;
 }

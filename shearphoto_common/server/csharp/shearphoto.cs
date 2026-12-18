@@ -13,18 +13,18 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 
-namespace ShearPhoto.Api;
+namespace shearphoto.Api;
 
 /* 业务错误：抛它，前端就收到你的文案。 */
-public sealed class ShearPhotoException : Exception
+public sealed class shearphotoException : Exception
 {
-    public ShearPhotoException(string message) : base(message)
+    public shearphotoException(string message) : base(message)
     {
     }
 
-    public static ShearPhotoException ForFile(int index, string message)
+    public static shearphotoException ForFile(int index, string message)
     {
-        return new ShearPhotoException($"第{index + 1}张图片：{message}");
+        return new shearphotoException($"第{index + 1}张图片：{message}");
     }
 }
 
@@ -34,15 +34,15 @@ public sealed class ShearPhotoException : Exception
 /// 一个类包住整个后端：配置读取、HTTP 接口、图片校验、落盘、业务钩子都在这里。
 /// 配置在 appsettings.json，业务代码在最底部 BeforeSave / AfterSave，最底下是入口。
 /// </summary>
-public sealed class ShearPhoto
+public sealed class shearphoto
 {
     public const string ApiPath = "/api/shearphoto";
 
     private static readonly Regex NumberedField = new(@"^upImg([1-9][0-9]*)$", RegexOptions.Compiled);
-    private readonly ShearPhotoConfig _config;
+    private readonly shearphotoConfig _config;
 
     /** 入口 ①：读参数与配置；读不到就打印原因并退出 */
-    private ShearPhoto(string[] args)
+    private shearphoto(string[] args)
     {
         _config = LoadConfig(ParsePort(args));
     }
@@ -61,11 +61,11 @@ public sealed class ShearPhoto
         return parsedPort;
     }
 
-    private static ShearPhotoConfig LoadConfig(int? portOverride)
+    private static shearphotoConfig LoadConfig(int? portOverride)
     {
         try
         {
-            return ShearPhotoConfig.Load(portOverride);
+            return shearphotoConfig.Load(portOverride);
         }
         catch (Exception ex)
         {
@@ -112,7 +112,7 @@ public sealed class ShearPhoto
             {
                 await WriteErrorAsync(context.Response, "上传数据超过 postMaxSize 限制，请调整 appsettings.json");
             }
-            catch (ShearPhotoException ex)
+            catch (shearphotoException ex)
             {
                 await WriteErrorAsync(context.Response, ex.Message);
             }
@@ -156,18 +156,18 @@ public sealed class ShearPhoto
         var contentType = request.ContentType ?? "";
         if (!contentType.TrimStart().StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
+            throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
         }
 
         var payload = await CollectPayloadAsync(request);
         var files = payload.Files;
         if (files.Count == 0)
         {
-            throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
+            throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
         }
         if (_config.MaxCount > 0 && files.Count > _config.MaxCount)
         {
-            throw new ShearPhotoException($"最多只能上传 {_config.MaxCount} 张图片，本次上传了 {files.Count} 张");
+            throw new shearphotoException($"最多只能上传 {_config.MaxCount} 张图片，本次上传了 {files.Count} 张");
         }
 
         var checkedFiles = new List<CheckedFile>(files.Count);
@@ -177,10 +177,10 @@ public sealed class ShearPhoto
             checkedFiles.Add(new CheckedFile(file.Index, file.Data, info));
         }
 
-        /* 业务前置：返回 false 或抛 ShearPhotoException 都整批拒绝，此时一张文件都没写 */
+        /* 业务前置：返回 false 或抛 shearphotoException 都整批拒绝，此时一张文件都没写 */
         if (!BeforeSave(payload.Fields, Describe(checkedFiles)))
         {
-            throw new ShearPhotoException("业务校验未通过");
+            throw new shearphotoException("业务校验未通过");
         }
 
         var result = SaveAll(checkedFiles);
@@ -209,7 +209,7 @@ public sealed class ShearPhoto
             !mediaType.Boundary.HasValue ||
             string.IsNullOrEmpty(mediaType.Boundary.Value))
         {
-            throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
+            throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
         }
 
         var reader = new MultipartReader(mediaType.Boundary.Value, request.Body);
@@ -361,7 +361,7 @@ public sealed class ShearPhoto
         }
         if (index < 0 || index >= limits.Count)
         {
-            throw ShearPhotoException.ForFile(index, "没有配置宽高限制");
+            throw shearphotoException.ForFile(index, "没有配置宽高限制");
         }
         return limits[index];
     }
@@ -371,30 +371,30 @@ public sealed class ShearPhoto
         var data = indexed.Data;
         if (data.Length == 0)
         {
-            throw ShearPhotoException.ForFile(indexed.Index, "文件大小为 0，请重新选择图片");
+            throw shearphotoException.ForFile(indexed.Index, "文件大小为 0，请重新选择图片");
         }
         if (_config.UploadMaxSize > 0 &&
             data.Length > (long)_config.UploadMaxSize * 1024 * 1024)
         {
-            throw ShearPhotoException.ForFile(indexed.Index, $"单张大小不能超过 {_config.UploadMaxSize}MB");
+            throw shearphotoException.ForFile(indexed.Index, $"单张大小不能超过 {_config.UploadMaxSize}MB");
         }
 
         var info = ImageInfoParser.Read(data);
         if (info == null)
         {
-            throw ShearPhotoException.ForFile(indexed.Index, "无法识别，请上传有效的图片文件");
+            throw shearphotoException.ForFile(indexed.Index, "无法识别，请上传有效的图片文件");
         }
         if (!_config.AllowedTypes.Contains(info.Ext))
         {
-            throw ShearPhotoException.ForFile(indexed.Index, "图片类型与后端设置不符");
+            throw shearphotoException.ForFile(indexed.Index, "图片类型与后端设置不符");
         }
         if (info.Width < 1 || info.Height < 1)
         {
-            throw ShearPhotoException.ForFile(indexed.Index, "无法识别，请上传有效的图片文件");
+            throw shearphotoException.ForFile(indexed.Index, "无法识别，请上传有效的图片文件");
         }
         if (limit > 0 && (info.Width > limit || info.Height > limit))
         {
-            throw ShearPhotoException.ForFile(indexed.Index,
+            throw shearphotoException.ForFile(indexed.Index,
                 $"宽和高不能超过 {limit}px（当前 {info.Width}x{info.Height}），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
         }
         if (_config.Proportions.Count > 0)
@@ -411,7 +411,7 @@ public sealed class ShearPhoto
             }
             if (!matched)
             {
-                throw ShearPhotoException.ForFile(indexed.Index, "与后端绑定的比例不一致");
+                throw shearphotoException.ForFile(indexed.Index, "与后端绑定的比例不一致");
             }
         }
         return info;
@@ -449,7 +449,7 @@ public sealed class ShearPhoto
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    throw ShearPhotoException.ForFile(item.Index, "保存失败，请检查目录权限");
+                    throw shearphotoException.ForFile(item.Index, "保存失败，请检查目录权限");
                 }
                 result.Add(new SavedImage
                 {
@@ -483,7 +483,7 @@ public sealed class ShearPhoto
         var dir = _config.SaveDirectoryFullPath;
         if (File.Exists(dir))
         {
-            throw new ShearPhotoException("截图目录路径被文件占用，请检查 saveDir 配置");
+            throw new shearphotoException("截图目录路径被文件占用，请检查 saveDir 配置");
         }
         if (!Directory.Exists(dir))
         {
@@ -493,7 +493,7 @@ public sealed class ShearPhoto
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
-                throw new ShearPhotoException("截图目录创建失败，请检查 saveDir 配置和目录权限");
+                throw new shearphotoException("截图目录创建失败，请检查 saveDir 配置和目录权限");
             }
         }
 
@@ -504,7 +504,7 @@ public sealed class ShearPhoto
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
-            throw new ShearPhotoException("截图目录不可写，请检查 saveDir 配置和目录权限");
+            throw new shearphotoException("截图目录不可写，请检查 saveDir 配置和目录权限");
         }
         finally
         {
@@ -756,7 +756,7 @@ public sealed class ShearPhoto
      * │                                                                  │
      * │  返回 true                        → 继续存                         │
      * │  返回 false                       → 整批拒绝，前端：业务校验未通过  │
-     * │  抛 ShearPhotoException("文案")   → 整批拒绝，前端看到你的文案      │
+     * │  抛 shearphotoException("文案")   → 整批拒绝，前端看到你的文案      │
      * │                                                                  │
      * │  返回 false 和抛异常这两种拒绝，磁盘上都不会产生文件。              │
      * └──────────────────────────────────────────────────────────────────┘ */
@@ -767,7 +767,7 @@ public sealed class ShearPhoto
         // 例：没登录就别传
         // if (!fields.TryGetValue("userid", out var userId) || string.IsNullOrWhiteSpace(userId))
         // {
-        //     throw new ShearPhotoException("请先登录");
+        //     throw new shearphotoException("请先登录");
         // }
         //
         // 例：配额不够就拒绝
@@ -812,7 +812,7 @@ public sealed class ShearPhoto
     /* 最底下两行入口：new 再 HandleAsync()，下面没有任何代码 */
     public static async Task Main(string[] args)
     {
-        var shearPhoto = new ShearPhoto(args);
-        await shearPhoto.HandleAsync();
+        var shearphoto = new shearphoto(args);
+        await shearphoto.HandleAsync();
     }
 }

@@ -2,7 +2,7 @@
 
 > ## 📌 业务逻辑写在 `shearphoto.mjs` 类的最底部
 >
-> 打开 `shearphoto.mjs`，一路滚到 `class ShearPhoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
+> 打开 `shearphoto.mjs`，一路滚到 `class shearphoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
 > `beforeSave()` 在落盘前执行，可整批拒绝；`afterSave()` 在落盘后执行，做后置处理。
 > 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。具体约定见下方[业务扩展](#4-业务扩展)。
 
@@ -30,14 +30,14 @@ npm run node-dev
 
 | 文件 | 职责 |
 | --- | --- |
-| `shearphoto.mjs` | 一个文件：class ShearPhoto（校验、存图、HTTP）+ 类里的 `beforeSave` / `afterSave`，最后两行是入口 |
+| `shearphoto.mjs` | 一个文件：class shearphoto（校验、存图、HTTP）+ 类里的 `beforeSave` / `afterSave`，最后两行是入口 |
 | `shearphoto.config.mjs` | 全部配置项（只放参数，不放业务） |
 
-`shearphoto.mjs` 从上到下就三块：异常类 → `class ShearPhoto` → 最底下两行入口：
+`shearphoto.mjs` 从上到下就三块：异常类 → `class shearphoto` → 最底下两行入口：
 
 ```js
-const shearPhoto = new ShearPhoto(shearConfig);
-shearPhoto.handle();
+const shearphoto = new shearphoto(shearConfig);
+shearphoto.handle();
 ```
 
 下面没有任何代码，全部逻辑都在类里。
@@ -258,7 +258,7 @@ postMaxSize: 50,
 
 ## 4. 业务扩展
 
-业务代码只写 `shearphoto.mjs` 里 `class ShearPhoto` 底部的两个方法，机器方法一律不动。两个钩子都是可选的：
+业务代码只写 `shearphoto.mjs` 里 `class shearphoto` 底部的两个方法，机器方法一律不动。两个钩子都是可选的：
 
 ```js
 // 业务①：写盘之前调用，此时磁盘上还没有本次的任何文件
@@ -280,10 +280,10 @@ async afterSave({ fields, result }) {
 | --- | --- |
 | `true` / `undefined` / 无返回 | 继续保存（默认行为） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new ShearPhotoError("…")` | 整批拒绝，前端原样收到你写的文案 |
+| `throw new shearphotoError("…")` | 整批拒绝，前端原样收到你写的文案 |
 | `throw` 其它错误 | 整批拒绝，前端收到通用失败文案，堆栈进日志 |
 
-`ShearPhotoError` 就在同一个 `shearphoto.mjs` 顶部，直接用。`afterSave` 没有返回值，抛错只记日志、不影响响应。
+`shearphotoError` 就在同一个 `shearphoto.mjs` 顶部，直接用。`afterSave` 没有返回值，抛错只记日志、不影响响应。
 
 `beforeSave` 在落盘之前执行，所以鉴权、配额、审核这类判断不会留下任何文件；`afterSave` 适合入库、记账、发通知。
 

@@ -1,8 +1,8 @@
 # ShearPhoto ASP.NET WebForms（ASPX）后端
 
-> ## 📌 业务逻辑写在 `ShearPhotoUpload.aspx.cs` 里 class ShearPhoto 的两个方法
+> ## 📌 业务逻辑写在 `shearphotoUpload.aspx.cs` 里 class shearphoto 的两个方法
 >
-> 打开 `ShearPhotoUpload.aspx.cs`，一路滚到类底部的「业 务 逻 辑 区」就是你要改的地方：
+> 打开 `shearphotoUpload.aspx.cs`，一路滚到类底部的「业 务 逻 辑 区」就是你要改的地方：
 > `BeforeSave()` 在落盘前执行，可整批拒绝；`AfterSave()` 在落盘后执行，做后置处理。
 > 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。具体约定见下方[业务扩展](#5-业务扩展)。
 
@@ -14,19 +14,19 @@
 npm run aspx-dev
 ```
 
-它用 IIS Express 托管 `shearphoto_common/server/aspx`（页面在 `/ShearPhotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。默认 `saveDir` 是 `../../static/file/shearphoto_file`，相对路径以 `.aspx` 所在目录为基准，与其它后端一致；部署到独立站点时也可以改成绝对路径。
+它用 IIS Express 托管 `shearphoto_common/server/aspx`（页面在 `/shearphotoUpload.aspx`），并让 Vite 把 `/api/shearphoto` 重写到这个页面，所以前端 `uploadUrl` 不用改。默认 `saveDir` 是 `../../static/file/shearphoto_file`，相对路径以 `.aspx` 所在目录为基准，与其它后端一致；部署到独立站点时也可以改成绝对路径。
 
 > 注意：`npm run dev` **只启动前端 Vite（9527）**，不会启动 ASPX 后端。要连后端请用上面的 `npm run aspx-dev`，或按下文手动部署。
 
 > 限制：ASPX 是 WebForms，需要 Windows + IIS Express（通常随 Visual Studio 安装，可用 `IIS_EXPRESS_BIN` 指定）+ .NET Framework 4.8；macOS / Linux 执行这条命令只会提示并退出，不会启动任何服务。
-> 要部署到自己的 IIS 站点，按本文“部署与运行命令”操作，前端 `uploadUrl` 指向 `/ShearPhotoUpload.aspx`。
+> 要部署到自己的 IIS 站点，按本文“部署与运行命令”操作，前端 `uploadUrl` 指向 `/shearphotoUpload.aspx`。
 
 经典 ASP.NET WebForms 上传接口，面向已有 `.aspx` 站点部署，目标框架为 **.NET Framework 4.8**，只依赖 `System.Web`，不需要 NuGet 包。
 
 这是独立实现，不会影响同级目录的 ASP.NET Core 8 后端。两者接口行为一致，但代码分开维护。
 
-- 接口：`POST /ShearPhotoUpload.aspx`
-- 默认地址：`http://127.0.0.1:59527/ShearPhotoUpload.aspx`（`npm run aspx-dev` 时由 Vite 把 `/api/shearphoto` 重写到这里）
+- 接口：`POST /shearphotoUpload.aspx`
+- 默认地址：`http://127.0.0.1:59527/shearphotoUpload.aspx`（`npm run aspx-dev` 时由 Vite 把 `/api/shearphoto` 重写到这里）
 - 校验顺序：数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存
 - 任意一张不合格整批拒绝，不会保存部分文件
 - 不解码、不压缩、不缩放、不加水印、不转格式，GIF 动画原样保留
@@ -35,8 +35,8 @@ npm run aspx-dev
 
 | 文件 | 作用 |
 | --- | --- |
-| `ShearPhotoUpload.aspx` | 页面入口与指令声明 |
-| `ShearPhotoUpload.aspx.cs` | 一个文件：`class ShearPhoto`（请求处理、校验、存图）+ 类底部的 `BeforeSave` / `AfterSave`，最底下是页面入口 |
+| `shearphotoUpload.aspx` | 页面入口与指令声明 |
+| `shearphotoUpload.aspx.cs` | 一个文件：`class shearphoto`（请求处理、校验、存图）+ 类底部的 `BeforeSave` / `AfterSave`，最底下是页面入口 |
 | `web.config` | 业务参数与请求体积限制 |
 
 > `npm run aspx-dev` 会把 IIS Express 进程的临时目录指到 `runtime/aspx/cache`，运行环境文件是 `runtime/aspx/config/aspx.env`（缺失时自动生成，启动时注入）；`shearphoto_common/server/aspx` 只放页面、代码与 `web.config`，跑起来不会多出缓存文件。
@@ -56,7 +56,7 @@ npm run aspx-dev
 ```powershell
 $site = "C:\inetpub\wwwroot\shearphoto"
 New-Item -ItemType Directory -Force -Path $site
-Copy-Item .\ShearPhotoUpload.aspx, .\ShearPhotoUpload.aspx.cs, .\web.config -Destination $site
+Copy-Item .\shearphotoUpload.aspx, .\shearphotoUpload.aspx.cs, .\web.config -Destination $site
 ```
 
 > 默认 `saveDir` 是相对路径，以 `.aspx` 所在目录为基准。按上面的命令复制到独立站点根后，`../../static/...` 会指到站点目录之外；请把 `web.config` 里的 `saveDir` 改成站点内的绝对路径（例如 `C:\inetpub\wwwroot\shearphoto\static\file\shearphoto_file`）。
@@ -70,7 +70,7 @@ Copy-Item .\ShearPhotoUpload.aspx, .\ShearPhotoUpload.aspx.cs, .\web.config -Des
 正式环境请在 IIS 管理器中创建站点或应用程序，绑定端口后访问：
 
 ```text
-POST http://<域名或IP>:<端口>/ShearPhotoUpload.aspx
+POST http://<域名或IP>:<端口>/shearphotoUpload.aspx
 ```
 
 可选预编译检查（需安装 .NET Framework 4.8 SDK）：
@@ -84,7 +84,7 @@ POST http://<域名或IP>:<端口>/ShearPhotoUpload.aspx
 页面第一行当前是 **Web Site 写法**（`CodeFile`：`.aspx.cs` 由 ASP.NET 在首次请求时动态编译，不需要编译、不需要 `bin` 目录）：
 
 ```aspx
-<%@ Page Language="C#" AutoEventWireup="false" CodeFile="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
+<%@ Page Language="C#" AutoEventWireup="false" CodeFile="shearphotoUpload.aspx.cs" Inherits="shearphoto.Aspx.shearphotoUpload" ValidateRequest="false" %>
 ```
 
 按 2.2 把三个文件复制过去就能直接访问，这也是 IIS Express 演示（`npm run aspx-dev`）用的写法。
@@ -92,10 +92,10 @@ POST http://<域名或IP>:<端口>/ShearPhotoUpload.aspx
 如果部署为 **Web Application** 项目（`.cs` 参与项目编译、产物是 `bin` 下的 DLL），要把 `CodeFile` 改成 `CodeBehind`：
 
 ```aspx
-<%@ Page Language="C#" AutoEventWireup="false" CodeBehind="ShearPhotoUpload.aspx.cs" Inherits="ShearPhoto.Aspx.ShearPhotoUpload" ValidateRequest="false" %>
+<%@ Page Language="C#" AutoEventWireup="false" CodeBehind="shearphotoUpload.aspx.cs" Inherits="shearphoto.Aspx.shearphotoUpload" ValidateRequest="false" %>
 ```
 
-反过来用会上报 `Could not load type 'ShearPhoto.Aspx.ShearPhotoUpload'`（`CodeBehind` 找不到 `bin` 里的类型）或 `Cannot find type`（`CodeFile` 缺 `.aspx.cs`）。
+反过来用会上报 `Could not load type 'shearphoto.Aspx.shearphotoUpload'`（`CodeBehind` 找不到 `bin` 里的类型）或 `Cannot find type`（`CodeFile` 缺 `.aspx.cs`）。
 
 > `CodeFile` 走的是 .NET Framework 自带的 C# 5 编译器，所以 `.aspx.cs` 里不能出现 C# 6 及以上语法（异常过滤器 `catch … when`、字符串插值 `$""`、`?.`、`nameof` 等）。当前代码已按 C# 5 写，改动时别引入。
 
@@ -106,7 +106,7 @@ POST http://<域名或IP>:<端口>/ShearPhotoUpload.aspx
 前端需要把 `uploadUrl` 指向这个地址：
 
 ```js
-var demoUploadUrl = "/ShearPhotoUpload.aspx";
+var demoUploadUrl = "/shearphotoUpload.aspx";
 ```
 
 如果想保持 `/api/shearphoto` 不变，需要在站点根的 `web.config` 里配置 URL Rewrite（需要安装 URL Rewrite 模块）：
@@ -115,9 +115,9 @@ var demoUploadUrl = "/ShearPhotoUpload.aspx";
 <system.webServer>
   <rewrite>
     <rules>
-      <rule name="ShearPhoto API" stopProcessing="true">
+      <rule name="shearphoto API" stopProcessing="true">
         <match url="^api/shearphoto$" />
-        <action type="Rewrite" url="ShearPhotoUpload.aspx" />
+        <action type="Rewrite" url="shearphotoUpload.aspx" />
       </rule>
     </rules>
   </rewrite>
@@ -305,7 +305,7 @@ shearphoto_common/server/aspx/web.config
 
 ## 5. 业务扩展
 
-业务代码只写 `ShearPhotoUpload.aspx.cs` 里 `class ShearPhoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
+业务代码只写 `shearphotoUpload.aspx.cs` 里 `class shearphoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
 
 ```csharp
 // 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
@@ -314,7 +314,7 @@ public bool BeforeSave(NameValueCollection fields, List<BusinessImage> files)
     // fields: Request.Form，userid、token 这些表单字段
     // files:  [{ Index: 0, Size: 12823, Ext: "jpg", Width: 250, Height: 250 }]
     return true;   // false → 整批拒绝，前端收到「业务校验未通过」
-                   // throw new ShearPhotoException("请先登录") → 整批拒绝，前端看到你的文案
+                   // throw new shearphotoException("请先登录") → 整批拒绝，前端看到你的文案
 }
 
 // 业务②：全部落盘成功之后调用；抛异常只写 Trace，不影响本次响应
@@ -330,7 +330,7 @@ public void AfterSave(NameValueCollection fields, List<SavedImage> result)
 | --- | --- |
 | `true` | 继续保存（默认行为） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new ShearPhotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
+| `throw new shearphotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
 
 两种拒绝都发生在写盘之前，磁盘上不会留下文件。`AfterSave` 抛异常时只写 `[aspx] AfterSave 失败，图片已保存：…`，本次仍返回成功。
 
@@ -345,8 +345,8 @@ public void AfterSave(NameValueCollection fields, List<SavedImage> result)
 5. **权限**：应用程序池身份需要对物理保存目录有写权限，通常需要给 `IIS_IUSRS` 或应用池专用用户授权。
 6. **预览路径**：`saveUrl` 必须是能访问到 `saveDir` 的完整地址；部署到站点根时尤其要检查。
 7. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。
-8. **业务扩展**：写在 `ShearPhotoUpload.aspx.cs` 里 `class ShearPhoto` 最底部的 `BeforeSave` / `AfterSave`，上面全是机器方法；具体约定见[业务扩展](#5-业务扩展)。
-9. **入口方法**：页面指令是 `AutoEventWireup="false"`，`Page_Load` 不会自动触发，所以入口写成 `protected override void OnLoad(EventArgs e)`，里面只有 `new ShearPhoto(HttpContext.Current)` 和 `Handle()`。
+8. **业务扩展**：写在 `shearphotoUpload.aspx.cs` 里 `class shearphoto` 最底部的 `BeforeSave` / `AfterSave`，上面全是机器方法；具体约定见[业务扩展](#5-业务扩展)。
+9. **入口方法**：页面指令是 `AutoEventWireup="false"`，`Page_Load` 不会自动触发，所以入口写成 `protected override void OnLoad(EventArgs e)`，里面只有 `new shearphoto(HttpContext.Current)` 和 `Handle()`。
 
 ## 7. 相关文档
 

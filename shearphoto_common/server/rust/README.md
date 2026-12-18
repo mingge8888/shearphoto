@@ -2,7 +2,7 @@
 
 > ## 📌 业务逻辑写在 `src/shearphoto.rs` 类的最底部
 >
-> 打开 `src/shearphoto.rs`，一路滚到 `impl ShearPhoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
+> 打开 `src/shearphoto.rs`，一路滚到 `impl shearphoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
 > `beforeSave()` 在落盘前执行，可整批拒绝；`afterSave()` 在落盘后执行，做后置处理。
 > 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。具体约定见下方[业务扩展](#4-业务扩展)。
 
@@ -18,17 +18,17 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/shearphoto.rs` | 一个文件：`struct ShearPhoto` + `impl`（校验、存图、HTTP）+ 类底部的 `beforeSave` / `afterSave`，最后两行是入口 |
+| `src/shearphoto.rs` | 一个文件：`struct shearphoto` + `impl`（校验、存图、HTTP）+ 类底部的 `beforeSave` / `afterSave`，最后两行是入口 |
 | `src/shearphoto.config.rs` | 只负责读配置、解析参数（只放参数，不放业务） |
 | `shearphoto.config.json` | 全部配置项的值 |
 
-`src/shearphoto.rs` 从上到下就三块：几个数据结构 → `struct ShearPhoto` + `impl` → 最底下两行入口：
+`src/shearphoto.rs` 从上到下就三块：几个数据结构 → `struct shearphoto` + `impl` → 最底下两行入口：
 
 ```rust
 #[tokio::main]
 async fn main() {
-    let shear_photo = ShearPhoto::new();
-    shear_photo.handle().await;
+    let shearphoto = shearphoto::new();
+    shearphoto.handle().await;
 }
 ```
 
@@ -296,7 +296,7 @@ SHEARPHOTO_CONFIG=/path/to/custom.json cargo run
 
 ## 4. 业务扩展
 
-业务代码只写 `src/shearphoto.rs` 里 `impl ShearPhoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
+业务代码只写 `src/shearphoto.rs` 里 `impl shearphoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
 
 ```rust
 // 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
@@ -343,7 +343,7 @@ fn afterSave(
 5. **首次构建需要联网**：`cargo` 会下载四个依赖；内网环境需配置私有 crates.io 镜像。
 6. **预览依赖静态映射**：接口只返回 `ImgUrl`；开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 7. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件；写盘过程中出错会清理已写文件。
-8. **业务扩展位置**：写在 `src/shearphoto.rs` 里 `impl ShearPhoto` 最底部的 `beforeSave` / `afterSave`，上面全是机器方法，新手不用动；具体约定见[业务扩展](#4-业务扩展)。
+8. **业务扩展位置**：写在 `src/shearphoto.rs` 里 `impl shearphoto` 最底部的 `beforeSave` / `afterSave`，上面全是机器方法，新手不用动；具体约定见[业务扩展](#4-业务扩展)。
 
 ## 6. 相关文档
 

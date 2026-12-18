@@ -13,7 +13,7 @@
  *
  *  本文件只放配置值，不要在这里写业务逻辑。
  *  业务逻辑（登录、配额、审核、入库、记账）写在同目录 shearphoto.mjs 中
- *  class ShearPhoto 底部的 beforeSave / afterSave 两个方法里。
+ *  class shearphoto 底部的 beforeSave / afterSave 两个方法里。
  *
  *  接口行为：
  *    - 只校验图片类型、大小、宽高和比例，通过后原样保存

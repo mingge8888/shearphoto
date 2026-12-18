@@ -1,10 +1,10 @@
 # ShearPhoto PHP 后端
 
-> ## 📌 业务逻辑写在 `shearphoto.php` 里 class ShearPhoto 的两个方法
+> ## 📌 业务逻辑写在 `shearphoto.php` 里 class shearphoto 的两个方法
 >
 > 整个后端只有一个文件：`shearphoto.php`。往下滚到「业 务 逻 辑 ①」的框注释，就是你要改的地方：
 >
-> - `beforeSave($fields, $files)` —— 存图之前；返回 `false` 或抛 `ShearPhotoException` 就整批拒绝，磁盘上不会产生文件。
+> - `beforeSave($fields, $files)` —— 存图之前；返回 `false` 或抛 `shearphotoException` 就整批拒绝，磁盘上不会产生文件。
 > - `afterSave($fields, $result)` —— 全部存好之后；抛错只写 `error_log`，不影响本次响应。
 >
 > 同一个类上面是校验、存图的机器，不用看；配置在 `shearphoto.config.php`，只放参数。
@@ -34,7 +34,7 @@ npm run php-dev
 
 | 文件 | 职责 | 能不能改 |
 | --- | --- | --- |
-| `shearphoto.php` | 一个文件：class ShearPhoto（校验、存图、输出）+ 类里的 `beforeSave` / `afterSave`，最后两行是入口 | 业务改类里两个方法，其余别动 |
+| `shearphoto.php` | 一个文件：class shearphoto（校验、存图、输出）+ 类里的 `beforeSave` / `afterSave`，最后两行是入口 | 业务改类里两个方法，其余别动 |
 | `shearphoto.config.php` | 配置值：目录、宽高、比例、允许格式、CORS | 按需改 |
 | `router.php` | PHP 内置服务器路由：`/api/shearphoto` → `shearphoto.php` | 一般不用动 |
 
@@ -280,7 +280,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 4. **不要提交运行时**：仓库不附带便携 PHP；程序输出缓存也不要放进版本控制。
 5. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。
 6. **错误不混进 JSON**：`handle()` 里已关闭 `display_errors`；业务里也不要用 `var_dump` / `echo` 输出调试内容。
-7. **业务扩展位置**：`shearphoto.php` 里 class ShearPhoto 的 `beforeSave` / `afterSave`，就在类的底部，有框注释。
+7. **业务扩展位置**：`shearphoto.php` 里 class shearphoto 的 `beforeSave` / `afterSave`，就在类的底部，有框注释。
 8. **预览依赖静态映射**：接口只返回 `ImgUrl`；开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 
 ## 5. 业务扩展（写你自己的逻辑）
@@ -321,7 +321,7 @@ array(
 | --- | --- |
 | `true` 或不返回（`null`） | 继续保存（默认） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new ShearPhotoException("文案")` | 整批拒绝，前端收到你的文案 |
+| `throw new shearphotoException("文案")` | 整批拒绝，前端收到你的文案 |
 | 抛其它异常 | 整批拒绝，前端收到通用失败文案，堆栈进 `error_log` |
 
 前三种拒绝都**不会在磁盘上产生任何文件**。
@@ -335,14 +335,14 @@ public function beforeSave($fields, $files) {
 	$userId = isset($fields["userid"]) ? (int) $fields["userid"] : 0;
 	$user = getUserById($userId);
 	if (!$user) {
-		throw new ShearPhotoException("登录状态已失效，请重新登录");
+		throw new shearphotoException("登录状态已失效，请重新登录");
 	}
 	if ($user["remaining"] < count($files)) {
 		return false;
 	}
 	foreach ($files as $file) {
 		if ($file["width"] < 50) {
-			throw new ShearPhotoException("第" . ($file["index"] + 1) . "张图片太小");
+			throw new shearphotoException("第" . ($file["index"] + 1) . "张图片太小");
 		}
 	}
 	return true;
@@ -357,15 +357,15 @@ public function afterSave($fields, $result) {
 
 1. 不要在方法里 `echo` / `var_dump` —— 响应由 `handle()` 统一输出。
 2. 不要改 `$result` 里的字段名 —— 前端按 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight` 取值。
-3. 想给用户看文案就抛 `ShearPhotoException`；内部错误直接让异常冒出去（会记日志、返回通用文案）。
+3. 想给用户看文案就抛 `shearphotoException`；内部错误直接让异常冒出去（会记日志、返回通用文案）。
 
 ## 6. 复制进你自己的框架
 
-复制 `shearphoto.php` 里的 **两个类**（`class ShearPhotoException` 到 `class ShearPhoto` 结束），**不要带文件最后这两行**：
+复制 `shearphoto.php` 里的 **两个类**（`class shearphotoException` 到 `class shearphoto` 结束），**不要带文件最后这两行**：
 
 ```php
-$shearPhoto = new ShearPhoto($shearConfig);
-$shearPhoto->handle();
+$shearphoto = new shearphoto($shearConfig);
+$shearphoto->handle();
 ```
 
 这两行是演示入口：直接访问或用 `router.php` 转发时，由它启动。框架里 `require` 它会立刻处理当前请求并输出，所以别把它当类库引入。
@@ -375,13 +375,13 @@ $shearPhoto->handle();
 这样升级时把 `shearphoto.php` 整个换掉，你的业务还在自己文件里。
 
 ```php
-// app/Services/ShearPhoto.php
+// app/Services/shearphoto.php
 // 从 server/php/shearphoto.php 复制两个类，去掉最后两行入口
 
-class MyBusinessPhoto extends ShearPhoto {
+class MyBusinessPhoto extends shearphoto {
 	public function beforeSave($fields, $files) {
 		if (empty($fields["userid"])) {
-			throw new ShearPhotoException("请先登录");
+			throw new shearphotoException("请先登录");
 		}
 		return true;
 	}
@@ -408,14 +408,14 @@ $photo = new MyBusinessPhoto($config);
 $photo->handle();   // 直接输出 JSON 并结束请求，放在控制器最后一行，不用再 return
 ```
 
-不想继承也行：直接 `new ShearPhoto($config)`，然后改类里的两个方法（升级时会覆盖，记得先备份）。
+不想继承也行：直接 `new shearphoto($config)`，然后改类里的两个方法（升级时会覆盖，记得先备份）。
 
 ### 6.2 复制时注意
 
 - **不要 `require` 演示入口文件本身**：`shearphoto.php` 底部两行会立刻执行并输出；框架里要么复制类、要么删掉最后两行。
 - `$shearConfig` 是演示文件顶部从 `shearphoto.config.php` 读出来的；复制进框架时换成你自己的 `$config` 数组即可。
 - `saveDir` 原样使用、不做拼接，相对路径按进程工作目录算；换项目或目录层级变化时，建议直接写**绝对路径**。
-- 类名就叫 `ShearPhoto`、异常类叫 `ShearPhotoException`，避免和你项目里的类重名；重名就自己改个名。
+- 类名就叫 `shearphoto`、异常类叫 `shearphotoException`，避免和你项目里的类重名；重名就自己改个名。
 - 用 `require_once`，不要重复 include，否则类会重复定义。
 - `handle()` 直接 `echo` JSON 后返回，不会 `exit`；如果你要把结果交给框架的 Response 再加工，就别调 `handle()`，改调类里的校验/保存逻辑或自行包一层。
 

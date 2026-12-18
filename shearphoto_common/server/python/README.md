@@ -2,8 +2,8 @@
 
 > ## 📌 业务逻辑写在 `shearphoto.py` 类的最底部
 >
-> 打开 `shearphoto.py`，一路滚到 `class ShearPhoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
-> - `before_save(fields, files)` —— 校验通过、写盘之前；返回 `False` 或抛 `ShearPhotoError` 就整批拒绝，磁盘上不会产生文件。
+> 打开 `shearphoto.py`，一路滚到 `class shearphoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
+> - `before_save(fields, files)` —— 校验通过、写盘之前；返回 `False` 或抛 `shearphotoError` 就整批拒绝，磁盘上不会产生文件。
 > - `after_save(fields, result)` —— 全部写盘成功之后；抛错只记日志，不影响本次响应。
 >
 > 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。详见 [5. 业务扩展](#5-业务扩展（写你自己的逻辑）) 和 [6. 复制进你自己的框架](#6-复制进你自己的框架)。
@@ -32,15 +32,15 @@ npm run py-dev
 
 | 文件 | 职责 | 能不能改 |
 | --- | --- | --- |
-| `shearphoto.py` | 一个文件：class ShearPhoto（校验、存图、HTTP）+ 类里的 `before_save` / `after_save`，最底下是入口 | 业务改类底部两个方法，其余别动 |
+| `shearphoto.py` | 一个文件：class shearphoto（校验、存图、HTTP）+ 类里的 `before_save` / `after_save`，最底下是入口 | 业务改类底部两个方法，其余别动 |
 | `shearphoto.config.py` | 配置值：端口、目录、宽高、比例、允许格式 | 按需改 |
 
-`shearphoto.py` 从上到下就三块：异常类 → `class ShearPhoto` → 最底下入口：
+`shearphoto.py` 从上到下就三块：异常类 → `class shearphoto` → 最底下入口：
 
 ```python
 if __name__ == "__main__":
-    shear_photo = ShearPhoto(CONFIG)
-    shear_photo.handle()
+    shearphoto = shearphoto(CONFIG)
+    shearphoto.handle()
 ```
 
 导入时不会启动服务（有 `__main__` 保护），所以可以放心 `import shearphoto` 拿类来用。
@@ -268,7 +268,7 @@ shearphoto_common/server/python/shearphoto.config.py
 
 ## 5. 业务扩展（写你自己的逻辑）
 
-只改 `shearphoto.py` 里 `class ShearPhoto` 最底部的两个方法，机器方法一律不动。
+只改 `shearphoto.py` 里 `class shearphoto` 最底部的两个方法，机器方法一律不动。
 
 ### 5.1 两个钩子
 
@@ -299,7 +299,7 @@ shearphoto_common/server/python/shearphoto.config.py
 | --- | --- |
 | `True` 或 `None` | 继续保存（默认） |
 | `False` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `raise ShearPhotoError("文案")` | 整批拒绝，前端收到你的文案 |
+| `raise shearphotoError("文案")` | 整批拒绝，前端收到你的文案 |
 | 抛其它异常 | 整批拒绝，前端收到通用失败文案，堆栈进日志 |
 
 以上三种拒绝方式，**磁盘上都不会产生本次的任何文件**。
@@ -309,16 +309,16 @@ shearphoto_common/server/python/shearphoto.config.py
 ### 5.3 示例
 
 ```python
-class MyPhoto(ShearPhoto):
+class MyPhoto(shearphoto):
     def before_save(self, fields, files):
         user = db.find_user(fields.get("userid"))
         if not user:
-            raise ShearPhotoError("登录状态已失效，请重新登录")
+            raise shearphotoError("登录状态已失效，请重新登录")
         if user["remaining"] < len(files):
             return False
         for file in files:
             if file["width"] < 50:
-                raise ShearPhotoError("第%d张图片太小" % (file["index"] + 1))
+                raise shearphotoError("第%d张图片太小" % (file["index"] + 1))
         return True
 
     def after_save(self, fields, result):
@@ -326,29 +326,29 @@ class MyPhoto(ShearPhoto):
         db.decrease_quota(fields.get("userid"), len(result))
 ```
 
-不继承也行：直接改 `ShearPhoto` 里两个方法的实现（升级时会被覆盖，记得先备份）。
+不继承也行：直接改 `shearphoto` 里两个方法的实现（升级时会被覆盖，记得先备份）。
 
 ### 5.4 三条硬规则
 
 1. 不要在钩子里 `print` 出 JSON —— 响应由 HTTP 层统一发送。
 2. 不要改 `result` 里的字段名 —— 前端按 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight` 取值。
-3. 钩子里的异常要分清：想给用户看文案就抛 `ShearPhotoError`，内部错误直接让异常冒出去（会记日志、返回通用文案）。
+3. 钩子里的异常要分清：想给用户看文案就抛 `shearphotoError`，内部错误直接让异常冒出去（会记日志、返回通用文案）。
 
 ## 6. 复制进你自己的框架
 
-`shearphoto.py` 只有两个类（`ShearPhotoError` + `ShearPhoto`），底部入口有 `if __name__ == "__main__"` 保护，`import` 不会启动服务。复制 `shearphoto.py` 进你的项目，或者只把这两个类粘过去，再传自己的配置字典即可。
+`shearphoto.py` 只有两个类（`shearphotoError` + `shearphoto`），底部入口有 `if __name__ == "__main__"` 保护，`import` 不会启动服务。复制 `shearphoto.py` 进你的项目，或者只把这两个类粘过去，再传自己的配置字典即可。
 
 ### 6.1 继承后在子类里写业务
 
 ```python
-from shearphoto import ShearPhoto, ShearPhotoError
+from shearphoto import shearphoto, shearphotoError
 
 CONFIG = {"saveDir": "/abs/path", "saveUrl": "/uploads/"}  # 或你自己的配置字典
 
-class MyPhoto(ShearPhoto):
+class MyPhoto(shearphoto):
     def before_save(self, fields, files):
         if not fields.get("userid"):
-            raise ShearPhotoError("请先登录")
+            raise shearphotoError("请先登录")
         return True
 
     def after_save(self, fields, result):
@@ -365,7 +365,7 @@ def upload():
     try:
         result = MyPhoto(CONFIG).handle_upload(request.get_data(), request.content_type)
         return jsonify(result)
-    except ShearPhotoError as error:
+    except shearphotoError as error:
         return jsonify({"erro": str(error)})
 ```
 
@@ -374,7 +374,7 @@ FastAPI / Django 一样，把 `request.body`、`request.META.get("CONTENT_TYPE",
 ### 6.2 自己控制流程
 
 ```python
-photo = ShearPhoto(CONFIG)
+photo = shearphoto(CONFIG)
 
 uploads, fields, has_fields = photo._parse_form(body, content_type)
 checked = photo.validate(uploads)      # 只校验，磁盘上不会有文件
@@ -388,7 +388,7 @@ result = photo.save(checked)           # 通过后才落盘
 - `saveDir` 原样使用、不做拼接，相对路径按进程工作目录算；换项目或目录层级变化时，建议直接写**绝对路径**。
 - `saveUrl` 填你自己的静态目录或 CDN 前缀，必须是浏览器能直接访问的完整地址。
 - `shearphoto.py` 顶部用按路径加载的方式读取 `shearphoto.config.py`；你的项目没有这个文件时，改成自己的配置来源，或者只复制两个类。
-- 类名就叫 `ShearPhoto`、异常类叫 `ShearPhotoError`，避免和你项目里的类重名。
+- 类名就叫 `shearphoto`、异常类叫 `shearphotoError`，避免和你项目里的类重名。
 
 ## 7. 相关文档
 

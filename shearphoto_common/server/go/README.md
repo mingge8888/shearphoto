@@ -1,6 +1,6 @@
 # ShearPhoto Go 后端
 
-> ## 📌 业务逻辑写在 `shearphoto.go` 最底部、`ShearPhoto` 的两个方法
+> ## 📌 业务逻辑写在 `shearphoto.go` 最底部、`shearphoto` 的两个方法
 >
 > 打开 `shearphoto.go`，一路滚到「业 务 逻 辑 区」就是你要改的地方：
 > `beforeSave()` 在落盘前执行，可整批拒绝；`afterSave()` 在落盘后执行，做后置处理。
@@ -30,20 +30,20 @@ npm run go-dev
 
 | 文件 | 职责 |
 | --- | --- |
-| `shearphoto.go` | 一个文件：`type ShearPhoto` + 它的全部方法（校验、存图、HTTP）+ 底部的 `beforeSave` / `afterSave`，最后两行是入口 |
+| `shearphoto.go` | 一个文件：`type shearphoto` + 它的全部方法（校验、存图、HTTP）+ 底部的 `beforeSave` / `afterSave`，最后两行是入口 |
 | `shearphoto.config.go` | 只负责读配置、解析参数（只放参数，不放业务） |
 | `shearphoto.config.json` | 全部配置项的值 |
 
-`shearphoto.go` 从上到下就三块：几个数据结构 → `ShearPhoto` 的构造函数和方法 → 最底下两行入口：
+`shearphoto.go` 从上到下就三块：几个数据结构 → `shearphoto` 的构造函数和方法 → 最底下两行入口：
 
 ```go
 func main() {
-	shearPhoto := NewShearPhoto()
-	shearPhoto.Handle()
+	shearphoto := newshearphoto()
+	shearphoto.Handle()
 }
 ```
 
-下面没有任何代码，全部逻辑都在 `ShearPhoto` 的方法里。Go 没有 class 关键字，`func (s *ShearPhoto) ...` 就是"类的方法"，所有方法都挂在这一个类型上。
+下面没有任何代码，全部逻辑都在 `shearphoto` 的方法里。Go 没有 class 关键字，`func (s *shearphoto) ...` 就是"类的方法"，所有方法都挂在这一个类型上。
 
 ## 1. 运行命令
 
@@ -287,7 +287,7 @@ SHEARPHOTO_CONFIG=/path/to/custom.json go run .
 
 ```go
 // 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
-func (s *ShearPhoto) beforeSave(fields map[string]string, files []BusinessImage) (bool, error) {
+func (s *shearphoto) beforeSave(fields map[string]string, files []BusinessImage) (bool, error) {
 	// fields: map[userid:42 token:…]
 	// files:  []BusinessImage{{Index:0, Size:12823, Ext:"jpg", Width:250, Height:250}}
 	return true, nil // false, nil → 整批拒绝，前端收到「业务校验未通过」
@@ -295,7 +295,7 @@ func (s *ShearPhoto) beforeSave(fields map[string]string, files []BusinessImage)
 }
 
 // 业务②：全部落盘成功之后调用；返回 error 只记日志，不影响本次响应
-func (s *ShearPhoto) afterSave(fields map[string]string, result []SavedImage) error {
+func (s *shearphoto) afterSave(fields map[string]string, result []SavedImage) error {
 	// result: []SavedImage{{ImgURL, ImgName, ImgWidth, ImgHeight}}
 	return nil
 }
