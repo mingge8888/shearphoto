@@ -342,6 +342,11 @@ function isTouchEvent(event) {
 	return !!(event && event.touches && typeof event.touches.length === "number");
 }
 
+/*取消可取消事件的浏览器默认行为，多处事件拦截共用*/
+function preventDefaultEvent(event) {
+	if (event && event.cancelable) event.preventDefault();
+}
+
 /*安全读取第一个触点：touches 为空时退回 changedTouches，避免个别安卓 WebView 抛异常*/
 function firstTouchPoint(event, clientXY) {
 	let touch = event && event.touches && event.touches[0];
@@ -358,13 +363,9 @@ function dragMousePoint(event, clientXY) {
 	return event[clientXY];
 }
 
-function dragTouchPoint(event, clientXY) {
-	return firstTouchPoint(event, clientXY);
-}
-
 function dragEventMold(event) {
 	if (isTouchEvent(event)) {
-		return { touch: true, names: DRAG_TOUCH_EVENTS, point: dragTouchPoint };
+		return { touch: true, names: DRAG_TOUCH_EVENTS, point: firstTouchPoint };
 	}
 	return { touch: false, names: DRAG_MOUSE_EVENTS, point: dragMousePoint };
 }
@@ -1014,7 +1015,7 @@ function saveImgMime(forced, fallback) {
 /*切断当前 GIF 动画源：释放动画/特效引用；freeze 为 true 时标记加载后冻结第一帧*/
 function detachGifAnimation(instance, freeze) {
 	if (!instance) return;
-	releaseGifEffect(instance);
+	GifEngine.release(instance);
 	instance._gifSource = false;
 	instance._gifUrl = false;
 	instance._gifRemoteUrl = false;
@@ -1277,7 +1278,7 @@ const openImageSource = async function(options) {
 		const URLFun = html5 && (html5.URL || window.URL);
 		let objectUrl;
 		if (!URLFun || typeof URLFun.createObjectURL !== "function" || !instance) { fail(REASON_GIF); return; }
-		releaseGifEffect(instance);
+		GifEngine.release(instance);
 		/*GIF 的原图就是源文件本身，清掉上一张图残留的压缩原图基准，避免保存时误用旧图*/
 		releaseOriginalSource(html5);
 		if (instance._gifUrl && URLFun.revokeObjectURL) { URLFun.revokeObjectURL(instance._gifUrl); instance._gifUrl = false; }
@@ -1596,44 +1597,6 @@ const CropBox = {
 			spread = Math.max(scopeW - holeW, scopeH - holeH, 0) + 4;
 		}
 		return Math.max(spread, 0);
-	}
-};
-
-/*
- * EffectsApi：特效对外接口封装。
- * 只做入口转发，具体实现仍保留在 HTML5.Effects / EffectsReturn / runImageEffect，行为不变。
- */
-const EffectsApi = {
-	/*工具栏点击处理器：返回每次点击执行的函数*/
-	handler: function(instance, name) {
-		return instance.HTML5.Effects.call(instance, name, instance.HTML5);
-	},
-	/*恢复“原图”高亮与特效名*/
-	reset: function(html5) {
-		return html5.EffectsReturn();
-	},
-	/*把特效应用到图片/画布：Worker 优先，主线程兜底*/
-	run: function(html5, name, source, type, quality, success, fail) {
-		return html5.runImageEffect(name, source, type, quality, success, fail);
-	}
-};
-
-/*
- * Exporter：导出对外接口封装。
- * GIF 交给核心内置 GifEngine；静态图与坐标仍由原型方法生成。
- */
-const Exporter = {
-	/*GIF 导出：Worker 优先，主线程兜底*/
-	gif: function(html5, sendArray, instance, sizes, success, fail) {
-		return GifEngine.save(html5, sendArray, instance, sizes, success, fail);
-	},
-	/*静态图导出*/
-	static: function(html5, sendArray, instance, sizes, success, fail) {
-		return html5.buildStatic(sendArray, instance, sizes, success, fail);
-	},
-	/*截图裁剪坐标*/
-	coordinates: function(instance) {
-		return instance.CoordinateData();
 	}
 };
 
@@ -3515,9 +3478,7 @@ const GifEngine = (function() {
 			} catch (error) {
 				fallback();
 			}
-		})().catch(function() {
-			fallback();
-		});
+		})().catch(fallback);
 	}
 	/*主线程兜底保存：读取帧 → 逐帧特效/裁剪 → 分档缩放 → 编码输出*/
 	function saveOnMain(html5, SendArry, instance, sizes, success, fail) {
@@ -3796,16 +3757,6 @@ function compressGifSource(instance, zip, done) {
 		done(false);
 	});
 	probe.src = sourceUrl;
-}
-
-/*释放 GIF 特效预览*/
-function releaseGifEffect(instance) {
-	if (instance) GifEngine.release(instance);
-}
-
-/*取已缓存的 GIF 特效预览地址；没有缓存返回 false*/
-function cachedGifEffect(instance, name) {
-	return GifEngine.cached(instance, name);
 }
 
 /*GIF 原图可加载地址*/
@@ -4112,7 +4063,7 @@ function applyGifEffectPipeline(instance, name, options) {
 	}
 
 	if (name === LANG.zh["effect.original"]) {
-		releaseGifEffect(instance);
+		GifEngine.release(instance);
 		const originalUrl = ensureGifUrl(instance);
 		if (!originalUrl) {
 			if (opts.restore) opts.restore();
@@ -4127,7 +4078,7 @@ function applyGifEffectPipeline(instance, name, options) {
 		return true;
 	}
 
-	const cachedUrl = cachedGifEffect(instance, name);
+	const cachedUrl = GifEngine.cached(instance, name);
 	if (cachedUrl) {
 		applyUrl(cachedUrl);
 		return true;
@@ -4954,7 +4905,7 @@ function syncCropMaskGeometry(instance) {
 	const form = arg && arg.form;
 	const style = form && form.style;
 	const dashRect = arg && arg.DashRect;
-	const dashRound = resolveRoundCrop(arg) ? 1 : 0;
+	const dashRound = CropBox.round(arg) ? 1 : 0;
 	let scopeW;
 	let scopeH;
 	let holeW;
@@ -5949,22 +5900,12 @@ function syncResizeHandleState(instance) {
 	else addClass(box, "shearphoto-no-resize");
 }
 
-/*当前断点截框是否圆形：移动端优先 mobileRoundCrop，"auto" 时跟随 roundCrop*/
-function resolveRoundCrop(arg) {
-	return CropBox.round(arg);
-}
-
-/*当前断点预览是否圆形：移动端优先 mobilePreviewRound，"auto" 时跟随 previewRound*/
-function resolvePreviewRound(arg) {
-	return CropBox.previewRound(arg);
-}
-
 /*按当前断点同步预览容器的圆形类名，跨断点时预览形状跟着切换*/
 function syncPreviewRoundState(instance) {
 	const arg = instance && instance.arg,
 		dom = instance && instance.preview && instance.preview.dom;
 	if (!arg || !dom || typeof dom.className !== "string") return;
-	dom.className = withRoundClass("shearphoto-preview", resolvePreviewRound(arg));
+	dom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
 }
 
 /*按当前断点同步 shearphoto-crop-round 类：截框变圆/椭圆，四角手柄隐藏，svg 形状跟着重算*/
@@ -5973,7 +5914,7 @@ function syncRoundCropState(instance) {
 		form = arg && arg.form,
 		box = form && form.parentNode;
 	if (!box || typeof box.className !== "string") return;
-	if (resolveRoundCrop(arg)) addClass(box, "shearphoto-crop-round");
+	if (CropBox.round(arg)) addClass(box, "shearphoto-crop-round");
 	else removeClass(box, "shearphoto-crop-round");
 	syncCropMaskGeometry(instance);
 }
@@ -6776,7 +6717,7 @@ const shearphotopreview = {
 					srcDefault = BLANK_IMAGE;
 				if (leng > 0) {
 					const previewDom = document.createElement("div");
-					previewDom.className = withRoundClass("shearphoto-preview", resolvePreviewRound(arg));
+					previewDom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
 					previewDom.style.display = "none";
 					previewDom.style.marginLeft = "8px";
 					arg.scope.parentNode.insertBefore(previewDom, arg.scope.nextSibling);
@@ -7629,17 +7570,14 @@ function bindAlbumUI(instance, noCamera) {
 			}
 		});
 	});
-	instance.addEvent(dom.camClose, "click", function() {
+	const closeCameraBox = function() {
 		this_.closeCamera();
-	});
+	};
+	instance.addEvent(dom.camClose, "click", closeCameraBox);
 	/*Esc 或浏览器主动关闭 dialog 时同步释放摄像头，避免界面已关而相机仍在占用*/
 	instance.addEvent(dom.CamBox, {
-		cancel: function() {
-			if (this_.camera) this_.closeCamera();
-		},
-		close: function() {
-			if (this_.camera) this_.closeCamera();
-		}
+		cancel: closeCameraBox,
+		close: closeCameraBox
 	});
 
 }
@@ -7707,7 +7645,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		HTML3D: instance.HTML5
 	}, true, arg);
 	const str = instance.MoveDiv = new shearphoto.MoveDiv();
-	str.reckon(arg.relat, false);
+	str._size_(arg.relat);
 	str.selectionempty = instance.selectionempty;
 	str.HTML5 = instance.HTML5;
 	str.run({
@@ -7745,9 +7683,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 			instance.MovePhoto(true, 0, 0);
 		}
 	});
-	instance.MoveDivEve = function() {
-		str.delDownEve();
-	};
+	instance.MoveDivEve = str.delDownEve.bind(str);
 	/*交给 CSS 决定布局：桌面 flex、移动端 grid*/
 	arg.Shearbar.style.display = "";
 	arg.SelectBox.style.visibility = "hidden";
@@ -8649,7 +8585,7 @@ class shearphoto {
 						detachGifAnimation(this, true);
 						this.HTML5.ImagesType = saveImgMime(hookForced, "image/gif");
 					} else {
-						releaseGifEffect(this);
+						GifEngine.release(this);
 						this._gifSource = result;
 						this._gifUrl = src;
 						this._gifRemoteUrl = false;
@@ -8737,12 +8673,12 @@ class shearphoto {
 		} else {
 			/*只有再次载入同一个 GIF 对象地址时才保留动画源，换图后立即释放引用*/
 			if (this._gifUrl && relatImgUrl !== this._gifUrl) {
-				releaseGifEffect(this);
+				GifEngine.release(this);
 				this._gifSource = false;
 				this._gifUrl = false;
 			}
 			if (sourceIsGif && relatImgUrl !== this._gifUrl) {
-				releaseGifEffect(this);
+				GifEngine.release(this);
 				this._gifSource = false;
 				this._gifUrl = false;
 				this._gifRemoteUrl = relatImgUrl;
@@ -8760,7 +8696,7 @@ class shearphoto {
 		}
 		/*base64 导入：原图包保留输入的 base64 原文，不做 Blob / URL 转换*/
 		if (dataSource) this.HTML5.originalPackage = dataSource;
-		SetPro || (EffectsApi.reset(this.HTML5), this.HTML5.Images = image, this.HTML5.effectCache = {}, this.HTML5.effectToken++);
+		SetPro || (this.HTML5.EffectsReturn(), this.HTML5.Images = image, this.HTML5.effectCache = {}, this.HTML5.effectToken++);
 		this.defaultShear();
 		this.arg = arg;
 		if (isHeicUrl(relatImgUrl)) {
@@ -8829,9 +8765,7 @@ class shearphoto {
 			guard: function() {
 				return !this_._destroyed;
 			},
-			success: function(preview) {
-				this_.run(preview);
-			},
+			success: this_.run.bind(this_),
 			fail: function() {
 				this_.run(dataUrl);
 			}
@@ -9144,9 +9078,7 @@ class shearphoto {
 		/*安卓长按图片会弹出“保存图片”菜单并打断拖动，编辑态统一屏蔽截图区右键/长按菜单；
 		  完成界面（桌面端挂在截图区内）保留右键，方便直接另存结果图*/
 		this.addEvent(arg.scope, {
-			dragstart: function(event) {
-				event.preventDefault();
-			},
+			dragstart: preventDefaultEvent,
 			contextmenu: function(event) {
 				if (!(arg._spInstance && arg._spInstance._completed)) event.preventDefault();
 			}
@@ -9157,7 +9089,7 @@ class shearphoto {
 			this.HTML5.artwork = this.HTML5.Aclick = EffectsA[0];
 			for (let i = 0; i < EffectsA.length; i++) {
 				EffectsAi = EffectsA[i];
-				this.addEvent(EffectsAi, "click", EffectsApi.handler(this, EffectsAi.getAttribute("StrEvent")));
+				this.addEvent(EffectsAi, "click", this.HTML5.Effects.call(this, EffectsAi.getAttribute("StrEvent"), this.HTML5));
 			}
 		}
 		if (this.dom) {
@@ -9585,7 +9517,7 @@ class shearphoto {
 		this._cropQuiet = true;
 		this.setinitial(arg, true);
 		if (this.MoveDiv) {
-			this.MoveDiv.reckon(arg.relat, false);
+			this.MoveDiv._size_(arg.relat);
 			this.MoveDiv.arg.MoveWidth = this.relatW;
 			this.MoveDiv.arg.MoveHeight = this.relatH;
 			this.MoveDiv.DivW = CropBox.outer(this.formW, this.Mdouble);
@@ -9715,7 +9647,7 @@ class shearphoto {
 		let zoomMoveFun;
 		if (!this_.arg || !this_.arg.ZoomDist || !this_.arg.ZoomBar) return;
 		zoom = new shearphoto.MoveDiv();
-		zoom.reckon(this_.arg.ZoomDist, false);
+		zoom._size_(this_.arg.ZoomDist);
 		zoom.selectionempty = this_.selectionempty;
 		zoom.HTML5 = this.HTML5;
 		const Draggable = this_.arg.ZoomBar;
@@ -9754,7 +9686,7 @@ class shearphoto {
 			this_.setinitial(this_.arg, true);
 			/*移动端轨道加高到 40px 后，拖动仍只允许横向；纵向强制居中，
 			  否则手指上下滑动会把蓝色滑块拖离轨道*/
-			zoom.HTML5.setLT(Draggable, L + "px", zoomBarTop() + "px");
+			zoom.HTML5.setLT(Draggable, L + "px", barTop + "px");
 		};
 		zoom.run({
 			to: [Draggable],
@@ -9771,9 +9703,6 @@ class shearphoto {
 			cursor: "pointer",
 			MoveFun: zoomMoveFun
 		});
-		this_.zoomEve = function() {
-			zoom.delDownEve();
-		};
 		zoomMAx = zoom.ReckonWH.W - zoom.DivW;
 		bisect = zoomMAx * .5;
 		magnify = 200 / bisect;
@@ -9792,10 +9721,6 @@ class shearphoto {
 			/*缓存轨道位置：拖动过程中页面不会移动，避免每个 touchmove 都强制重排*/
 			trackRect = null;
 
-		/*滑块纵向位置：移动端轨道加高后仍保持居中，使用本次布局的缓存值*/
-		function zoomBarTop() {
-			return barTop;
-		}
 		function zoomPoint(event) {
 			if (event && event.touches) return event.touches.length ? event.touches[0] : null;
 			return event || null;
@@ -9804,7 +9729,7 @@ class shearphoto {
 			const rect = trackRect || track.getBoundingClientRect();
 			const maxL = Math.max(0, zoom.ReckonWH.W - barWidth);
 			let L = point.clientX - rect.left - barWidth / 2;
-			const top = zoomBarTop();
+			const top = barTop;
 			L = L < 0 ? 0 : (L > maxL ? maxL : L);
 			/*走统一的位置写入，兼容 translate3d 与 left 两种模式，避免直接改 left 造成偏移叠加*/
 			zoom.HTML5.setLT(Draggable, L + "px", top + "px");
@@ -9890,22 +9815,15 @@ class shearphoto {
 		removeClass(point, "shearphoto-point-switch-b");
 		addClass(point, next);
 	}
-	shearphotodown(obj, fun) {
-		this.addEvent(obj, "mousedown", fun);
-		this.addEvent(obj, "touchstart", fun);
-	}
-	delshearphotodown(obj, fun) {
-		this.delEvent(obj, "mousedown", fun);
-		this.delEvent(obj, "touchstart", fun);
-	}
 	et() {
 		for (const [key, dom] of Object.entries(this.arg.to)) {
-			if (typeof this.DivDownEVe[key] !== "function") {
-				this.DivDownEVe[key] = this.DivDown(key);
+			let handler = this.DivDownEVe[key];
+			if (typeof handler !== "function") {
+				handler = this.DivDownEVe[key] = this.DivDown(key);
 			} else {
-				this.delshearphotodown(dom, this.DivDownEVe[key]);
+				this.delEvent(dom, { mousedown: handler, touchstart: handler });
 			}
-			this.shearphotodown(dom, this.DivDownEVe[key]);
+			this.addEvent(dom, { mousedown: handler, touchstart: handler });
 		}
 	}
 	/*触摸屏双指缩放截框：以截框中心为基准缩放，靠近图片边缘时自动向图片内部扩展*/
@@ -10096,9 +10014,6 @@ class shearphoto {
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv)();
 			if (!hadDrag && typeof this_.arg.UpFun === "function") this_.arg.UpFun();
 		}
-		const blockGesture = function(e) {
-			if (e.cancelable) e.preventDefault();
-		};
 		/*触摸开始必须捕获且非被动，双指才能抢在页面缩放前拦截；touchmove 必须 passive:false，否则 iOS 会忽略 preventDefault*/
 		this_.addEvent(scope, {
 			touchstart: [start, { capture: true, passive: false }],
@@ -10106,8 +10021,8 @@ class shearphoto {
 			touchend: end,
 			touchcancel: end,
 			/*未载图时也要拦截，否则双指捏合会把整个页面缩放、布局错乱*/
-			gesturestart: [blockGesture, { passive: false }],
-			gesturechange: [blockGesture, { passive: false }]
+			gesturestart: [preventDefaultEvent, { passive: false }],
+			gesturechange: [preventDefaultEvent, { passive: false }]
 		});
 	}
 	addEvent(obj, evetype, fun, options) {
@@ -10490,11 +10405,11 @@ class shearphoto {
 		if (this.preview && typeof this.preview.close_ === "function") {
 			this.preview.close_();
 		}
-		EffectsApi.reset(this.HTML5);
+		this.HTML5.EffectsReturn();
 		releaseBlobUrl(this.HTML5);
 		/*重新选择时释放保留的原图和 GIF 特效缓存*/
 		releaseOriginalSource(this.HTML5);
-		releaseGifEffect(this);
+		GifEngine.release(this);
 		releaseLocalResults(this);
 		this._gifSource = false;
 		this._gifUrl = false;
@@ -10747,7 +10662,7 @@ class shearphoto {
 		if (this.HTML5) releaseBlobUrl(this.HTML5);
 		releaseOriginalSource(this.HTML5);
 		releaseImportBlob(this);
-		releaseGifEffect(this);
+		GifEngine.release(this);
 		releaseLocalResults(this);
 		this._gifSource = false;
 		this._gifUrl = false;
@@ -10826,7 +10741,7 @@ class shearphoto {
 			}
 		}
 		this.clearComplete();
-		complete.className = withRoundClass("shearphoto-complete", resolvePreviewRound(this.arg));
+		complete.className = withRoundClass("shearphoto-complete", CropBox.previewRound(this.arg));
 		this._completeNode = complete;
 		this._completed = true;
 		widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
@@ -10872,7 +10787,7 @@ class shearphoto {
 			}
 			imgNode.src = list[i]["ImgUrl"] || "";
 		}
-		EffectsApi.reset(this.HTML5);
+		this.HTML5.EffectsReturn();
 		releaseBlobUrl(this.HTML5);
 		/*截图完成，释放 HTML5ZIP 前保留的原图*/
 		releaseOriginalSource(this.HTML5);
@@ -11002,7 +10917,7 @@ class shearphoto {
 			}
 			let sendArray;
 			try {
-				sendArray = Exporter.coordinates(this_);
+				sendArray = this_.CoordinateData();
 			} catch (e) {
 				this_.endSaving();
 				notifySaveError(this_, "SAVE_PROCESS_ERROR", t("error.crop.fatal"), e, t("error.crop.fatal.ascii"));
@@ -11034,7 +10949,7 @@ class shearphoto {
 			};
 			if (this_._gifSource || this_._gifRemoteUrl) {
 				tipWithLang(this_, "tip.gifBuilding", { duration: 0, speed: 1, color: TIP_COLORS.wait, mark: true });
-				Exporter.gif(session.html5, session.sendArray, this_, this_.arg.outputSizes, function(outputs) {
+				GifEngine.save(session.html5, session.sendArray, this_, this_.arg.outputSizes, function(outputs) {
 					if (saveToken !== this_._saveToken) return;
 					submit(outputs);
 				}, function(error) {
@@ -11045,7 +10960,7 @@ class shearphoto {
 				});
 				return;
 			}
-			Exporter.static(session.html5, session.sendArray, this_, this_.arg.outputSizes, function(outputs) {
+			session.html5.buildStatic(session.sendArray, this_, this_.arg.outputSizes, function(outputs) {
 				if (saveToken !== this_._saveToken) return;
 				submit(outputs);
 			}, function(error) {
@@ -11062,10 +10977,6 @@ class shearphoto {
 		} else {
 			startSave();
 		}
-	}
-	/*旧方法名兼容，已弃用：请改用 SendServer(postData, uploadUrl)*/
-	SendPHP(postArgs, uploadUrl) {
-		return this.SendServer(postArgs, uploadUrl);
 	}
 	DivDown(a) {
 		const this_ = this,
@@ -11118,6 +11029,8 @@ shearphoto.defaults = shearphotodefaults;
 shearphoto.prototype.HTML5 = shearphotohtml5;
 shearphoto.prototype.SetRote = shearphotosetrote;
 shearphoto.prototype.preview = shearphotopreview;
+/*旧方法名兼容，已弃用：直接复用 SendServer，不再多包一层*/
+shearphoto.prototype.SendPHP = shearphoto.prototype.SendServer;
 
 /*--------------------------语言运行时开始-------------------------------------------------------------------------------*/
 /*语言代码只允许字母、数字、下划线和短横线，防止拼出越界路径*/
@@ -11312,9 +11225,6 @@ class MoveDiv {
 	constructor() {
 		this.arg = new Array(), this.ReckonWH = this.DivW = this.DivH = this.selectionempty = this.DivDownEVe = this.DomMoveEve = this.DomUpEve = this.eveMold = false;
 	}
-	reckon(obj) {
-		this._size_(obj);
-	}
 	_size_(obj, t) {
 		let w, h, ReckonWH;
 		if (obj === window) {
@@ -11402,12 +11312,6 @@ class MoveDiv {
 			return false;
 		};
 	}
-	shearphotodown(obj, fun) {
-		bindDownEvents(obj, fun);
-	}
-	delshearphotodown(obj, fun) {
-		unbindDownEvents(obj, fun);
-	}
 	et() {
 		const cursor = this.arg.cursor || "move";
 		for (let i = 0; i < this.arg.to.length; i++) {
@@ -11440,12 +11344,6 @@ class MoveDiv {
 		this.HTML5.setLT(argform, DivL + "px", DivT + "px");
 		typeof arg.centerfun === "function" && arg.centerfun(DivL, DivT, this);
 	}
-	addEvent(obj, evetype, fun) {
-		on(obj, evetype, fun);
-	}
-	delEvent(obj, evetype, fun) {
-		off(obj, evetype, fun);
-	}
 	SetCenter(arg) {
 		/*保持原变量语义：两个分支各赋一次，声明提到分支外*/
 		let CW, CH;
@@ -11470,6 +11368,11 @@ class MoveDiv {
 		this.et();
 	}
 }
+/*事件与按下监听直接复用公共实现，不再多包一层转发方法*/
+MoveDiv.prototype.addEvent = on;
+MoveDiv.prototype.delEvent = off;
+MoveDiv.prototype.shearphotodown = bindDownEvents;
+MoveDiv.prototype.delshearphotodown = unbindDownEvents;
 shearphoto.MoveDiv = MoveDiv;
 
 

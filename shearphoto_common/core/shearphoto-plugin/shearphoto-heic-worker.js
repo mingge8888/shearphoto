@@ -19,9 +19,7 @@ if (typeof importScripts === "function") {
 				set height(value) { canvas.height = value; },
 				getContext: function(type, options) { return canvas.getContext(type, options); },
 				toBlob: function(callback, type, quality) {
-					canvas.convertToBlob({ type: type || "image/png", quality: quality || 0.92 }).then(function(blob) {
-						callback(blob);
-					}, function() {
+					canvas.convertToBlob({ type: type || "image/png", quality: quality || 0.92 }).then(callback, function() {
 						callback(null);
 					});
 				}

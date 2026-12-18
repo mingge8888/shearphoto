@@ -11,6 +11,14 @@ import Core from "../shearphoto.esm.js";
 /*ESM 核心不挂全局：适配层补挂 window.shearphoto，供运行时模块与插件共享*/
 window.shearphoto = Core;
 
+/*统一转发实例方法：未就绪时返回 fallback，避免每个方法重复判空*/
+function forward(instance, method, fallback) {
+	return function () {
+		var current = instance.value;
+		return current ? current[method].apply(current, arguments) : fallback;
+	};
+}
+
 export var shearphoto = defineComponent({
 	name: "shearphoto",
 	props: {
@@ -61,43 +69,21 @@ export var shearphoto = defineComponent({
 			get instance() {
 				return instance.value;
 			},
-			save: function (postData, uploadUrl) {
-				instance.value && instance.value.SendServer(postData, uploadUrl);
-			},
-			rotate: function (direction) {
-				instance.value && instance.value.Rotate(direction);
-			},
-			again: function () {
-				instance.value && instance.value.again();
-			},
-			setProportional: function (value) {
-				instance.value && instance.value.SetProportional(value);
-			},
-			load: function (url, callback) {
-				return instance.value ? instance.value.run(url, callback) : false;
-			},
-			loadFile: function (file, callback) {
-				return instance.value ? instance.value.loadFile(file, callback) : false;
-			},
-			importAlbum: function (album, options) {
-				return instance.value ? instance.value.ImportAlbum(album, options) : false;
-			},
+			save: forward(instance, "SendServer"),
+			rotate: forward(instance, "Rotate"),
+			again: forward(instance, "again"),
+			setProportional: forward(instance, "SetProportional"),
 			setLang: function (code) {
 				if (!instance.value) return Promise.reject(new Error("shearphoto 实例未就绪"));
 				return instance.value.setLang(code);
 			},
-			zoom: function (factor) {
-				return instance.value ? instance.value.Zoom(factor) : false;
-			},
-			applyEffect: function (name) {
-				return instance.value ? instance.value.ApplyEffect(name) : false;
-			},
-			showTip: function (text, options) {
-				return instance.value ? instance.value.showTip(text, options) : false;
-			},
-			hideTip: function () {
-				return instance.value ? instance.value.hideTip() : false;
-			}
+			load: forward(instance, "run", false),
+			loadFile: forward(instance, "loadFile", false),
+			importAlbum: forward(instance, "ImportAlbum", false),
+			zoom: forward(instance, "Zoom", false),
+			applyEffect: forward(instance, "ApplyEffect", false),
+			showTip: forward(instance, "showTip", false),
+			hideTip: forward(instance, "hideTip", false)
 		});
 		return function () {
 			return h("div", { ref: mount, class: "shearphoto-vue-mount" });
