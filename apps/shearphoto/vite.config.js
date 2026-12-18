@@ -327,8 +327,8 @@ export default async function config(configEnv) {
 					extensions: mapping.extensions
 				});
 			}),
-			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成独立文件（产物 image/ 目录）*/
-			shearphotoinlineimages({ imageDir: "image" }),
+			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成独立文件（产物 static/images/ 目录）*/
+			shearphotoinlineimages({ imageDir: "static/images" }),
 			/*控制台只打印本机地址，不列出 VPN / 虚拟网卡的 Network 行*/
 			localOnlyUrls(),
 			/*构建时把示例图片与相册复制到产物根*/
@@ -353,13 +353,14 @@ export default async function config(configEnv) {
 			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/
 			dedupe: ["vue"]
 		},
-		/*产物布局：dist/index.html + favicon.ico、js/（入口 index-<hash>.js，shearphoto-plugin 含 lang）、css/、image/；CSS 名同样是 index-<hash>.css*/
+		/*产物布局：dist/index.html + favicon.ico，JS / CSS / 图片统一收进 dist/static/
+		  static/js/（入口 index-<hash>.js，shearphoto-plugin 含 lang）、static/css/、static/images/；CSS 名同样是 index-<hash>.css*/
 		build: shearphotobuild({
-			jsDir: "js",
-			cssDir: "css",
-			imageDir: "image",
+			jsDir: "static/js",
+			cssDir: "static/css",
+			imageDir: "static/images",
 			pluginName: pluginOutName,
-			langDir: "js/" + pluginOutName + "/lang",
+			langDir: "static/js/" + pluginOutName + "/lang",
 			/*核心与插件来自 npm 包产物，文件名本身已带包构建 hash，不再叠一层*/
 			chunkName: "[name]"
 		}),

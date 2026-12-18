@@ -75,10 +75,10 @@ export const SETTINGS = {
 		"shearphoto_common/static": "/static",
 		/*核心与运行时模块：dev 下 URL 直接是 /js/...，不暴露 /@fs 本机路径*/
 		"shearphoto_common/core": "/js",
-		/*图片：与构建产物 image/ 目录一致*/
-		"shearphoto_common/static/images": "/image",
+		/*图片：与构建产物 static/images/ 目录一致*/
+		"shearphoto_common/static/images": "/static/images",
 		/*相册：与构建产物复制出来的位置一致*/
-		"shearphoto_common/static/file/shearphoto-photo": "/image/shearphoto-photo",
+		"shearphoto_common/static/file/shearphoto-photo": "/static/images/shearphoto-photo",
 		/*根目录官方手册与 README：单文件映射*/
 		"官方开发手册.html": "/官方开发手册.html",
 		"developer-manual.en.html": "/developer-manual.en.html",
@@ -98,15 +98,15 @@ export const SETTINGS = {
 	/*构建复制：从 from（相对仓库根目录的目录或单个文件）复制到产物根目录下的 to。
 	  单条、{ from, to, isZip } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
 	  省略 to 时按来源同名放置；图片默认不压缩，需要无损压缩时加 isZip: true。
-	  相册：复制到 image/shearphoto-photo，与 dev 的 /image/shearphoto-photo 是同一个 URL*/
+	  相册：复制到 static/images/shearphoto-photo，与 dev 的 /static/images/shearphoto-photo 是同一个 URL*/
 	copyPaths: [
-		//{ from: "shearphoto_common/static/images", to: "image" },
-		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "image/shearphoto-photo" }
+		//{ from: "shearphoto_common/static/images", to: "static/images" },
+		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" }
 	],
 
 	/*路径别名（值相对应用目录 apps/shearphoto）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
 	  dev 与构建都按这一份解析，不用再写 ../../ 这种相对路径。
-	  例：@img/avatar.png → apps/shearphoto/public/img/avatar.png，构建后是 dist/image/avatar-<hash>.png；
+	  例：@img/avatar.png → apps/shearphoto/public/img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
 	      @/views/index.vue → apps/shearphoto/src/views/index.vue*/
 	alias: {
 		"@img": "public/img"

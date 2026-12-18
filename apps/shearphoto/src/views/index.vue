@@ -196,7 +196,7 @@ import { ref } from "vue";
 import { shearphoto } from "shearphoto";
 
 /* 示例相册：src 是列表缩略图，url 是点击后载入的原图；按 Vite base 拼接，生产换成自己的服务器地址 */
-const albumBase = import.meta.env.BASE_URL + "image/shearphoto-photo/";
+const albumBase = import.meta.env.BASE_URL + "static/images/shearphoto-photo/";
 const demoAlbum = [
 	{ src: albumBase + "thumb/1.jpg", url: albumBase + "1.jpg" },
 	{ src: albumBase + "thumb/2.jpg", url: albumBase + "2.jpg" },
