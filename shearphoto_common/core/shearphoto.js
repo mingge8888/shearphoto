@@ -89,21 +89,7 @@ function replaceFirstMatch(text, pattern, value) {
 	return match ? text.slice(0, match.index) + value + text.slice(match.index + match[0].length) : null;
 }
 /*类型判断工具：统一收口 typeof / Array.isArray 判断，业务代码只调用 isXxx 方法*/
-const class2type = {};
 const objectToString = Object.prototype.toString;
-const hasOwn = Object.prototype.hasOwnProperty;
-const functionToString = Function.prototype.toString;
-const objectFunctionString = functionToString.call(Object);
-const TYPE_NAMES = "Boolean Number String Function Array Date RegExp Object Error Symbol".split(" ");
-for (let i = 0; i < TYPE_NAMES.length; i++) {
-	class2type["[object " + TYPE_NAMES[i] + "]"] = TYPE_NAMES[i].toLowerCase();
-}
-/*区分 array/date/regexp/object 等，基础类型直接返回 typeof 结果*/
-function type(value) {
-	if (value == null) return value + "";
-	return typeof value === "object" || typeof value === "function" ?
-		class2type[objectToString.call(value)] || "object" : typeof value;
-}
 /*排除带 nodeType 的可调用宿主对象*/
 function isFunction(value) {
 	return typeof value === "function" && typeof value.nodeType !== "number";
@@ -128,18 +114,9 @@ const isArray = Array.isArray;
 function isObject(value) {
 	return value !== null && typeof value === "object";
 }
-/*排除数组、Date、自定义类实例等非纯对象*/
+/*普通对象判断：跨 realm 也成立，收敛散落在各处的 toString 长判断（数组请直接用 Array.isArray）*/
 function isPlainObject(value) {
-	if (!isObject(value) || type(value) !== "object") return false;
-	const proto = Object.getPrototypeOf(value);
-	if (!proto) return true;
-	const Ctor = hasOwn.call(proto, "constructor") && proto.constructor;
-	return isFunction(Ctor) && functionToString.call(Ctor) === objectFunctionString;
-}
-/*数字或可完整转数字的字符串*/
-function isNumeric(value) {
-	const valueType = type(value);
-	return (valueType === "number" || valueType === "string") && !isNaN(value - parseFloat(value));
+	return objectToString.call(value) === "[object Object]";
 }
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/shearphoto.css，改完执行 npm run css:merge；标记之间由脚本生成，勿手改*/
