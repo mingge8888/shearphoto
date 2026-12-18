@@ -1,0 +1,59 @@
+{
+	"name": "shearphoto-vue",
+	"version": "3.0.7",
+	"description": "shearphoto 3.0 正式版的 Vue 3 插件封装（shearphoto 的别名包，安装后用法完全一致）。",
+	"homepage": "https://mingge8888.github.io/shearphoto/",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/mingge8888/shearphoto.git",
+		"directory": "packages/shearphoto-vue"
+	},
+	"bugs": {
+		"url": "https://github.com/mingge8888/shearphoto/issues"
+	},
+	"type": "module",
+	"main": "./index.js",
+	"module": "./index.js",
+	"types": "./index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"import": "./index.js",
+			"default": "./index.js"
+		},
+		"./shearphoto.css": "./shearphoto.css",
+		"./style.css": "./shearphoto.css",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"index.js",
+		"index.d.ts",
+		"shearphoto.css",
+		"README.md",
+		"LICENSE"
+	],
+	"sideEffects": [
+		"*.css"
+	],
+	"dependencies": {
+		"shearphoto": "3.0.7"
+	},
+	"peerDependencies": {
+		"vue": "^3.2.0"
+	},
+	"keywords": [
+		"shearphoto",
+		"shearphoto-vue",
+		"vue",
+		"vue3",
+		"avatar",
+		"crop",
+		"image",
+		"upload"
+	],
+	"author": "明哥（大头仔）",
+	"license": "MIT",
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org/"
+	}
+}
