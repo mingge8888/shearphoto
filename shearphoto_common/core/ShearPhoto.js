@@ -4293,6 +4293,8 @@ function layoutCompleteImages(instance) {
 	let completeH;
 	let compact;
 	let cardH;
+	let cardRight;
+	let cardBottom;
 	let reserve;
 	let listW;
 	let listH;
@@ -4326,6 +4328,12 @@ function layoutCompleteImages(instance) {
 		Math.max(0, completeH - COMPLETE_TOP - COMPLETE_MIN_AREA));
 	listW = Math.max(1, completeW - COMPLETE_INSET * 2);
 	listH = Math.max(COMPLETE_MIN_AREA, completeH - COMPLETE_TOP - reserve);
+	/*完成卡片定位到图片列表区域的右下角：右/下边与图片列表对齐；容器过矮会超出顶部时贴顶显示*/
+	cardRight = completeW - (COMPLETE_INSET + listW);
+	cardBottom = completeH - (COMPLETE_TOP + listH);
+	if (cardBottom > completeH - cardH) cardBottom = Math.max(0, completeH - cardH);
+	if (card.style.right !== cardRight + "px") card.style.right = cardRight + "px";
+	if (card.style.bottom !== cardBottom + "px") card.style.bottom = cardBottom + "px";
 	/*列表内边距留给图片外发光：排版可用区要把这圈阴影扣掉，顶部阴影才不会被裁*/
 	areaW = Math.max(1, listW - COMPLETE_SHADOW * 2);
 	areaH = Math.max(COMPLETE_MIN_AREA, listH - COMPLETE_SHADOW * 2);
