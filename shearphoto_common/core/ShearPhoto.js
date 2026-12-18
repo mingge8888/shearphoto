@@ -65,6 +65,8 @@ const RE_TRANSFORM_TRANSLATE = /translate\((.*?)\)/i;
 const BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /*默认截框比例：1:1，宽度/高度均为截图区宽度的 35%（百分比随截图区响应式变化）*/
 const DEFAULT_PROPORTIONAL = [1, "35%", "35%"];
+/*默认编辑区宽度：内容撑开型容器遇到可收缩 flex 兄弟时的保底可用宽度*/
+const DEFAULT_SCOPE_WIDTH = 500;
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/ShearPhoto.css，改完执行 npm run css:merge；标记之间由脚本生成，勿手改*/
 /*__SHEARPHOTO_CSS_START__*/
@@ -2182,8 +2184,7 @@ function fitPreviewScope(options) {
 	const chromeWidth = options.chromeWidth;
 	const previewBorder = options.previewBorder;
 	const budget = Math.max(0, containerWidth - chromeWidth - MIN_SCOPE_WIDTH);
-	let initialSize = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth);
-	let limit = initialSize.height;
+	let limit = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth)).height;
 	let layout = false;
 	let size = false;
 	let preview = false;
@@ -2195,7 +2196,7 @@ function fitPreviewScope(options) {
 		layout = shrinkPreviewToWidth(sizes, budget, limit, previewBorder);
 		if (!layout) return { preview: [], size: false, layout: false };
 		preview = sizes;
-		size = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth + layout.width);
+		size = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth - layout.width));
 		if (size.height === limit) break;
 		limit = size.height;
 	}
@@ -2205,7 +2206,7 @@ function fitPreviewScope(options) {
 			layout = shrinkPreviewToWidth(sizes, budget, size.height, previewBorder);
 			if (!layout) break;
 			preview = sizes;
-			next = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth + layout.width);
+			next = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth - layout.width));
 			if (next.width === size.width && next.height === size.height) {
 				size = next;
 				break;
@@ -3050,14 +3051,18 @@ function resolveContainerElement(container) {
 /*挂载容器内容宽度：clientWidth 负责布局宽度（不含边框与滚动条），再扣掉左右 padding；
   clientWidth / offsetWidth 是整数，用 getBoundingClientRect 的小数部分补回取整误差。
   元素或祖先带 transform 时 rect 被缩放，差值会超过 1px，此时只保留整数布局宽度*/
-function readElementContentWidth(el) {
-	let cs;
-	let width = 0;
+function positiveCssNumber(value) {
+	const number = safeParseFloat(value);
+	return number > 0 ? number : 0;
+}
+
+function readElementContentWidth(el, cs) {
+	let width;
 	let padding;
 	let correction;
 	if (!el || el.nodeType !== 1) return 0;
-	cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
-	padding = cs ? (safeParseFloat(cs.paddingLeft) || 0) + (safeParseFloat(cs.paddingRight) || 0) : 0;
+	cs = cs || (window.getComputedStyle ? window.getComputedStyle(el, null) : null);
+	padding = cs ? positiveCssNumber(cs.paddingLeft) + positiveCssNumber(cs.paddingRight) : 0;
 	width = el.clientWidth || 0;
 	if (width > 0) {
 		width -= padding;
@@ -3076,24 +3081,13 @@ function readLayoutViewportWidth() {
 }
 
 /*元素横向 margin + border + padding 合计：用于把祖先可用宽度换算成目标容器内容宽度*/
-function elementHorizontalInsets(el) {
-	const cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
-	let total = 0;
-	let value;
+function elementHorizontalInsets(el, cs) {
+	if (!el || el.nodeType !== 1) return 0;
+	cs = cs || (window.getComputedStyle ? window.getComputedStyle(el, null) : null);
 	if (!cs) return 0;
-	value = safeParseFloat(cs.marginLeft);
-	if (value > 0) total += value;
-	value = safeParseFloat(cs.marginRight);
-	if (value > 0) total += value;
-	value = safeParseFloat(cs.borderLeftWidth);
-	if (value > 0) total += value;
-	value = safeParseFloat(cs.borderRightWidth);
-	if (value > 0) total += value;
-	value = safeParseFloat(cs.paddingLeft);
-	if (value > 0) total += value;
-	value = safeParseFloat(cs.paddingRight);
-	if (value > 0) total += value;
-	return total;
+	return positiveCssNumber(cs.marginLeft) + positiveCssNumber(cs.marginRight) +
+		positiveCssNumber(cs.borderLeftWidth) + positiveCssNumber(cs.borderRightWidth) +
+		positiveCssNumber(cs.paddingLeft) + positiveCssNumber(cs.paddingRight);
 }
 
 /*解析 CSS 长度（px / %）为像素值；auto、none 等返回 fallback*/
@@ -3102,104 +3096,98 @@ function resolveCssLength(text, base, fallback) {
 	if (typeof text !== "string") return fallback;
 	text = text.replace(RE_TRIM, "");
 	if (!text || text === "auto" || text === "content" || text === "none" || text === "normal") return fallback;
-	if (/%$/.test(text)) {
-		value = safeParseFloat(text);
-		return isFinite(value) ? base * value / 100 : fallback;
-	}
 	value = safeParseFloat(text);
-	return isFinite(value) ? value : fallback;
+	if (!isFinite(value)) return fallback;
+	return /%$/.test(text) ? base * value / 100 : value;
 }
 
-/*flex 行内兄弟项的占位宽度：按 flex-basis / 设定宽度（夹在 min/max 之间）计算，
+function isFlexRowStyle(cs) {
+	const display = cs && cs.display;
+	if (display !== "flex" && display !== "inline-flex") return false;
+	const direction = cs.flexDirection || "row";
+	return direction === "row" || direction === "row-reverse";
+}
+
+/*flex 行内兄弟项的占位宽度：一次读取样式，同时算出正常占位 preferred 与可收缩下限 min，
   不用被挤压后的实际宽度，避免组件变宽把兄弟挤窄后又反过来把容器算宽*/
-function flexItemPreferredOuterWidth(el, parentContent) {
-	const cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
-	let basis;
-	let width;
+function flexSiblingMetrics(el, parentContent, cs) {
 	let boxSizing;
 	let borderPadding;
-	let minW;
-	let maxW;
+	let basis;
+	let width;
+	let minText;
+	let minWidth;
+	let maxWidth;
 	let margin;
-	if (!cs) return el.offsetWidth || 0;
+	let preferred;
+	let shrink;
+	let min;
+	if (!cs) cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+	if (!cs) {
+		preferred = el.offsetWidth || 0;
+		return { preferred: preferred, min: preferred };
+	}
 	boxSizing = cs.boxSizing || "content-box";
-	borderPadding = (safeParseFloat(cs.borderLeftWidth) || 0) + (safeParseFloat(cs.borderRightWidth) || 0) +
-		(safeParseFloat(cs.paddingLeft) || 0) + (safeParseFloat(cs.paddingRight) || 0);
-	basis = cs.flexBasis || "auto";
+	borderPadding = positiveCssNumber(cs.borderLeftWidth) + positiveCssNumber(cs.borderRightWidth) +
+		positiveCssNumber(cs.paddingLeft) + positiveCssNumber(cs.paddingRight);
 	width = 0;
+	basis = cs.flexBasis || "auto";
 	if (basis !== "auto" && basis !== "content") {
 		width = resolveCssLength(basis, parentContent, 0);
 		if (width > 0 && boxSizing !== "border-box") width += borderPadding;
 	}
-	if (!(width > 0)) {
-		if (el.style && el.style.width) {
-			width = resolveCssLength(el.style.width, parentContent, 0);
-			if (width > 0 && boxSizing !== "border-box") width += borderPadding;
-		}
+	if (!(width > 0) && el.style && el.style.width) {
+		width = resolveCssLength(el.style.width, parentContent, 0);
+		if (width > 0 && boxSizing !== "border-box") width += borderPadding;
 	}
 	if (!(width > 0)) {
 		width = el.offsetWidth || (typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().width : 0);
 	}
-	minW = resolveCssLength(cs.minWidth, parentContent, 0);
-	maxW = resolveCssLength(cs.maxWidth, parentContent, Infinity);
-	if (minW > 0) {
-		if (boxSizing !== "border-box") minW += borderPadding;
-		if (width < minW) width = minW;
-	}
-	if (isFinite(maxW) && maxW > 0) {
-		if (boxSizing !== "border-box") maxW += borderPadding;
-		if (width > maxW) width = maxW;
-	}
-	margin = Math.max(0, safeParseFloat(cs.marginLeft) || 0) + Math.max(0, safeParseFloat(cs.marginRight) || 0);
-	return width + margin;
-}
-
-/*flex 行内兄弟项允许收缩到的最小占位宽度：只有可收缩（flex-shrink > 0）且写了明确 min-width 时才允许让出空间*/
-function flexItemMinOuterWidth(el, parentContent, preferred) {
-	const cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
-	let shrink;
-	let minText;
-	let minW;
-	let boxSizing;
-	let borderPadding;
-	let margin;
-	if (!cs) return preferred;
-	shrink = safeParseFloat(cs.flexShrink);
 	minText = cs.minWidth || "";
-	if (!(shrink > 0) || !minText || minText === "auto" || minText === "content") return preferred;
-	minW = resolveCssLength(minText, parentContent, NaN);
-	if (!isFinite(minW) || minW < 0) return preferred;
-	boxSizing = cs.boxSizing || "content-box";
-	borderPadding = (safeParseFloat(cs.borderLeftWidth) || 0) + (safeParseFloat(cs.borderRightWidth) || 0) +
-		(safeParseFloat(cs.paddingLeft) || 0) + (safeParseFloat(cs.paddingRight) || 0);
-	if (boxSizing !== "border-box") minW += borderPadding;
-	margin = Math.max(0, safeParseFloat(cs.marginLeft) || 0) + Math.max(0, safeParseFloat(cs.marginRight) || 0);
-	minW += margin;
-	return minW < preferred ? minW : preferred;
+	minWidth = resolveCssLength(minText, parentContent, NaN);
+	maxWidth = resolveCssLength(cs.maxWidth, parentContent, Infinity);
+	if (minWidth > 0) {
+		if (boxSizing !== "border-box") minWidth += borderPadding;
+		if (width < minWidth) width = minWidth;
+	}
+	if (isFinite(maxWidth) && maxWidth > 0) {
+		if (boxSizing !== "border-box") maxWidth += borderPadding;
+		if (width > maxWidth) width = maxWidth;
+	}
+	margin = positiveCssNumber(cs.marginLeft) + positiveCssNumber(cs.marginRight);
+	preferred = width + margin;
+	shrink = safeParseFloat(cs.flexShrink);
+	min = preferred;
+	if (shrink > 0 && minText && minText !== "auto" && minText !== "content" && isFinite(minWidth) && minWidth >= 0) {
+		min = minWidth + margin;
+		if (boxSizing !== "border-box") min += borderPadding;
+		if (min > preferred) min = preferred;
+	}
+	return { preferred: preferred, min: min };
 }
 
 /*父级同层兄弟占用的横向宽度：flex 行布局还要加上列间距；隐藏和绝对定位子项不占位
   返回 basis（按 flex-basis / 设定宽度）和 min（可收缩兄弟按 min-width 让出空间后的下限）*/
-function siblingHorizontalUsage(parent, child, flexRow) {
+function siblingHorizontalUsage(parent, child, flexRow, parentContent) {
 	let basis = 0;
 	let min = 0;
 	let count = 0;
 	let gap = 0;
-	let cs;
+	let pcs;
 	let node;
 	let ncs;
 	let rect;
-	let margin;
 	let preferred;
+	let metrics;
 	let i;
-	let parentContent;
 	if (!parent || !parent.children) return { basis: 0, min: 0 };
-	cs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
-	parentContent = readElementContentWidth(parent);
-	if (flexRow && cs) {
-		gap = safeParseFloat(cs.columnGap);
-		if (!(gap > 0)) gap = safeParseFloat(cs.gap);
-		if (!(gap > 0)) gap = 0;
+	if (flexRow) {
+		pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
+		if (parentContent === undefined) parentContent = readElementContentWidth(parent, pcs);
+		if (pcs) {
+			gap = positiveCssNumber(pcs.columnGap);
+			if (!(gap > 0)) gap = positiveCssNumber(pcs.gap);
+		}
 	}
 	for (i = 0; i < parent.children.length; i++) {
 		node = parent.children[i];
@@ -3207,18 +3195,13 @@ function siblingHorizontalUsage(parent, child, flexRow) {
 		ncs = window.getComputedStyle ? window.getComputedStyle(node, null) : null;
 		if (ncs && (ncs.display === "none" || ncs.position === "absolute" || ncs.position === "fixed")) continue;
 		if (flexRow) {
-			preferred = flexItemPreferredOuterWidth(node, parentContent);
-			basis += preferred;
-			min += flexItemMinOuterWidth(node, parentContent, preferred);
+			metrics = flexSiblingMetrics(node, parentContent, ncs);
+			basis += metrics.preferred;
+			min += metrics.min;
 		} else {
 			rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
 			preferred = rect ? rect.width : (node.offsetWidth || 0);
-			if (ncs) {
-				margin = safeParseFloat(ncs.marginLeft);
-				if (margin > 0) preferred += margin;
-				margin = safeParseFloat(ncs.marginRight);
-				if (margin > 0) preferred += margin;
-			}
+			if (ncs) preferred += positiveCssNumber(ncs.marginLeft) + positiveCssNumber(ncs.marginRight);
 			basis += preferred;
 			min += preferred;
 		}
@@ -3233,29 +3216,29 @@ function siblingHorizontalUsage(parent, child, flexRow) {
 
 /*判断元素当前布局宽度是否独立于自身内容（不会被子元素撑大或被百分比子元素反过来撑宽）；
   widgetOuter > 0 时，内容撑开型盒子宽度会等于组件外框宽度，用这个特征识别 flex:0 0 auto / inline-block 等盒子*/
-function isStableWidthBox(el, widgetOuter) {
-	let cs;
+function isStableWidthBox(el, widgetOuter, content, cs) {
 	let parent;
 	let pcs;
+	let boxWidth;
+	let equalsWidget;
 	let display;
 	let position;
 	let floatVal;
-	let boxWidth;
-	let content;
-	let equalsWidget;
 	let grow;
 	let basis;
 	let autoBasis;
 	let align;
-	let dir;
 	if (!el || el.nodeType !== 1) return false;
-	content = readElementContentWidth(el);
+	if (content === undefined) content = readElementContentWidth(el);
 	if (!(content > 0)) return false;
 	if (el === document.body || el === document.documentElement) return true;
-	cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+	if (cs === undefined) cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
 	if (!cs) return false;
-	boxWidth = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().width : content;
-	equalsWidget = widgetOuter > 0 && Math.abs(boxWidth - widgetOuter) <= 2;
+	equalsWidget = false;
+	if (widgetOuter > 0) {
+		boxWidth = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().width : content;
+		equalsWidget = Math.abs(boxWidth - widgetOuter) <= 2;
+	}
 	position = cs.position;
 	if (position === "absolute" || position === "fixed") return !equalsWidget;
 	floatVal = cs.cssFloat || cs.float || "none";
@@ -3265,8 +3248,7 @@ function isStableWidthBox(el, widgetOuter) {
 	pcs = parent && window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
 	if (pcs) {
 		if (pcs.display === "flex" || pcs.display === "inline-flex") {
-			dir = pcs.flexDirection || "row";
-			if (dir === "row" || dir === "row-reverse") {
+			if (isFlexRowStyle(pcs)) {
 				grow = safeParseFloat(cs.flexGrow) || 0;
 				basis = cs.flexBasis || "auto";
 				autoBasis = basis === "auto" || basis === "content";
@@ -3295,9 +3277,10 @@ function isStableWidthBox(el, widgetOuter) {
 /*内容撑开型容器（空容器、flex:0 0 auto、inline-block 等）的可用布局宽度：
   自身宽度可能为 0 或被子组件外框撑大，不能直接拿来当百分比基准；
   沿祖先链向上找到宽度独立的包含块，扣除祖先内边距/边框/外边距、同层兄弟占位和间距，
-  得到容器内容区域可用的宽度（clientWidth 口径，不含滚动条）*/
-function getAutoContainerWidth(el, widgetOuter, metrics) {
-	let node = el;
+  返回 width（基准可用宽度）与 maxWidth（可收缩兄弟让出空间后的最大可用宽度）*/
+function getAutoContainerWidth(el, widgetOuter) {
+	const result = { width: 0, maxWidth: 0 };
+	let node;
 	let parent;
 	let extra;
 	let pcs;
@@ -3307,82 +3290,84 @@ function getAutoContainerWidth(el, widgetOuter, metrics) {
 	let basisAvail;
 	let minAvail;
 	let guard = 0;
-	if (!el || el.nodeType !== 1) return 0;
+	if (!el || el.nodeType !== 1) return result;
 	extra = elementHorizontalInsets(el);
+	node = el;
 	while (node && guard++ < 64) {
 		parent = node.parentElement;
 		if (!parent) break;
 		if (parent === document.documentElement) {
-			return Math.max(0, readLayoutViewportWidth() - extra);
+			result.width = result.maxWidth = Math.max(0, readLayoutViewportWidth() - extra);
+			return result;
 		}
-		if (isStableWidthBox(parent, widgetOuter)) {
-			parentContent = readElementContentWidth(parent);
-			if (!(parentContent > 0)) return 0;
-			pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
-			flexRow = !!(pcs && (pcs.display === "flex" || pcs.display === "inline-flex") &&
-				((pcs.flexDirection || "row") === "row" || pcs.flexDirection === "row-reverse"));
+		parentContent = readElementContentWidth(parent);
+		pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
+		if (isStableWidthBox(parent, widgetOuter, parentContent, pcs)) {
+			if (!(parentContent > 0)) return result;
+			flexRow = isFlexRowStyle(pcs);
 			/*横向可滚动的 flex 行：子项可溢出父级并在容器内滚动，扣掉兄弟占位会把插件硬压窄；
 			  此时按父级内容宽度作为可用上限，保持原 PC 排版宽度*/
-			const scrollRow = flexRow && !!pcs && /(auto|scroll)/.test(pcs.overflowX || pcs.overflow || "");
-			usage = flexRow && !scrollRow ? siblingHorizontalUsage(parent, node, true) : { basis: 0, min: 0 };
+			usage = flexRow && !(pcs && /(auto|scroll)/.test(pcs.overflowX || pcs.overflow || "")) ?
+				siblingHorizontalUsage(parent, node, true, parentContent) : { basis: 0, min: 0 };
 			basisAvail = parentContent - usage.basis - extra;
 			minAvail = parentContent - usage.min - extra;
-			if (metrics) metrics.maxWidth = minAvail > 0 ? minAvail : 0;
+			result.maxWidth = minAvail > 0 ? minAvail : 0;
 			/*同级 flex 兄弟可收缩时，插件太窄会让整体比例失衡：
 			  在兄弟收缩到 min-width 的范围内，尽量保证插件有默认宽度 500px 的可用空间*/
-			if (minAvail > basisAvail) {
-				basisAvail = Math.min(minAvail, Math.max(basisAvail, 500));
-			}
-			return basisAvail > 0 ? basisAvail : 0;
+			if (minAvail > basisAvail) basisAvail = Math.min(minAvail, Math.max(basisAvail, DEFAULT_SCOPE_WIDTH));
+			result.width = basisAvail > 0 ? basisAvail : 0;
+			return result;
 		}
-		pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
-		flexRow = !!(pcs && (pcs.display === "flex" || pcs.display === "inline-flex") &&
-			((pcs.flexDirection || "row") === "row" || pcs.flexDirection === "row-reverse"));
-		usage = siblingHorizontalUsage(parent, node, flexRow);
-		extra += elementHorizontalInsets(parent) + usage.basis;
+		flexRow = isFlexRowStyle(pcs);
+		usage = siblingHorizontalUsage(parent, node, flexRow, flexRow ? parentContent : undefined);
+		extra += elementHorizontalInsets(parent, pcs) + usage.basis;
 		node = parent;
 	}
-	return Math.max(0, readLayoutViewportWidth() - extra);
+	result.width = result.maxWidth = Math.max(0, readLayoutViewportWidth() - extra);
+	return result;
 }
 
 /*max-width 为像素值时限制自动宽度上限*/
-function capElementMaxWidth(el, width) {
-	const cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+function capElementMaxWidth(el, width, cs) {
 	let text;
 	let value;
 	let inset;
+	if (!cs) cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
 	if (!cs) return width;
 	text = cs.maxWidth || "";
 	if (!/px$/i.test(text)) return width;
 	value = safeParseFloat(text);
 	if (!(value > 0)) return width;
 	if (cs.boxSizing === "border-box") {
-		inset = (safeParseFloat(cs.borderLeftWidth) || 0) + (safeParseFloat(cs.borderRightWidth) || 0) +
-			(safeParseFloat(cs.paddingLeft) || 0) + (safeParseFloat(cs.paddingRight) || 0);
+		inset = positiveCssNumber(cs.borderLeftWidth) + positiveCssNumber(cs.borderRightWidth) +
+			positiveCssNumber(cs.paddingLeft) + positiveCssNumber(cs.paddingRight);
 		value -= inset;
 	}
 	return width > value ? Math.max(0, value) : width;
 }
 
 /*测量挂载容器可用于百分比计算的布局宽度；
-  返回 width（容器内容宽）与 auto（宽度是否来自内容撑开型容器的祖先可用宽度）*/
+  返回 width（容器内容宽）、maxWidth（可收缩兄弟让出空间上限）与 auto（是否内容撑开型）*/
 function measureContainerLayoutWidth(container, widget) {
 	const el = resolveContainerElement(container);
-	const widgetOuter = widget && typeof widget.getBoundingClientRect === "function" ?
-		widget.getBoundingClientRect().width : (widget ? (widget.offsetWidth || 0) : 0);
-	const metrics = {};
+	const widgetOuter = widget ? (typeof widget.getBoundingClientRect === "function" ?
+		widget.getBoundingClientRect().width : (widget.offsetWidth || 0)) : 0;
+	let cs;
 	let direct;
-	let autoWidth;
+	let info;
+	let width;
 	if (!el) return { width: 0, maxWidth: 0, auto: false };
 	direct = readElementContentWidth(el);
-	if (direct > 0 && isStableWidthBox(el, widgetOuter)) {
+	cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+	if (direct > 0 && isStableWidthBox(el, widgetOuter, direct, cs)) {
 		return { width: direct, maxWidth: direct, auto: false };
 	}
-	autoWidth = getAutoContainerWidth(el, widgetOuter, metrics);
-	if (autoWidth > 0) {
+	info = getAutoContainerWidth(el, widgetOuter);
+	if (info.width > 0) {
+		width = capElementMaxWidth(el, info.width, cs);
 		return {
-			width: capElementMaxWidth(el, autoWidth),
-			maxWidth: metrics.maxWidth > 0 ? capElementMaxWidth(el, metrics.maxWidth) : capElementMaxWidth(el, autoWidth),
+			width: width,
+			maxWidth: info.maxWidth > 0 ? capElementMaxWidth(el, info.maxWidth, cs) : width,
 			auto: true
 		};
 	}
@@ -3401,14 +3386,21 @@ function getContainerWidth(container) {
 	return Math.max(0, width);
 }
 
+/*稳定布局宽度：桌面按整数像素（向下取整），移动端保留小数*/
+function measureLayoutWidth(container, widget, mobileLayout) {
+	const info = measureContainerLayoutWidth(container, widget);
+	if (!(info.width > 0)) return 0;
+	return mobileLayout ? info.width : Math.floor(info.width);
+}
+
 /*按当前模式取挂载容器宽度：宽度参数是百分比/auto 时用可用的布局宽度（不含滚动条、不被组件外框撑大）；
   固定像素宽度沿用原有读取方式，保持容器随组件外框撑开的原行为*/
 function getScopeContainerWidth(arg, widget, mobileLayout) {
 	const setting = mobileLayout ? arg.mobileScopeWidth : (arg._spBaseWidth !== undefined ? arg._spBaseWidth : arg.scopeWidth);
-	let info;
+	let width;
 	if (typeof setting === "string") {
-		info = measureContainerLayoutWidth(arg.container, widget);
-		if (info.width > 0) return mobileLayout ? info.width : Math.floor(info.width);
+		width = measureLayoutWidth(arg.container, widget, mobileLayout);
+		if (width > 0) return width;
 	}
 	return getContainerWidth(arg.container);
 }
@@ -3422,13 +3414,6 @@ function previewHasPercent(value) {
 		if (previewHasPercent(value[i])) return true;
 	}
 	return false;
-}
-
-/*预览百分比基准宽度：内容撑开型容器取祖先可用布局宽度，有独立宽度的容器直接取容器内容宽度*/
-function getPreviewBaseWidth(arg, widget, mobileLayout, fallback) {
-	let info = measureContainerLayoutWidth(arg.container, widget);
-	if (info.width > 0) return mobileLayout ? info.width : Math.floor(info.width);
-	return fallback;
 }
 
 /*className 判读与增删，统一维护移动端/完成态的状态类名*/
@@ -4030,6 +4015,131 @@ function syncMobileMetrics(arg, widget, visible) {
 
 /*特效栏宽度：auto 不写固定宽度，交给 CSS 由内容撑开；数字/百分比写像素变量。
   状态没变就不写 DOM：auto 分支紧接着测量宽度，避免写完再读触发强制同步布局*/
+/*按基宽类型解析响应式容器宽度：字符串宽度取稳定布局宽度；编辑态固定宽度遇内容撑开型容器取外部最大可用宽度，
+  避免读到被预览撑大的容器宽度后反复回流；同时返回一次实测布局宽度供预览百分比复用*/
+function resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, editing, containerWidth) {
+	let info = null;
+	let layoutWidth = 0;
+	if (typeof baseWidth === "string") {
+		info = measureContainerLayoutWidth(arg.container, widget);
+		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
+		containerWidth = layoutWidth > 0 ? layoutWidth : getContainerWidth(arg.container);
+	} else if (editing) {
+		info = measureContainerLayoutWidth(arg.container, widget);
+		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
+		if (info.auto && info.maxWidth > 0) {
+			containerWidth = mobileLayout ? info.maxWidth : Math.floor(info.maxWidth);
+		} else if (typeof containerWidth !== "number") {
+			containerWidth = getContainerWidth(arg.container);
+		}
+	} else if (typeof containerWidth !== "number") {
+		containerWidth = getContainerWidth(arg.container);
+	}
+	if (!(containerWidth > 0)) containerWidth = readLayoutViewportWidth();
+	return { width: containerWidth, layoutWidth: layoutWidth };
+}
+
+/*移动端按容器宽度铺满；容器若是 flex/grid 父级里唯一的自适应子项，容器自身不会随父级变宽，
+  用探测把父级可用宽度写回，保证视口缩小再放大时初始界面能恢复*/
+function probeMobileHostWidth(arg, widget, containerWidth) {
+	const containerEl = resolveContainerElement(arg.container);
+	const host = containerEl && containerEl.parentNode;
+	let hostStyle;
+	let hostDisplay;
+	let targetContent;
+	let prevWidth;
+	let prevMaxWidth;
+	let probedContent;
+	if (!containerEl || !host || host.nodeType !== 1 || !host.children || host.children.length !== 1) return containerWidth;
+	hostStyle = window.getComputedStyle ? window.getComputedStyle(host, null) : null;
+	hostDisplay = hostStyle ? hostStyle.display : "";
+	if (hostDisplay !== "flex" && hostDisplay !== "inline-flex" && hostDisplay !== "grid" && hostDisplay !== "inline-grid") {
+		return containerWidth;
+	}
+	targetContent = getContainerWidth(host) - elementHorizontalInsets(containerEl);
+	if (!(targetContent > containerWidth)) return containerWidth;
+	prevWidth = widget.style.width;
+	prevMaxWidth = widget.style.maxWidth;
+	widget.style.width = targetContent + "px";
+	widget.style.maxWidth = "none";
+	probedContent = getContainerWidth(containerEl);
+	widget.style.width = prevWidth;
+	widget.style.maxWidth = prevMaxWidth;
+	return probedContent >= targetContent - 1 ? probedContent : containerWidth;
+}
+
+/*外部容器可能由组件内容撑出宽度（如 flex:0 0 auto / inline-block / fit-content）：
+  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸/编辑宽度缩住；
+  按配置宽度或上次桌面外框宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
+function probeDesktopAutoWidth(instance, arg, widget, containerWidth) {
+	const root = instance.dom && instance.dom.root;
+	let targetOuter;
+	let rootStyle;
+	let widgetStyle;
+	let prevRootWidth;
+	let prevWidgetWidth;
+	let prevWidgetMaxWidth;
+	let probedWidth;
+	if (!root || !widget) return containerWidth;
+	targetOuter = typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
+	if (instance._spDesktopOuter > targetOuter) targetOuter = instance._spDesktopOuter;
+	if (!(targetOuter > containerWidth)) return containerWidth;
+	rootStyle = root.style;
+	widgetStyle = widget.style;
+	prevRootWidth = rootStyle.width;
+	prevWidgetWidth = widgetStyle.width;
+	prevWidgetMaxWidth = widgetStyle.maxWidth;
+	/*移动端类名会把组件锁成 100%，探测前先临时放开，否则自适应容器撑不开*/
+	rootStyle.width = targetOuter + "px";
+	widgetStyle.width = targetOuter + "px";
+	widgetStyle.maxWidth = "none";
+	probedWidth = getContainerWidth(arg.container);
+	if (probedWidth > containerWidth) containerWidth = probedWidth;
+	if (probedWidth < targetOuter - 1) rootStyle.width = prevRootWidth;
+	widgetStyle.width = prevWidgetWidth;
+	widgetStyle.maxWidth = prevWidgetMaxWidth;
+	return containerWidth;
+}
+
+/*移动端 widget 用 100% 宽度；若外部容器宽度由内容撑出，会形成百分比循环，
+  这里给 widget 明确的像素宽度断开循环；切回 PC 后由 commitResponsiveLayout 恢复原样式*/
+function syncMobileWidgetWidth(arg, widget, containerWidth, mobileLayout) {
+	if (!widget) return;
+	if (mobileLayout) {
+		if (!arg._spMobileWidgetSaved) {
+			arg._spMobileWidgetSaved = { width: widget.style.width, maxWidth: widget.style.maxWidth };
+		}
+		widget.style.width = containerWidth + "px";
+		widget.style.maxWidth = "none";
+	} else if (arg._spMobileWidgetSaved) {
+		widget.style.width = containerWidth + "px";
+		widget.style.maxWidth = "none";
+	}
+}
+
+/*
+ * 布局收尾：两条路径共用同一套同步动作。
+ * scopeUnchanged=true 表示截图区尺寸没变（只有预览/特效栏随视口或语言变化），
+ * 这时补一次工具条宽度、滑块与完成界面归属的同步。
+ */
+function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
+	const arg = instance.arg;
+	const widget = instance.dom && instance.dom.root ? instance.dom.root.parentNode : false;
+	syncEffectsHeight(arg);
+	syncMobileMetrics(arg, widget, effectsShown);
+	if (scopeUnchanged) {
+		syncShearbarWidth(arg);
+		instance.refreshZoomBar();
+		if (instance._completed) instance.layoutComplete();
+	} else if (instance._completed) {
+		/*尺寸变化路径里 resizeLayout 可能因为还没载入图片提前返回：完成层在这里兜底重排一次*/
+		instance.layoutComplete();
+	}
+	instance.positionPoint();
+	syncAlbumLayout(instance);
+	instance._updateAlbumScroll && instance._updateAlbumScroll();
+}
+
 function syncEffectsWidth(arg, widget, visible) {
 	if (!arg || !widget) return;
 	if (visible === undefined) visible = effectsVisible(arg);
@@ -4219,25 +4329,19 @@ function clampScopeValue(value, maxSize) {
 	return size > 0 ? size : MIN_SCOPE_WIDTH;
 }
 
-/*解析截框宽高：宽度先参照容器宽度并收进上限，高度再按 sh / sw 规则参照最终截框宽度解析*/
-function resolveScopeDimensions(widthSetting, heightSetting, containerWidth, maxSize) {
-	const width = clampScopeValue(resolveScopeValue(widthSetting, containerWidth), maxSize);
-	const height = resolveScopeHeightValue(heightSetting, widthSetting, width);
-	return { width: width, height: height };
+/*解析截框宽高：宽度参照容器宽度并收进 maxWidth，高度再按 sh / sw 规则参照最终截框宽度解析*/
+function resolveScopeSize(widthSetting, heightSetting, containerWidth, maxWidth) {
+	const width = clampScopeValue(resolveScopeValue(widthSetting, containerWidth), maxWidth);
+	return { width: width, height: resolveScopeHeightValue(heightSetting, widthSetting, width) };
 }
 
-/*编辑区宽高：PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight。
-   宽度参照容器宽度，高度按 sh / sw 规则参照当前截框实际宽度且不做上限限制；
-   宽度不超过「最大承载宽度 = 容器宽度 - 特效区宽 - 预览区宽 - 间隔 - 边框」；
-   特效区 / 预览区关闭时，调用方传入的对应宽度和间隔都是 0*/
-function resolveScopeSize(widthSetting, heightSetting, containerWidth, chromeWidth) {
-	return resolveScopeDimensions(widthSetting, heightSetting, containerWidth, Math.max(0, containerWidth - chromeWidth));
-}
-
-/*初始选图界面没有特效区和预览区：宽度按容器宽度解析并收进 maxSize（默认等于容器宽度），高度按 sh / sw 规则参照该宽度*/
-function resolveInitialScopeSize(widthSetting, heightSetting, containerWidth, maxSize) {
-	return resolveScopeDimensions(widthSetting, heightSetting, containerWidth,
-		maxSize === undefined ? containerWidth : maxSize);
+/*初始选图 / 完成界面宽度上限：桌面百分比/auto 宽度为 content-box 截框，
+  左右边框同样占容器宽度，先扣掉边框避免外框撑出容器引发回流*/
+function initialScopeMaxWidth(widthSetting, containerWidth, mobileLayout, borderWidth) {
+	if (typeof widthSetting === "string" && !mobileLayout) {
+		return Math.max(0, Math.floor(containerWidth - (borderWidth || 2)));
+	}
+	return containerWidth;
 }
 
 /*预览单格宽高上限：(容器宽度 - 特效区宽度) × 0.3；特效区关闭时按容器宽度算*/
@@ -4348,16 +4452,13 @@ function bindCompleteImageSize(instance, node, entry) {
 	};
 }
 
-/*计算图片流式排版后的实际内容包围尺寸（宽/高），用于把完成卡片贴到图片区域外的右下角*/
-function completeItemsExtent(items, areaW, gap) {
+/*计算图片流式排版后的实际内容高度，用于把完成卡片贴到图片区域下方*/
+function completeItemsBottom(items, areaW, gap) {
 	let rowW = 0;
 	let rowH = 0;
 	let top = 0;
-	let maxRight = 0;
-	let maxBottom = 0;
 	let w;
 	let h;
-	let x;
 	let i;
 	for (i = 0; i < items.length; i++) {
 		w = items[i][0];
@@ -4367,13 +4468,10 @@ function completeItemsExtent(items, areaW, gap) {
 			rowW = 0;
 			rowH = 0;
 		}
-		x = rowW > 0 ? rowW + gap : 0;
-		if (x + w > maxRight) maxRight = x + w;
-		if (top + h > maxBottom) maxBottom = top + h;
-		rowW = x + w;
+		rowW += (rowW > 0 ? gap : 0) + w;
 		if (h > rowH) rowH = h;
 	}
-	return { width: maxRight, height: maxBottom };
+	return top + rowH;
 }
 
 /*
@@ -4396,17 +4494,11 @@ function layoutCompleteImages(instance) {
 	let reserve;
 	let listW;
 	let listH;
-	let listBottom;
 	let areaW;
 	let areaH;
 	let fitW;
-	let box;
-	let imageTop;
-	let imageBottom;
 	let cardLeft;
 	let cardTop;
-	let minLeft;
-	let maxTop;
 	let fit;
 	let prev;
 	let same;
@@ -4431,7 +4523,7 @@ function layoutCompleteImages(instance) {
 		instance._completeCardWidth = card.offsetWidth || 0;
 	}
 	cardH = instance._completeCardH || 0;
-	cardW = instance._completeCardWidth || card.offsetWidth || Math.min(280, Math.max(0, completeW - COMPLETE_INSET * 2));
+	cardW = instance._completeCardWidth || Math.min(280, Math.max(0, completeW - COMPLETE_INSET * 2));
 	/*卡片底距 + 与图片区间距预留给卡片，图片不会压到卡片；容器太矮时图片区保底 COMPLETE_MIN_AREA*/
 	reserve = Math.min(cardH + COMPLETE_CARD_BOTTOM + COMPLETE_CARD_GAP,
 		Math.max(0, completeH - COMPLETE_TOP - COMPLETE_MIN_AREA));
@@ -4455,17 +4547,10 @@ function layoutCompleteImages(instance) {
 	}
 	/*完成卡片放在实际图片区域外的右上侧：紧邻图片区下方，右侧与图片列表右缘对齐，
 	  不遮挡图片，也不沉到完成大面板底部；图片区按内容包围盒计算，过矮时把卡片收回完成层内*/
-	box = completeItemsExtent(fit.items, fitW, COMPLETE_GAP);
-	listBottom = COMPLETE_TOP + listH;
-	imageTop = COMPLETE_TOP + COMPLETE_SHADOW;
-	imageBottom = Math.min(imageTop + box.height, listBottom);
-	cardTop = imageBottom + COMPLETE_CARD_GAP;
-	maxTop = Math.max(0, completeH - cardH - COMPLETE_INSET);
-	if (cardTop > maxTop) cardTop = maxTop;
-	if (cardTop < 0) cardTop = 0;
-	minLeft = COMPLETE_INSET;
-	cardLeft = completeW - COMPLETE_INSET - cardW;
-	if (cardLeft < minLeft) cardLeft = minLeft;
+	cardTop = Math.min(COMPLETE_TOP + COMPLETE_SHADOW + completeItemsBottom(fit.items, fitW, COMPLETE_GAP),
+		COMPLETE_TOP + listH) + COMPLETE_CARD_GAP;
+	cardTop = Math.max(0, Math.min(cardTop, completeH - cardH - COMPLETE_INSET));
+	cardLeft = Math.max(COMPLETE_INSET, completeW - COMPLETE_INSET - cardW);
 	if (card.style.left !== Math.round(cardLeft) + "px") card.style.left = Math.round(cardLeft) + "px";
 	if (card.style.top !== Math.round(cardTop) + "px") card.style.top = Math.round(cardTop) + "px";
 	if (card.style.right !== "auto") card.style.right = "auto";
@@ -4838,7 +4923,7 @@ const ShearPhotoDefaults = {
 	/*scopeWidth（sw）：默认 500，数字为像素；百分比与 auto 以挂载容器宽度为基准（auto 等价 100%）
 	  scopeHeight（sh）：默认 500；百分比/auto 取当前截框实际宽度的百分比；sh 与 sw 都是固定数值时按 sh/sw 比例随宽度换算；
 	  sh 固定数值而 sw 为百分比/auto 时高度直接取 sh 参数值，不做上限限制*/
-	scopeWidth: 500,
+	scopeWidth: DEFAULT_SCOPE_WIDTH,
 	scopeHeight: 500,
 	/*[宽高比, 截框初始宽, 截框初始高]；比例不为 0 时高度按宽度自动换算，第三项高度无效*/
 	proportional: DEFAULT_PROPORTIONAL.slice(0),
@@ -6021,10 +6106,8 @@ function normalizeInitOptions(arg) {
 		clampEffectsWidth(resolveScopeValue(arg.effectsWidth, containerWidth), containerWidth);
 	/*初始选图界面没有特效区和预览区：宽高按容器宽度解析并收进容器宽度上限*/
 	const initialBase = containerWidth || readLayoutViewportWidth();
-	let initialMax = initialBase;
-	/*桌面截框为 content-box，左右边框同样占容器宽度：百分比/auto 宽度先扣掉边框，避免外框撑出容器引发回流*/
-	if (typeof widthSetting === "string" && !mobileLayout) initialMax = Math.max(0, Math.floor(initialMax - 2));
-	const initialSize = resolveInitialScopeSize(widthSetting, heightSetting, initialBase, initialMax);
+	const initialMax = initialScopeMaxWidth(widthSetting, initialBase, mobileLayout, 2);
+	const initialSize = resolveScopeSize(widthSetting, heightSetting, initialBase, initialMax);
 	arg.scopeWidth = initialSize.width;
 	arg.scopeHeight = initialSize.height;
 	mobileUI = mobileLayout;
@@ -6382,10 +6465,11 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		const previewBase = previewBaseFor(arg, !!arg.mobileUI);
 		if (previewEnabled(arg, !!arg.mobileUI)) {
 			const previewWidget = instance.dom && instance.dom.root ? instance.dom.root.parentNode : null;
-			let previewLayoutWidth = getScopeContainerWidth(arg, previewWidget, !!arg.mobileUI);
-			if (previewHasPercent(previewBase)) {
-				previewLayoutWidth = getPreviewBaseWidth(arg, previewWidget, !!arg.mobileUI, previewLayoutWidth);
-			}
+			const mobileLayout = !!arg.mobileUI;
+			const layoutWidth = previewHasPercent(previewBase) ?
+				measureLayoutWidth(arg.container, previewWidget, mobileLayout) : 0;
+			const previewLayoutWidth = layoutWidth > 0 ? layoutWidth :
+				getScopeContainerWidth(arg, previewWidget, mobileLayout);
 			const previewPixels = previewLayout({ preview: clonePreview(previewBase) },
 				previewLayoutWidth, arg.scopeHeight);
 			if (previewPixels.sizes.length > 0) arg.preview = previewPixels.sizes;
@@ -7875,98 +7959,83 @@ class ShearPhoto {
 	bindResponsive() {
 		const this_ = this;
 		let handleChange;
-		let later;
 		if (this._responsiveBound) return;
 		this._responsiveBound = true;
-		handleChange = function(fromObserver) {
+		handleChange = function() {
 			const arg = this_.arg;
 			let width;
-			let viewportWidth;
-			let viewportHeight;
 			let viewportSize;
 			if (!arg || !arg.container) return;
 			viewportSize = readViewportSize();
-			viewportWidth = viewportSize[0];
-			viewportHeight = viewportSize[1];
-			width = getScopeContainerWidth(arg,
-				this_.dom && this_.dom.root ? this_.dom.root.parentNode : null,
-				isMobileLayout(arg, viewportSize));
+			width = this_.getResponsiveWidth(viewportSize);
 			/*resize 事件和 ResizeObserver 会重复通知同一尺寸，只处理真正变化的宽度/视口*/
 			if (width === this_._responsiveLastWidth &&
-				viewportWidth === this_._responsiveLastViewportWidth &&
-				viewportHeight === this_._responsiveLastViewportHeight) {
-				return;
-			}
-			this_._responsiveLastWidth = width;
-			this_._responsiveLastViewportWidth = viewportWidth;
-			this_._responsiveLastViewportHeight = viewportHeight;
+				viewportSize[0] === this_._responsiveLastViewportWidth &&
+				viewportSize[1] === this_._responsiveLastViewportHeight) return;
+			this_.updateResponsiveBaseline(viewportSize, width);
 			this_.schedulePointAlign();
 			/*逐帧重排已经覆盖拖动过程，最后一帧就是最终尺寸，不再额外做 160ms 延时重排*/
 			this_.scheduleResponsiveLayout(width);
 		};
-		later = function() {
-			handleChange(false);
-		};
-		this.addEvent(window, "resize", later);
-		this.addEvent(window, "orientationchange", later);
+		this.addEvent(window, "resize", handleChange);
+		this.addEvent(window, "orientationchange", handleChange);
 		/*保存同一个引用，destroy 时才能正确解绑*/
-		this._responsiveHandler = later;
+		this._responsiveHandler = handleChange;
 		/*记录初始尺寸，跳过 ResizeObserver 对初始布局的重复通知*/
-		if (this.arg && this.arg.container) {
-			const viewportSize = readViewportSize();
-			this._responsiveLastWidth = getScopeContainerWidth(this.arg,
-				this.dom && this.dom.root ? this.dom.root.parentNode : null,
-				isMobileLayout(this.arg, viewportSize));
-			this._responsiveLastViewportWidth = viewportSize[0];
-			this._responsiveLastViewportHeight = viewportSize[1];
-		}
+		if (this.arg && this.arg.container) this.updateResponsiveBaseline(readViewportSize());
 		if (typeof window.ResizeObserver === "function" && this.arg && this.arg.container) {
-			this._resizeObserver = new window.ResizeObserver(function() {
-				handleChange(true);
-			});
+			this._resizeObserver = new window.ResizeObserver(handleChange);
 			this._resizeObserver.observe(this.arg.container);
 		}
 	}
-	/*记录本轮响应式之后的容器状态：移动端维护 widget 像素宽度断环，桌面端恢复内联样式并记录
-	  上次布局基准宽度/是否为自适应容器，供下次主动重排和跨断点恢复使用*/
-	syncResponsiveBoxState(widget, containerWidth, mobileLayout) {
+	/*当前视口下用于响应式比较的容器宽度*/
+	getResponsiveWidth(viewportSize) {
+		const arg = this.arg;
+		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : null;
+		return getScopeContainerWidth(arg, widget, isMobileLayout(arg, viewportSize || readViewportSize()));
+	}
+	/*记录本轮响应式基准，避免 resize / ResizeObserver 重复重排*/
+	updateResponsiveBaseline(viewportSize, width) {
+		viewportSize = viewportSize || readViewportSize();
+		if (width === undefined) width = this.getResponsiveWidth(viewportSize);
+		this._responsiveLastWidth = width;
+		this._responsiveLastViewportWidth = viewportSize[0];
+		this._responsiveLastViewportHeight = viewportSize[1];
+	}
+	/*响应式收尾：移动端 widget 像素宽度已在布局前同步断开宽度循环；
+	  桌面端恢复 widget 原样式并记录上次桌面外框宽度，供跨断点探测使用，最后刷新响应式基准*/
+	commitResponsiveLayout(widget, containerWidth, mobileLayout, viewportSize) {
 		const arg = this.arg;
 		let root;
 		let outer;
-		let actualWidth;
-		if (mobileLayout) {
+		if (!mobileLayout) {
+			root = this.dom && this.dom.root;
+			outer = root ? parseFloat(root.style.width) || 0 : 0;
 			if (widget && arg._spMobileWidgetSaved) {
-				widget.style.width = containerWidth + "px";
-				widget.style.maxWidth = "none";
+				widget.style.width = arg._spMobileWidgetSaved.width;
+				widget.style.maxWidth = arg._spMobileWidgetSaved.maxWidth;
+				arg._spMobileWidgetSaved = null;
 			}
-			return;
+			this._spDesktopOuter = outer > 0 ? outer : containerWidth;
 		}
-		root = this.dom && this.dom.root;
-		outer = root ? parseFloat(root.style.width) || 0 : 0;
-		if (widget && arg._spMobileWidgetSaved) {
-			widget.style.width = arg._spMobileWidgetSaved.width;
-			widget.style.maxWidth = arg._spMobileWidgetSaved.maxWidth;
-			arg._spMobileWidgetSaved = null;
-		}
-		actualWidth = getContainerWidth(arg.container);
-		this._spDesktopWidth = containerWidth;
-		this._spDesktopOuter = outer > 0 ? outer : containerWidth;
-		/*容器最终宽度跟着组件外框走，说明是 flex:0 0 auto 这类自适应外部容器*/
-		this._spAutoContainer = outer > 0 && Math.abs(actualWidth - outer) <= 1;
+		this.updateResponsiveBaseline(viewportSize);
 	}
 	/*按当前容器和视口重新计算布局；containerWidth 由调用方传入时复用，避免重复读取布局*/
-	ResponsiveLayout(containerWidth) {
+	ResponsiveLayout(containerWidth, retry) {
 		const arg = this.arg;
 		/*完成界面占用截图区：按初始选图界面尺寸排版，不再为特效栏 / 预览区让位*/
 		const editing = !!this.ImgWidth && !this._completed;
 		let preview;
 		let previewBase;
+		let previewBaseWidth;
 		let hasPreview;
 		let effectsShown;
 		let mobileLayout;
 		let baseWidth;
 		let baseHeight;
 		let effectsWidth;
+		let effectsSetting;
+		let effectsMax;
 		let previewMax;
 		let previewPixels;
 		let previewAreaWidth;
@@ -7975,6 +8044,7 @@ class ShearPhoto {
 		let layout;
 		let size;
 		let previewSame = true;
+		let layoutInfo;
 		if (!arg || !arg.scope || arg._spBaseWidth === undefined) return;
 		/*视口尺寸只读一次：容器兜底和断点判断共用*/
 		const viewportSize = readViewportSize();
@@ -7983,106 +8053,14 @@ class ShearPhoto {
 		/*PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight*/
 		baseWidth = mobileLayout ? arg.mobileScopeWidth : arg._spBaseWidth;
 		baseHeight = mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
-		/*容器宽度只读一次：百分比/auto 宽度取稳定可用的布局宽度（不含滚动条、不被组件外框撑大）；
-		  固定像素宽度遇到内容撑开型容器时取外部最大可用布局宽度（含可收缩兄弟），
-		  避免读到被上一轮预览撑大的宽度后再反过来多轮迭代*/
-		if (typeof baseWidth === "string") {
-			containerWidth = getScopeContainerWidth(arg, widget, mobileLayout);
-		} else {
-			let fixedFromAuto = false;
-			/*编辑态且固定像素宽度时，内容撑开型容器用外部最大可用布局宽度排版，
-			  避免读到被预览撑大的容器宽度后反复回流；初始选图/完成界面仍沿用原宽度逻辑*/
-			if (editing) {
-				const layoutInfo = measureContainerLayoutWidth(arg.container, widget);
-				if (layoutInfo.auto && layoutInfo.maxWidth > 0) {
-					containerWidth = mobileLayout ? layoutInfo.maxWidth : Math.floor(layoutInfo.maxWidth);
-					fixedFromAuto = true;
-				}
-			}
-			if (!fixedFromAuto && typeof containerWidth !== "number") {
-				containerWidth = getContainerWidth(arg.container);
-			}
-		}
-		/*容器尚未测量时用布局视口宽度兜底（不含滚动条），避免百分比解析成 0*/
-		if (!(containerWidth > 0)) containerWidth = readLayoutViewportWidth();
-		/*移动端按容器宽度铺满；容器若是 flex/grid 父级里唯一的自适应子项，容器自身不会随父级变宽，
-		  用探测把父级可用宽度写回，保证视口缩小再放大时初始界面能恢复*/
-		if (mobileLayout && widget && this.dom && this.dom.root) {
-			const containerEl = resolveContainerElement(arg.container);
-			const host = containerEl && containerEl.parentNode;
-			if (host && host.nodeType === 1 && host.children && host.children.length === 1) {
-				const hostStyle = window.getComputedStyle ? window.getComputedStyle(host, null) : null;
-				const hostDisplay = hostStyle ? hostStyle.display : "";
-				if (hostDisplay === "flex" || hostDisplay === "inline-flex" || hostDisplay === "grid" || hostDisplay === "inline-grid") {
-					const hostWidth = getContainerWidth(host);
-					const cStyle = containerEl && window.getComputedStyle ? window.getComputedStyle(containerEl, null) : null;
-					let inset = 0;
-					if (cStyle) {
-						inset = (safeParseFloat(cStyle.marginLeft) || 0) + (safeParseFloat(cStyle.marginRight) || 0) +
-							(safeParseFloat(cStyle.borderLeftWidth) || 0) + (safeParseFloat(cStyle.borderRightWidth) || 0) +
-							(safeParseFloat(cStyle.paddingLeft) || 0) + (safeParseFloat(cStyle.paddingRight) || 0);
-					}
-					const targetContent = hostWidth - inset;
-					if (targetContent > containerWidth) {
-						const prevWidgetW = widget.style.width;
-						const prevWidgetMax = widget.style.maxWidth;
-						widget.style.width = targetContent + "px";
-						widget.style.maxWidth = "none";
-						const probedContent = getContainerWidth(containerEl);
-						widget.style.width = prevWidgetW;
-						widget.style.maxWidth = prevWidgetMax;
-						if (probedContent >= targetContent - 1) containerWidth = probedContent;
-					}
-				}
-			}
-		}
-		/*外部容器可能由组件内容撑出宽度（如 flex:0 0 auto / inline-block / fit-content）：
-		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸/编辑宽度缩住；
-		  这里按配置宽度或上次桌面外框宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
-		if (arg.mobileUI && !mobileLayout && this.dom && this.dom.root) {
-			let targetOuter = typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
-			if (this._spDesktopOuter > targetOuter) targetOuter = this._spDesktopOuter;
-			if (targetOuter > containerWidth) {
-				const probeRoot = this.dom.root;
-				const probeWidget = probeRoot.parentNode;
-				const rootStyle = probeRoot.style;
-				const widgetStyle = probeWidget && probeWidget.style;
-				const prevRootW = rootStyle.width;
-				const prevWidgetW = widgetStyle ? widgetStyle.width : "";
-				const prevWidgetMax = widgetStyle ? widgetStyle.maxWidth : "";
-				/*移动端类名会把组件锁成 100%，探测前先临时放开，否则自适应容器撑不开*/
-				rootStyle.width = targetOuter + "px";
-				if (widgetStyle) {
-					widgetStyle.width = targetOuter + "px";
-					widgetStyle.maxWidth = "none";
-				}
-				const probedWidth = getContainerWidth(arg.container);
-				/*容器撑开到的宽度（可能被 max-width 限制）只要比当前宽就采用，再按实际宽度夹紧*/
-				if (probedWidth > containerWidth) containerWidth = probedWidth;
-				if (probedWidth < targetOuter - 1) rootStyle.width = prevRootW;
-				if (widgetStyle) {
-					widgetStyle.width = prevWidgetW;
-					widgetStyle.maxWidth = prevWidgetMax;
-				}
-			}
-		}
-		/*移动端 widget 用 100% 宽度；若外部容器宽度由内容撑出，会形成百分比循环，
-		  这里给 widget 明确的像素宽度断开循环；切回 PC 后恢复原样式*/
-		if (widget) {
-			if (mobileLayout) {
-				if (!arg._spMobileWidgetSaved) {
-					arg._spMobileWidgetSaved = { width: widget.style.width, maxWidth: widget.style.maxWidth };
-				}
-				widget.style.width = containerWidth + "px";
-				widget.style.maxWidth = "none";
-			} else if (arg._spMobileWidgetSaved) {
-				widget.style.width = containerWidth + "px";
-				widget.style.maxWidth = "none";
-			}
-		}
+		layoutInfo = resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, editing, containerWidth);
+		containerWidth = layoutInfo.width;
+		if (mobileLayout && widget) containerWidth = probeMobileHostWidth(arg, widget, containerWidth);
+		if (arg.mobileUI && !mobileLayout && widget) containerWidth = probeDesktopAutoWidth(this, arg, widget, containerWidth);
+		syncMobileWidgetWidth(arg, widget, containerWidth, mobileLayout);
 		/*特效栏宽度按当前容器宽度重新解析；auto 先让 CSS 撑开，再读实际宽度*/
-		const effectsSetting = effectsWidthSetting(arg);
-		const effectsMax = effectsMaxWidth(containerWidth);
+		effectsSetting = effectsWidthSetting(arg);
+		effectsMax = effectsMaxWidth(containerWidth);
 		arg.effectsWidth = effectsSetting;
 		/*特效区最大宽度 = 容器宽度 × 0.2：上限写进 CSS 变量，auto 撑开时也在这里截断，文字用省略号*/
 		if (widget) setMobileVar(widget, "--shearphoto-effects-max-width", effectsMax > 0 ? effectsMax + "px" : null);
@@ -8104,9 +8082,9 @@ class ShearPhoto {
 		/*特效区宽、两侧栏间隔、截图区边框都实时占容器宽度；关闭的侧栏对应部分为 0*/
 		effectsWidth = effectsShown ? (arg._spEffectsWidth || 0) : 0;
 		/*预览百分比使用稳定布局宽度作基准；否则固定 scopeWidth 的内容撑开型容器会被预览撑大后反复迭代*/
-		let previewBaseWidth = containerWidth;
+		previewBaseWidth = containerWidth;
 		if (hasPreview && previewHasPercent(previewBase)) {
-			previewBaseWidth = getPreviewBaseWidth(arg, widget, mobileLayout, containerWidth);
+			previewBaseWidth = layoutInfo.layoutWidth || containerWidth;
 		}
 		/*第 2 步：预览区单格宽高上限 = (基准宽度 - 特效区宽度) × 0.3；特效区关闭时按基准宽度算*/
 		previewMax = previewMaxSize(previewBaseWidth, effectsWidth);
@@ -8120,16 +8098,12 @@ class ShearPhoto {
 			(hasPreview ? 2 : 0);
 		preview = hasPreview ? clonePreview(previewBase) : arg.preview;
 		if (!editing) {
-			/*初始选图界面没有特效区和预览区：宽高取设定值与容器宽度的较小值；
-			  桌面截框 content-box 的左右边框也占容器宽度，百分比/auto 宽度先扣掉边框避免外框撑出容器*/
-			let initialMax = containerWidth;
-			if (typeof baseWidth === "string" && !mobileLayout) {
-				initialMax = Math.max(0, Math.floor(initialMax - (scopeBorderWidth(arg.scope, this._scopeBorders) || 2)));
-			}
-			size = resolveInitialScopeSize(baseWidth, baseHeight, containerWidth, initialMax);
+			/*初始选图界面没有特效区和预览区：宽高取设定值与容器宽度的较小值*/
+			size = resolveScopeSize(baseWidth, baseHeight, containerWidth,
+				initialScopeMaxWidth(baseWidth, containerWidth, mobileLayout, scopeBorderWidth(arg.scope, this._scopeBorders)));
 		} else if (!hasPreview) {
 			/*预览关闭：只按特效区宽度排版，不进入预览排列*/
-			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth);
+			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth));
 		} else {
 			/*截图区优先：先按设定宽高给截图区留够位置，预览等比缩小到剩余宽度；
 			   预览优先在一列里上下排，超过截图区高度才换到右侧新列*/
@@ -8147,8 +8121,7 @@ class ShearPhoto {
 				);
 				if (layout) {
 					preview = layout.sizes;
-					const maxWidth = room - layout.width;
-					const finalWidth = clampScopeValue(wantWidth, maxWidth);
+					const finalWidth = clampScopeValue(wantWidth, room - layout.width);
 					size = {
 						width: finalWidth,
 						height: resolveScopeHeightValue(baseHeight, baseWidth, finalWidth)
@@ -8169,7 +8142,7 @@ class ShearPhoto {
 				size = fitted.size;
 				layout = fitted.layout;
 				/*预览全部无效时按没有预览的规则收尾*/
-				if (!size) size = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth);
+				if (!size) size = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth));
 			}
 		}
 		/*特效栏 auto 宽度在高度出现滚动条后会变宽：按最终截框高度复测一次，
@@ -8179,49 +8152,17 @@ class ShearPhoto {
 			const finalEffectsWidth = clampEffectsWidth(measureEffectsWidth(arg, effectsShown), containerWidth);
 			if (finalEffectsWidth > 0 && Math.abs(finalEffectsWidth - (arg._spEffectsWidth || 0)) > 1) {
 				arg._spEffectsWidth = finalEffectsWidth;
-				this._spEffectsRetry = (this._spEffectsRetry || 0) + 1;
-				if (this._spEffectsRetry <= 4) {
-					this.ResponsiveLayout(containerWidth);
-					this._spEffectsRetry--;
-					return;
-				}
-				this._spEffectsRetry--;
+				if ((retry || 0) < 4) return this.ResponsiveLayout(containerWidth, (retry || 0) + 1);
 			}
 		}
-		/*
- * 布局收尾：两条路径共用同一套同步动作。
- * scopeUnchanged=true 表示截图区尺寸没变（只有预览/特效栏随视口或语言变化），
- * 这时补一次工具条宽度、滑块与完成界面归属的同步。
- */
-function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
-	const arg = instance.arg;
-	const widget = instance.dom && instance.dom.root ? instance.dom.root.parentNode : false;
-	syncEffectsHeight(arg);
-	syncMobileMetrics(arg, widget, effectsShown);
-	if (scopeUnchanged) {
-		syncShearbarWidth(arg);
-		instance.refreshZoomBar();
-		if (instance._completed) instance.layoutComplete();
-	} else if (instance._completed) {
-		/*尺寸变化路径里 resizeLayout 可能因为还没载入图片提前返回：完成层在这里兜底重排一次*/
-		instance.layoutComplete();
-	}
-	instance.positionPoint();
-	syncAlbumLayout(instance);
-	instance._updateAlbumScroll && instance._updateAlbumScroll();
-}
-
-/*移动端工具条只在特效区和截图区之间居中：记下预览区实际占位（含间隔）；
+		/*移动端工具条只在特效区和截图区之间居中：记下预览区实际占位（含间隔）；
 		   预览未显示时不补占位，工具条跟随特效区 + 截图区居中*/
 		previewAreaWidth = hasPreview && layout && this.preview.dom &&
-			this.preview.dom.style.display !== "none" ?
-			layout.width + gaps.preview : 0;
+			this.preview.dom.style.display !== "none" ? layout.width + gaps.preview : 0;
 		arg._spPreviewAreaWidth = previewAreaWidth;
 		/*视口宽度变化时百分比预览会重新解析，尺寸没变也要同步预览格子；预览关闭时跳过*/
 		if (hasPreview) {
-			if (Array.isArray(preview) &&
-				Array.isArray(arg.preview) &&
-				preview.length === arg.preview.length) {
+			if (Array.isArray(preview) && Array.isArray(arg.preview) && preview.length === arg.preview.length) {
 				for (let i = 0; i < preview.length; i++) {
 					if (preview[i][0] !== arg.preview[i][0] || preview[i][1] !== arg.preview[i][1]) {
 						previewSame = false;
@@ -8232,8 +8173,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 				previewSame = false;
 			}
 		}
-		if (size.width === arg.scopeWidth && size.height === arg.scopeHeight &&
-			mobileLayout === arg.mobileUI) {
+		if (size.width === arg.scopeWidth && size.height === arg.scopeHeight && mobileLayout === arg.mobileUI) {
 			if (!previewSame) {
 				/*仅预览尺寸随视口变化：只同步预览格子，不重排整张图*/
 				arg.preview = preview;
@@ -8261,12 +8201,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			}
 			/*截图区尺寸没变，但特效区、工具条、滑块与完成界面可能随视口/语言变化*/
 			finishResponsiveLayout(this, effectsShown, true);
-			this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
-			/*记录本轮布局后的容器宽度/视口：组件外框把自适应容器撑开时，
-			  排队的 ResizeObserver 通知不再被当成新的外部视口变化再重排一次*/
-			this._responsiveLastWidth = getScopeContainerWidth(arg, widget, mobileLayout);
-			this._responsiveLastViewportWidth = viewportSize[0];
-			this._responsiveLastViewportHeight = viewportSize[1];
+			this.commitResponsiveLayout(widget, containerWidth, mobileLayout, viewportSize);
 			return;
 		}
 		arg.scopeWidth = size.width;
@@ -8283,16 +8218,13 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			syncPreviewDom(this, arg);
 			/*预览 DOM 刚创建或重建：再算一次，把预览区的实际间隔也算进最大承载宽度*/
 			if (this.preview.dom && this.preview.dom !== oldPreviewDom) {
-				this.ResponsiveLayout(containerWidth);
+				this.ResponsiveLayout(containerWidth, retry);
 				return;
 			}
 		}
 		this.resizeLayout();
 		finishResponsiveLayout(this, effectsShown, false);
-		this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
-		this._responsiveLastWidth = getScopeContainerWidth(arg, widget, mobileLayout);
-		this._responsiveLastViewportWidth = viewportSize[0];
-		this._responsiveLastViewportHeight = viewportSize[1];
+		this.commitResponsiveLayout(widget, containerWidth, mobileLayout, viewportSize);
 	}
 	/*切换移动端 / 桌面端标记，并调整选图层的归属*/
 	applyMobile(mobile) {
@@ -9658,12 +9590,10 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		const mobileLayout = !!this.arg.mobileUI;
 		const completeBaseWidth = mobileLayout ? this.arg.mobileScopeWidth : this.arg._spBaseWidth;
 		const completeBaseHeight = mobileLayout ? this.arg.mobileScopeHeight : this.arg._spBaseHeight;
-		let containerWidth = getScopeContainerWidth(this.arg, widget, mobileLayout) || readLayoutViewportWidth();
-		let initialMax = containerWidth;
-		if (typeof completeBaseWidth === "string" && !mobileLayout) {
-			initialMax = Math.max(0, Math.floor(initialMax - (scopeBorderWidth(this.arg.scope, this._scopeBorders) || 2)));
-		}
-		const initial = resolveInitialScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, initialMax);
+		const containerWidth = getScopeContainerWidth(this.arg, widget, mobileLayout) || readLayoutViewportWidth();
+		const initialMax = initialScopeMaxWidth(completeBaseWidth, containerWidth, mobileLayout,
+			scopeBorderWidth(this.arg.scope, this._scopeBorders));
+		const initial = resolveScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, initialMax);
 		this.arg.scopeWidth = initial.width;
 		this.arg.scopeHeight = initial.height;
 		scope.style.width = initial.width + "px";
