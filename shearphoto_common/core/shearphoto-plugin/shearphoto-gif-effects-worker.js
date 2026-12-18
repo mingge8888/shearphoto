@@ -952,6 +952,9 @@ try {
 } catch (e) {}
 })();
 
+/*psLib 与 GIF 管线同处 Worker 作用域，启动时缓存函数引用，逐帧处理不再反复查命名空间*/
+const psLib = self.shearphoto.psLib;
+
 /*GIF 库通过事件交接，不占用全局变量；编解码库内联在文件末尾，监听器必须先注册，
   未登记时 GIF 消息直接报错，由调用方回退主线程*/
 let gifLib = null;
@@ -1047,43 +1050,67 @@ function gifDecode(sourceId, buffer, limits) {
 	return { meta: meta, frames: frames };
 }
 
-/*复用同一张离屏画布做 raw→画布转换，避免每帧重复创建*/
+/*复用同一张离屏画布与上下文做 raw→画布转换，避免每帧重复创建/获取*/
+let gifScratchCtx = null;
 function gifCanvasFromRaw(raw) {
-	if (!gifScratch) gifScratch = new OffscreenCanvas(1, 1);
-	if (gifScratch.width !== raw.width || gifScratch.height !== raw.height) {
-		gifScratch.width = raw.width;
-		gifScratch.height = raw.height;
+	const width = raw.width,
+		height = raw.height;
+	if (!gifScratch) {
+		gifScratch = new OffscreenCanvas(width, height);
+	} else if (gifScratch.width !== width || gifScratch.height !== height) {
+		gifScratch.width = width;
+		gifScratch.height = height;
+		gifScratchCtx = null;
 	}
-	const ctx = gifScratch.getContext("2d", { willReadFrequently: true });
-	ctx.putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0);
+	if (!gifScratchCtx) gifScratchCtx = gifScratch.getContext("2d", { willReadFrequently: true });
+	gifScratchCtx.putImageData(new ImageData(raw.data, width, height), 0, 0);
 	return gifScratch;
 }
 
 /*单帧特效：像素全程留在 Worker，不回主线程。
-  用 skipInit 建实例后直接替换 imgData，省掉 putImageData + drawImage + getImageData 三次整帧拷贝；
-  源像素必须先复制一份，避免特效原地修改污染解码缓存*/
+  原图直接复制像素，省掉 psLib 建实例与 ImageData 转换；
+  其余特效同样先复制源像素，避免原地修改污染解码缓存*/
 function gifFrameEffect(raw, name) {
-	const AP = self.shearphoto.psLib(raw.width, raw.height, null, true);
+	if (name === "原图") {
+		return { data: new Uint8ClampedArray(raw.data), width: raw.width, height: raw.height, delay: raw.delay };
+	}
+	const AP = psLib(raw.width, raw.height, null, true);
 	AP.imgData = new ImageData(new Uint8ClampedArray(raw.data), raw.width, raw.height);
-	const result = name === "原图" ? AP : AP.ps(name);
-	return {
-		data: result.imgData.data,
-		width: raw.width,
-		height: raw.height,
-		delay: raw.delay
-	};
+	const result = AP.ps(name);
+	return { data: result.imgData.data, width: raw.width, height: raw.height, delay: raw.delay };
 }
 
-/*单帧缩放：高质量插值，输出新 raw 帧*/
+/*单帧缩放：复用一张离屏画布与上下文，高质量插值输出新 raw 帧*/
+let gifScaleCanvas = null;
+let gifScaleCtx = null;
 function gifFrameScale(raw, outW, outH) {
-	const src = gifCanvasFromRaw(raw),
-		dst = new OffscreenCanvas(outW, outH),
-		ctx = dst.getContext("2d");
-	ctx.imageSmoothingEnabled = true;
-	ctx.imageSmoothingQuality = "high";
-	ctx.drawImage(src, 0, 0, raw.width, raw.height, 0, 0, outW, outH);
-	const d = ctx.getImageData(0, 0, outW, outH).data;
-	return { data: new Uint8ClampedArray(d), width: outW, height: outH, delay: raw.delay };
+	const src = gifCanvasFromRaw(raw);
+	if (!gifScaleCanvas) {
+		gifScaleCanvas = new OffscreenCanvas(outW, outH);
+	} else if (gifScaleCanvas.width !== outW || gifScaleCanvas.height !== outH) {
+		gifScaleCanvas.width = outW;
+		gifScaleCanvas.height = outH;
+		gifScaleCtx = null;
+	}
+	if (!gifScaleCtx) gifScaleCtx = gifScaleCanvas.getContext("2d");
+	gifScaleCtx.imageSmoothingEnabled = true;
+	gifScaleCtx.imageSmoothingQuality = "high";
+	gifScaleCtx.clearRect(0, 0, outW, outH);
+	gifScaleCtx.drawImage(src, 0, 0, raw.width, raw.height, 0, 0, outW, outH);
+	return { data: gifScaleCtx.getImageData(0, 0, outW, outH).data, width: outW, height: outH, delay: raw.delay };
+}
+
+/*按最大边等比缩放尺寸；不超限时返回原尺寸*/
+function gifFitEdge(w, h, edge) {
+	if (!(edge > 0) || (w <= edge && h <= edge)) return [w, h];
+	const ratio = w / h;
+	let outW = edge,
+		outH = Math.max(1, Math.round(outW / ratio));
+	if (outH > edge) {
+		outH = edge;
+		outW = Math.max(1, Math.round(outH * ratio));
+	}
+	return [outW, outH];
 }
 
 /*统一编码参数：帧尺寸与画布宽高对齐，保留循环与调色板配置*/
@@ -1120,22 +1147,23 @@ function handleGifEncodeBitmaps(data) {
 	const w = data.width,
 		h = data.height,
 		bw = data.baseWidth,
-		bh = data.baseHeight,
-		frames = data.frames.map(function(f) {
-			const dst = new OffscreenCanvas(w, h),
-				ctx = dst.getContext("2d");
-			let d;
-			try {
-				ctx.imageSmoothingEnabled = true;
-				ctx.imageSmoothingQuality = "high";
-				ctx.drawImage(f.bitmap, 0, 0, bw, bh, 0, 0, w, h);
-				d = ctx.getImageData(0, 0, w, h).data;
-			} finally {
-				/*位图无论成功失败都释放，避免异常时占住像素内存*/
-				if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
-			}
-			return { data: new Uint8ClampedArray(d), width: w, height: h, delay: f.delay };
-		});
+		bh = data.baseHeight;
+	const canvas = new OffscreenCanvas(w, h),
+		ctx = canvas.getContext("2d", { willReadFrequently: true });
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	const frames = data.frames.map(function(f) {
+		let d;
+		try {
+			ctx.clearRect(0, 0, w, h);
+			ctx.drawImage(f.bitmap, 0, 0, bw, bh, 0, 0, w, h);
+			d = ctx.getImageData(0, 0, w, h).data;
+		} finally {
+			/*位图无论成功失败都释放，避免异常时占住像素内存*/
+			if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
+		}
+		return { data: d, width: w, height: h, delay: f.delay };
+	});
 	return encodeGifResult(data, frames, w, h);
 }
 
@@ -1155,11 +1183,15 @@ function gifPoolScheduleIdle() {
 			});
 		}
 		gifPool.list = null;
-		/*解码缓存与编码结果一起放掉；下次使用会重新解码，换取常驻内存下降*/
+		/*解码缓存、编码结果与临时画布一起放掉；下次使用重新创建，换取常驻内存下降*/
 		gifCache.sourceId = null;
 		gifCache.meta = null;
 		gifCache.frames = null;
 		gifResultCacheClear();
+		gifScratch = null;
+		gifScratchCtx = null;
+		gifScaleCanvas = null;
+		gifScaleCtx = null;
 	}, GIF_POOL_IDLE_MS);
 }
 
@@ -1190,18 +1222,14 @@ function gifPoolWorkers() {
 
 /*子 Worker 收到的分片任务：逐帧应用特效后原样回传 raw 帧*/
 function handleGifEffectChunk(data) {
-	let frames, transfer;
 	try {
-		frames = data.frames.map(function(f) {
-			return gifFrameEffect({ data: new Uint8ClampedArray(f.buffer), width: f.width, height: f.height, delay: f.delay }, data.name);
+		const buffers = [];
+		const frames = data.frames.map(function(f) {
+			const out = gifFrameEffect({ data: new Uint8ClampedArray(f.buffer), width: f.width, height: f.height, delay: f.delay }, data.name);
+			buffers.push(out.data.buffer);
+			return { buffer: out.data.buffer, width: out.width, height: out.height, delay: out.delay };
 		});
-		transfer = frames.map(function(f) { return f.data.buffer; });
-		self.postMessage({
-			id: data.id,
-			frames: frames.map(function(f) {
-				return { buffer: f.data.buffer, width: f.width, height: f.height, delay: f.delay };
-			})
-		}, transfer);
+		self.postMessage({ id: data.id, frames: frames }, buffers);
 	} catch (error) {
 		self.postMessage({ id: data.id, error: error && error.message ? error.message : String(error) });
 	}
@@ -1214,25 +1242,28 @@ function gifEffectSerial(frames, name) {
 
 /*把帧分片并行处理；分片必须复制像素后再转移，避免把解码缓存的 buffer 转移走*/
 function gifEffectParallel(frames, name) {
+	/*帧数太少直接串行：避免为几帧创建子 Worker 又来不及调度空闲回收*/
+	if (frames.length < 4) return Promise.resolve(gifEffectSerial(frames, name));
 	const workers = gifPoolWorkers();
-	let per, jobs, idx, i;
-	if (!workers.length || frames.length < 4) {
-		return Promise.resolve(gifEffectSerial(frames, name));
-	}
-	per = Math.ceil(frames.length / workers.length);
-	jobs = [];
-	idx = 0;
-	for (i = 0; i < workers.length && idx < frames.length; i++) {
+	if (!workers.length) return Promise.resolve(gifEffectSerial(frames, name));
+	const per = Math.ceil(frames.length / workers.length);
+	const jobs = [];
+	let idx = 0;
+	for (let i = 0; i < workers.length && idx < frames.length; i++) {
 		(function(worker, slice) {
 			const payload = slice.map(function(f) {
 				return { buffer: new Uint8ClampedArray(f.data).buffer, width: f.width, height: f.height, delay: f.delay };
 			});
 			jobs.push(new Promise(function(resolve, reject) {
 				const id = "chunk" + (++gifPool.seq);
+				function finish() {
+					worker.removeEventListener("message", onMessage);
+					worker.removeEventListener("error", onError);
+				}
 				function onMessage(event) {
 					const d = event.data;
 					if (!d || d.id !== id) return;
-					worker.removeEventListener("message", onMessage);
+					finish();
 					if (d.error) {
 						reject(new Error(d.error));
 						return;
@@ -1241,18 +1272,29 @@ function gifEffectParallel(frames, name) {
 						return { data: new Uint8ClampedArray(r.buffer), width: r.width, height: r.height, delay: r.delay };
 					}));
 				}
+				function onError(event) {
+					finish();
+					reject(new Error(event && event.message ? event.message : "GIF 分片处理失败"));
+				}
 				worker.addEventListener("message", onMessage);
-				worker.postMessage({ type: "gifEffectChunk", id: id, name: name, frames: payload },
-					payload.map(function(p) { return p.buffer; }));
+				worker.addEventListener("error", onError);
+				try {
+					worker.postMessage({ type: "gifEffectChunk", id: id, name: name, frames: payload },
+						payload.map(function(p) { return p.buffer; }));
+				} catch (error) {
+					finish();
+					reject(error);
+				}
 			}));
 		})(workers[i], frames.slice(idx, idx + per));
 		idx += per;
 	}
 	return Promise.all(jobs).then(function(parts) {
 		const out = [];
-		parts.forEach(function(part) {
-			part.forEach(function(f) { out.push(f); });
-		});
+		for (let i = 0; i < parts.length; i++) {
+			const part = parts[i];
+			for (let j = 0; j < part.length; j++) out.push(part[j]);
+		}
 		gifPoolScheduleIdle();
 		/*分片失败或数量对不上时退回串行，保证结果完整*/
 		if (out.length !== frames.length) return gifEffectSerial(frames, name);
@@ -1308,59 +1350,61 @@ function handleGifSave(data) {
 		cropH = Math.max(1, Math.round(data.crop.IH || 1)),
 		rotation = (Math.round(data.rotation || 0) % 360 + 360) % 360,
 		srcW = meta.width,
-		srcH = meta.height;
+		srcH = meta.height,
+		effectName = data.name && data.name !== "原图" ? data.name : "";
 	/*保存前先按当前特效名处理整帧（与主线程路径一致：先整帧加特效，再裁剪缩放），多帧优先并行*/
-	return Promise.resolve(data.name ? gifEffectParallel(frames, data.name) : frames).then(function(work) {
-		const out = [];
-		let i, j, f, src, dst, ctx, d, p, drawW, drawH, pivotX, pivotY, size, enc, width, height;
-		for (i = 0; i < data.tiers.length; i++) {
-			size = data.tiers[i];
-			width = size.width;
-			height = size.height;
-			enc = [];
-			for (j = 0; j < work.length; j++) {
-				f = work[j];
-				src = gifCanvasFromRaw(f);
-				dst = new OffscreenCanvas(width, height);
-				ctx = dst.getContext("2d", { willReadFrequently: true });
-				ctx.imageSmoothingEnabled = true;
-				ctx.imageSmoothingQuality = "high";
-				if (rotation === 0) {
-					ctx.drawImage(src, cropX, cropY, cropW, cropH, 0, 0, width, height);
+	return Promise.resolve(effectName ? gifEffectParallel(frames, effectName) : frames).then(function(work) {
+		const encodes = [];
+		const rotateRad = (360 - rotation) * Math.PI / 180;
+		for (let i = 0; i < data.tiers.length; i++) {
+			const tierW = data.tiers[i].width,
+				tierH = data.tiers[i].height;
+			/*每档复用一张离屏画布与上下文，避免逐帧重复创建；每帧先清空并复位变换*/
+			const canvas = new OffscreenCanvas(tierW, tierH),
+				ctx = canvas.getContext("2d", { willReadFrequently: true });
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = "high";
+			let drawW = 0,
+				drawH = 0,
+				pivotX = 0,
+				pivotY = 0,
+				scale = 0;
+			if (rotation !== 0) {
+				/*与主线程 HandleRotation 完全一致的变换顺序：先平移到裁剪原点，再旋转绘制*/
+				scale = tierW / cropW;
+				drawW = Math.ceil(srcW * scale);
+				drawH = Math.ceil(srcH * scale);
+				if (rotation === 90) {
+					pivotY = drawH;
+				} else if (rotation === 180) {
+					pivotX = drawW;
+					pivotY = drawH;
 				} else {
-					/*与主线程 HandleRotation 完全一致的变换顺序：先平移到裁剪原点，再旋转绘制*/
-					p = width / cropW;
-					drawW = Math.ceil(srcW * p);
-					drawH = Math.ceil(srcH * p);
-					if (rotation === 90) {
-						pivotX = 0;
-						pivotY = drawH;
-					} else if (rotation === 180) {
-						pivotX = drawW;
-						pivotY = drawH;
-					} else {
-						pivotX = drawH;
-						pivotY = 0;
-					}
-					ctx.translate(-cropX * p, -cropY * p);
+					pivotX = drawH;
+				}
+			}
+			const enc = [];
+			for (let j = 0; j < work.length; j++) {
+				const f = work[j],
+					src = gifCanvasFromRaw(f);
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.clearRect(0, 0, tierW, tierH);
+				if (rotation === 0) {
+					ctx.drawImage(src, cropX, cropY, cropW, cropH, 0, 0, tierW, tierH);
+				} else {
+					ctx.translate(-cropX * scale, -cropY * scale);
 					ctx.translate(pivotX, pivotY);
-					ctx.rotate((360 - rotation) * Math.PI / 180);
+					ctx.rotate(rotateRad);
 					ctx.drawImage(src, 0, 0, srcW, srcH, 0, 0, drawW, drawH);
 				}
-				d = ctx.getImageData(0, 0, width, height).data;
-				enc.push({ data: new Uint8ClampedArray(d), width: width, height: height, delay: f.delay });
+				enc.push({ data: ctx.getImageData(0, 0, tierW, tierH).data, width: tierW, height: tierH, delay: f.delay });
 			}
-			out.push(gifEncode(meta, enc, width, height, data.maxColors || 255).then(function(buf) {
-				return { gif: buf, width: width, height: height };
+			encodes.push(gifEncode(meta, enc, tierW, tierH, data.maxColors || 255).then(function(buf) {
+				return { gif: buf, width: tierW, height: tierH };
 			}));
 		}
-		return Promise.all(out).then(function(list) {
-			return {
-				id: data.id,
-				outputs: list.map(function(item) {
-					return { gif: item.gif, width: item.width, height: item.height };
-				})
-			};
+		return Promise.all(encodes).then(function(outputs) {
+			return { id: data.id, outputs: outputs };
 		});
 	});
 }
@@ -1369,23 +1413,25 @@ function handleGifSave(data) {
 function handleGif(data) {
 	const dec = gifDecode(data.sourceId, data.buffer, data.limits),
 		meta = dec.meta,
-		frames = dec.frames,
-		edge = data.scaleMaxEdge || 0;
+		frames = dec.frames;
 	let w = meta.width,
-		h = meta.height,
-		work = frames,
-		ratio, outW, outH;
+		h = meta.height;
 	if (data.type === "gifDecode") {
-		return Promise.resolve({ id: data.id, meta: meta, width: w, height: h, frames: frames });
+		const decoded = { id: data.id, meta: meta, width: w, height: h };
+		/*保存前只问尺寸时跳过整帧回传，避免无谓的结构化克隆*/
+		if (!data.metaOnly) decoded.frames = frames;
+		return Promise.resolve(decoded);
 	}
+	const edge = data.scaleMaxEdge || 0;
 	/*导入压缩：原图已不超限时直接跳过，保留原文件避免无意义重编码*/
 	if (edge > 0 && w <= edge && h <= edge) {
 		return Promise.resolve({ id: data.id, skipped: true });
 	}
+	const effectName = data.name && data.name !== "原图" ? data.name : "";
 	/*结果缓存：同一 GIF + 同一特效/缩放/调色板/预览参数再次请求直接命中，切回旧特效零计算*/
 	const previewEdge = data.previewMaxEdge || 0,
 		previewColors = data.previewMaxColors || 0,
-		cacheKey = data.sourceId + "|" + (data.name || "") + "|" + edge + "|" + (data.maxColors || 255) + "|" + previewEdge + "|" + previewColors;
+		cacheKey = data.sourceId + "|" + effectName + "|" + edge + "|" + (data.maxColors || 255) + "|" + previewEdge + "|" + previewColors;
 	const cached = gifResultCache.get(cacheKey);
 	if (cached) {
 		const hit = {
@@ -1400,19 +1446,17 @@ function handleGif(data) {
 		if (gifLastFrames && gifLastFrames.key === cacheKey) hit.frames = gifLastFrames.frames;
 		return Promise.resolve(hit);
 	}
+	let work = frames;
 	if (edge > 0) {
-		ratio = w / h;
-		outW = edge;
-		outH = Math.max(1, Math.round(outW / ratio));
-		if (outH > edge) {
-			outH = edge;
-			outW = Math.max(1, Math.round(outH * ratio));
+		const target = gifFitEdge(w, h, edge);
+		if (target[0] !== w || target[1] !== h) {
+			work = frames.map(function(f) { return gifFrameScale(f, target[0], target[1]); });
+			w = target[0];
+			h = target[1];
 		}
-		work = frames.map(function(f) { return gifFrameScale(f, outW, outH); });
-		w = outW; h = outH;
 	}
 	/*逐帧特效互相独立：优先分片给多个 Worker 并行处理，帧序按分片顺序合并*/
-	const effectReady = data.name ? gifEffectParallel(work, data.name) : Promise.resolve(work);
+	const effectReady = effectName ? gifEffectParallel(work, effectName) : Promise.resolve(work);
 	return effectReady.then(function(processed) {
 		work = processed;
 		/*预览只需小图：按 previewMaxEdge 缩放后再编码，LZW 成本随像素量线性下降；
@@ -1420,26 +1464,22 @@ function handleGif(data) {
 		let encodeFrames = work,
 			encodeW = w,
 			encodeH = h;
-		if (previewEdge > 0 && (w > previewEdge || h > previewEdge)) {
-			ratio = w / h;
-			outW = previewEdge;
-			outH = Math.max(1, Math.round(outW / ratio));
-			if (outH > previewEdge) {
-				outH = previewEdge;
-				outW = Math.max(1, Math.round(outH * ratio));
+		if (previewEdge > 0) {
+			const target = gifFitEdge(w, h, previewEdge);
+			if (target[0] !== w || target[1] !== h) {
+				encodeFrames = work.map(function(f) { return gifFrameScale(f, target[0], target[1]); });
+				encodeW = target[0];
+				encodeH = target[1];
 			}
-			encodeFrames = work.map(function(f) { return gifFrameScale(f, outW, outH); });
-			encodeW = outW; encodeH = outH;
 		}
 		/*预览可选的降采样/降色：默认不降（previewEdge=0 且 previewColors=0），保证编辑画面清晰度*/
 		const quantLevels = previewColors > 0 ? gifLevelsFromColors(previewColors) : 0;
 		if (quantLevels > 0) encodeFrames = gifQuantizeFast(encodeFrames, quantLevels);
 		return gifEncode(meta, encodeFrames, encodeW, encodeH, quantLevels > 0 ? Math.pow(quantLevels, 3) : data.maxColors).then(function(buf) {
-			let out;
 			gifCacheSet(cacheKey, buf);
 			gifLastFrames = { key: cacheKey, frames: work };
 			/*缓存保留原件，发送用副本，避免 transfer 把缓存清空*/
-			out = { id: data.id, gif: buf.slice(0), meta: meta, width: encodeW, height: encodeH };
+			const out = { id: data.id, gif: buf.slice(0), meta: meta, width: encodeW, height: encodeH };
 			if (data.wantFrames) out.frames = work;
 			return out;
 		});
@@ -1450,7 +1490,7 @@ function handleGif(data) {
 function processEffect(data) {
 	let AP;
 	try {
-		AP = self.shearphoto.psLib(data.bitmap);
+		AP = psLib(data.bitmap);
 	} finally {
 		/*位图已经绘制到离屏 canvas，及时释放，避免连续切换特效时堆积内存*/
 		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();
@@ -1489,6 +1529,14 @@ function processEffect(data) {
 	});
 }
 
+/*消息类型 → 处理函数映射：新增 GIF 任务只需加一项，避免消息入口堆叠分支*/
+const GIF_HANDLERS = {
+	gifDecode: handleGif,
+	gif: handleGif,
+	gifSave: handleGifSave,
+	gifEncode: handleGifEncode,
+	gifEncodeBitmaps: handleGifEncodeBitmaps
+};
 /*消息入口：子 Worker 分片任务直接回传，其余任务走 Promise 结果通道*/
 self.addEventListener("message", function(event) {
 	const data = event.data;
@@ -1497,7 +1545,6 @@ self.addEventListener("message", function(event) {
 		handleGifEffectChunk(data);
 		return;
 	}
-	const isGif = data.type === "gif" || data.type === "gifDecode" || data.type === "gifEncode" || data.type === "gifEncodeBitmaps";
 	function fail(error) {
 		self.postMessage({
 			id: data.id,
@@ -1506,14 +1553,10 @@ self.addEventListener("message", function(event) {
 		});
 	}
 	try {
+		const handler = GIF_HANDLERS[data.type];
 		/*GIF 相关消息才校验编解码库；静态图特效直接走特效引擎*/
-		if ((isGif || data.type === "gifSave") && !gifLib) throw new Error("GIF 库未就绪");
-		let task;
-		if (data.type === "gifEncodeBitmaps") task = handleGifEncodeBitmaps(data);
-		else if (data.type === "gifEncode") task = handleGifEncode(data);
-		else if (data.type === "gifSave") task = handleGifSave(data);
-		else if (isGif) task = handleGif(data);
-		else task = processEffect(data);
+		if (handler && !gifLib) throw new Error("GIF 库未就绪");
+		const task = handler ? handler(data) : processEffect(data);
 		task.then(function(result) {
 			/*GIF 编码结果转移所有权；帧像素不转移，保留 Worker 侧解码缓存供下次切换复用*/
 			if (result && result.outputs) {

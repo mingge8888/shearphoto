@@ -70,8 +70,8 @@ if (typeof importScripts === "function") {
 
 	/*浏览器已能直接显示的格式不做 HEIC 解码*/
 	function detectReadableMime(buffer) {
-		var head = new Uint8Array(buffer).subarray(0, 4);
-		if (head.length < 4) return false;
+		if (!buffer || buffer.byteLength < 4) return false;
+		var head = new Uint8Array(buffer, 0, 4);
 		if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return "image/png";
 		if (head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38) return "image/gif";
 		if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
@@ -131,7 +131,8 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 				var w = image.get_width();
 				var h = image.get_height();
 				var whiteImage = new ImageData(w, h);
-				for (var i = 0; i < w * h; i++) whiteImage.data[i * 4 + 3] = 255;
+				var pixels = whiteImage.data;
+				for (var i = 3, len = pixels.length; i < len; i += 4) pixels[i] = 255;
 				image.display(whiteImage, function(imageData) {
 					if (!imageData) {
 						reject("ERR_LIBHEIF Error while processing single image and generating image data, could not ensure image");
@@ -218,12 +219,14 @@ function postHeicError(id, error) {
 	self.postMessage({ id: id, error: text });
 }
 if (typeof importScripts === "function") {
+	/*库在消息入口之前同步注册完成，缓存函数引用，避免每条消息重复查找命名空间*/
+	const heic2any = self.shearphotos.heic2any;
 	self.addEventListener("message", function(event) {
 		const data = event.data || {};
 		const id = data.id;
 		try {
 			/*直接传 ArrayBuffer，解码库内部不再创建 HEIC 输入 Blob*/
-			self.shearphotos.heic2any({ buffer: data.buffer, toType: "image/png", quality: 1 }).then(function(result) {
+			heic2any({ buffer: data.buffer, toType: "image/png", quality: 1 }).then(function(result) {
 				/*多帧 HEIC 只取首帧，与主线程引擎口径一致*/
 				if (Array.isArray(result)) result = result[0];
 				if (!result) {

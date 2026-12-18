@@ -2557,7 +2557,6 @@ function isHeicUrl(url) {
 /*--------------------------HEIC 能力接口开始-------------------------------------------------------------------------------*/
 /*支持 Worker 时：HEIC 解码在独立 Worker 内完成，主线程不下载、不执行 1.3MB 解码器；
   浏览器不支持 Worker / 缺少 OffscreenCanvas / Worker 失败时才按需加载 shearphoto-heic.js 主线程兜底。*/
-let heicDecoderLoading = null;
 let heicWorker = null;
 let heicWorkerTask = null;
 let heicWorkerUrl = "";
@@ -2569,6 +2568,21 @@ let heicWorkerPending = {};
 let heicWorkerIdleTimer = 0;
 const HEIC_WORKER_TIMEOUT = 60000;
 const HEIC_WORKER_IDLE_MS = 30000;
+
+/*判断任务表里是否还有未完成项*/
+function hasPendingTask(pending) {
+	for (const key in pending) {
+		if (Object.prototype.hasOwnProperty.call(pending, key)) return true;
+	}
+	return false;
+}
+
+function cancelHeicIdle() {
+	if (heicWorkerIdleTimer) {
+		clearTimeout(heicWorkerIdleTimer);
+		heicWorkerIdleTimer = 0;
+	}
+}
 
 /*能力检测只算一次：环境不会在运行期变化*/
 function heicWorkerSupported() {
@@ -2583,6 +2597,10 @@ function heicFallbackError(error) {
 	const err = error instanceof Error ? error : new Error(error && error.message ? error.message : errorText);
 	err.heicFallback = true;
 	return err;
+}
+
+function ensureHeicFallbackError(error) {
+	return error && error.heicFallback !== undefined ? error : heicFallbackError(error);
 }
 
 function heicDecodeError(error) {
@@ -2610,10 +2628,7 @@ function heicWorkerUrlReady() {
 }
 
 function releaseHeicWorker() {
-	if (heicWorkerIdleTimer) {
-		clearTimeout(heicWorkerIdleTimer);
-		heicWorkerIdleTimer = 0;
-	}
+	cancelHeicIdle();
 	const worker = heicWorker;
 	heicWorker = null;
 	if (!worker) return;
@@ -2643,12 +2658,8 @@ function heicWorkerFailAll(error) {
 }
 
 function heicWorkerMaybeIdle() {
-	const pending = heicWorkerPending;
-	let key;
-	for (key in pending) {
-		if (Object.prototype.hasOwnProperty.call(pending, key)) return;
-	}
-	if (heicWorkerIdleTimer) clearTimeout(heicWorkerIdleTimer);
+	if (hasPendingTask(heicWorkerPending)) return;
+	cancelHeicIdle();
 	heicWorkerIdleTimer = setTimeout(function() {
 		heicWorkerIdleTimer = 0;
 		releaseHeicWorker();
@@ -2694,70 +2705,60 @@ function getHeicWorker() {
 		return worker;
 	}, function(error) {
 		heicWorkerTask = null;
-		throw error && error.heicFallback !== undefined ? error : heicFallbackError(error);
+		throw ensureHeicFallbackError(error);
 	});
 	return heicWorkerTask;
 }
 
 /*读取 Blob 为可转移的 ArrayBuffer：优先 Blob.arrayBuffer，旧环境退回 FileReader*/
-function readHeicBuffer(blob, success, fail) {
-	if (blob && typeof blob.arrayBuffer === "function") {
-		blob.arrayBuffer().then(success, fail);
-		return;
-	}
-	if (typeof FileReader === "undefined") {
-		fail(new Error(t("error.heic.read")));
-		return;
-	}
-	const reader = new FileReader();
-	bindLoadError(reader, function(fileReader) {
-		success(fileReader.result);
-	}, function() {
-		fail(new Error(t("error.heic.read")));
+function readHeicBuffer(blob) {
+	if (blob && typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+	if (typeof FileReader === "undefined") return Promise.reject(new Error(t("error.heic.read")));
+	return new Promise(function(resolve, reject) {
+		const reader = new FileReader();
+		bindLoadError(reader, function(fileReader) {
+			resolve(fileReader.result);
+		}, function() {
+			reject(new Error(t("error.heic.read")));
+		});
+		reader.readAsArrayBuffer(blob);
 	});
-	reader.readAsArrayBuffer(blob);
 }
 
 function decodeHeicWithWorker(blob) {
-	return new Promise(function(resolve, reject) {
-		if (!heicWorkerSupported()) {
-			reject(heicFallbackError(new Error(t("error.heic.unsupported"))));
-			return;
-		}
-		readHeicBuffer(blob, function(buffer) {
-			getHeicWorker().then(function(worker) {
-				if (heicWorkerIdleTimer) {
-					clearTimeout(heicWorkerIdleTimer);
-					heicWorkerIdleTimer = 0;
-				}
-				const id = ++heicWorkerSeq;
-				const timer = setTimeout(function() {
-					const task = heicWorkerPending[id];
-					if (!task) return;
-					delete heicWorkerPending[id];
-					task.reject(heicFallbackError(new Error(t("error.heic.convert"))));
-					heicWorkerFailAll(heicFallbackError(new Error(t("error.heic.convert"))));
-				}, HEIC_WORKER_TIMEOUT);
-				heicWorkerPending[id] = {
-					resolve: resolve,
-					reject: reject,
-					timer: timer
-				};
-				try {
-					worker.postMessage({ id: id, buffer: buffer }, [buffer]);
-				} catch (error) {
-					const task = heicWorkerPending[id];
-					delete heicWorkerPending[id];
-					if (task) clearTimeout(task.timer);
-					reject(heicFallbackError(error));
-					heicWorkerMaybeIdle();
-				}
-			}, function(error) {
-				reject(error && error.heicFallback !== undefined ? error : heicFallbackError(error));
-			});
-		}, function(error) {
-			reject(heicFallbackError(error));
+	if (!heicWorkerSupported()) {
+		return Promise.reject(heicFallbackError(new Error(t("error.heic.unsupported"))));
+	}
+	return Promise.all([getHeicWorker(), readHeicBuffer(blob)]).then(function(values) {
+		const worker = values[0], buffer = values[1];
+		return new Promise(function(resolve, reject) {
+			cancelHeicIdle();
+			const id = ++heicWorkerSeq;
+			const timer = setTimeout(function() {
+				const task = heicWorkerPending[id];
+				if (!task) return;
+				delete heicWorkerPending[id];
+				const error = heicFallbackError(new Error(t("error.heic.convert")));
+				task.reject(error);
+				heicWorkerFailAll(error);
+			}, HEIC_WORKER_TIMEOUT);
+			heicWorkerPending[id] = {
+				resolve: resolve,
+				reject: reject,
+				timer: timer
+			};
+			try {
+				worker.postMessage({ id: id, buffer: buffer }, [buffer]);
+			} catch (error) {
+				const task = heicWorkerPending[id];
+				delete heicWorkerPending[id];
+				if (task) clearTimeout(task.timer);
+				reject(heicFallbackError(error));
+				heicWorkerMaybeIdle();
+			}
 		});
+	}, function(error) {
+		throw ensureHeicFallbackError(error);
 	});
 }
 
@@ -2774,35 +2775,13 @@ function loadHeicDecoder(success, fail) {
 		success();
 		return;
 	}
-	if (!heicDecoderLoading) {
-		const loader = shearphoto.pluginLoader;
-		const errorText = t("error.heic.decoderLoad");
-		if (loader) {
-			heicDecoderLoading = loader.script("heic").then(function() {
-				/*动态加载执行完即登记；没登记说明模块内容不对，按加载失败处理*/
-				if (!heicMainReady()) throw new Error(errorText);
-			});
-		} else {
-			heicDecoderLoading = shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.heic), {
-				key: "heic",
-				id: "shearphoto-heic-decoder",
-				timeout: 20000,
-				test: function() {
-					return !!(window.shearphotos && typeof window.shearphotos.heic2any === "function" && window.shearphotos.heicEngine);
-				},
-				error: errorText
-			}).then(function() {
-				if (!heicMainReady()) throw new Error(errorText);
-			});
-		}
-	}
-	heicDecoderLoading.then(function() {
-		heicDecoderLoading = null;
-		success();
-	}, function(error) {
-		heicDecoderLoading = null;
-		fail(error);
-	});
+	loadPluginResource("heic", heicMainReady, {
+		file: PLUGIN_FILES.heic,
+		key: "heic",
+		id: "shearphoto-heic-decoder",
+		timeout: 20000,
+		error: t("error.heic.decoderLoad")
+	}).then(success, fail);
 }
 
 /*主线程 HEIC 引擎：解码器由 shearphoto-heic.js 的「HEIC 引擎」段登记，核心只保留加载与转发*/
@@ -3466,7 +3445,8 @@ const GifEngine = (function() {
 					const decoded = await worker.gifDecode({
 						sourceId: sourceIdOf(instance),
 						buffer,
-						limits: { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS }
+						limits: { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS },
+						metaOnly: true
 					});
 					meta = state.meta = decoded.meta || { width: decoded.width, height: decoded.height };
 				}
@@ -11977,6 +11957,17 @@ shearphoto.loadEffects = function() {
 /*--------------------------效果 Worker：把像素计算移出主线程-------------------------------------------------------------------------------*/
 /*能力检测只算一次：环境不会在运行期变化，避免每次特效/GIF 调用重复做类型判断*/
 let effectWorkerSupported = null;
+/*解析特效 Worker 来源：loader 可返回地址或 Promise；未注册 / 抛错返回 null */
+function resolveEffectWorkerSource() {
+	const loader = shearphoto.pluginLoader;
+	if (!loader) return pluginUrlOf(PLUGIN_FILES.effectWorker);
+	if (typeof loader.worker !== "function") return null;
+	try {
+		return loader.worker();
+	} catch (error) {
+		return null;
+	}
+}
 shearphoto.effectWorker = {
 	worker: false,
 	workerHandlers: null,
@@ -11991,15 +11982,18 @@ shearphoto.effectWorker = {
 		}
 		return effectWorkerSupported;
 	},
+	/*清掉空闲回收计时器*/
+	cancelIdle: function() {
+		if (this.idleTimer) {
+			clearTimeout(this.idleTimer);
+			this.idleTimer = false;
+		}
+	},
 	/*没有排队任务时启动空闲计时；新任务进来会先清掉计时器*/
 	maybeIdle: function() {
 		const self_ = this;
-		let key;
-		if (!this.idleMs || !this.worker) return;
-		for (key in this.pending) {
-			if (Object.prototype.hasOwnProperty.call(this.pending, key)) return;
-		}
-		if (this.idleTimer) clearTimeout(this.idleTimer);
+		if (!this.idleMs || !this.worker || hasPendingTask(this.pending)) return;
+		this.cancelIdle();
 		this.idleTimer = setTimeout(function() {
 			self_.idleTimer = false;
 			self_.release();
@@ -12010,32 +12004,27 @@ shearphoto.effectWorker = {
 		const meta = this.workerHandlers;
 		if (!meta || (worker && meta.worker !== worker)) return;
 		this.workerHandlers = null;
-		try {
-			off(meta.worker, { message: meta.message, error: meta.error });
-		} catch (e) {}
+		off(meta.worker, { message: meta.message, error: meta.error });
+	},
+	/*拒绝所有未完成任务，供释放 / 异常 / 超时共用*/
+	rejectPending: function(error) {
+		const pending = this.pending;
+		this.pending = {};
+		for (const key in pending) {
+			if (Object.prototype.hasOwnProperty.call(pending, key)) pending[key].reject(error);
+		}
 	},
 	/*终止 Worker 并让未完成任务失败，避免销毁后 Promise 一直悬挂*/
 	release: function() {
+		this.cancelIdle();
 		const worker = this.worker;
-		let key;
-		let error;
-		if (this.idleTimer) {
-			clearTimeout(this.idleTimer);
-			this.idleTimer = false;
-		}
 		if (!worker) return;
 		this.worker = false;
 		this.detachWorker(worker);
 		try {
 			worker.terminate();
-		} catch (e) {}
-		error = new Error(t("tip.workerReleased"));
-		for (key in this.pending) {
-			if (Object.prototype.hasOwnProperty.call(this.pending, key)) {
-				this.pending[key].reject(error);
-			}
-		}
-		this.pending = {};
+		} catch (error) {}
+		this.rejectPending(new Error(t("tip.workerReleased")));
 	},
 	/*创建 Worker 的公共逻辑：地址为空或构造失败返回 false*/
 	open: function(url) {
@@ -12057,23 +12046,15 @@ shearphoto.effectWorker = {
 				} else {
 					task.resolve(data.buffer ? { width: data.width, height: data.height, data: new Uint8ClampedArray(data.buffer) } : data.blob);
 				}
-				self_.maybeIdle();
 			};
 			const handleError = function(event) {
-				let id;
-				if (self_.idleTimer) {
-					clearTimeout(self_.idleTimer);
-					self_.idleTimer = false;
-				}
+				self_.cancelIdle();
 				self_.detachWorker(worker);
-				for (id in self_.pending) {
-					self_.pending[id].reject(new Error(event.message || t("error.worker.run")));
-				}
-				self_.pending = {};
+				self_.worker = false;
+				self_.rejectPending(new Error(event.message || t("error.worker.run")));
 				try {
 					worker.terminate();
 				} catch (error) {}
-				self_.worker = false;
 			};
 			on(worker, { message: handleMessage, error: handleError });
 			this.workerHandlers = { worker: worker, message: handleMessage, error: handleError };
@@ -12084,50 +12065,21 @@ shearphoto.effectWorker = {
 			return false;
 		}
 	},
-	get: function() {
-		if (this.worker) return this.worker;
-		if (!this.supported()) return false;
-		const loader = shearphoto.pluginLoader;
-		let url;
-		if (loader) {
-			if (typeof loader.worker !== "function") return false;
-			try {
-				url = loader.worker();
-			} catch (e) {
-				return false;
-			}
-			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
-			if (url && typeof url.then === "function") return false;
-		} else {
-			url = pluginUrlOf(PLUGIN_FILES.effectWorker);
-		}
-		return this.open(url);
-	},
 	/*统一获取 Worker：loader.worker 可返回地址或 Promise；源码未就绪时等待，不再误判成不支持*/
 	acquire: function() {
-		const self_ = this;
 		if (this.worker) return Promise.resolve(this.worker);
 		if (!this.supported()) return Promise.resolve(false);
-		const loader = shearphoto.pluginLoader;
-		let url;
-		if (loader) {
-			if (typeof loader.worker !== "function") return Promise.resolve(false);
-			try {
-				url = loader.worker();
-			} catch (e) {
-				return Promise.resolve(false);
-			}
-		} else {
-			url = pluginUrlOf(PLUGIN_FILES.effectWorker);
-		}
-		if (url && typeof url.then === "function") {
-			return Promise.resolve(url).then(function(resolved) {
-				return self_.worker || self_.open(resolved);
+		const source = resolveEffectWorkerSource();
+		if (!source) return Promise.resolve(false);
+		if (typeof source.then === "function") {
+			const self_ = this;
+			return Promise.resolve(source).then(function(url) {
+				return self_.worker || self_.open(url);
 			}, function() {
 				return false;
 			});
 		}
-		return Promise.resolve(this.worker || this.open(url));
+		return Promise.resolve(this.worker || this.open(source));
 	},
 	/*
 	 * 一次性 Worker 请求：登记 pending → 投递 → 超时统一失败，返回 Promise。
@@ -12139,24 +12091,22 @@ shearphoto.effectWorker = {
 	postWorkerRequest: function(payload, options) {
 		const opts = options || {};
 		const self_ = this;
+		const timeout = opts.timeout || 15000;
+		const raw = !!opts.raw;
+		const transfer = opts.transfer || [];
 		const send = function(worker) {
-			const id = ++self_.uid;
-			let timer;
 			if (!worker) return Promise.reject(new Error(t("error.worker.unavailable")));
-			if (self_.idleTimer) {
-				clearTimeout(self_.idleTimer);
-				self_.idleTimer = false;
-			}
+			self_.cancelIdle();
+			const id = ++self_.uid;
 			return new Promise(function(resolve, reject) {
 				if (self_.worker !== worker) {
 					if (typeof opts.onRelease === "function") opts.onRelease();
 					reject(new Error(t("error.worker.exited")));
 					return;
 				}
-				timer = setTimeout(function() {
-					let error, key;
+				const timer = setTimeout(function() {
 					if (!self_.pending[id]) return;
-					error = new Error(t("error.worker.timeout"));
+					const error = new Error(t("error.worker.timeout"));
 					error.code = "EFFECT_TIMEOUT";
 					/*终止卡住的 Worker，避免后续请求全部排队超时*/
 					if (self_.worker === worker) {
@@ -12166,15 +12116,10 @@ shearphoto.effectWorker = {
 					try {
 						worker.terminate();
 					} catch (e) {}
-					for (key in self_.pending) {
-						if (Object.prototype.hasOwnProperty.call(self_.pending, key)) {
-							self_.pending[key].reject(error);
-						}
-					}
-					self_.pending = {};
-				}, opts.timeout || 15000);
+					self_.rejectPending(error);
+				}, timeout);
 				self_.pending[id] = {
-					raw: !!opts.raw,
+					raw: raw,
 					resolve: function(value) {
 						clearTimeout(timer);
 						resolve(value);
@@ -12188,7 +12133,7 @@ shearphoto.effectWorker = {
 				};
 				try {
 					payload.id = id;
-					worker.postMessage(payload, opts.transfer || []);
+					worker.postMessage(payload, transfer);
 				} catch (error) {
 					delete self_.pending[id];
 					clearTimeout(timer);
@@ -12209,10 +12154,7 @@ shearphoto.effectWorker = {
 		return this.acquire().then(function(worker) {
 			if (!worker) throw new Error(t("error.worker.unavailable"));
 			/*解码是异步的：先把空闲计时停掉，避免解码期间 Worker 被回收*/
-			if (self_.idleTimer) {
-				clearTimeout(self_.idleTimer);
-				self_.idleTimer = false;
-			}
+			self_.cancelIdle();
 			return createImageBitmap(image).then(function(bitmap) {
 				const closeBitmap = function() {
 					if (bitmap && typeof bitmap.close === "function") bitmap.close();
@@ -12247,7 +12189,8 @@ shearphoto.effectWorker = {
 			type: "gifDecode",
 			sourceId: opts.sourceId,
 			buffer: opts.buffer,
-			limits: opts.limits
+			limits: opts.limits,
+			metaOnly: !!opts.metaOnly
 		}, [opts.buffer]);
 	},
 	/*GIF 管线：解码(缓存) + 可选缩放 + 批量帧特效 + 编码，一次往返*/
