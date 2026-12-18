@@ -488,7 +488,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `scopeWidth` | `number \| string` | `500` | Desktop editor width; accepts a number, percentage or `"auto"`. Percentages are based on the mount container width and `"auto"` equals `"100%"` |
-| `scopeHeight` | `number \| string` | `500` | Desktop editor height; same rules as `scopeWidth` |
+| `scopeHeight` | `number \| string` | `500` | Desktop editor height; a number is pixels, while a percentage or `"auto"` is relative to the current crop box width (`"auto"` equals `"100%"`, i.e. a square matching the crop width) |
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `min` | `number` | `50` | Minimum size allowed for the crop box |
 | `max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
@@ -550,14 +550,14 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `mobileBreakpoint` | `number` | `760` | Viewport width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | Forced device: `"auto"` detects by viewport width; `"mobile"` forces the mobile layout; `"pc"` forces the desktop layout. A forced value takes priority over `mobile: false`, and viewport changes no longer switch the layout |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | Editor width on mobile; exactly the same rules as `scopeWidth`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
-| `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; exactly the same rules as `scopeHeight`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; same rules as `scopeHeight`, where percentages and `"auto"` are relative to the current crop box width; the default `100%` gives a square matching the crop width; only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | Mobile-only preview configuration: defaults to `false`, which disables previews on mobile (desktop is unaffected); set it to `"auto"` to follow the global `preview`; numbers, percentages, `[width, height]` and arrays follow exactly the same rules as `preview`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
 | `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
 | `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 
-> `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile; all four follow the same rules: the setting accepts a number, percentage or `"auto"`; percentages and `"auto"` are based on the **mount container width (not the viewport)**, and `"auto"` equals `"100%"`.
+> `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile. All four accept a number, percentage or `"auto"`: for **width**, percentages and `"auto"` are based on the mount container width (not the viewport); for **height**, percentages and `"auto"` are based on the current crop box width; `"auto"` equals `"100%"`.
 >
 > When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
 >
@@ -1792,7 +1792,7 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, bas
 | Area | Mobile behavior |
 | --- | --- |
 | Effects bar | Pinned to the left of the crop area; its width comes from `effectsWidth` (`"auto"` by default, sized by its content) and its height always matches the crop area; takes no width when `HTML5Effects: false` or the effects bar is disabled |
-| Crop area | PC uses `scopeWidth` / `scopeHeight`; mobile uses `mobileScopeWidth` / `mobileScopeHeight`; percentages and `"auto"` are based on the container width |
+| Crop area | PC uses `scopeWidth` / `scopeHeight`; mobile uses `mobileScopeWidth` / `mobileScopeHeight`; width percentages and `"auto"` are based on the container width, while height percentages and `"auto"` are based on the current crop box width |
 | Toolbar | Fills the whole row; rotate, zoom and save buttons wrap automatically |
 | Live preview | Defaults to `mobilePreview: false`, so no previews are shown on mobile; set it to `"auto"` to follow the global `preview`, or give it mobile-specific sizes |
 | Picker entries | The remaining entries are vertically centered in the picker area; buttons are 168×56 and the gap adapts to screen width (max 40px) to reduce mis-taps |

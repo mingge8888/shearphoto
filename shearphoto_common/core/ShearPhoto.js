@@ -2182,7 +2182,8 @@ function fitPreviewScope(options) {
 	const chromeWidth = options.chromeWidth;
 	const previewBorder = options.previewBorder;
 	const budget = Math.max(0, containerWidth - chromeWidth - MIN_SCOPE_WIDTH);
-	let limit = resolveScopeValue(baseHeight, containerWidth);
+	let initialSize = resolveScopeSize(baseWidth, baseHeight, containerWidth, chromeWidth);
+	let limit = initialSize.height;
 	let layout = false;
 	let size = false;
 	let preview = false;
@@ -3840,10 +3841,16 @@ function scopeBorderWidth(scope, cachedBorders) {
 	return border > 0 ? border : 0;
 }
 
-/*四个尺寸参数共用：数字为像素，百分比与 auto 都以挂载容器宽度为基准（auto 等价 100%）*/
+/*宽度/其它横向尺寸共用：数字为像素，百分比与 auto 都以挂载容器宽度为基准（auto 等价 100%）*/
 function resolveScopeValue(value, containerWidth) {
 	if (value === "auto") return containerWidth;
 	return typeof value === "string" ? containerWidth * safeParseFloat(value) / 100 : safeParseFloat(value);
+}
+
+/*截框高度：数字为像素；百分比与 auto 都以当前截框宽度为基准（auto 等价 100% 宽度，即正方形）*/
+function resolveScopeHeightValue(value, scopeWidth) {
+	if (value === "auto") return scopeWidth;
+	return typeof value === "string" ? scopeWidth * safeParseFloat(value) / 100 : safeParseFloat(value);
 }
 
 /*收进有效范围：超过最大承载值时取最大值；算不出正数时保底最小可操作宽度*/
@@ -3852,33 +3859,24 @@ function clampScopeValue(value, maxSize) {
 	return size > 0 ? size : MIN_SCOPE_WIDTH;
 }
 
-/*把解析后的像素宽高一起收进同一个上限：截图区宽高共用，避免两处重复写同样结构*/
-function clampScopeSize(width, height, maxSize) {
-	return {
-		width: clampScopeValue(width, maxSize),
-		height: clampScopeValue(height, maxSize)
-	};
+/*解析截框宽高：先定最终宽度（参照容器宽度并收进上限），高度百分比再参照这个最终截框宽度解析*/
+function resolveScopeDimensions(widthSetting, heightSetting, containerWidth, maxSize) {
+	const width = clampScopeValue(resolveScopeValue(widthSetting, containerWidth), maxSize);
+	const height = clampScopeValue(resolveScopeHeightValue(heightSetting, width), maxSize);
+	return { width: width, height: height };
 }
 
-/*编辑区宽高：PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight，四个参数同一套逻辑。
+/*编辑区宽高：PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight。
+   宽度参照容器宽度，高度百分比参照当前截框宽度；
    宽高都不超过「最大承载宽度 = 容器宽度 - 特效区宽 - 预览区宽 - 间隔 - 边框」；
    特效区 / 预览区关闭时，调用方传入的对应宽度和间隔都是 0*/
 function resolveScopeSize(widthSetting, heightSetting, containerWidth, chromeWidth) {
-	const maxSize = Math.max(0, containerWidth - chromeWidth);
-	return clampScopeSize(
-		resolveScopeValue(widthSetting, containerWidth),
-		resolveScopeValue(heightSetting, containerWidth),
-		maxSize
-	);
+	return resolveScopeDimensions(widthSetting, heightSetting, containerWidth, Math.max(0, containerWidth - chromeWidth));
 }
 
-/*初始选图界面没有特效区和预览区：宽高都取设定值与容器宽度的较小值*/
+/*初始选图界面没有特效区和预览区：宽度取设定值与容器宽度的较小值，高度百分比参照该宽度*/
 function resolveInitialScopeSize(widthSetting, heightSetting, containerWidth) {
-	return clampScopeSize(
-		resolveScopeValue(widthSetting, containerWidth),
-		resolveScopeValue(heightSetting, containerWidth),
-		containerWidth
-	);
+	return resolveScopeDimensions(widthSetting, heightSetting, containerWidth, containerWidth);
 }
 
 /*预览单格宽高上限：(容器宽度 - 特效区宽度) × 0.3；特效区关闭时按容器宽度算*/
@@ -4385,7 +4383,7 @@ const ShearPhotoDefaults = {
 	forceDevice: "auto",
 	/*移动端编辑区宽度；与 scopeWidth 完全同一套逻辑，默认 100%，只影响移动端*/
 	mobileScopeWidth: "100%",
-	/*移动端编辑区高度；与 scopeHeight 完全同一套逻辑，默认 100%，只影响移动端*/
+	/*移动端编辑区高度；与 scopeHeight 同一套逻辑（百分比参照当前截框宽度），默认 100%，只影响移动端*/
 	mobileScopeHeight: "100%",
 	/*移动端专用预览：默认 false 关闭移动端预览；"auto" 跟随全局 preview；数字 / 百分比 / 数组规则与 preview 一致*/
 	mobilePreview: false,
@@ -4417,7 +4415,8 @@ const ShearPhotoDefaults = {
 	previewRound: false,
 	/*移动端预览是否圆形；默认 "auto" 跟随 previewRound，显式 true/false 时移动端优先*/
 	mobilePreviewRound: "auto",
-	/*scopeWidth / scopeHeight：默认 500，数字为像素；百分比与 auto 都以挂载容器宽度为基准（auto 等价 100%）*/
+	/*scopeWidth：默认 500，数字为像素；百分比与 auto 以挂载容器宽度为基准（auto 等价 100%）
+	  scopeHeight：默认 500，数字为像素；百分比与 auto 以当前截框宽度为基准（auto 等价 100% 宽度）*/
 	scopeWidth: 500,
 	scopeHeight: 500,
 	/*[宽高比, 截框初始宽, 截框初始高]；比例不为 0 时高度按宽度自动换算，第三项高度无效*/
@@ -7672,7 +7671,9 @@ class ShearPhoto {
 			   预览优先在一列里上下排，超过截图区高度才换到右侧新列*/
 			const room = Math.max(0, containerWidth - chromeWidth);
 			const wantWidth = resolveScopeValue(baseWidth, containerWidth);
-			const wantHeight = resolveScopeValue(baseHeight, containerWidth);
+			/*高度百分比以最终截框宽度为基准：先按宽度上限收出截框宽度，再解析高度*/
+			const widthBasis = clampScopeValue(wantWidth, room);
+			const wantHeight = resolveScopeHeightValue(baseHeight, widthBasis);
 			if (wantWidth < room && wantHeight < room) {
 				layout = fitPreviewToSpace(
 					previewPixels,
@@ -7682,7 +7683,12 @@ class ShearPhoto {
 				);
 				if (layout) {
 					preview = layout.sizes;
-					size = clampScopeSize(wantWidth, wantHeight, room - layout.width);
+					const maxWidth = room - layout.width;
+					const finalWidth = clampScopeValue(wantWidth, maxWidth);
+					size = {
+						width: finalWidth,
+						height: clampScopeValue(resolveScopeHeightValue(baseHeight, finalWidth), maxWidth)
+					};
 				}
 			}
 			if (!size) {

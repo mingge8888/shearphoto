@@ -158,7 +158,7 @@ import "shearphoto/shearphoto.css";
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；内置完成界面默认显示，返回 `false` 可跳过并保留底部工具栏；Vue 中通常直接用 `@complete` 事件 |
 | `fail` | `function \| false` | `false` | 载入图片失败或保存截图失败时触发 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`，错误码与示例见主项目 README 的“fail”章节 |
 | `scopeWidth` | `number \| string` | `500` | PC 编辑区宽度；可写数字、百分比或 `"auto"`，百分比以挂载容器宽度为基准，`"auto"` 等价 `"100%"` |
-| `scopeHeight` | `number \| string` | `500` | PC 编辑区高度；规则与 `scopeWidth` 相同 |
+| `scopeHeight` | `number \| string` | `500` | PC 编辑区高度；数字为像素，百分比或 `"auto"` 以当前截框宽度为基准，`"auto"` 等同 `"100%"`（与截框同宽的正方形） |
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比例, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；设置比例后高度按宽度自动换算，第三项高度无效 |
 | `min` | `number` | `50` | 截框最小尺寸 |
 | `max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字为最长边上限（不放大）；`"auto"` 在不超过截图区的前提下取最大尺寸，并随视口变化自动调整 |
@@ -169,7 +169,7 @@ import "shearphoto/shearphoto.css";
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放 |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端 |
-| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 完全同一套逻辑，默认铺满容器，只影响移动端 |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑，百分比或 `"auto"` 以当前截框宽度为基准，默认 `100%` 即与截框同宽的正方形；只影响移动端 |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 才跟随全局 `preview`；数字 / 百分比 / `[宽, 高]` / 数组规则与 `preview` 一致 |
 | `backgroundColor` | `string` | `"#000"` | 遮罩颜色 |
 | `backgroundOpacity` | `number` | `0.7` | 遮罩透明度 |
@@ -218,7 +218,7 @@ import "shearphoto/shearphoto.css";
 | 区域 | 移动端表现 |
 | --- | --- |
 | 截图特效栏 | 固定在截图区左侧，宽度由 `effectsWidth` 决定（默认 `"auto"`，由内容自动撑开），高度与截图区一致；关闭特效时不占宽度 |
-| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；百分比与 `"auto"` 以容器宽度为基准 |
+| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；宽度百分比与 `"auto"` 以容器宽度为基准，高度百分比与 `"auto"` 以当前截框宽度为基准 |
 | 操作工具条 | 占满整行，旋转、缩放、保存按钮自动换行 |
 | 即时预览 | 默认 `mobilePreview: false` 不显示移动端预览；设为 `"auto"` 跟随全局 `preview`，也可单独设置移动端尺寸 |
 | 选择入口 | 按剩余数量自动垂直居中；按钮 168×56，间距随屏幕宽度自适应（最大 40px），降低误触 |
