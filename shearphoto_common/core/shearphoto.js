@@ -30,7 +30,7 @@ const CORE_BASE = (function() {
 })();
 /*Worker 脚本版本号：Worker 脚本缓存非常顽固，改动 worker 内部逻辑后必须 bump，否则浏览器会继续跑旧代码。
   改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步修改这个值。*/
-const WORKER_VERSION = "3.0.4-effectmerge1";
+const WORKER_VERSION = "3.0.4-effectmerge2";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2733,63 +2733,214 @@ function ensureGifUrl(instance) {
 /*--------------------------GIF 能力接口结束-------------------------------------------------------------------------------*/
 
 /*--------------------------特效引擎接口开始-------------------------------------------------------------------------------*/
-/*特效处理全部在 shearphoto-effects.js 的「特效引擎（页面侧编排）」段里：
-  Worker 优先、主线程 psLib 兜底、结果转画布都由引擎负责。
-  核心只保留加载脚本、注入原语和下面四个接口调用。*/
-let effectsEngine = null;
+/*Worker 优先、主线程 psLib 兜底、结果转画布都在核心内完成：
+  浏览器支持 Worker 时主线程不再下载 shearphoto-effects.js，只有需要主线程兜底时才按需加载 psLib。*/
+let effectsFallbackLoading = null;
 
-/*特效引擎登记在页面命名空间：脚本被另一个核心按 URL 去重加载时，这里零请求取回同一个引擎*/
-/*注入给特效引擎的原语：引擎不读核心作用域*/
-const EFFECTS_HOST = {
-	t: t,
-	createCanvas: createCanvas,
-	releaseCanvas: releaseCanvas,
-	originalName: LANG.zh["effect.original"],
-	worker: function() { return window.shearphoto.effectWorker; }
-};
+/*加载主线程兜底引擎 psLib：已加载直接用，否则按当前引入方式加载 effects 脚本*/
+function loadEffectsFallback() {
+	const SP = window.shearphoto;
+	const store = window.shearphotos && window.shearphotos.psLib;
+	if (typeof SP.psLib === "function") return Promise.resolve(SP.psLib);
+	if (typeof store === "function") {
+		SP.psLib = store;
+		return Promise.resolve(store);
+	}
+	if (effectsFallbackLoading) return effectsFallbackLoading;
+	const loader = SP.pluginLoader;
+	const task = loader ?
+		loader.script("effects").then(function() {
+			if (typeof window.shearphoto.psLib !== "function") throw new Error(t("error.effect.noPsLib"));
+			return window.shearphoto.psLib;
+		}) :
+		SP.loadScript(resolveUrl(pluginBase(), `shearphoto-effects.js?v=${WORKER_VERSION}`), {
+			key: "effects",
+			test: function() {
+				const core = window.shearphoto;
+				return !!(core && typeof core.psLib === "function");
+			},
+			error: t("error.effect.noPsLib")
+		}).then(function() {
+			return window.shearphoto.psLib;
+		});
+	effectsFallbackLoading = task;
+	task.then(function() {
+		effectsFallbackLoading = null;
+	}, function() {
+		effectsFallbackLoading = null;
+	});
+	return task;
+}
 
-/*取特效引擎：没加载过就先加载 effects.js，加载失败按特效失败处理*/
-function withEffectsEngine(success, fail) {
-	if (effectsEngine) {
-		success(effectsEngine);
+function isOriginalEffect(name) {
+	return name === LANG.zh["effect.original"];
+}
+
+/*把特效结果画到新 canvas，输入可以是 raw RGBA、Blob 或 DataURL*/
+function effectResultToCanvas(result, width, height, success, fail) {
+	let canvas, ctx, imageData, blob, url, image;
+	if (!result) {
+		fail(new Error(t("error.gif.effectFrame")));
 		return;
 	}
-	const bind = function() {
-		const engine = effectsEngine || (window.shearphotos && window.shearphotos.effectsEngine);
-		if (!engine) {
-			fail(new Error(t("error.effect.engineLoad")));
+	if (result.data) {
+		canvas = createCanvas(width, height);
+		ctx = canvas.getContext("2d");
+		imageData = ctx.createImageData(width, height);
+		imageData.data.set(result.data);
+		ctx.putImageData(imageData, 0, 0);
+		success(canvas);
+		return;
+	}
+	blob = typeof result === "string" ? result : (result.blob || result);
+	if (!blob) {
+		fail(new Error(t("error.effect.failed")));
+		return;
+	}
+	if (typeof blob === "string") {
+		url = blob;
+	} else {
+		if (!window.URL || typeof window.URL.createObjectURL !== "function") {
+			fail(new Error(t("error.effect.unsupported")));
 			return;
 		}
-		effectsEngine = engine;
-		if (typeof engine.attach === "function") engine.attach(EFFECTS_HOST);
-		success(engine);
+		url = window.URL.createObjectURL(blob);
+	}
+	image = new Image();
+	image.onload = function() {
+		canvas = createCanvas(width, height);
+		canvas.getContext("2d").drawImage(image, 0, 0, width, height);
+		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
+		image = null;
+		success(canvas);
 	};
-	const ready = window.shearphoto.loadEffects();
-	if (!ready || typeof ready.then !== "function") bind();
-	else ready.then(bind, fail);
+	image.onerror = function() {
+		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
+		image = null;
+		fail(new Error(t("error.effect.read")));
+	};
+	image.src = url;
 }
 
-/*把特效应用到图片/画布，返回 Blob 或 DataURL*/
+/*主线程兜底：psLib 直接处理画布，返回 DataURL*/
+function applyEffectMain(source, name, type) {
+	return loadEffectsFallback().then(function(lib) {
+		let AP, result, data;
+		source.style.width = source.width + "px";
+		source.style.height = source.height + "px";
+		AP = lib(source);
+		result = isOriginalEffect(name) ? AP : AP.ps(name);
+		data = result.save(false, type);
+		releaseCanvas(result.canvas);
+		return data;
+	});
+}
+
+/*主线程兜底：psLib 直接处理，结果交给 done*/
+function renderEffectMain(source, name, type, done, failOnce) {
+	loadEffectsFallback().then(function(lib) {
+		try {
+			let AP, result, data;
+			source.style.width = source.width + "px";
+			source.style.height = source.height + "px";
+			AP = lib(source);
+			result = isOriginalEffect(name) ? AP : AP.ps(name);
+			data = result.save(false, type);
+			releaseCanvas(result.canvas);
+			done(data);
+		} catch (error) {
+			failOnce(error);
+		}
+	}, failOnce);
+}
+
+/*把特效应用到图片/画布，返回 Blob 或 DataURL：Worker 优先，失败回退主线程*/
 function applyImageEffect(source, name, type, quality, success, fail) {
-	withEffectsEngine(function(engine) {
-		engine.apply(source, name, type, quality).then(success, function(error) {
+	const manager = window.shearphoto.effectWorker;
+	let task = null;
+	if (manager && typeof manager.supported === "function" && manager.supported()) {
+		try {
+			task = manager.apply(source, name, type, quality);
+		} catch (error) {
+			task = null;
+		}
+	}
+	const fallback = function() {
+		applyEffectMain(source, name, type).then(success, function(error) {
 			fail(error || new Error(t("error.effect.failed")));
 		});
-	}, fail);
+	};
+	if (!task || typeof task.then !== "function") {
+		fallback();
+		return;
+	}
+	task.then(success, function(error) {
+		/*Worker 超时说明计算量已超出预期，回退主线程只会卡住界面，直接抛给调用方*/
+		if (error && error.code === "EFFECT_TIMEOUT") {
+			fail(error);
+			return;
+		}
+		fallback();
+	});
 }
 
-/*把特效应用到一张画布并返回处理后的画布*/
+/*把特效应用到一张画布并返回处理后的画布：Worker raw 优先，主线程兜底*/
 function renderEffectCanvas(source, name, type, quality, success, fail) {
-	withEffectsEngine(function(engine) {
-		engine.renderCanvas(source, name, type, quality, success, fail);
-	}, fail);
+	let finished = false;
+
+	function done(result) {
+		if (finished) return;
+		finished = true;
+		effectResultToCanvas(result, source.width, source.height, success, function(error) {
+			fail(error || new Error(t("error.effect.failed")));
+		});
+	}
+
+	function failOnce(error) {
+		if (finished) return;
+		finished = true;
+		fail(error || new Error(t("error.effect.failed")));
+	}
+
+	const manager = window.shearphoto.effectWorker;
+	let task = null;
+	if (manager && typeof manager.supported === "function" && manager.supported()) {
+		try {
+			task = manager.apply(source, name, type, quality, true);
+		} catch (error) {
+			task = null;
+		}
+	}
+	if (task && typeof task.then === "function") {
+		task.then(done, function(error) {
+			if (error && error.code === "EFFECT_TIMEOUT") {
+				failOnce(error);
+				return;
+			}
+			renderEffectMain(source, name, type, done, failOnce);
+		}).then(null, failOnce);
+	} else {
+		renderEffectMain(source, name, type, done, failOnce);
+	}
 }
 
 /*把特效应用到整张图片：先画到画布，再走统一特效流程*/
 function renderEffectOnImage(image, width, height, name, type, quality, success, fail) {
-	withEffectsEngine(function(engine) {
-		engine.renderOnImage(image, width, height, name, type, quality, success, fail);
-	}, fail);
+	const canvas = createCanvas(width, height);
+	try {
+		canvas.getContext("2d").drawImage(image, 0, 0);
+	} catch (error) {
+		releaseCanvas(canvas);
+		fail(error);
+		return;
+	}
+	renderEffectCanvas(canvas, name, type, quality, function(effectCanvas) {
+		releaseCanvas(canvas);
+		success(effectCanvas);
+	}, function(error) {
+		releaseCanvas(canvas);
+		fail(error);
+	});
 }
 /*--------------------------特效引擎接口结束-------------------------------------------------------------------------------*/
 
@@ -10733,27 +10884,16 @@ shearphoto.loadScript = function(url, options) {
 window.shearphoto.loadEffects = function() {
 	const SP = window.shearphoto,
 		store = window.shearphotos && window.shearphotos.psLib;
-	if (SP.psLib) return Promise.resolve(SP);
+	if (typeof SP.psLib === "function") return Promise.resolve(SP);
 	/*登记表已有引擎：效果脚本此前执行过，第二个核心或模块被按 URL 去重时补挂，不再请求*/
 	if (typeof store === "function") {
 		SP.psLib = store;
 		return Promise.resolve(SP);
 	}
-	const loader = SP.pluginLoader;
-	if (loader) {
-		return loader.script("effects").then(function() {
-			if (!window.shearphoto.psLib) throw new Error(t("error.effect.noPsLib"));
-			return window.shearphoto;
-		});
-	}
-	return SP.loadScript(resolveUrl(pluginBase(), `shearphoto-effects.js?v=${WORKER_VERSION}`), {
-		key: "effects",
-		test: function() {
-			const core = window.shearphoto;
-			return !!(core && core.psLib);
-		},
-		error: t("error.effect.noPsLib")
-	}).then(function() {
+	/*浏览器支持 Worker 时特效在 Worker 内执行，主线程不下载 effects 脚本；仅不支持时加载 psLib 兜底*/
+	const worker = SP.effectWorker;
+	if (worker && typeof worker.supported === "function" && worker.supported()) return Promise.resolve(SP);
+	return loadEffectsFallback().then(function() {
 		return window.shearphoto;
 	});
 };
