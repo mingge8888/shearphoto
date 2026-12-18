@@ -155,6 +155,8 @@ window.ShearPhoto.MINGGE(function () {
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:10px;padding:0 2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head strong{color:#1f2937;font-size:14px;letter-spacing:.2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head span{line-height:1.4;color:#8a95a5;font-size:12px}
+.shearphoto-demo-panel-side .shearphoto-demo-panel-head .shearphoto-demo-local-note{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin-top:3px;padding:4px 10px;border:1px solid #bfe7f7;border-radius:999px;background:linear-gradient(135deg,#f2fbff,#e7f6fd);color:#0b7fa8;font-size:12px;font-weight:600;line-height:1.4}
+.shearphoto-demo-panel-side .shearphoto-demo-panel-head .shearphoto-demo-local-note::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#0E9BD1;box-shadow:0 0 0 3px #0e9bd126}
 .shearphoto-demo-toolbar-side{display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:12px}
 .shearphoto-demo-row{display:flex;align-items:stretch;gap:12px}
 .shearphoto-demo-toolbar-side .shearphoto-demo-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;align-content:center;box-sizing:border-box;gap:8px;margin:0;padding:12px 14px;background:#fff;border:1px solid #e8eef6;border-radius:10px;box-shadow:0 2px 6px #0f172a08}
@@ -257,6 +259,7 @@ window.ShearPhoto.MINGGE(function () {
 					<div class="shearphoto-demo-panel-head">
 						<strong>实例一外部接口调用示例</strong>
 						<span>按钮直接调用实例 API，效果与插件内置工具条一致</span>
+						<span class="shearphoto-demo-local-note">实例一采用本地保存演示 · 截图仅在本页生成，不上传服务器</span>
 					</div>
 					<div class="shearphoto-demo-toolbar shearphoto-demo-toolbar-side">
 						<div class="shearphoto-demo-row shearphoto-demo-row-top">
