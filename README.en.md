@@ -189,7 +189,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 ```
 
 > `shearphoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
-> `shearphoto-effects.js`, `shearphoto-gif-effects-worker.js` and `shearphoto-gif-worker.js` do not need to be loaded up front: Worker mode loads `shearphoto-gif-effects-worker.js` on the first effect and `shearphoto-gif-worker.js` on the first GIF; main-thread fallback loads `shearphoto-effects.js` / `shearphoto-gif.js` only when needed.
+> `shearphoto-effects.js`, `shearphoto-gif-effects-worker.js` and `shearphoto-gif.js` do not need to be loaded up front: Worker mode loads `shearphoto-gif-effects-worker.js` (both effects and GIF processing live in this single file) on the first effect or GIF; main-thread fallback loads `shearphoto-effects.js` / `shearphoto-gif.js` only when needed.
 > `shearphoto-heic.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
 > If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new shearphoto`.
 
@@ -1900,7 +1900,7 @@ Give each instance a different `container`, and do not call `init` repeatedly on
 <details>
 <summary><b>Q5: Effects stutter or have no visible result?</b></summary>
 
-- Make sure `shearphoto-effects.js`, `shearphoto-gif.js`, `shearphoto-gif-effects-worker.js` and `shearphoto-gif-worker.js` are deployed;
+- Make sure `shearphoto-effects.js`, `shearphoto-gif.js` and `shearphoto-gif-effects-worker.js` are deployed;
 - Make sure the `pluginUrl` path is correct;
 - Open the console and check whether the Worker failed to load;
 - If you do not need effects, set `HTML5Effects: false`.

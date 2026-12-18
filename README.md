@@ -189,7 +189,7 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 ```
 
 > `shearphoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
-> `shearphoto-effects.js`、`shearphoto-gif-effects-worker.js`、`shearphoto-gif-worker.js` 不需要首屏引入：Worker 模式首次用特效加载 `shearphoto-gif-effects-worker.js`，首次处理 GIF 再加载 `shearphoto-gif-worker.js`；主线程兜底才加载 `shearphoto-effects.js` / `shearphoto-gif.js`。
+> `shearphoto-effects.js`、`shearphoto-gif-effects-worker.js`、`shearphoto-gif.js` 不需要首屏引入：Worker 模式首次用特效或处理 GIF 时加载 `shearphoto-gif-effects-worker.js`（特效与 GIF 处理全在这一个文件）；主线程兜底才加载 `shearphoto-effects.js` / `shearphoto-gif.js`。
 > `shearphoto-heic.js` 同样不需要首屏引入，只有第一次导入 HEIC / HEIF 图片时才会加载。
 > 若不需要等待 DOM 就绪，可省略 `MINGGE`，直接 `new shearphoto` 后调用 `init`。
 
@@ -1900,7 +1900,7 @@ photo.init({
 <details>
 <summary><b>Q5：特效卡顿或没有效果？</b></summary>
 
-- 确认 `shearphoto-effects.js`、`shearphoto-gif.js`、`shearphoto-gif-effects-worker.js`、`shearphoto-gif-worker.js` 已部署；
+- 确认 `shearphoto-effects.js`、`shearphoto-gif.js`、`shearphoto-gif-effects-worker.js` 已部署；
 - 确认 `pluginUrl` 路径正确；
 - 打开控制台查看 Worker 是否加载失败；
 - 不需要特效可设置 `HTML5Effects: false`。

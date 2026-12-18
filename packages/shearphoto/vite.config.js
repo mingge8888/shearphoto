@@ -21,7 +21,6 @@ const WORKER_VIRTUAL = {
 };
 function workerSourcePlugin() {
 	const effectsWorkerFile = resolve(pluginDir, "shearphoto-gif-effects-worker.js");
-	const gifWorkerFile = resolve(pluginDir, "shearphoto-gif-worker.js");
 	const heicWorkerFile = resolve(pluginDir, "shearphoto-heic-worker.js");
 	const readMinified = async function(file) {
 		const source = await fs.promises.readFile(file, "utf8");
@@ -36,9 +35,8 @@ function workerSourcePlugin() {
 		},
 		async load(id) {
 			if (id === "\0" + WORKER_VIRTUAL.gifEffects) {
-				const parts = await Promise.all([readMinified(effectsWorkerFile), readMinified(gifWorkerFile)]);
-				/*npm Blob Worker 无法 importScripts 相对文件：合并工作脚本与 Worker 专用 GIF 库，并跳过 importScripts*/
-				const source = "self.__shearphotoWorkerInline = true;\n" + parts[0] + ";\n" + parts[1] + ";\n";
+				/*特效与 GIF 处理全部在 shearphoto-gif-effects-worker.js 内完成，直接压缩导出*/
+				const source = (await readMinified(effectsWorkerFile)) + ";\n";
 				return "export default " + JSON.stringify(source) + ";\n";
 			}
 			if (id === "\0" + WORKER_VIRTUAL.heic) {

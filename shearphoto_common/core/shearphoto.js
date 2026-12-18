@@ -29,7 +29,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-isolated1";
+const WORKER_VERSION = "3.0.4-isolated2";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2816,7 +2816,7 @@ function isGifUrl(url) {
 
 /*--------------------------GIF 能力接口开始-------------------------------------------------------------------------------*/
 /*GIF 主线程编排已内置核心：解码、逐帧特效、重编码优先走 Worker；
-  shearphoto-gif.js 只含编解码库，支持 Worker 时由 Worker 加载，主线程仅在兜底时按需加载。*/
+  shearphoto-gif.js 只含编解码库，主线程仅在兜底时按需加载；Worker 使用内联在自身脚本里的副本。*/
 let gifCodec = null;
 
 /*编解码库通过事件交接，不占用任何 window / self 全局变量；主线程与 Worker 各自监听所在全局*/
