@@ -42,7 +42,7 @@ const demoAlbum = [
 /* 三个实例共用参数（完整参数见 官方开发手册.html） */
 const baseOptions = {
 	lang: "zh",                      // 界面语言
-	localSave: true,                 // true 脱离后端，只生成 Blob 本地保存
+	localSave: false,                // false 走服务器保存；实例一单独设为 true 本地保存
 	uploadUrl: "/api/shearphoto",    // 后端保存接口；localSave: true 时不请求
 	extraParams: { userId: 1, token: "demo-token" }, // 额外提交参数
 	scopeWidth: 500,                 // 编辑区宽
@@ -73,6 +73,7 @@ window.ShearPhoto.MINGGE(function () {
 	window.demoPhoto = photo;
 	photo.init(Object.assign({}, baseOptions, {
 		container: "shearphoto_demo1",
+		localSave: true,
 		ready: demoReady
 	}));
 
