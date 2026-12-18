@@ -87,6 +87,9 @@ export const SETTINGS = {
 		"index.html": "/indexEcript.html",
 		"index-vue.html": "/index-vue.html",
 		"index-module.html": "/index-module.html",
+		/*站点图标：dev 直接映射根目录文件，构建时由 copyPaths 复制到产物根*/
+		"favicon.ico": "/favicon.ico",
+		"apple-touch-icon.png": "/apple-touch-icon.png",
 		/*后端手册 / README / logo：整个目录只放行文档和图片后缀*/
 		"shearphoto_common": {
 			url: "/shearphoto_common",
@@ -104,7 +107,10 @@ export const SETTINGS = {
 	  相册：复制到 static/images/shearphoto-photo，与 dev 的 /static/images/shearphoto-photo 是同一个 URL*/
 	copyPaths: [
 		//{ from: "shearphoto_common/static/images", to: "static/images" },
-		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" }
+		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" },
+		/*站点图标复制到产物根：index.html 用相对路径 ./favicon.ico、./apple-touch-icon.png 引用*/
+		{ from: "favicon.ico", to: "favicon.ico" },
+		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" }
 	],
 
 	/*路径别名（值相对应用目录 apps/shearphoto）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
