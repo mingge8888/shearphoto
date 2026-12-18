@@ -33,9 +33,11 @@ var pluginModules = {
 };
 
 /*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
-  同一份源码供 Worker（Blob URL）和主线程兜底（Blob 脚本）复用，只下载一次*/
+  Worker 使用 heic-worker-source（解码库 + Worker 消息入口），主线程兜底再按需加载很小的页面引擎*/
 var heicSource = "";
 var heicSourceTask = null;
+var heicEngineSource = "";
+var heicEngineSourceTask = null;
 var heicWorkerUrl = "";
 function loadHeicSource() {
 	if (heicSource) return Promise.resolve(heicSource);
@@ -51,6 +53,20 @@ function loadHeicSource() {
 	return heicSourceTask;
 }
 
+function loadHeicEngineSource() {
+	if (heicEngineSource) return Promise.resolve(heicEngineSource);
+	if (heicEngineSourceTask) return heicEngineSourceTask;
+	heicEngineSourceTask = import("./heic-engine-source.js").then(function(mod) {
+		heicEngineSource = mod.default || "";
+		heicEngineSourceTask = null;
+		return heicEngineSource;
+	}, function(error) {
+		heicEngineSourceTask = null;
+		throw error;
+	});
+	return heicEngineSourceTask;
+}
+
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
 	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return Promise.resolve("");
@@ -64,12 +80,13 @@ function heicWorkerUrlReady() {
 }
 
 function loadHeicScript() {
-	return loadHeicSource().then(function(source) {
-		if (!source) throw new Error("HEIC 解码器源码为空");
+	return Promise.all([loadHeicSource(), loadHeicEngineSource()]).then(function(list) {
+		var source = list[0], engine = list[1];
+		if (!source || !engine) throw new Error("HEIC 解码器源码为空");
 		if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
 			throw new Error("当前环境不支持 Blob 脚本");
 		}
-		var url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+		var url = URL.createObjectURL(new Blob([source + "\n;\n" + engine], { type: "text/javascript" }));
 		return new Promise(function(resolve, reject) {
 			var script = document.createElement("script");
 			script.async = true;

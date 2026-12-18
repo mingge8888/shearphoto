@@ -30,7 +30,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-heicworker1";
+const WORKER_VERSION = "3.0.4-heicworker2";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2577,7 +2577,7 @@ function heicWorkerUrlReady() {
 	const loader = shearphoto.pluginLoader;
 	const task = loader && typeof loader.heicWorker === "function" ?
 		Promise.resolve(loader.heicWorker()) :
-		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic.js?v=${WORKER_VERSION}`));
+		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
 	return task.then(function(url) {
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
@@ -2729,30 +2729,51 @@ function decodeHeicWithWorker(blob) {
 	});
 }
 
-/*按需加载 HEIC 主线程兜底解码器：只有 Worker 不可用或失败时才下载 shearphoto-heic.js*/
+/*主线程兜底就绪：解码库与页面引擎都已登记*/
+function heicMainReady() {
+	const ns = window.shearphotos;
+	return !!(ns && typeof ns.heic2any === "function" && ns.heicEngine);
+}
+
+/*按需加载 HEIC 主线程兜底：解码库 shearphoto-heic-worker.js + 主线程引擎 shearphoto-heic.js，
+  只有 Worker 不可用或失败时才下载；两份脚本互不依赖，并行加载*/
 function loadHeicDecoder(success, fail) {
-	if (window.shearphotos && typeof window.shearphotos.heic2any === "function") {
+	if (heicMainReady()) {
 		success();
 		return;
 	}
 	if (!heicDecoderLoading) {
 		const loader = shearphoto.pluginLoader;
-		heicDecoderLoading = loader ?
-			loader.script("heic").then(function() {
-				/*动态 import 执行完即注册；没注册说明模块内容不对，按加载失败处理*/
-				if (!(window.shearphotos && typeof window.shearphotos.heic2any === "function")) {
-					throw new Error(t("error.heic.decoderLoad"));
-				}
-			}) :
-			shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
-				key: "heic",
-				id: "shearphoto-heic-decoder",
+		const errorText = t("error.heic.decoderLoad");
+		if (loader) {
+			heicDecoderLoading = loader.script("heic").then(function() {
+				/*动态加载执行完即登记；没登记说明模块内容不对，按加载失败处理*/
+				if (!heicMainReady()) throw new Error(errorText);
+			});
+		} else {
+			const base = pluginBase();
+			const codecTask = shearphoto.loadScript(`${resolveUrl(base, "shearphoto-heic-worker.js")}?v=${WORKER_VERSION}`, {
+				key: "heic-codec",
+				id: "shearphoto-heic-codec",
 				timeout: 20000,
 				test: function() {
 					return !!(window.shearphotos && typeof window.shearphotos.heic2any === "function");
 				},
-				error: t("error.heic.decoderLoad")
+				error: errorText
 			});
+			const engineTask = shearphoto.loadScript(`${resolveUrl(base, "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
+				key: "heic-engine",
+				id: "shearphoto-heic-engine",
+				timeout: 20000,
+				test: function() {
+					return !!(window.shearphotos && window.shearphotos.heicEngine);
+				},
+				error: errorText
+			});
+			heicDecoderLoading = Promise.all([codecTask, engineTask]).then(function() {
+				if (!heicMainReady()) throw new Error(errorText);
+			});
+		}
 	}
 	heicDecoderLoading.then(function() {
 		heicDecoderLoading = null;
