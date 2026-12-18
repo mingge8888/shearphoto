@@ -2569,7 +2569,7 @@ function heicWorkerUrlReady() {
 	const loader = shearphoto.pluginLoader;
 	const task = loader && typeof loader.heicWorker === "function" ?
 		Promise.resolve(loader.heicWorker()) :
-		Promise.resolve(pluginUrlOf(PLUGIN_FILES.heicWorker, true));
+		Promise.resolve(pluginUrlOf(PLUGIN_FILES.heicWorker));
 	return task.then(function(url) {
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
@@ -2743,7 +2743,7 @@ function loadHeicDecoder(success, fail) {
 				if (!heicMainReady()) throw new Error(errorText);
 			});
 		} else {
-			heicDecoderLoading = shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.heic, true), {
+			heicDecoderLoading = shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.heic), {
 				key: "heic",
 				id: "shearphoto-heic-decoder",
 				timeout: 20000,
@@ -5996,16 +5996,18 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 
 
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
-/*插件依赖目录：依赖文件名都写死在 PLUGIN_FILES，统一直接拼在 pluginUrl 参数后面，不做其他路径推导*/
-function pluginBase() {
+/*依赖地址：文件名只从 PLUGIN_FILES 取，直接拼在 pluginUrl 后并带版本号，不做其他路径判断；
+  pluginUrl 变化时才重新归一化（补尾部 /），其余调用复用缓存的基准地址*/
+const PLUGIN_VERSION_QUERY = "?v=" + WORKER_VERSION;
+let pluginUrlCacheKey = null;
+let pluginUrlCacheBase = "";
+function pluginUrlOf(file) {
 	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
-	return pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/";
-}
-
-/*依赖地址：文件名只从 PLUGIN_FILES 取，直接拼在 pluginUrl 目录下；versioned 为脚本加 ?v= 缓存失效*/
-function pluginUrlOf(file, versioned) {
-	const url = pluginBase() + file;
-	return versioned ? `${url}?v=${WORKER_VERSION}` : url;
+	if (pluginUrl !== pluginUrlCacheKey) {
+		pluginUrlCacheKey = pluginUrl;
+		pluginUrlCacheBase = pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/";
+	}
+	return pluginUrlCacheBase + file + PLUGIN_VERSION_QUERY;
 }
 
 const shearphotodefaults = {
@@ -11140,7 +11142,7 @@ function loadLangScript(code) {
 			return shearphoto;
 		});
 	}
-	return shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs", true), {
+	return shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs"), {
 		type: "module",
 		key: `lang:${code}`,
 		test: function() {
@@ -11886,7 +11888,7 @@ function loadPluginResource(name, ready, options) {
 		};
 	const task = loader ?
 		loader.script(name).then(read) :
-		shearphoto.loadScript(pluginUrlOf(options.file, true), {
+		shearphoto.loadScript(pluginUrlOf(options.file), {
 			key: options.key || name,
 			id: options.id,
 			timeout: options.timeout || 20000,
@@ -12027,7 +12029,7 @@ shearphoto.effectWorker = {
 			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
 			if (url && typeof url.then === "function") return false;
 		} else {
-			url = pluginUrlOf(PLUGIN_FILES.effectWorker, true);
+			url = pluginUrlOf(PLUGIN_FILES.effectWorker);
 		}
 		return this.open(url);
 	},
@@ -12046,7 +12048,7 @@ shearphoto.effectWorker = {
 				return Promise.resolve(false);
 			}
 		} else {
-			url = pluginUrlOf(PLUGIN_FILES.effectWorker, true);
+			url = pluginUrlOf(PLUGIN_FILES.effectWorker);
 		}
 		if (url && typeof url.then === "function") {
 			return Promise.resolve(url).then(function(resolved) {
