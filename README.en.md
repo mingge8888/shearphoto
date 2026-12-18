@@ -189,7 +189,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 ```
 
 > `shearphoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
-> `shearphoto-effects.js` and `shearphoto-effects-worker.js` do not need to be loaded up front; they load automatically the first time effects are used.
+> `shearphoto-effects.js` and `shearphoto-gif-effects-worker.js` do not need to be loaded up front; they load automatically the first time effects are used.
 > `shearphoto-heic.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
 > If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new shearphoto`.
 
@@ -1900,7 +1900,7 @@ Give each instance a different `container`, and do not call `init` repeatedly on
 <details>
 <summary><b>Q5: Effects stutter or have no visible result?</b></summary>
 
-- Make sure `shearphoto-effects.js` and `shearphoto-effects-worker.js` are deployed;
+- Make sure `shearphoto-effects.js` and `shearphoto-gif-effects-worker.js` are deployed;
 - Make sure the `pluginUrl` path is correct;
 - Open the console and check whether the Worker failed to load;
 - If you do not need effects, set `HTML5Effects: false`.

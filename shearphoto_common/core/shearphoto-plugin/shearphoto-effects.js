@@ -1,7 +1,7 @@
 /*
  * shearphoto 特效像素引擎（psLib）
- * 主线程兜底时按需加载；Worker 模式下由 shearphoto-effects-worker.js 通过 importScripts 加载。
- * Worker 专用调度逻辑全部在 shearphoto-effects-worker.js，本文件保持纯净的像素引擎。
+ * 主线程兜底时按需加载；Worker 模式下由 shearphoto-gif-effects-worker.js 通过 importScripts 加载。
+ * Worker 专用调度逻辑全部在 shearphoto-gif-effects-worker.js，本文件保持纯净的像素引擎。
  */
 /*特效引擎独立作用域，避免向页面泄漏变量或修改原生原型*/
 (function() {
