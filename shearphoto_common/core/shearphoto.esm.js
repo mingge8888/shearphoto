@@ -34,6 +34,8 @@ const PLUGIN_FILES = {
 	heicWorker: "shearphoto-heic-worker.js",
 	langDir: "lang/"
 };
+/*依赖版本查询串：插件脚本、Worker 与语言包统一带版本号，升级版本只改 WORKER_VERSION*/
+const PLUGIN_VERSION_QUERY = "?v=" + WORKER_VERSION;
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2611,20 +2613,30 @@ function heicDecodeError(error) {
 }
 
 /*Worker 脚本地址：打包器接管时由适配层返回同源文件地址；原生用法直接指向插件目录里的 xxx-worker.js，
-  不再创建 Blob*/
+  不再创建 Blob；并发只解析一次，同步抛错也转成 rejected Promise*/
+let heicWorkerUrlTask = null;
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
+	if (heicWorkerUrlTask) return heicWorkerUrlTask;
 	const loader = shearphoto.pluginLoader;
-	const task = loader && typeof loader.heicWorker === "function" ?
-		Promise.resolve(loader.heicWorker()) :
-		Promise.resolve(pluginUrlOf(PLUGIN_FILES.heicWorker));
-	return task.then(function(url) {
+	let source;
+	try {
+		source = loader && typeof loader.heicWorker === "function" ?
+			loader.heicWorker() :
+			pluginUrlOf(PLUGIN_FILES.heicWorker);
+	} catch (error) {
+		return Promise.reject(ensureHeicFallbackError(error));
+	}
+	heicWorkerUrlTask = Promise.resolve(source).then(function(url) {
+		heicWorkerUrlTask = null;
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
 		return url;
 	}, function(error) {
-		throw heicFallbackError(error);
+		heicWorkerUrlTask = null;
+		throw ensureHeicFallbackError(error);
 	});
+	return heicWorkerUrlTask;
 }
 
 function releaseHeicWorker() {
@@ -5990,17 +6002,19 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
 /*依赖地址：文件名只从 PLUGIN_FILES 取，固定以 CORE_BASE（shearphoto.js 所在目录）为参照解析 pluginUrl；
-  同一 pluginUrl 只计算一次并缓存基准地址，后续直接复用*/
-const PLUGIN_VERSION_QUERY = "?v=" + WORKER_VERSION;
+  pluginUrl 变化时才重新解析目录并清空完整地址缓存，同一文件第二次直接复用，不再重复拼接*/
 let pluginUrlCacheKey = null;
 let pluginUrlCacheBase = "";
+let pluginUrlCacheFiles = Object.create(null);
 function pluginUrlOf(file) {
 	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
 	if (pluginUrl !== pluginUrlCacheKey) {
 		pluginUrlCacheKey = pluginUrl;
-		pluginUrlCacheBase = new URL(pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/", CORE_BASE).href;
+		pluginUrlCacheFiles = Object.create(null);
+		const dir = pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/";
+		pluginUrlCacheBase = new URL(dir, CORE_BASE).href;
 	}
-	return pluginUrlCacheBase + file + PLUGIN_VERSION_QUERY;
+	return pluginUrlCacheFiles[file] || (pluginUrlCacheFiles[file] = pluginUrlCacheBase + file + PLUGIN_VERSION_QUERY);
 }
 
 const shearphotodefaults = {
@@ -7251,6 +7265,7 @@ function normalizeInitOptions(arg) {
 	if (arg.lang && hasLang(arg.lang)) shearphoto.setLang(arg.lang);
 	if (typeof arg.uploadUrl !== "string") arg.uploadUrl = defaults.uploadUrl;
 	arg.uploadUrl = arg.uploadUrl.replace(RE_TRIM, "");
+	if (typeof arg.pluginUrl !== "string" || !arg.pluginUrl) arg.pluginUrl = defaults.pluginUrl;
 	arg.localSave = !!arg.localSave;
 	arg.saveImgType = normalizeSaveImgType(arg.saveImgType) || defaults.saveImgType;
 	/*三个入口的文案与显隐：文案就写在原来的显隐参数里，保持参数数量不变*/
@@ -8993,8 +9008,8 @@ class shearphoto {
 		normalizeInitOptions(arg);
 		/*核心样式随脚本发布：第一次 init 时注入，页面不再需要 <link>；injectCss:false 可关闭*/
 		if (arg.injectCss !== false) injectCss();
-		/*插件依赖目录：实例可覆盖，页面内共享同一套静态资源*/
-		shearphoto.pluginUrl = typeof arg.pluginUrl === "string" && arg.pluginUrl ? arg.pluginUrl : shearphotodefaults.pluginUrl;
+		/*插件依赖目录：已在 normalizeInitOptions 归一化，页面内共享同一套静态资源*/
+		shearphoto.pluginUrl = arg.pluginUrl;
 		const mobileUI = arg.mobileUI, effectsShown = effectsVisible(arg);
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true);
@@ -11128,20 +11143,18 @@ function registerStoredLang(code) {
 /*注入一个语言模块脚本；onload 后确认注册结果，不再重复请求语言包*/
 function loadLangScript(code) {
 	const loader = shearphoto.pluginLoader;
-	if (loader && typeof loader.lang === "function") {
-		return loader.lang(code).then(function() {
-			if (!registerStoredLang(code)) throw new Error("语言包加载后未注册：" + code);
-			return shearphoto;
+	const task = loader && typeof loader.lang === "function" ?
+		loader.lang(code) :
+		shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs"), {
+			type: "module",
+			key: `lang:${code}`,
+			test: function() {
+				return registerStoredLang(code);
+			},
+			error: "语言包加载后未注册：" + code
 		});
-	}
-	return shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs"), {
-		type: "module",
-		key: `lang:${code}`,
-		test: function() {
-			return registerStoredLang(code);
-		},
-		error: "语言包加载后未注册：" + code
-	}).then(function() {
+	return task.then(function() {
+		if (!registerStoredLang(code)) throw new Error("语言包加载后未注册：" + code);
 		return shearphoto;
 	});
 }
