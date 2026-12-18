@@ -9,9 +9,15 @@
 	<title>ShearPhoto 3.0 正式版 · Vue 3 示例</title>
 	<link rel="icon" href="favicon.ico" sizes="any" />
 	<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-	<!--本页无构建：importmap 把 vue 指向本地 vue.esm-browser.prod.js-->
-	<!--插件适配层 shearphoto-vue.js 内部 import ../ShearPhoto.js，核心随适配层一起加载-->
-	<!--样式已并入核心，首次 init 自动注入；特效引擎与语言包由核心按需加载-->
+	<!--
+	  ShearPhoto 3.0 Vue 3 示例
+	  作者：明哥（大头仔） · 联系QQ：399195513
+	  版权所有 © 2026 ShearPhoto
+	  参数说明请参考根目录下：官方开发手册.html
+	-->
+	<!-- 本页无构建：importmap 把 vue 指向本地 vue.esm-browser.prod.js，需通过 HTTP(S) 访问 -->
+	<!-- 组件适配层 shearphoto-vue.js 内部 import ../ShearPhoto.js 并挂载 window.ShearPhoto，核心随适配层一起加载 -->
+	<!-- 样式已并入核心，首次 init 自动注入；特效引擎与语言包由核心按需加载 -->
 	<script type="importmap">
 		{
 			"imports": {
@@ -19,38 +25,14 @@
 			}
 		}
 	</script>
-	<style>body{margin:0;background:#f3f5f9}.shearphoto-demo{box-sizing:border-box;color:#1f2937;width:98%;margin:0 auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}.shearphoto-demo-head{justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px;display:flex}.shearphoto-demo-head h1{margin:0 0 6px;font-size:20px}.shearphoto-demo-head p{color:#6b7280;margin:0;font-size:13px}.shearphoto-demo-head p.shearphoto-demo-meta{color:#2563eb;margin-bottom:4px;font-size:12px}.shearphoto-demo-head-actions{flex:none;align-items:center;gap:10px;display:flex}.shearphoto-demo-link{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7 0%,#2563eb 100%);border:1px solid #ffffffb3;border-radius:999px;flex:none;align-items:center;gap:10px;padding:9px 16px 9px 11px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 10px 24px #2563eb59,inset 0 1px #ffffff4d}.shearphoto-demo-link:hover{filter:brightness(1.05);transform:translateY(-2px);box-shadow:0 14px 30px #2563eb73,inset 0 1px #ffffff57}.shearphoto-demo-link:focus-visible{outline-offset:3px;outline:3px solid #1677ff59}.shearphoto-demo-link-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:32px;height:32px;display:flex}.shearphoto-demo-link-text{flex-direction:column;line-height:1.25;display:flex}.shearphoto-demo-link-text strong{letter-spacing:.3px;font-size:14px;font-weight:700}.shearphoto-demo-link-text small{color:#ffffffd9;letter-spacing:.3px;margin-top:2px;font-size:11px}.shearphoto-demo-link-arrow{opacity:.9;flex:none;transition:transform .2s}.shearphoto-demo-link:hover .shearphoto-demo-link-arrow{transform:translate(2px,-2px)}.shearphoto-demo-badge{color:#047857;background:#ecfdf5;border-radius:999px;flex:none;padding:4px 10px;font-size:12px}.shearphoto-demo-stage{justify-content:center;display:flex}.shearphoto-demo-stage>*{min-width:0;max-width:100%}.shearphoto-demo-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 8px 28px #0f172a0f}.shearphoto-demo-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:12px;margin-bottom:14px;padding:12px}.shearphoto-demo-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.shearphoto-demo-panel-head strong{color:#374151;font-size:13px}.shearphoto-demo-panel-head span{color:#8a95a5;font-size:12px}.shearphoto-demo-panel-head span.shearphoto-demo-status{color:#047857}.shearphoto-demo-toolbar{color:#6b7280;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;display:grid}.shearphoto-demo-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.shearphoto-demo-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}@media (max-width:760px){.shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.shearphoto-demo-toolbar{grid-template-columns:1fr}}.shearphoto-demo-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 12px;transition:border-color .2s,color .2s}.shearphoto-demo-toolbar button:hover{color:#2563eb;border-color:#3b82f6}.shearphoto-demo-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:13px}.shearphoto-demo-toolbar select:hover{border-color:#3b82f6}.shearphoto-demo-json{color:#e2e8f0;background:#0f172a;border-radius:10px;margin-top:16px;padding:14px;font-size:12px;line-height:1.6;overflow:auto}.author{background:radial-gradient(circle at 0 0,#3b82f61a,#0000 42%),linear-gradient(135deg,#f8fafc,#eef2f7);border:1px solid #e5e7eb;border-radius:14px;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:18px;padding:14px 16px;display:flex;box-shadow:inset 0 1px #fffc}.author-avatar{box-sizing:border-box;object-fit:cover;background:#fff;border:2px solid #fff;border-radius:50%;flex:none;width:56px;height:56px;box-shadow:0 6px 16px #0f172a2e}.author-info{min-width:0}.author-info h3{color:#1f2937;margin:0 0 4px;font-size:14px;font-weight:600}.author-info p{color:#6b7280;margin:0;font-size:12px}.author-name{color:#4b5563}.author-meta{text-align:right;flex-direction:column;flex:none;gap:4px;margin-left:auto;display:flex}.author-meta p{margin:0}.author-contact{color:#4b5563;font-size:12px}.author-copyright{color:#9ca3af;font-size:11px}@media (max-width:760px){html,body{overflow-x:hidden}.shearphoto-demo{padding:14px 4px}.shearphoto-demo-head{flex-wrap:wrap;align-items:flex-start}.shearphoto-demo-card{padding:6px}.author{gap:12px;margin-top:14px;padding:12px}.author-avatar{width:48px;height:48px}}.shearphoto-demo-card + .shearphoto-demo-card{margin-top:16px}
-/*顶部横幅：主背景色 #0E9BD1，白字 + 白色胶囊按钮，右侧两个半透明圆形做点缀*/
-.shearphoto-demo-head{color:#fff;padding:22px 26px;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(135deg,#0E9BD1 0%,#0c88b8 55%,#0a7099 100%);box-shadow:0 16px 34px #0e9bd140}
-.shearphoto-demo-head::before,.shearphoto-demo-head::after{content:"";position:absolute;border-radius:50%;background:#ffffff1f;pointer-events:none}
-.shearphoto-demo-head::before{width:220px;height:220px;top:-96px;right:16%}
-.shearphoto-demo-head::after{width:150px;height:150px;bottom:-74px;right:3%}
-.shearphoto-demo-head>div{position:relative;z-index:1}
-.shearphoto-demo-head-main{min-width:0;align-items:center;gap:14px;display:flex}
-.shearphoto-demo-head-avatar{box-sizing:border-box;object-fit:cover;border-radius:50%;flex:none;width:56px;height:56px;background:#fff;border:2px solid #ffffffd9;box-shadow:0 8px 20px #075f8540}
-.shearphoto-demo-head h1{color:#fff;font-size:22px;letter-spacing:.4px;text-shadow:0 1px 2px #075f8533}
-.shearphoto-demo-head p{color:#ffffffe6}
-.shearphoto-demo-head p.shearphoto-demo-meta{color:#ffffffbf}
-.shearphoto-demo-link{color:#0E9BD1;background:#fff;border-color:#ffffffd9;box-shadow:0 10px 22px #075f8542}
-.shearphoto-demo-link:hover{color:#0b86b8;filter:none;transform:translateY(-2px);box-shadow:0 14px 28px #075f8559}
-.shearphoto-demo-link:focus-visible{outline-color:#ffffffa6}
-.shearphoto-demo-link-icon{background:#0e9bd11f}
-.shearphoto-demo-link-text small{color:#0E9BD1;opacity:.78}
-.shearphoto-demo-badge{color:#0E9BD1;background:#fff;box-shadow:0 6px 14px #075f8524}
-.shearphoto-demo-head p a{color:#fff;text-decoration:underline;text-underline-offset:2px}
-.shearphoto-demo-head p a:hover{color:#e6f7ff}
-.shearphoto-demo-head p code{color:#fff;background:#ffffff2e;border-radius:4px;padding:1px 5px;font-size:12px}
-@media (max-width:760px){.shearphoto-demo-head{padding:16px 18px;border-radius:12px}.shearphoto-demo-head h1{font-size:19px}.shearphoto-demo-head::before{width:160px;height:160px;top:-80px;right:-30px}.shearphoto-demo-head::after{width:110px;height:110px;bottom:-60px;right:-10px}.shearphoto-demo-head-main{gap:10px}.shearphoto-demo-head-avatar{width:46px;height:46px}}
-/*导航（顶部横幅）：顶部只留约 2px 间距（抵掉容器上内边距的其余部分），四角统一圆角，底部留内容间隔*/
-.shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}
-@media (max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}</style>
+	<style>body{margin:0;background:#f3f5f9}.shearphoto-demo{box-sizing:border-box;color:#1f2937;width:98%;margin:0 auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}.shearphoto-demo-head{justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px;display:flex}.shearphoto-demo-head h1{margin:0 0 6px;font-size:20px}.shearphoto-demo-head p{color:#6b7280;margin:0;font-size:13px}.shearphoto-demo-head p.shearphoto-demo-meta{color:#2563eb;margin-bottom:4px;font-size:12px}.shearphoto-demo-head-actions{flex:none;align-items:center;gap:10px;display:flex}.shearphoto-demo-link{box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#4fc3f7,#2563eb);border:1px solid #ffffffb3;border-radius:999px;flex:none;align-items:center;gap:10px;padding:9px 16px 9px 11px;text-decoration:none;transition:transform .2s,box-shadow .2s,filter .2s;display:inline-flex;position:relative;box-shadow:0 10px 24px #2563eb59,inset 0 1px #ffffff4d}.shearphoto-demo-link:hover{filter:brightness(1.05);transform:translateY(-2px);box-shadow:0 14px 30px #2563eb73,inset 0 1px #ffffff57}.shearphoto-demo-link:focus-visible{outline-offset:3px;outline:3px solid #1677ff59}.shearphoto-demo-link-icon{background:#ffffff2e;border-radius:50%;flex:none;justify-content:center;align-items:center;width:32px;height:32px;display:flex}.shearphoto-demo-link-text{flex-direction:column;line-height:1.25;display:flex}.shearphoto-demo-link-text strong{letter-spacing:.3px;font-size:14px;font-weight:700}.shearphoto-demo-link-text small{color:#ffffffd9;letter-spacing:.3px;margin-top:2px;font-size:11px}.shearphoto-demo-link-arrow{opacity:.9;flex:none;transition:transform .2s}.shearphoto-demo-link:hover .shearphoto-demo-link-arrow{transform:translate(2px,-2px)}.shearphoto-demo-badge{color:#047857;background:#ecfdf5;border-radius:999px;flex:none;padding:4px 10px;font-size:12px}.shearphoto-demo-stage{justify-content:center;display:flex}.shearphoto-demo-stage>*{min-width:0;max-width:100%}.shearphoto-demo-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;box-shadow:0 8px 28px #0f172a0f}.shearphoto-demo-panel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:12px;margin-bottom:14px;padding:12px}.shearphoto-demo-panel-head{justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;display:flex}.shearphoto-demo-panel-head strong{color:#374151;font-size:13px}.shearphoto-demo-panel-head span{color:#8a95a5;font-size:12px}.shearphoto-demo-panel-head span.shearphoto-demo-status{color:#047857}.shearphoto-demo-toolbar{color:#6b7280;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px;display:grid}.shearphoto-demo-group{background:#fff;border:1px solid #e5eaf1;border-radius:10px;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;display:flex}.shearphoto-demo-group-label{color:#94a3b8;letter-spacing:.5px;flex:0 0 100%;font-size:12px}@media(max-width:760px){.shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px}.shearphoto-demo-toolbar{grid-template-columns:1fr}}.shearphoto-demo-toolbar button{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 12px;transition:border-color .2s,color .2s}.shearphoto-demo-toolbar button:hover{color:#2563eb;border-color:#3b82f6}.shearphoto-demo-toolbar select{color:#374151;cursor:pointer;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:13px}.shearphoto-demo-toolbar select:hover{border-color:#3b82f6}.shearphoto-demo-json{color:#e2e8f0;background:#0f172a;border-radius:10px;margin-top:16px;padding:14px;font-size:12px;line-height:1.6;overflow:auto}.author{background:radial-gradient(circle at 0 0,#3b82f61a,#0000 42%),linear-gradient(135deg,#f8fafc,#eef2f7);border:1px solid #e5e7eb;border-radius:14px;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:18px;padding:14px 16px;display:flex;box-shadow:inset 0 1px #fffc}.author-avatar{box-sizing:border-box;object-fit:cover;background:#fff;border:2px solid #fff;border-radius:50%;flex:none;width:56px;height:56px;box-shadow:0 6px 16px #0f172a2e}.author-info{min-width:0}.author-info h3{color:#1f2937;margin:0 0 4px;font-size:14px;font-weight:600}.author-info p{color:#6b7280;margin:0;font-size:12px}.author-name{color:#4b5563}.author-meta{text-align:right;flex-direction:column;flex:none;gap:4px;margin-left:auto;display:flex}.author-meta p{margin:0}.author-contact{color:#4b5563;font-size:12px}.author-copyright{color:#9ca3af;font-size:11px}@media(max-width:760px){html,body{overflow-x:hidden}.shearphoto-demo{padding:14px 4px}.shearphoto-demo-head{flex-wrap:wrap;align-items:flex-start}.shearphoto-demo-card{padding:6px}.author{gap:12px;margin-top:14px;padding:12px}.author-avatar{width:48px;height:48px}}.shearphoto-demo-card+.shearphoto-demo-card{margin-top:16px}.shearphoto-demo-head{color:#fff;padding:22px 26px;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);box-shadow:0 16px 34px #0e9bd140}.shearphoto-demo-head:before,.shearphoto-demo-head:after{content:"";position:absolute;border-radius:50%;background:#ffffff1f;pointer-events:none}.shearphoto-demo-head:before{width:220px;height:220px;top:-96px;right:16%}.shearphoto-demo-head:after{width:150px;height:150px;bottom:-74px;right:3%}.shearphoto-demo-head>div{position:relative;z-index:1}.shearphoto-demo-head-main{min-width:0;align-items:center;gap:14px;display:flex}.shearphoto-demo-head-avatar{box-sizing:border-box;object-fit:cover;border-radius:50%;flex:none;width:56px;height:56px;background:#fff;border:2px solid #ffffffd9;box-shadow:0 8px 20px #075f8540}.shearphoto-demo-head h1{color:#fff;font-size:22px;letter-spacing:.4px;text-shadow:0 1px 2px #075f8533}.shearphoto-demo-head p{color:#ffffffe6}.shearphoto-demo-head p.shearphoto-demo-meta{color:#ffffffbf}.shearphoto-demo-link{color:#0e9bd1;background:#fff;border-color:#ffffffd9;box-shadow:0 10px 22px #075f8542}.shearphoto-demo-link:hover{color:#0b86b8;filter:none;transform:translateY(-2px);box-shadow:0 14px 28px #075f8559}.shearphoto-demo-link:focus-visible{outline-color:#ffffffa6}.shearphoto-demo-link-icon{background:#0e9bd11f}.shearphoto-demo-link-text small{color:#0e9bd1;opacity:.78}.shearphoto-demo-badge{color:#0e9bd1;background:#fff;box-shadow:0 6px 14px #075f8524}@media(max-width:760px){.shearphoto-demo-head{padding:16px 18px;border-radius:12px}.shearphoto-demo-head h1{font-size:19px}.shearphoto-demo-head:before{width:160px;height:160px;top:-80px;right:-30px}.shearphoto-demo-head:after{width:110px;height:110px;bottom:-60px;right:-10px}.shearphoto-demo-head-main{gap:10px}.shearphoto-demo-head-avatar{width:46px;height:46px}}.shearphoto-demo-head{margin:-22px 0 16px;border-radius:16px}@media(max-width:760px){.shearphoto-demo-head{margin:-12px 0 16px;border-radius:12px}}.shearphoto-demo-card-instance1{padding:16px}.shearphoto-demo-split{display:flex;align-items:stretch;justify-content:center;gap:clamp(24px,2.5vw,48px)}.shearphoto-demo-panel-side{display:flex;flex-direction:column;order:2;flex:0 1 600px;width:600px;min-width:328px;max-width:600px;box-sizing:border-box;margin-bottom:0;padding:8px 16px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff;container-type:inline-size;container-name:shearphoto-demo-side}.shearphoto-demo-panel-side .shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:6px;padding:0 2px}.shearphoto-demo-panel-side .shearphoto-demo-panel-head strong{color:#1f2937;font-size:14px;letter-spacing:.2px}.shearphoto-demo-panel-side .shearphoto-demo-panel-head span{line-height:1.3;color:#8a95a5;font-size:12px}.shearphoto-demo-panel-side .shearphoto-demo-panel-head .shearphoto-demo-local-note{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin-top:2px;padding:3px 10px;border:1px solid #bfe7f7;border-radius:999px;background:linear-gradient(135deg,#f2fbff,#e7f6fd);color:#0b7fa8;font-size:12px;font-weight:600;line-height:1.3}.shearphoto-demo-panel-side .shearphoto-demo-panel-head .shearphoto-demo-local-note:before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#0e9bd1;box-shadow:0 0 0 3px #0e9bd126}.shearphoto-demo-toolbar-side{display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:8px}.shearphoto-demo-row{display:flex;align-items:stretch;gap:12px}.shearphoto-demo-toolbar-side .shearphoto-demo-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;align-content:center;box-sizing:border-box;gap:8px;margin:0;padding:10px 14px;background:#fff;border:1px solid #e8eef6;border-radius:10px;box-shadow:0 2px 6px #0f172a08}.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 220px;grid-template-columns:1fr}.shearphoto-demo-row-top .shearphoto-demo-group:last-child{flex:1}.shearphoto-demo-row-bottom .shearphoto-demo-group{flex:1 1 0;min-width:0}.shearphoto-demo-toolbar-side .shearphoto-demo-group-label{grid-column:1/-1;flex:none;margin:0;color:#8b98ab;font-size:12px;font-weight:600;letter-spacing:.6px;line-height:1.3}.shearphoto-demo-toolbar-side .shearphoto-demo-group-label:before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#3b82f6;vertical-align:1px}.shearphoto-demo-toolbar-side .shearphoto-demo-group button,.shearphoto-demo-toolbar-side .shearphoto-demo-group select{box-sizing:border-box;width:100%;min-width:0;height:46px;padding:0 10px;color:#fff;font-size:15px;font-weight:500;white-space:nowrap;background:#0e9bd1;border:1px solid #0E9BD1;border-radius:10px;box-shadow:0 4px 10px #0e9bd12e;transition:background-color .2s,border-color .2s,box-shadow .2s}.shearphoto-demo-toolbar-side .shearphoto-demo-group select{grid-column:1/-1;appearance:none;-webkit-appearance:none;padding:0 30px 0 12px;background:#0e9bd1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/12px 12px;cursor:pointer}.shearphoto-demo-toolbar-side .shearphoto-demo-group select option{color:#1f2937;background:#fff;font-weight:400}.shearphoto-demo-toolbar-side .shearphoto-demo-group button:hover,.shearphoto-demo-toolbar-side .shearphoto-demo-group select:hover{background-color:#0c88b8;border-color:#0c88b8;box-shadow:0 6px 14px #0e9bd140}.shearphoto-demo-toolbar-side .shearphoto-demo-group button:active{background-color:#0a7099;border-color:#0a7099}.shearphoto-demo-toolbar-side .shearphoto-demo-group-single button{grid-column:1/-1}.shearphoto-demo-stage-main{order:1;flex:0 0 auto;min-width:0;align-items:flex-start;justify-content:flex-start;padding:0}@media(min-width:1000px)and (max-width:1120px){.shearphoto-demo-panel-side{padding:12px}.shearphoto-demo-row{gap:10px}.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:12px 10px;gap:7px}.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 140px}.shearphoto-demo-toolbar-side .shearphoto-demo-group button,.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 8px;font-size:14px}.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 18px 0 5px;background-position:right 4px center}}@media(max-width:999px){.shearphoto-demo-panel-side{padding:12px 10px}.shearphoto-demo-row{gap:8px}.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 112px}.shearphoto-demo-toolbar-side .shearphoto-demo-group button,.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}}@container shearphoto-demo-side (max-width: 400px){.shearphoto-demo-row{gap:8px}.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 112px}.shearphoto-demo-toolbar-side .shearphoto-demo-group button,.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}}@media(min-width:956px)and (max-width:1250px){.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}}@media(max-width:955px){.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}.shearphoto-demo-panel-side{flex:0 0 328px;width:328px;min-width:328px;max-width:none}}@media(max-width:760px){.shearphoto-demo-stage-main{flex:0 0 100%;width:100%;min-width:0}}@media(max-width:560px){.shearphoto-demo-card-instance1{padding:8px}}.shearphoto-demo-switch{align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;display:flex}.shearphoto-demo-head p a{color:#fff;text-decoration:underline;text-underline-offset:2px}.shearphoto-demo-head p a:hover{color:#e6f7ff}.shearphoto-demo-head p code{color:#fff;background:#ffffff2e;border-radius:4px;padding:1px 5px;font-size:12px}.shearphoto-demo-head p a.shearphoto-demo-chip{color:#0e9bd1;background:#fff;border:1px solid #ffffffd9;border-radius:999px;align-items:center;gap:6px;padding:4px 12px;font-size:12px;line-height:1.5;text-decoration:none;display:inline-flex;box-shadow:0 6px 14px #075f8524;transition:transform .2s,box-shadow .2s,background-color .2s,color .2s}.shearphoto-demo-head p a.shearphoto-demo-chip:before{content:"";background:currentColor;border-radius:50%;width:6px;height:6px}.shearphoto-demo-head p a.shearphoto-demo-chip:hover{transform:translateY(-1px);box-shadow:0 10px 18px #075f8540}.shearphoto-demo-head p a.shearphoto-demo-chip-native:hover{color:#0b86b8;background:#eaf7fd}.shearphoto-demo-head p a.shearphoto-demo-chip-module{color:#fff;background:#2563eb;border-color:#ffffff59}.shearphoto-demo-head p a.shearphoto-demo-chip-module:hover{color:#fff;background:#1d4ed8}.shearphoto-demo-head p a.shearphoto-demo-chip-vue{color:#fff;background:#41b883;border-color:#ffffff59}.shearphoto-demo-head p a.shearphoto-demo-chip-vue:hover{color:#fff;background:#35a271}.shearphoto-demo-head p a.shearphoto-demo-chip[aria-current=page]{box-shadow:0 0 0 2px #ffffffb3,0 8px 18px #075f8540}</style>
 </head>
 
 <body>
 	<div id="app"></div>
 
 	<script type="module">
-		import { createApp, computed, ref } from "vue";
+		import { createApp, ref } from "vue";
 		import ShearPhotoPlugin from "./shearphoto_common/core/vue/shearphoto-vue.js";
 
 		//示例相册：普通图片清单，src 是列表缩略图，url 是点击后载入的原图；换成自己服务器的地址即可
@@ -68,154 +50,81 @@
 		const App = {
 			setup() {
 				/*
-				 * 参数说明请参考根目录下：官方开发手册.html
+				 * ShearPhoto 3.0 Vue 3 示例
+				 * 参数、回调与方法说明请参考根目录下：官方开发手册.html
 				 * 作者：明哥（大头仔） · 联系QQ：399195513
 				 * 版权所有 © 2026 ShearPhoto
 				 */
 				const photoRef = ref(null);
 				const externalFile = ref(null);
 				const selectedEffect = ref("");
-				const completeData = ref(null);
 				const ready = ref(false);
 
-				const options = {
-					//运行时依赖目录：不拼任何前缀，按页面地址解析
-					pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
-
-					//初始界面语言：中文内置；其它语言由核心按需加载，init 时只请求这一种
-					lang: "zh",
-
-					//脱机模式：false 时走下面的 uploadUrl；改为 true 可脱离后端本地保存
-					localSave: false,
-
-					//截图接口：保留配置；localSave: true 时不会被请求
-					uploadUrl: "/api/shearphoto",
-
-					//需要额外参数时才设置，默认不传
-					extraParams: {
-						userId: 1,
-						token: "demo-token"
-					},
-
-					//载入图片后的钩子：返回 image 继续；也可返回新地址 / Blob / File 替换
-					//afterLoad: function (image) { return image; },
-
-					//提交前钩子：直接修改 postData 即会提交；返回 false 取消本次提交
-					beforeSubmit: (postData) => {
-						console.log("beforeSubmit:", postData);
-						return true;
-					},
-
-					//截图完成回调：内置完成界面默认显示，这里只做额外通知
-					complete: (serverdata) => {
-						console.log("complete:", serverdata);
-					},
-
-					//编辑区尺寸
-					scopeWidth: '500',
-					scopeHeight: '500',
-
-					//[宽高比, 截框初始宽, 截框初始高]；宽高支持百分比，按截图区宽度响应式换算
-					proportional: [1, "35%", "35%"],
-
-					//外部接口操作不显示顶部提示
-					loadTip: false,
-
-					//截框最小尺寸 / 工作图最大尺寸（auto：跟随截图区宽高自动调整）
-					min: 50,
-					max: "auto",
-
-				 
-
-					//HTML5 输出
-					HTML5Quality: 1,
-					HTML5FilesSize: 50,
-					HTML5Effects: true,
-					HTML5ZIP: [1200, 1], //默认最大边压缩到 1200；不需要压缩时改成 false
-
-					//outputSizes：必填，截图输出宽高上限，数组长度就是生成的数量
-					outputSizes: [250, 100, 50],
-
-					//预览与交互
-					preview: ['12%'],
-					mobilePreview: false,
-
-					traverse: true,
-					translate3d: true,
-					//是否允许拉伸截框（true 显示 8 个拉伸手点）
-					allowResize: true,
-					//预览框圆形
-					previewRound: true,
-					//截框圆形显示
-					roundCrop: true
-
-					//相册默认留空：实例运行后由 importDemoAlbum 用外部接口导入，不在这里传 album
+				/* 三个实例共用参数（完整参数见 官方开发手册.html） */
+				const baseOptions = {
+					pluginUrl: "shearphoto_common/core/shearphoto-plugin/", // 运行时依赖目录：组件以模块方式加载没有当前脚本地址可推导，显式指向核心同级的插件目录
+					lang: "zh",                                  // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de
+					localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
+					uploadUrl: "/api/shearphoto",                // 截图上传接口地址；localSave: true 时不请求后端
+					extraParams: { userId: 1, token: "demo-token" }, // 追加提交给后端的自定义参数，原样放入 postData
+					scopeWidth: 500,                             // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
+					scopeHeight: 500,                            // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制
+					proportional: [1, "35%", "35%"],             // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+					outputSizes: [250, 100, 50],                 // 输出尺寸上限（必填）；数组长度就是生成并上传的截图张数
+					preview: ["12%"],                            // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+					previewRound: true,                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
+					roundCrop: true,                             // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+					loadTip: false,                              // 导入图片后是否显示“可以拖动或拉伸蓝边框进行截图”的顶部提示
+					HTML5Effects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
+					HTML5ZIP: [1200, 1],                         // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
+					translate3d: true,                           // 是否使用 translate3d 移动大图（GPU 加速）
+					beforeSubmit: function (postData) { return true; }, // 提交前钩子：可直接修改 postData；返回 false 取消提交
+					complete: function (result) { console.log("截图完成", result); } // 截图完成回调；参数 result 为后端返回数据或本地 Blob 结果
 				};
 
-				//实例 2：方形自由截框与方形预览，其余参数沿用实例 1
-				const squareOptions = Object.assign({}, options, {
-					roundCrop: false,
-					previewRound: false,
-					HTML5Effects: false,
-                    proportional: [0, "25%", "25%"],
-					preview: '12%',
-					mobilePreview: '12%'
+				// 实例 1：圆形 1:1 截框（左侧外部接口按钮操作的就是这个实例）
+				// container 由组件自动注入，不要写在 options 里
+				const options = Object.assign({}, baseOptions, {
+					localSave: true                              // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
+					// ready 由 @ready 事件接收，参数为当前插件实例；complete 等其它参数见 baseOptions
 				});
 
-				//实例 3：3:4 长方形截框与预览，关闭截图特效，其余参数沿用实例 1
-				const noEffectsOptions = Object.assign({}, options, {
-					proportional: [0.75, "35%"],
-					roundCrop: false,
-					previewRound: false,
-					preview: [["9%", "12%"]],
-					HTML5Effects: false
+				// 实例 2：自由方形截框，截框初始宽高为编辑区的 25%
+				const squareOptions = Object.assign({}, baseOptions, {
+					proportional: [0, "25%", "25%"],             // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+					preview: "12%",                              // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+					mobilePreview: "12%",                        // 移动端专用预览尺寸：规则同 preview；默认 false 关闭，写 "auto" 跟随 global preview
+					roundCrop: false,                            // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+					previewRound: false                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
 				});
 
-				const pretty = computed(() => {
-					return completeData.value ? JSON.stringify(completeData.value, null, 2) : "";
+				// 实例 3：3:4 长方形截框，关闭截图特效栏
+				const noEffectsOptions = Object.assign({}, baseOptions, {
+					proportional: [0.75, "35%"],                 // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+					preview: [["9%", "12%"]],                    // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+					roundCrop: false,                            // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+					previewRound: false,                         // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
+					HTML5Effects: false                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 				});
 
-				function handleComplete(serverdata) {
-					//serverdata: [{ ImgUrl, ImgName, ImgWidth, ImgHeight }, ...]
-					console.log("ShearPhoto @complete:", serverdata);
-					completeData.value = serverdata;
-				}
-
-				function handleReady(instance) {
-					ready.value = true;
-					console.log("ShearPhoto @ready:", instance);
-					importDemoAlbum(instance);
-				}
-
-				/*
-				 * ImportAlbum 的 album 参数格式：
-				 *   [{ src: "缩略图地址", url: "原图地址" }, ...]
-				 *   src：列表里显示的小图地址（字符串，必填）
-				 *   url：点击后载入的原图地址；字符串 / 返回地址的函数 / thenable；不填时用 src
-				 *   也可直接传字符串数组，此时 src 与 url 用同一个地址
-				 *   还可传 { list: [...], text: "按钮文案", title: "弹窗标题", show: true }
-				 * 第二个参数：{ mode: "append", text: "按钮文案", title: "弹窗标题", show: true }
-				 *   mode：append 追加到现有相册；默认 replace 覆盖
-				 *   text / title / show：本次导入的按钮文案、弹窗标题、入口显隐
-				 * 下面 demo 用的是仓库里的示例图片（static/file/shearphoto-photo），生产改用自己的服务器图片地址
-				 */
-				//实例运行后用外部接口导入相册：普通图片对象，点到哪张才按需加载那张原图
-				//生产环境删除本函数：改用自己的图片地址调用 instance.ImportAlbum(list)
-				function importDemoAlbum(instance) {
+				/* 实例就绪：导入示例相册并显示徽章（demo 演示用） */
+				function demoReady(instance) {
 					instance.ImportAlbum(demoAlbum, { mode: "append" });
+					ready.value = true;
 				}
 
 				function save() {
-					photoRef.value && photoRef.value.save();
+					//extraParams 要显式传入，和插件内置“保存截图”保持一致；第二个参数可临时覆盖发送地址
+					photoRef.value && photoRef.value.save(options.extraParams);
 				}
 
-				async function load() {
-					//演示按需加载原图：取清单里第 3 张
+				function load() {
+					//载入指定图片：演示按需加载原图，取清单里第 3 张
 					photoRef.value && photoRef.value.load(demoAlbum[2].url);
 				}
 
-				async function importAlbum() {
-					//默认追加导入：把清单前 3 张追加到现有列表；改传 { mode: "replace" } 可覆盖现有相册
+				function importAlbum() {
+					//追加相册：把清单前 3 张追加到现有列表；改传 { mode: "replace" } 可覆盖现有相册
 					photoRef.value && photoRef.value.importAlbum(demoAlbum.slice(0, 3), { mode: "append" });
 				}
 
@@ -246,7 +155,6 @@
 				}
 
 				function again() {
-					completeData.value = null;
 					photoRef.value && photoRef.value.again();
 				}
 
@@ -287,15 +195,11 @@
 					photoRef: photoRef,
 					externalFile: externalFile,
 					selectedEffect: selectedEffect,
-					completeData: completeData,
 					ready: ready,
 					options: options,
 					squareOptions: squareOptions,
 					noEffectsOptions: noEffectsOptions,
-					pretty: pretty,
-					handleComplete: handleComplete,
-					handleReady: handleReady,
-					importDemoAlbum: importDemoAlbum,
+					demoReady: demoReady,
 					save: save,
 					load: load,
 					importAlbum: importAlbum,
@@ -312,7 +216,7 @@
 					setPortrait: setPortrait
 				};
 			},
-			//组件用法：:options 传参数，@complete 接收截图结果，ref 调用实例方法
+			//组件用法：:options 传参数，@ready 接收实例，ref 调用实例方法；container 由组件自动注入
 			template: `
 				<div class="shearphoto-demo">
 					<header class="shearphoto-demo-head">
@@ -321,7 +225,12 @@
 							<div>
 								<h1>ShearPhoto 3.0 正式版 · Vue 3 示例</h1>
 								<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
-								<p>本页无构建：用 importmap 把 vue 指向本地 vue.esm-browser.prod.js，通过 shearphoto_common/core/vue/shearphoto-vue.js 适配层引入核心（适配层内部 import ../ShearPhoto.js）；样式已并入核心，首次 init 自动注入，特效引擎与语言包由核心按需加载。npm 脚手架接入见 index.vue。</p>
+								<p>本页无构建（需通过 HTTP(S) 访问）：用 importmap 把 <code>vue</code> 指向本地 <code>vue.esm-browser.prod.js</code>，通过 <code>shearphoto_common/core/vue/shearphoto-vue.js</code> 适配层注册 <code>&lt;ShearPhoto&gt;</code> 组件（适配层内部加载核心）；样式已并入核心、首次 init 自动注入，特效引擎与语言包由核心按需加载。npm / Vite 单文件组件接入见 <code>apps/shearphoto/src/views/index.vue</code>。</p>
+								<p class="shearphoto-demo-switch">
+									<a class="shearphoto-demo-chip shearphoto-demo-chip-native" href="index.html">原生引入示例</a>
+									<a class="shearphoto-demo-chip shearphoto-demo-chip-module" href="index-module.html">ESM 模块示例</a>
+									<a class="shearphoto-demo-chip shearphoto-demo-chip-vue" href="index-vue.html" aria-current="page">Vue 3 示例</a>
+								</p>
 							</div>
 						</div>
 						<div class="shearphoto-demo-head-actions">
@@ -348,86 +257,93 @@
 						</div>
 					</header>
 
-					<div class="shearphoto-demo-card">
-						<div class="shearphoto-demo-panel">
-							<div class="shearphoto-demo-panel-head">
-								<strong>外部接口调用示例</strong>
-								<span v-if="completeData" class="shearphoto-demo-status">已生成 {{ completeData.length }} 种尺寸</span>
-								<span v-else>按钮直接调用组件方法，效果与插件内置工具条一致</span>
+					<div class="shearphoto-demo-card shearphoto-demo-card-instance1">
+						<div class="shearphoto-demo-split">
+							<aside class="shearphoto-demo-panel shearphoto-demo-panel-side">
+								<div class="shearphoto-demo-panel-head">
+									<strong>实例一外部接口调用示例</strong>
+									<span>按钮直接调用组件实例方法，效果与插件内置工具条一致</span>
+									<span class="shearphoto-demo-local-note">实例一：本地保存演示，截图不上传服务器</span>
+								</div>
+								<div class="shearphoto-demo-toolbar shearphoto-demo-toolbar-side">
+									<div class="shearphoto-demo-row shearphoto-demo-row-top">
+										<div class="shearphoto-demo-group">
+											<span class="shearphoto-demo-group-label">图片</span>
+											<button type="button" @click="load">导入图片</button>
+											<button type="button" @click="importAlbum">导入相册</button>
+											<button type="button" @click="chooseExternalFile">外部选图</button>
+											<button type="button" @click="again">重新选择</button>
+											<input ref="externalFile" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp"
+												class="shearphoto-demo-file-input" hidden style="display:none" @change="onExternalFile" />
+										</div>
+										<div class="shearphoto-demo-group">
+											<span class="shearphoto-demo-group-label">编辑</span>
+											<button type="button" @click="zoom(1.2)">放大</button>
+											<button type="button" @click="zoom(1 / 1.2)">缩小</button>
+											<select v-model="selectedEffect" class="shearphoto-demo-effect-select" data-role="effect" title="选择后立即调用特效"
+												@change="applyEffect">
+												<option value="" selected disabled>调用特效</option>
+												<option value="美肤">美肤</option>
+												<option value="素描">素描</option>
+												<option value="黑白">黑白</option>
+												<option value="复古">复古</option>
+												<option value="柔焦">柔焦</option>
+												<option value="原图">原图</option>
+											</select>
+											<button type="button" @click="rotate('left')">向左旋转</button>
+											<button type="button" @click="rotate('right')">向右旋转</button>
+											<button type="button" @click="setSquare">1:1</button>
+											<button type="button" @click="setPortrait">3:4</button>
+										</div>
+									</div>
+									<div class="shearphoto-demo-row shearphoto-demo-row-bottom">
+										<div class="shearphoto-demo-group shearphoto-demo-group-single">
+											<span class="shearphoto-demo-group-label">输出</span>
+											<button type="button" @click="save">保存截图</button>
+										</div>
+										<div class="shearphoto-demo-group">
+											<span class="shearphoto-demo-group-label">语言</span>
+											<select class="shearphoto-demo-lang-select" data-role="lang" title="调用外部接口动态切换语言" @change="changeLang">
+												<option value="zh" selected>简体中文</option>
+												<option value="zh-TW">繁体中文</option>
+												<option value="en">English</option>
+												<option value="ja">日本語</option>
+												<option value="ko">한국어</option>
+												<option value="ru">Русский</option>
+												<option value="de">Deutsch</option>
+											</select>
+										</div>
+										<div class="shearphoto-demo-group shearphoto-demo-group-single">
+											<span class="shearphoto-demo-group-label">提示</span>
+											<select class="shearphoto-demo-tip-type" data-role="tip-type" title="选择提示类型并呼起" @change="showTip">
+												<option value="" selected disabled>呼起提示</option>
+												<option value="info">普通提示</option>
+												<option value="success">成功提示</option>
+												<option value="wait">等待提示</option>
+												<option value="error">错误提示</option>
+											</select>
+											<button type="button" @click="hideTip">收起提示</button>
+										</div>
+									</div>
+								</div>
+							</aside>
+							<div class="shearphoto-demo-stage shearphoto-demo-stage-main">
+								<!-- container 由组件自动注入，不要写在 options 里 -->
+								<ShearPhoto ref="photoRef" :options="options" @ready="demoReady" />
 							</div>
-							<div class="shearphoto-demo-toolbar">
-								<div class="shearphoto-demo-group">
-									<span class="shearphoto-demo-group-label">图片</span>
-									<button type="button" @click="load">导入图片</button>
-									<button type="button" @click="importAlbum">导入相册</button>
-									<button type="button" @click="chooseExternalFile">外部选图</button>
-									<button type="button" @click="again">重新选择</button>
-									<input ref="externalFile" class="shearphoto-demo-file-input" type="file" accept="image/*,.heic,.heif,.hif,.avif,.jxl,.apng,.bmp" hidden style="display:none" @change="onExternalFile" />
-								</div>
-								<div class="shearphoto-demo-group">
-									<span class="shearphoto-demo-group-label">编辑</span>
-									<button type="button" @click="zoom(1.2)">放大</button>
-									<button type="button" @click="zoom(1 / 1.2)">缩小</button>
-									<select v-model="selectedEffect" class="shearphoto-demo-effect-select" title="选择后立即调用特效"
-										@change="applyEffect">
-										<option value="" disabled>调用特效</option>
-										<option value="美肤">美肤</option>
-										<option value="素描">素描</option>
-										<option value="黑白">黑白</option>
-										<option value="复古">复古</option>
-										<option value="柔焦">柔焦</option>
-										<option value="原图">原图</option>
-									</select>
-									<button type="button" @click="rotate('left')">向左旋转</button>
-									<button type="button" @click="rotate('right')">向右旋转</button>
-									<button type="button" @click="setSquare">1:1</button>
-									<button type="button" @click="setPortrait">3:4</button>
-								</div>
-								<div class="shearphoto-demo-group">
-									<span class="shearphoto-demo-group-label">输出</span>
-									<button type="button" @click="save">保存截图</button>
-								</div>
-								<div class="shearphoto-demo-group">
-									<span class="shearphoto-demo-group-label">语言</span>
-									<select class="shearphoto-demo-lang-select" title="调用外部接口动态切换语言" @change="changeLang">
-										<option value="zh" selected>简体中文</option>
-										<option value="zh-TW">繁体中文</option>
-										<option value="en">English</option>
-										<option value="ja">日本語</option>
-										<option value="ko">한국어</option>
-										<option value="ru">Русский</option>
-										<option value="de">Deutsch</option>
-									</select>
-								</div>
-								<div class="shearphoto-demo-group">
-									<span class="shearphoto-demo-group-label">提示</span>
-									<select class="shearphoto-demo-tip-type" title="选择提示类型并呼起" @change="showTip">
-										<option value="" selected disabled>呼起提示</option>
-										<option value="info">普通提示</option>
-										<option value="success">成功提示</option>
-										<option value="wait">等待提示</option>
-										<option value="error">错误提示</option>
-									</select>
-									<button type="button" @click="hideTip">收起提示</button>
-								</div>
-							</div>
-						</div>
-
-						<div class="shearphoto-demo-stage">
-							<!-- container 由组件自动注入，不要写在 options 里 -->
-							<ShearPhoto ref="photoRef" :options="options" @complete="handleComplete" @ready="handleReady" />
 						</div>
 					</div>
 
 					<div class="shearphoto-demo-card">
 						<div class="shearphoto-demo-panel">
 							<div class="shearphoto-demo-panel-head">
-								<strong>实例 2（方形自由截框）</strong>
-								<span>roundCrop: false、previewRound: false，截框与预览都是方形，HTML5Effects:true</span>
+								<strong>实例 2（自由方形截框）</strong>
+								<span>roundCrop: false、previewRound: false，截框与预览都是自由方形，截框初始宽高为截图区的 25%，其余参数与实例 1 一致</span>
 							</div>
 						</div>
 						<div class="shearphoto-demo-stage">
-							<ShearPhoto :options="squareOptions" @ready="importDemoAlbum" />
+							<!-- container 由组件自动注入，不要写在 options 里 -->
+							<ShearPhoto :options="squareOptions" @ready="demoReady" />
 						</div>
 					</div>
 
@@ -435,16 +351,17 @@
 						<div class="shearphoto-demo-panel">
 							<div class="shearphoto-demo-panel-head">
 								<strong>实例 3（3:4 长方形截框 · 关闭特效）</strong>
-								<span>proportional: [0.75, …] 与 preview: [["18%", "24%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+								<span>proportional: [0.75, …] 与 preview: [["9%", "12%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
 							</div>
 						</div>
 						<div class="shearphoto-demo-stage">
-							<ShearPhoto :options="noEffectsOptions" @ready="importDemoAlbum" />
+							<!-- container 由组件自动注入，不要写在 options 里 -->
+							<ShearPhoto :options="noEffectsOptions" @ready="demoReady" />
 						</div>
 					</div>
 
 					<div class="author">
-						<img class="author-avatar" src="data:image/png;base64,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" alt="ShearPhoto 作者肖像"
+						<img class="author-avatar" src="shearphoto_common/static/images/avatar.png" alt="ShearPhoto 作者肖像"
 							width="56" height="56" loading="lazy" decoding="async" />
 						<div class="author-info">
 							<h3>ShearPhoto 作者</h3>
@@ -455,7 +372,6 @@
 							<p class="author-copyright">版权所有 © 2026 ShearPhoto</p>
 						</div>
 					</div>
-					<pre v-if="completeData" class="shearphoto-demo-json">{{ pretty }}</pre>
 				</div>
 			`
 		};
