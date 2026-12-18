@@ -430,7 +430,7 @@ function startupInfo() {
 	if (hasFrontend) frontendIpUrl = ip ? "http://" + ip + ":" + frontendPort + "/" : "未检测到";
 	return {
 		backend: hasBackend ? (BACKEND_LABELS[backendKey] || backendKey) : "未启动（仅前端）",
-		mode: isDist ? "生产模式" : "演示模式",
+		mode: isDist ? "生产模式" : "开发模式",
 		backendUrl: hasBackend ? backendBase : "未启动（仅前端）",
 		apiUrl: hasBackend ? backendBase + apiPath : "未启动（仅前端）",
 		frontendUrl: hasFrontend ? "http://127.0.0.1:" + frontendPort + "/" : "未启动（仅后端）",
