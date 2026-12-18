@@ -387,7 +387,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / shared / lang), resolved against the core JS URL (defaults to the shearphoto-plugin/ directory next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / worker / shared / lang), resolved against the core JS URL (defaults to the shearphoto-plugin/ directory next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Injects the built-in styles into `<style id="shearphoto-style">` on the first `init`, so no `<link>` is needed; pass `false` when the page already includes the stylesheet |
 | `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
 
@@ -592,7 +592,7 @@ The plugin does not center, float or add margins to the container, nor does it m
 
 ### `pluginUrl`
 
-Optional. Specifies the **runtime module directory** (effects, gif, heic, shared and `lang/`), defaults to `"shearphoto-plugin"`, and is independent of the backend endpoint `uploadUrl`.
+Optional. Specifies the **runtime module directory** (effects, gif, heic, worker, shared and `lang/`); all plugin package and Worker filenames are hardcoded under this directory. Defaults to `"shearphoto-plugin"`, is resolved against the core JS URL, and is independent of the backend endpoint `uploadUrl`.
 
 - Relative paths are resolved against the core JS URL (defaults to the shearphoto-plugin/ directory next to the core) without any prefix; root paths (`/static/core/shearphoto-plugin`) and CDN URLs are also supported;
 - Image URLs for `run` / `load` and album `src` / `url` are used as-is and are never joined with `pluginUrl`.
@@ -1866,7 +1866,7 @@ photo.init({
 <summary><b>Q1: Nothing appears on the page after initialization?</b></summary>
 
 1. Does the element referenced by `container` exist?
-2. Does `pluginUrl` point to the directory containing effects / gif / heic / lang?
+2. Does `pluginUrl` point to the directory containing effects / gif / heic / worker / lang?
 3. Are the `shearphoto.js` and `shearphoto.css` paths correct?
 4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
 
@@ -2011,7 +2011,7 @@ Implementation details:
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: shearphoto 3.0.7
+- Version: shearphoto 3.0.8
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

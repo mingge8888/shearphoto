@@ -387,7 +387,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / shared / lang），相对核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / shared / lang），相对核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，页面不必再写 `<link>`；页面已自行引入样式时传 `false` 关闭 |
 | `lang` | `string` | `""` | 界面语言，可选 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de`（`zh` 内置；其它语言已注册时初始化时同步切换，未注册时**等插件加载完毕后再按需加载**对应语言包）；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效 |
 
@@ -592,7 +592,7 @@ photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 
 
 ### `pluginUrl`
 
-可选，用于指定**运行时模块目录**（effects、gif、heic、shared 与 `lang/`），默认 `"shearphoto-plugin"`，相对核心 JS 地址解析；与后端接口 `uploadUrl` 相互独立。
+可选，用于指定**运行时模块目录**（effects、gif、heic、worker、shared 与 `lang/`），默认 `"shearphoto-plugin"`，所有插件包与 Worker 文件名都固定写死在该目录下；相对核心 JS 地址解析，与后端接口 `uploadUrl` 相互独立。
 
 - 相对路径按核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/）；也支持根路径（`/static/core/shearphoto-plugin`）和 CDN 地址；
 - `run` / `load` 的图片地址和相册的 `src` / `url` 都原样使用，不与 `pluginUrl` 拼接。
@@ -1866,7 +1866,7 @@ photo.init({
 <summary><b>Q1：初始化后页面没有内容？</b></summary>
 
 1. `container` 对应的元素是否存在；
-2. `pluginUrl` 是否指向包含 effects / gif / heic / lang 的运行时模块目录；
+2. `pluginUrl` 是否指向包含 effects / gif / heic / worker / lang 的运行时模块目录；
 3. `shearphoto.js` 和 `shearphoto.css` 路径是否正确；
 4. 是否在 DOM 加载完成后才调用 `init`（可用 `shearphoto.MINGGE`）。
 
@@ -2011,7 +2011,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：shearphoto 3.0.7
+- 版本：shearphoto 3.0.8
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，

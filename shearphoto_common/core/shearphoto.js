@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0.7 正式版
+ *  shearphoto 3.0.8 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -29,7 +29,16 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.7";
+const WORKER_VERSION = "3.0.8";
+/*插件包与依赖文件名统一写死在这里：全部拼在 pluginUrl 目录下，不在别处散落依赖路径*/
+const PLUGIN_FILES = {
+	effects: "shearphoto-effects.js",
+	gif: "shearphoto-gif.js",
+	heic: "shearphoto-heic.js",
+	effectWorker: "shearphoto-gif-effects-worker.js",
+	heicWorker: "shearphoto-heic-worker.js",
+	langDir: "lang/"
+};
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2576,7 +2585,7 @@ function heicWorkerUrlReady() {
 	const loader = window.shearphoto.pluginLoader;
 	const task = loader && typeof loader.heicWorker === "function" ?
 		Promise.resolve(loader.heicWorker()) :
-		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
+		Promise.resolve(pluginUrlOf(PLUGIN_FILES.heicWorker, true));
 	return task.then(function(url) {
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
@@ -2750,7 +2759,7 @@ function loadHeicDecoder(success, fail) {
 				if (!heicMainReady()) throw new Error(errorText);
 			});
 		} else {
-			heicDecoderLoading = window.shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
+			heicDecoderLoading = window.shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.heic, true), {
 				key: "heic",
 				id: "shearphoto-heic-decoder",
 				timeout: 20000,
@@ -2833,7 +2842,7 @@ function loadGifCodec() {
 	return loadPluginResource("gif", function() {
 		return gifCodec;
 	}, {
-		file: "shearphoto-gif.js",
+		file: PLUGIN_FILES.gif,
 		key: "gif-lib",
 		id: "shearphoto-gif-lib",
 		timeout: 20000,
@@ -3768,7 +3777,7 @@ function mainThreadPsLib() {
 /*加载主线程特效兜底引擎：并发请求交给 loadPluginResource 合并*/
 function loadEffectsFallback() {
 	return loadPluginResource("effects", mainThreadPsLib, {
-		file: "shearphoto-effects.js",
+		file: PLUGIN_FILES.effects,
 		key: "effects",
 		error: t("error.effect.noPsLib")
 	});
@@ -6003,12 +6012,25 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 
 
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
-/*插件依赖目录：相对路径以核心 JS 自身地址为基准；/ 开头或 http(s):// 原样使用；默认 plugin*/
+/*插件依赖目录：相对路径以核心 JS 自身地址为基准；/ 开头或 http(s):// 原样使用；默认 shearphoto-plugin*/
+let pluginBaseKey = null;
+let pluginBaseValue = "";
 function pluginBase() {
-	let dir = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
-	/*只有相对路径才拼核心目录：绝对地址与协议地址保持原样*/
-	if (CORE_BASE && dir.charAt(0) !== "/" && !/^(https?:)?\/\//i.test(dir)) dir = CORE_BASE + dir;
-	return dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
+	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
+	if (pluginUrl !== pluginBaseKey) {
+		let dir = pluginUrl;
+		/*只有相对路径才拼核心目录：绝对地址与协议地址保持原样*/
+		if (CORE_BASE && dir.charAt(0) !== "/" && !/^(https?:)?\/\//i.test(dir)) dir = CORE_BASE + dir;
+		pluginBaseValue = dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
+		pluginBaseKey = pluginUrl;
+	}
+	return pluginBaseValue;
+}
+
+/*依赖地址：文件名只从 PLUGIN_FILES 取，统一拼在 pluginUrl 目录下；versioned 为脚本加 ?v= 缓存失效*/
+function pluginUrlOf(file, versioned) {
+	const url = resolveUrl(pluginBase(), file);
+	return versioned ? `${url}?v=${WORKER_VERSION}` : url;
 }
 
 const shearphotodefaults = {
@@ -6086,7 +6108,7 @@ const shearphotodefaults = {
 	localSave: false,
 	/*后端截图提交地址；localSave 为 false 时必填，不做自动拼接*/
 	uploadUrl: "",
-	/*模块依赖目录：相对路径按核心 JS 的地址解析（默认即核心同级 shearphoto-plugin/）；也可以写绝对地址（http(s):// 或 / 开头）*/
+	/*模块依赖目录：PLUGIN_FILES 里的插件包 / Worker 与 lang/ 全部拼在它下面；相对路径按核心 JS 的地址解析（默认即核心同级 shearphoto-plugin/），也可以写绝对地址（http(s):// 或 / 开头）*/
 	pluginUrl: "shearphoto-plugin",
 	/*是否在第一次 init 时把内置样式注入 <style>；页面已自行引入样式时可传 false 关闭*/
 	injectCss: true,
@@ -11144,7 +11166,7 @@ function loadLangScript(code) {
 			return shearphoto;
 		});
 	}
-	return shearphoto.loadScript(resolveUrl(pluginBase(), `lang/${code}.mjs?v=${WORKER_VERSION}`), {
+	return shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs", true), {
 		type: "module",
 		key: `lang:${code}`,
 		test: function() {
@@ -11890,7 +11912,7 @@ function loadPluginResource(name, ready, options) {
 		};
 	const task = loader ?
 		loader.script(name).then(read) :
-		window.shearphoto.loadScript(`${resolveUrl(pluginBase(), options.file)}?v=${WORKER_VERSION}`, {
+		window.shearphoto.loadScript(pluginUrlOf(options.file, true), {
 			key: options.key || name,
 			id: options.id,
 			timeout: options.timeout || 20000,
@@ -12031,7 +12053,7 @@ window.shearphoto.effectWorker = {
 			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
 			if (url && typeof url.then === "function") return false;
 		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+			url = pluginUrlOf(PLUGIN_FILES.effectWorker, true);
 		}
 		return this.open(url);
 	},
@@ -12050,7 +12072,7 @@ window.shearphoto.effectWorker = {
 				return Promise.resolve(false);
 			}
 		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+			url = pluginUrlOf(PLUGIN_FILES.effectWorker, true);
 		}
 		if (url && typeof url.then === "function") {
 			return Promise.resolve(url).then(function(resolved) {

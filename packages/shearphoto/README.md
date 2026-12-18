@@ -147,7 +147,7 @@ import "shearphoto/shearphoto.css";
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / lang），相对核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/），也可写根路径或 CDN 地址 |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / lang），所有插件包与 Worker 文件名都固定写死在该目录下；相对核心 JS 地址解析（默认解析到核心同级的 shearphoto-plugin/），也可写根路径或 CDN 地址 |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，无需再引入 `shearphoto.css`；页面已自行引入样式时传 `false` |
 | `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化和裁剪，但点击保存会提示；TP/Laravel 可直接写路由；`localSave: true` 时不需要 |
 | `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址，并照常触发 `beforeSubmit`、`complete` 和完成界面 |
@@ -378,6 +378,6 @@ MIT License，Copyright (c) 2026 明哥（大头仔）。
 
 - 开发：明哥（大头仔）
 - 联系方式：QQ 399195513
-- 版本：shearphoto 3.0.7
+- 版本：shearphoto 3.0.8
 
 二次开发请保留源码内的版权注释。
