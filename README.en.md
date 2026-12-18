@@ -662,7 +662,7 @@ ImgUrl = "/static/file/shearphoto_file/a.jpg"
 Layout rules of the built-in completion screen:
 
 - Every output shares one scale factor and is laid out left-aligned in rows from the top-left corner, so size differences such as `750 / 250 / 100` stay proportional; images smaller than the area keep their natural size and are never enlarged.
-- The success card's bottom-right corner aligns with the image list area's bottom-right corner; the image area still reserves the card height at the bottom, and the card sticks to the top edge in very short containers so it is never clipped by the completion layer.
+- The success card sits at the bottom-right outside the image list area (its right edge aligns with the image list's right edge and it occupies the reserved band below the image area without covering images); in very short containers the card sticks to the top edge so it is never clipped by the completion layer.
 - With many or very large outputs the scale stops at the readable floor (0.25x); if they still do not fit, the image area scrolls vertically with a black, always-visible scrollbar. Output files are never cropped, resized or re-encoded.
 - When the completion layer is shorter than 320px the card switches to a compact style; if `ImgWidth / ImgHeight` are missing, the layout runs again after the images load.
 - Desktop and mobile share the same completion layout: mobile takes its initial size from `mobileScopeWidth / mobileScopeHeight`, and crossing the breakpoint re-reads the current mode's size and lays out again.

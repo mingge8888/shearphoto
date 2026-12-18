@@ -4329,9 +4329,10 @@ function layoutCompleteImages(instance) {
 		Math.max(0, completeH - COMPLETE_TOP - COMPLETE_MIN_AREA));
 	listW = Math.max(1, completeW - COMPLETE_INSET * 2);
 	listH = Math.max(COMPLETE_MIN_AREA, completeH - COMPLETE_TOP - reserve);
-	/*完成卡片定位到图片列表区域的右下角：右/下边与图片列表对齐；容器过矮会超出顶部时贴顶显示*/
-	cardRight = completeW - (COMPLETE_INSET + listW);
-	cardBottom = completeH - (COMPLETE_TOP + listH);
+	/*完成卡片放在图片列表区域外的右下角：右侧与图片列表右缘对齐，纵向落在图片区下方预留带内，不遮挡图片；
+	  容器过矮会超出顶部时贴顶显示*/
+	cardRight = COMPLETE_INSET;
+	cardBottom = COMPLETE_CARD_BOTTOM;
 	if (cardBottom > completeH - cardH) cardBottom = Math.max(0, completeH - cardH);
 	if (card.style.right !== cardRight + "px") card.style.right = cardRight + "px";
 	if (card.style.bottom !== cardBottom + "px") card.style.bottom = cardBottom + "px";
