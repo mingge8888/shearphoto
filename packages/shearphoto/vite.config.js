@@ -15,7 +15,7 @@ const TERSER_OPTIONS = { compress: { passes: 2 }, mangle: true };
 
 /*Worker 源码入口通过 ?raw 引入特效与 GIF 两个脚本：构建时压缩成字符串直接打进 dist chunk，
   开发期走 Vite 原生 ?raw 原样加载，不再生成 src 中间文件*/
-const WORKER_RAW_FILES = new Set(["shearphoto-effects.js", "shearphoto-gif.js"]);
+const WORKER_RAW_FILES = new Set(["shearphoto-effects-worker.js", "shearphoto-effects.js", "shearphoto-gif.js"]);
 const RAW_QUERY_RE = /\?raw(?:&|$)/;
 function workerRawMinifyPlugin() {
 	return {

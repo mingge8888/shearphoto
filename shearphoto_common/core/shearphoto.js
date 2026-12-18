@@ -28,8 +28,8 @@ const CORE_BASE = (function() {
 	const src = script && typeof script.src === "string" ? script.src.split(/[?#]/)[0] : "";
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
-/*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-heicworker2";
+/*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
+const WORKER_VERSION = "3.0.4-effectsworker1";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -11997,7 +11997,7 @@ window.shearphoto.effectWorker = {
 				return false;
 			}
 		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-effects.js?v=${WORKER_VERSION}`);
+			url = resolveUrl(pluginBase(), `shearphoto-effects-worker.js?v=${WORKER_VERSION}`);
 		}
 		if (!url) return false;
 		try {
