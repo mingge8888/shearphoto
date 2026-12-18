@@ -33,7 +33,8 @@ var pluginModules = {
 };
 
 /*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
-  Worker 使用 heic-worker-source（解码库 + Worker 消息入口）；主线程兜底执行解码库并直接导入 shearphoto-heic.js 页面引擎*/
+  Worker 只加载 heic-worker-source（解码库 + Worker 消息入口）；
+  主线程兜底只导入自包含的 shearphoto-heic.js，两边互不加载对方脚本*/
 var heicSource = "";
 var heicSourceTask = null;
 var heicWorkerUrl = "";
@@ -63,36 +64,9 @@ function heicWorkerUrlReady() {
 	});
 }
 
-function loadHeicCodecScript() {
-	return loadHeicSource().then(function(source) {
-		if (!source) throw new Error("HEIC 解码器源码为空");
-		if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
-			throw new Error("当前环境不支持 Blob 脚本");
-		}
-		var url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-		return new Promise(function(resolve, reject) {
-			var script = document.createElement("script");
-			script.async = true;
-			script.src = url;
-			script.onload = function() {
-				URL.revokeObjectURL(url);
-				resolve();
-			};
-			script.onerror = function() {
-				URL.revokeObjectURL(url);
-				reject(new Error("HEIC 解码器加载失败"));
-			};
-			(document.head || document.body).appendChild(script);
-		});
-	});
-}
-
-/*主线程兜底：先执行解码库，再直接导入真实的 shearphoto-heic.js 页面引擎*/
+/*主线程兜底：只导入自包含的 shearphoto-heic.js（解码库 + 页面引擎），不碰 Worker 源码*/
 function loadHeicScript() {
-	return Promise.all([
-		loadHeicCodecScript(),
-		import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js")
-	]);
+	return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
 }
 
 /*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），不占首屏：
@@ -101,21 +75,34 @@ var workerSource = "";
 var workerUrl = "";
 var workerTask = null;
 
+/*与核心 effectWorker.supported() 保持一致：只有确实会走 Worker 才预热 Worker 源码，
+  主线程兜底时绝不加载 Worker 脚本*/
+function workerSupported() {
+	return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+}
+
 function warmWorkerSource() {
-	if (workerSource || workerTask) return;
+	if (workerSource) return Promise.resolve(workerSource);
+	if (workerTask) return workerTask;
 	workerTask = import("./worker-source.js").then(function(mod) {
 		workerSource = mod.default;
-	}, function() {
+		return workerSource;
+	}, function(error) {
 		/*加载失败清掉任务，后续仍可按需重试*/
 		workerTask = null;
+		throw error;
 	});
+	return workerTask;
 }
 
 function effectWorkerUrl() {
 	if (workerUrl) return workerUrl;
+	if (!workerSupported()) return "";
 	if (!workerSource) {
-		warmWorkerSource();
-		return "";
+		/*源码未就绪时返回 Promise，核心 acquire() 会等待，不会误回退主线程*/
+		return warmWorkerSource().then(function() {
+			return effectWorkerUrl();
+		});
 	}
 	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return "";
 	/*Blob URL 长期复用：核心空闲释放的是 Worker 实例，不是这个地址*/
@@ -126,8 +113,8 @@ function effectWorkerUrl() {
 /*核心加载后立刻装上：特效 / GIF / HEIC / 语言包都走动态 import，不再拼 URL*/
 function installPluginLoader(Core) {
 	if (!Core || typeof Core.setPluginLoader !== "function") return;
-	/*组件挂载即预热 Worker 源码，用户点特效时基本都已就绪*/
-	warmWorkerSource();
+	/*仅 Worker 可用时预热 Worker 源码；主线程路径不下载任何 Worker 文件*/
+	if (workerSupported()) warmWorkerSource();
 	Core.setPluginLoader({
 		script: function(name) {
 			if (name === "heic") return loadHeicScript();

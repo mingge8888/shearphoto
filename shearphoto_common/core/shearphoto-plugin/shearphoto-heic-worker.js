@@ -1,6 +1,6 @@
 /*
- * shearphoto HEIC 解码脚本：包含 heic2any/libheif 解码库与 Worker 消息入口。
- * Worker 环境下作为独立 Worker 脚本运行；主线程兜底时也作为解码库脚本加载。
+ * shearphoto HEIC Worker 脚本：自包含 heic2any/libheif 解码库与 Worker 消息入口，只在 Worker 内运行。
+ * 主线程兜底使用独立的 shearphoto-heic.js（解码库 + 主线程引擎），两边互不依赖。
  */
 /* Worker 环境引导：提供 window / document / OffscreenCanvas 画布 shim，让 heic2any 在 Worker 内运行 */
 if (typeof window === "undefined" && typeof importScripts === "function") {

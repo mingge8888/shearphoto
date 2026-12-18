@@ -30,7 +30,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-effectsworker2";
+const WORKER_VERSION = "3.0.4-isolated1";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2735,8 +2735,8 @@ function heicMainReady() {
 	return !!(ns && typeof ns.heic2any === "function" && ns.heicEngine);
 }
 
-/*按需加载 HEIC 主线程兜底：解码库 shearphoto-heic-worker.js + 主线程引擎 shearphoto-heic.js，
-  只有 Worker 不可用或失败时才下载；两份脚本互不依赖，并行加载*/
+/*按需加载 HEIC 主线程兜底：只加载自包含的 shearphoto-heic.js（解码库 + 主线程引擎），
+  绝不加载 Worker 脚本；只有 Worker 不可用或失败时才下载*/
 function loadHeicDecoder(success, fail) {
 	if (heicMainReady()) {
 		success();
@@ -2751,26 +2751,15 @@ function loadHeicDecoder(success, fail) {
 				if (!heicMainReady()) throw new Error(errorText);
 			});
 		} else {
-			const base = pluginBase();
-			const codecTask = shearphoto.loadScript(`${resolveUrl(base, "shearphoto-heic-worker.js")}?v=${WORKER_VERSION}`, {
-				key: "heic-codec",
-				id: "shearphoto-heic-codec",
+			heicDecoderLoading = shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
+				key: "heic",
+				id: "shearphoto-heic-decoder",
 				timeout: 20000,
 				test: function() {
-					return !!(window.shearphotos && typeof window.shearphotos.heic2any === "function");
+					return !!(window.shearphotos && typeof window.shearphotos.heic2any === "function" && window.shearphotos.heicEngine);
 				},
 				error: errorText
-			});
-			const engineTask = shearphoto.loadScript(`${resolveUrl(base, "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
-				key: "heic-engine",
-				id: "shearphoto-heic-engine",
-				timeout: 20000,
-				test: function() {
-					return !!(window.shearphotos && window.shearphotos.heicEngine);
-				},
-				error: errorText
-			});
-			heicDecoderLoading = Promise.all([codecTask, engineTask]).then(function() {
+			}).then(function() {
 				if (!heicMainReady()) throw new Error(errorText);
 			});
 		}
@@ -11983,23 +11972,8 @@ shearphoto.effectWorker = {
 		}
 		this.pending = {};
 	},
-	get: function() {
-		if (this.worker) return this.worker;
-		if (!this.supported()) return false;
-		const loader = shearphoto.pluginLoader;
-		let url;
-		/*loader 接管时没有可用的 Worker 地址就直接返回 false，交给主线程处理，避免 404 的 Worker 挂着任务*/
-		if (loader) {
-			if (typeof loader.worker !== "function") return false;
-			try {
-				url = loader.worker();
-			} catch (e) {
-				return false;
-			}
-		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
-		}
-		if (!url) return false;
+	/*创建 Worker 的公共逻辑：地址为空或构造失败返回 false*/
+	open: function(url) {
 		try {
 			const worker = new Worker(url),
 				self_ = this;
@@ -12042,6 +12016,51 @@ shearphoto.effectWorker = {
 			return false;
 		}
 	},
+	get: function() {
+		if (this.worker) return this.worker;
+		if (!this.supported()) return false;
+		const loader = shearphoto.pluginLoader;
+		let url;
+		if (loader) {
+			if (typeof loader.worker !== "function") return false;
+			try {
+				url = loader.worker();
+			} catch (e) {
+				return false;
+			}
+			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
+			if (url && typeof url.then === "function") return false;
+		} else {
+			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+		}
+		return this.open(url);
+	},
+	/*统一获取 Worker：loader.worker 可返回地址或 Promise；源码未就绪时等待，不再误判成不支持*/
+	acquire: function() {
+		const self_ = this;
+		if (this.worker) return Promise.resolve(this.worker);
+		if (!this.supported()) return Promise.resolve(false);
+		const loader = shearphoto.pluginLoader;
+		let url;
+		if (loader) {
+			if (typeof loader.worker !== "function") return Promise.resolve(false);
+			try {
+				url = loader.worker();
+			} catch (e) {
+				return Promise.resolve(false);
+			}
+		} else {
+			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+		}
+		if (url && typeof url.then === "function") {
+			return Promise.resolve(url).then(function(resolved) {
+				return self_.worker || self_.open(resolved);
+			}, function() {
+				return false;
+			});
+		}
+		return Promise.resolve(this.worker || this.open(url));
+	},
 	/*
 	 * 一次性 Worker 请求：登记 pending → 投递 → 超时统一失败，返回 Promise。
 	 * options.worker 复用已取到的 Worker（解码期间被释放时不重建）；
@@ -12051,88 +12070,95 @@ shearphoto.effectWorker = {
 	 */
 	postWorkerRequest: function(payload, options) {
 		const opts = options || {};
-		const worker = opts.worker || this.get();
-		const self_ = this,
-			id = ++this.uid;
-		let timer;
-		if (!worker) return Promise.reject(new Error(t("error.worker.unavailable")));
-		if (this.idleTimer) {
-			clearTimeout(this.idleTimer);
-			this.idleTimer = false;
-		}
-		return new Promise(function(resolve, reject) {
-			if (self_.worker !== worker) {
-				if (typeof opts.onRelease === "function") opts.onRelease();
-				reject(new Error(t("error.worker.exited")));
-				return;
+		const self_ = this;
+		const send = function(worker) {
+			const id = ++self_.uid;
+			let timer;
+			if (!worker) return Promise.reject(new Error(t("error.worker.unavailable")));
+			if (self_.idleTimer) {
+				clearTimeout(self_.idleTimer);
+				self_.idleTimer = false;
 			}
-			timer = setTimeout(function() {
-				let error, key;
-				if (!self_.pending[id]) return;
-				error = new Error(t("error.worker.timeout"));
-				error.code = "EFFECT_TIMEOUT";
-				/*终止卡住的 Worker，避免后续请求全部排队超时*/
-				try {
-					worker.terminate();
-				} catch (e) {}
-				if (self_.worker === worker) self_.worker = false;
-				for (key in self_.pending) {
-					if (Object.prototype.hasOwnProperty.call(self_.pending, key)) {
-						self_.pending[key].reject(error);
-					}
+			return new Promise(function(resolve, reject) {
+				if (self_.worker !== worker) {
+					if (typeof opts.onRelease === "function") opts.onRelease();
+					reject(new Error(t("error.worker.exited")));
+					return;
 				}
-				self_.pending = {};
-			}, opts.timeout || 15000);
-			self_.pending[id] = {
-				raw: !!opts.raw,
-				resolve: function(value) {
+				timer = setTimeout(function() {
+					let error, key;
+					if (!self_.pending[id]) return;
+					error = new Error(t("error.worker.timeout"));
+					error.code = "EFFECT_TIMEOUT";
+					/*终止卡住的 Worker，避免后续请求全部排队超时*/
+					try {
+						worker.terminate();
+					} catch (e) {}
+					if (self_.worker === worker) self_.worker = false;
+					for (key in self_.pending) {
+						if (Object.prototype.hasOwnProperty.call(self_.pending, key)) {
+							self_.pending[key].reject(error);
+						}
+					}
+					self_.pending = {};
+				}, opts.timeout || 15000);
+				self_.pending[id] = {
+					raw: !!opts.raw,
+					resolve: function(value) {
+						clearTimeout(timer);
+						resolve(value);
+						self_.maybeIdle();
+					},
+					reject: function(error) {
+						clearTimeout(timer);
+						reject(error);
+						self_.maybeIdle();
+					}
+				};
+				try {
+					payload.id = id;
+					worker.postMessage(payload, opts.transfer || []);
+				} catch (error) {
+					delete self_.pending[id];
 					clearTimeout(timer);
-					resolve(value);
-					self_.maybeIdle();
-				},
-				reject: function(error) {
-					clearTimeout(timer);
+					if (typeof opts.onPostError === "function") opts.onPostError();
 					reject(error);
 					self_.maybeIdle();
 				}
-			};
-			try {
-				payload.id = id;
-				worker.postMessage(payload, opts.transfer || []);
-			} catch (error) {
-				delete self_.pending[id];
-				clearTimeout(timer);
-				if (typeof opts.onPostError === "function") opts.onPostError();
-				reject(error);
-				self_.maybeIdle();
-			}
+			});
+		};
+		if (opts.worker) return send(opts.worker);
+		return this.acquire().then(function(worker) {
+			if (!worker) throw new Error(t("error.worker.unavailable"));
+			return send(worker);
 		});
 	},
 	apply: function(image, name, type, quality, raw) {
-		const worker = this.get();
 		const self_ = this;
-		if (!worker) return Promise.reject(new Error(t("error.worker.unavailable")));
-		/*解码是异步的：先把空闲计时停掉，避免解码期间 Worker 被回收*/
-		if (this.idleTimer) {
-			clearTimeout(this.idleTimer);
-			this.idleTimer = false;
-		}
-		return createImageBitmap(image).then(function(bitmap) {
-			const closeBitmap = function() {
-				if (bitmap && typeof bitmap.close === "function") bitmap.close();
-			};
-			return self_.postWorkerRequest({
-				name: name,
-				type: type,
-				quality: quality,
-				raw: !!raw,
-				bitmap: bitmap
-			}, {
-				worker: worker,
-				transfer: [bitmap],
-				timeout: 15000,
-				onRelease: closeBitmap,
-				onPostError: closeBitmap
+		return this.acquire().then(function(worker) {
+			if (!worker) throw new Error(t("error.worker.unavailable"));
+			/*解码是异步的：先把空闲计时停掉，避免解码期间 Worker 被回收*/
+			if (self_.idleTimer) {
+				clearTimeout(self_.idleTimer);
+				self_.idleTimer = false;
+			}
+			return createImageBitmap(image).then(function(bitmap) {
+				const closeBitmap = function() {
+					if (bitmap && typeof bitmap.close === "function") bitmap.close();
+				};
+				return self_.postWorkerRequest({
+					name: name,
+					type: type,
+					quality: quality,
+					raw: !!raw,
+					bitmap: bitmap
+				}, {
+					worker: worker,
+					transfer: [bitmap],
+					timeout: 15000,
+					onRelease: closeBitmap,
+					onPostError: closeBitmap
+				});
 			});
 		});
 	},

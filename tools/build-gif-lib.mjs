@@ -25,6 +25,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const entry = path.join(root, "tools/vendor/gif-entry.ts");
 const palette = path.join(root, "tools/vendor/modern-palette/index.ts");
 const outfile = path.join(root, "shearphoto_common/core/shearphoto-plugin/shearphoto-gif.js");
+/*主线程兜底与 Worker 各自独立的 GIF 库文件，内容保持一致，避免跨线程互载*/
+const workerOutfile = path.join(root, "shearphoto_common/core/shearphoto-plugin/shearphoto-gif-worker.js");
 
 const result = await esbuild.build({
 	entryPoints: [entry],
@@ -45,4 +47,5 @@ const code = fs.readFileSync(outfile, "utf8");
 acorn.parse(code, { ecmaVersion: 2017, sourceType: "script" });
 if (/G\.shearphoto|modernGif\s*=/.test(code)) throw new Error("GIF 库不能写全局命名空间");
 if (!code.includes("shearphoto:gif")) throw new Error("GIF 库缺少事件交接");
-console.log("[gif-lib] 已生成 " + path.relative(root, outfile) + "：" + Buffer.byteLength(code) + " 字节");
+fs.writeFileSync(workerOutfile, code);
+console.log("[gif-lib] 已生成 " + path.relative(root, outfile) + " / " + path.relative(root, workerOutfile) + "：" + Buffer.byteLength(code) + " 字节");
