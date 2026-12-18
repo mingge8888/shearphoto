@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0 正式版
+ *  shearphoto 3.0.6 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -29,7 +29,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-isolated4";
+const WORKER_VERSION = "3.0.6";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
