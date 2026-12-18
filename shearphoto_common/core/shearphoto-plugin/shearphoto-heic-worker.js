@@ -2,69 +2,45 @@
  * shearphoto HEIC Worker 脚本：自包含 heic2any/libheif 解码库与 Worker 消息入口，只在 Worker 内运行。
  * 解码在当前 Worker 内直接完成，不创建子 Worker；主线程兜底使用独立的 shearphoto-heic.js，两边互不依赖。
  */
-/* Worker 环境引导：提供 window / document / OffscreenCanvas 画布 shim，让 heic2any 在 Worker 内运行 */
-if (typeof window === "undefined" && typeof importScripts === "function") {
+/* Worker 环境引导：提供 window 与最小 document / OffscreenCanvas 画布 shim */
+if (typeof importScripts === "function") {
 	self.window = self;
-	self.shearphotos = self.shearphotos || {};
-	if (typeof OffscreenCanvas === "function") {
-		self.document = {
-			createElement: function(tag) {
-				if (tag !== "canvas") return {};
-				const canvas = new OffscreenCanvas(1, 1);
-				return {
-					get width() { return canvas.width; },
-					set width(value) { canvas.width = value; },
-					get height() { return canvas.height; },
-					set height(value) { canvas.height = value; },
-					getContext: function(type, options) { return canvas.getContext(type, options); },
-					toBlob: function(callback, type, quality) {
-						canvas.convertToBlob({ type: type || "image/png", quality: quality || 0.92 }).then(function(blob) {
-							callback(blob);
-						}, function() {
-							callback(null);
-						});
-					}
-				};
-			},
-			body: { appendChild: function() {} },
-			head: { appendChild: function() {} },
-			querySelector: function() { return { appendChild: function() {} }; },
-			getElementById: function() { return null; }
-		};
-	} else {
-		/*没有 OffscreenCanvas 时让 heic2any 的画布创建失败，由主线程按需兜底*/
-		self.document = {
-			createElement: function() { return null; },
-			body: { appendChild: function() {} },
-			head: { appendChild: function() {} },
-			querySelector: function() { return { appendChild: function() {} }; },
-			getElementById: function() { return null; }
-		};
-	}
-	self.getComputedStyle = function() {
-		return {
-			getPropertyValue: function() {
-				return "";
-			}
-		};
+	self.document = {
+		title: "",
+		createElement: function(tag) {
+			if (typeof OffscreenCanvas !== "function") return null;
+			if (tag !== "canvas") return {};
+			const canvas = new OffscreenCanvas(1, 1);
+			return {
+				get width() { return canvas.width; },
+				set width(value) { canvas.width = value; },
+				get height() { return canvas.height; },
+				set height(value) { canvas.height = value; },
+				getContext: function(type, options) { return canvas.getContext(type, options); },
+				toBlob: function(callback, type, quality) {
+					canvas.convertToBlob({ type: type || "image/png", quality: quality || 0.92 }).then(function(blob) {
+						callback(blob);
+					}, function() {
+						callback(null);
+					});
+				}
+			};
+		}
 	};
 }
 
 /*--------------------------HEIC 解码库（当前上下文直接解码，不创建子 Worker）--------------------------*/
 (function(global) {
 	var cachedDecoder = null;
+	var ERROR_PREFIXES = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
 
 	function formatError(raw) {
+		if (raw && typeof raw === "object" && typeof raw.code === "number" && typeof raw.message === "string") return raw;
 		var text = raw ? (typeof raw === "string" ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
-		var prefixes = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
-		var code = 0;
-		for (var i = 0; i < prefixes.length; i++) {
-			if (text.indexOf(prefixes[i]) === 0) {
-				code = i + 1;
-				break;
-			}
+		for (var i = 0; i < ERROR_PREFIXES.length; i++) {
+			if (text.indexOf(ERROR_PREFIXES[i]) === 0) return { code: i + 1, message: text };
 		}
-		return { code: code, message: text };
+		return { code: 0, message: text };
 	}
 
 	function readBlobArrayBuffer(blob) {
@@ -84,18 +60,14 @@ if (typeof window === "undefined" && typeof importScripts === "function") {
 	/*浏览器已能直接显示的格式不做 HEIC 解码*/
 	function detectReadableMime(buffer) {
 		var head = new Uint8Array(buffer).subarray(0, 4);
-		var sig = "";
-		for (var i = 0; i < head.length; i++) sig += ("0" + head[i].toString(16)).slice(-2);
-		switch (sig) {
-			case "89504e47": return "image/png";
-			case "47494638": return "image/gif";
-			case "ffd8ffe0":
-			case "ffd8ffe1":
-			case "ffd8ffe2":
-			case "ffd8ffe3":
-			case "ffd8ffe8": return "image/jpeg";
-			default: return false;
+		if (head.length < 4) return false;
+		if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return "image/png";
+		if (head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38) return "image/gif";
+		if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+			var kind = head[3];
+			if (kind === 0xe0 || kind === 0xe1 || kind === 0xe2 || kind === 0xe3 || kind === 0xe8) return "image/jpeg";
 		}
+		return false;
 	}
 
 	/*ImageData 转 PNG / JPEG Blob：主线程用页面画布，Worker 用 OffscreenCanvas 画布 shim*/
@@ -192,42 +164,35 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 	function heic2any(options) {
 		var opts = options || {};
 		var blob = opts.blob;
+		var buffer = opts.buffer;
 		var toType = opts.toType === undefined ? "image/png" : opts.toType;
 		var quality = opts.quality === undefined ? 0.92 : opts.quality;
 		var multiple = opts.multiple;
-		return new Promise(function(resolve, reject) {
-			if (!(blob instanceof Blob)) {
-				reject(formatError("ERR_USER library only accepts BLOBs as input"));
-				return;
-			}
-			if (multiple !== undefined && typeof multiple !== "boolean") {
-				reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
-				return;
-			}
-			if (typeof quality !== "number") {
-				reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
-				return;
-			}
-			if (quality > 1 || quality < 0) quality = 0.92;
-			if (toType !== "image/png" && toType !== "image/jpeg") toType = "image/png";
-			readBlobArrayBuffer(blob).then(function(buffer) {
-				var readable = detectReadableMime(buffer);
-				if (readable) {
-					reject(formatError("ERR_USER Image is already browser readable: " + readable));
-					return;
-				}
-				return createDecoder()(buffer).then(function(imageDataArr) {
-					return Promise.all(imageDataArr.map(function(imageData) {
-						return imageDataToBlob(imageData, toType, quality);
-					}));
-				}).then(function(blobs) {
-					resolve(multiple ? blobs : blobs[0]);
-				}, function(error) {
-					reject(formatError(error));
-				});
-			}, function(error) {
-				reject(formatError(error));
-			});
+		/*内部 Worker 直接传 ArrayBuffer，避免 Blob 往返复制；对外调用仍走 { blob }*/
+		if (!(blob instanceof Blob) && !(buffer instanceof ArrayBuffer)) {
+			return Promise.reject(formatError("ERR_USER library only accepts BLOBs as input"));
+		}
+		if (multiple !== undefined && typeof multiple !== "boolean") {
+			return Promise.reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
+		}
+		if (typeof quality !== "number") {
+			return Promise.reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
+		}
+		if (quality > 1 || quality < 0) quality = 0.92;
+		if (toType !== "image/png" && toType !== "image/jpeg") toType = "image/png";
+		var input = buffer instanceof ArrayBuffer ? Promise.resolve(buffer) : readBlobArrayBuffer(blob);
+		return input.then(function(arrayBuffer) {
+			var readable = detectReadableMime(arrayBuffer);
+			if (readable) throw formatError("ERR_USER Image is already browser readable: " + readable);
+			return createDecoder()(arrayBuffer);
+		}).then(function(imageDataArr) {
+			return Promise.all(imageDataArr.map(function(imageData) {
+				return imageDataToBlob(imageData, toType, quality);
+			}));
+		}).then(function(blobs) {
+			return multiple ? blobs : blobs[0];
+		}, function(error) {
+			throw formatError(error);
 		});
 	}
 
@@ -237,31 +202,29 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 /*--------------------------HEIC 解码库结束---------------------------------------------------------------------------*/
 
 /*--------------------------HEIC Worker 消息处理（仅 Worker 环境执行）--------------------------*/
+function postHeicError(id, error) {
+	const text = !error ? "HEIC 转换失败" : typeof error === "string" ? error : (error.message || error.code || String(error));
+	self.postMessage({ id: id, error: text });
+}
 if (typeof importScripts === "function") {
 	self.onmessage = function(event) {
 		const data = event.data || {};
 		const id = data.id;
-		function errorText(error) {
-			if (!error) return "HEIC 转换失败";
-			if (typeof error === "string") return error;
-			return error.message || error.code || String(error);
-		}
-		function fail(error) {
-			self.postMessage({ id: id, error: errorText(error) });
-		}
 		try {
-			const blob = new Blob([data.buffer], { type: "image/heic" });
-			self.shearphotos.heic2any({ blob: blob, toType: "image/png", quality: 1 }).then(function(result) {
+			/*直接传 ArrayBuffer，解码库内部不再创建 HEIC 输入 Blob*/
+			self.shearphotos.heic2any({ buffer: data.buffer, toType: "image/png", quality: 1 }).then(function(result) {
 				/*多帧 HEIC 只取首帧，与主线程引擎口径一致*/
 				if (Array.isArray(result)) result = result[0];
 				if (!result) {
-					fail(new Error("HEIC 转换失败"));
+					postHeicError(id, "HEIC 转换失败");
 					return;
 				}
 				self.postMessage({ id: id, blob: result });
-			}, fail);
+			}, function(error) {
+				postHeicError(id, error);
+			});
 		} catch (error) {
-			fail(error);
+			postHeicError(id, error);
 		}
 	};
 }

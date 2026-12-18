@@ -30,7 +30,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-isolated3";
+const WORKER_VERSION = "3.0.4-isolated4";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -594,17 +594,18 @@ function resolveUrl(base, url) {
 }
 
 /*Worker 脚本统一走 Blob：原生部署也先取 xxx-worker.js 文本再包成 Blob 地址，
-  确保 Worker 只在 Blob 中执行、不会作为页面脚本加载；取过的地址复用同一个 Blob URL*/
-const workerBlobUrls = Object.create(null);
+  确保 Worker 只在 Blob 中执行；同一地址的加载任务与结果都缓存，失败时清掉允许重试*/
+const workerBlobs = Object.create(null);
 function resolveWorkerBlob(url) {
-	const cached = workerBlobUrls[url];
-	if (cached) return Promise.resolve(cached);
-	return new Promise(function(resolve, reject) {
+	const cached = workerBlobs[url];
+	if (typeof cached === "string") return Promise.resolve(cached);
+	if (cached) return cached;
+	const task = new Promise(function(resolve, reject) {
 		const create = function(text) {
 			try {
 				if (!text) throw new Error("Worker 脚本为空");
 				const blobUrl = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
-				workerBlobUrls[url] = blobUrl;
+				workerBlobs[url] = blobUrl;
 				resolve(blobUrl);
 			} catch (error) {
 				reject(error);
@@ -633,6 +634,12 @@ function resolveWorkerBlob(url) {
 			reject(error);
 		}
 	});
+	workerBlobs[url] = task;
+	/*失败时清掉进行中的任务，下一次调用可以重试*/
+	task.then(function() {}, function() {
+		if (workerBlobs[url] === task) delete workerBlobs[url];
+	});
+	return task;
 }
 
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
@@ -12075,8 +12082,9 @@ shearphoto.effectWorker = {
 			if (url && typeof url.then === "function") return false;
 		} else {
 			/*原生部署也走 Blob：仅复用已取好的 Blob 地址，取脚本是异步过程交给 acquire()*/
-			url = workerBlobUrls[resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`)] || "";
-			if (!url) return false;
+			const cached = workerBlobs[resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`)];
+			if (typeof cached !== "string") return false;
+			url = cached;
 		}
 		return this.open(url);
 	},

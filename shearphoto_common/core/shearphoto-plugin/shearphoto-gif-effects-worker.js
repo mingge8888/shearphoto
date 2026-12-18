@@ -17,7 +17,6 @@ self.document = {
 		return {};
 	},
 	body: { appendChild: function() {} },
-	head: { appendChild: function() {} },
 	querySelector: function() {
 		return { appendChild: function() {} };
 	},
@@ -951,26 +950,16 @@ try {
 			});
 		}("psLib");
 } catch (e) {}
-/*页面级登记：引擎挂在核心构造器上；第二个核心或模块被浏览器按 URL 去重时，
-  核心可以从这里零请求补挂，不会出现“脚本执行过但当前核心没有 psLib”*/
-if (typeof window !== "undefined" && window.shearphoto && window.shearphoto.psLib) {
-	const namespace = window.shearphotos || (window.shearphotos = {});
-	namespace.psLib = window.shearphoto.psLib;
-}
 })();
 
-/*GIF 库通过事件交接，不占用全局变量；编解码库内联在文件末尾，监听器必须先注册*/
+/*GIF 库通过事件交接，不占用全局变量；编解码库内联在文件末尾，监听器必须先注册，
+  未登记时 GIF 消息直接报错，由调用方回退主线程*/
 let gifLib = null;
 if (typeof self !== "undefined" && typeof self.addEventListener === "function") {
 	self.addEventListener("shearphoto:gif", function(event) {
 		const detail = event && event.detail;
 		if (detail && typeof detail.encode === "function") gifLib = detail;
 	});
-}
-
-/*GIF 编解码库已内联在脚本末尾，脚本加载完成前通过事件完成登记*/
-function ensureGif() {
-	if (!gifLib) throw new Error("GIF 库未就绪");
 }
 
 /*--------------------------GIF 管线：解码缓存 + 批量帧特效 + 编码--------------------------*/
@@ -1191,6 +1180,10 @@ function gifPoolWorkers() {
 		if (typeof Worker !== "function" || !self.location || !self.location.href) throw new Error("no nested worker");
 		for (i = 0; i < n; i++) list.push(new Worker(self.location.href));
 	} catch (error) {
+		/*创建到一半失败时销毁已建 Worker，避免残留线程*/
+		for (i = 0; i < list.length; i++) {
+			try { list[i].terminate(); } catch (e) {}
+		}
 		list = [];
 	}
 	gifPool.list = list;
@@ -1515,8 +1508,8 @@ self.onmessage = function(event) {
 		});
 	}
 	try {
-		/*GIF 相关消息才加载编解码库；静态图特效直接走特效引擎*/
-		if (isGif || data.type === "gifSave") ensureGif();
+		/*GIF 相关消息才校验编解码库；静态图特效直接走特效引擎*/
+		if ((isGif || data.type === "gifSave") && !gifLib) throw new Error("GIF 库未就绪");
 		let task;
 		if (data.type === "gifEncodeBitmaps") task = handleGifEncodeBitmaps(data);
 		else if (data.type === "gifEncode") task = handleGifEncode(data);

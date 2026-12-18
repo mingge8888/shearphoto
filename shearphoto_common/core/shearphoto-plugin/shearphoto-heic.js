@@ -7,18 +7,15 @@
 /*--------------------------HEIC 解码库（当前上下文直接解码，不创建子 Worker）--------------------------*/
 (function(global) {
 	var cachedDecoder = null;
+	var ERROR_PREFIXES = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
 
 	function formatError(raw) {
+		if (raw && typeof raw === "object" && typeof raw.code === "number" && typeof raw.message === "string") return raw;
 		var text = raw ? (typeof raw === "string" ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
-		var prefixes = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
-		var code = 0;
-		for (var i = 0; i < prefixes.length; i++) {
-			if (text.indexOf(prefixes[i]) === 0) {
-				code = i + 1;
-				break;
-			}
+		for (var i = 0; i < ERROR_PREFIXES.length; i++) {
+			if (text.indexOf(ERROR_PREFIXES[i]) === 0) return { code: i + 1, message: text };
 		}
-		return { code: code, message: text };
+		return { code: 0, message: text };
 	}
 
 	function readBlobArrayBuffer(blob) {
@@ -38,18 +35,14 @@
 	/*浏览器已能直接显示的格式不做 HEIC 解码*/
 	function detectReadableMime(buffer) {
 		var head = new Uint8Array(buffer).subarray(0, 4);
-		var sig = "";
-		for (var i = 0; i < head.length; i++) sig += ("0" + head[i].toString(16)).slice(-2);
-		switch (sig) {
-			case "89504e47": return "image/png";
-			case "47494638": return "image/gif";
-			case "ffd8ffe0":
-			case "ffd8ffe1":
-			case "ffd8ffe2":
-			case "ffd8ffe3":
-			case "ffd8ffe8": return "image/jpeg";
-			default: return false;
+		if (head.length < 4) return false;
+		if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return "image/png";
+		if (head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38) return "image/gif";
+		if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+			var kind = head[3];
+			if (kind === 0xe0 || kind === 0xe1 || kind === 0xe2 || kind === 0xe3 || kind === 0xe8) return "image/jpeg";
 		}
+		return false;
 	}
 
 	/*ImageData 转 PNG / JPEG Blob：主线程用页面画布，Worker 用 OffscreenCanvas 画布 shim*/
@@ -146,42 +139,35 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 	function heic2any(options) {
 		var opts = options || {};
 		var blob = opts.blob;
+		var buffer = opts.buffer;
 		var toType = opts.toType === undefined ? "image/png" : opts.toType;
 		var quality = opts.quality === undefined ? 0.92 : opts.quality;
 		var multiple = opts.multiple;
-		return new Promise(function(resolve, reject) {
-			if (!(blob instanceof Blob)) {
-				reject(formatError("ERR_USER library only accepts BLOBs as input"));
-				return;
-			}
-			if (multiple !== undefined && typeof multiple !== "boolean") {
-				reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
-				return;
-			}
-			if (typeof quality !== "number") {
-				reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
-				return;
-			}
-			if (quality > 1 || quality < 0) quality = 0.92;
-			if (toType !== "image/png" && toType !== "image/jpeg") toType = "image/png";
-			readBlobArrayBuffer(blob).then(function(buffer) {
-				var readable = detectReadableMime(buffer);
-				if (readable) {
-					reject(formatError("ERR_USER Image is already browser readable: " + readable));
-					return;
-				}
-				return createDecoder()(buffer).then(function(imageDataArr) {
-					return Promise.all(imageDataArr.map(function(imageData) {
-						return imageDataToBlob(imageData, toType, quality);
-					}));
-				}).then(function(blobs) {
-					resolve(multiple ? blobs : blobs[0]);
-				}, function(error) {
-					reject(formatError(error));
-				});
-			}, function(error) {
-				reject(formatError(error));
-			});
+		/*内部 Worker 直接传 ArrayBuffer，避免 Blob 往返复制；对外调用仍走 { blob }*/
+		if (!(blob instanceof Blob) && !(buffer instanceof ArrayBuffer)) {
+			return Promise.reject(formatError("ERR_USER library only accepts BLOBs as input"));
+		}
+		if (multiple !== undefined && typeof multiple !== "boolean") {
+			return Promise.reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
+		}
+		if (typeof quality !== "number") {
+			return Promise.reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
+		}
+		if (quality > 1 || quality < 0) quality = 0.92;
+		if (toType !== "image/png" && toType !== "image/jpeg") toType = "image/png";
+		var input = buffer instanceof ArrayBuffer ? Promise.resolve(buffer) : readBlobArrayBuffer(blob);
+		return input.then(function(arrayBuffer) {
+			var readable = detectReadableMime(arrayBuffer);
+			if (readable) throw formatError("ERR_USER Image is already browser readable: " + readable);
+			return createDecoder()(arrayBuffer);
+		}).then(function(imageDataArr) {
+			return Promise.all(imageDataArr.map(function(imageData) {
+				return imageDataToBlob(imageData, toType, quality);
+			}));
+		}).then(function(blobs) {
+			return multiple ? blobs : blobs[0];
+		}, function(error) {
+			throw formatError(error);
 		});
 	}
 
@@ -190,7 +176,6 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 })(typeof window !== "undefined" ? window : self);
 /*--------------------------HEIC 解码库结束---------------------------------------------------------------------------*/
 
-/* 解码库由本文件顶部的 heic2any 提供；本段只做调用、结果归一和错误兜底。 */
 /*--------------------------HEIC 引擎（页面侧编排）开始-------------------------------------------------------------------------------
  * 核心只调用这里的接口：把 HEIC / HEIF 解成 PNG，并统一结果与错误口径。
  * 解码器本体由本文件顶部的 heic2any 提供；本段只做调用、结果归一和错误兜底。
@@ -207,45 +192,38 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 	}
 
 	function decoder() {
-		const namespace = global.shearphotos || global.shearphoto;
+		const namespace = global.shearphotos;
 		return namespace && typeof namespace.heic2any === "function" ? namespace.heic2any : null;
 	}
 
 	/*HEIC / HEIF → PNG Blob：多图 HEIC 取第一张，空结果按转换失败处理*/
 	function decode(blob) {
-		return new Promise(function(resolve, reject) {
-			const t = host().t;
-			const heic2any = decoder();
-			if (typeof heic2any !== "function") {
-				reject(new Error(t("error.heic.decoderBroken")));
-				return;
-			}
-			let task;
-			try {
-				task = heic2any({
-					blob: blob,
-					toType: "image/png",
-					quality: 1
-				});
-			} catch (error) {
-				reject(error);
-				return;
-			}
-			if (!task || typeof task.then !== "function") {
-				reject(new Error(t("error.heic.decoderBroken")));
-				return;
-			}
-			task.then(function(result) {
-				/*多帧 HEIC 会返回数组，编辑器只需要首帧*/
-				if (Array.isArray(result)) result = result[0];
-				if (!result) {
-					reject(new Error(t("error.heic.convert")));
-					return;
-				}
-				resolve(result);
-			}, function(error) {
-				reject(error || new Error(t("error.heic.convert")));
+		let t;
+		try {
+			t = host().t;
+		} catch (error) {
+			return Promise.reject(error);
+		}
+		const heic2any = decoder();
+		if (typeof heic2any !== "function") return Promise.reject(new Error(t("error.heic.decoderBroken")));
+		let task;
+		try {
+			task = heic2any({
+				blob: blob,
+				toType: "image/png",
+				quality: 1
 			});
+		} catch (error) {
+			return Promise.reject(error);
+		}
+		if (!task || typeof task.then !== "function") return Promise.reject(new Error(t("error.heic.decoderBroken")));
+		return task.then(function(result) {
+			/*多帧 HEIC 会返回数组，编辑器只需要首帧*/
+			if (Array.isArray(result)) result = result[0];
+			if (!result) throw new Error(t("error.heic.convert"));
+			return result;
+		}, function(error) {
+			throw error || new Error(t("error.heic.convert"));
 		});
 	}
 
