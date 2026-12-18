@@ -1968,19 +1968,18 @@
 	bottom: -8px;
 }
 
-/*移动端只改变位置和列数，视觉样式与桌面端保持一致*/
+/*移动端相册居中显示：横向垂直都以插件为基准居中，视觉样式与桌面端保持一致*/
 .shearphoto-widget.shearphoto-mobile .shearphoto-photoalbum {
-	/*相册宽度与插件宽度一致：左右贴边，不再额外内缩*/
-	left: 0;
-	right: 0;
-	top: 8px;
+	left: 50%;
+	right: auto;
+	top: 50%;
 	width: auto;
 	max-width: 100%;
 	height: auto;
 	max-height: 30vh;
 	max-height: 30dvh;
 	margin: 0;
-	transform: none;
+	transform: translate(-50%, -50%);
 }
 
 /*移动端改用 4 列并收紧间距，8 张图只占两行，避免相册卡片过高*/
