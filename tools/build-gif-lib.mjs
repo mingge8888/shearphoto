@@ -20,8 +20,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as esbuild from "esbuild";
-import * as acorn from "acorn";
+import { ensureDependencies } from "./deps.mjs";
+
+/*首次运行（没有 node_modules）先自动 npm ci，再加载需要安装的依赖*/
+if (!(await ensureDependencies())) process.exit(1);
+const esbuild = await import("esbuild");
+const acorn = await import("acorn");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const entry = path.join(root, "tools/vendor/gif-entry.ts");

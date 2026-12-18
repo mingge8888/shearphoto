@@ -1,4 +1,4 @@
-/*
+﻿/*
  * ========================================================================
  *  shearphoto 3.0 正式版 - ASPX 截图接口（WebForms 单文件版）
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件（ASP.NET WebForms 演示接口）
@@ -47,21 +47,25 @@ namespace shearphoto.Aspx
         }
     }
 
-    /// <summary>
-    /// shearphoto 3.0 截图接口 ASPX 版：读配置 → 收文件 → 逐张校验 → 业务前置 → 统一落盘 → 业务后置 → 出 JSON。
-    ///
-    /// 接口：POST multipart/form-data，字段 upImg / upImg[] / upImg1~N，序号对应 upMaxWH 的每一项；
-    ///   成功 200 返回 [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}]，失败 200 返回 {"erro":"文案"}，
-    ///   任意一张不合格整批拒绝，磁盘上不留文件。
-    ///
-    /// 业务代码只改文件底部的 BeforeSave / AfterSave。
-    /// </summary>
+    /* shearphoto 3.0 截图接口 ASPX 版：读配置 → 收文件 → 逐张校验 → 业务前置 → 统一落盘 → 业务后置 → 出 JSON。
+     *
+     * 接口：POST multipart/form-data，字段 upImg / upImg[] / upImg1~N，序号对应 upMaxWH 的每一项；
+     *   成功 200 返回 [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}]，失败 200 返回 {"erro":"文案"}，
+     *   任意一张不合格整批拒绝，磁盘上不留文件。
+     *
+     * 业务代码只改文件底部的 BeforeSave / AfterSave。
+     */
     public class shearphoto
     {
         private const string FieldDirect = "upImg";
         private const string FieldArray = "upImg[]";
         private const string NumberedPrefix = "upImg";
         private const string JsonContentType = "application/json; charset=utf-8";
+
+        /*只读文件头：绝大多数图片在前 64KB 内就能识别，不必把整张图读进内存*/
+        private const int HeaderPeek = 64 << 10;
+        /*文件头读满仍识别不出来时（只有 JPEG 的帧头可能靠后），最多再读到 16MB*/
+        private const int HeaderLimit = 16 << 20;
 
         /*配置只解析一次：web.config 一改 ASP.NET 会重启应用域，缓存自然失效；解析失败不进缓存，改完立刻生效*/
         private static Options _cachedOptions;
@@ -74,7 +78,7 @@ namespace shearphoto.Aspx
             _context = context;
         }
 
-        /// <summary>入口：处理一次请求。</summary>
+        /*入口：处理一次请求。*/
         public void Handle()
         {
             HttpContext context = _context;
@@ -198,7 +202,7 @@ namespace shearphoto.Aspx
 
             List<UploadFile> direct = null;
             List<UploadFile> array = null;
-            SortedDictionary<int, HttpPostedFile> numbered = null;
+            SortedDictionary<int, List<HttpPostedFile>> numbered = null;
             int directSlot = 0;
             int arraySlot = 0;
             for (int i = 0; i < count; i++)
@@ -229,8 +233,15 @@ namespace shearphoto.Aspx
                     int number;
                     if (TryParseNumberedField(key, out number))
                     {
-                        if (numbered == null) numbered = new SortedDictionary<int, HttpPostedFile>();
-                        numbered[number] = file;
+                        /*同一个字段名可能出现多次：全部保留，不能后一个覆盖前一个（会静默丢图）*/
+                        if (numbered == null) numbered = new SortedDictionary<int, List<HttpPostedFile>>();
+                        List<HttpPostedFile> slot;
+                        if (!numbered.TryGetValue(number, out slot))
+                        {
+                            slot = new List<HttpPostedFile>(1);
+                            numbered[number] = slot;
+                        }
+                        slot.Add(file);
                     }
                 }
             }
@@ -240,9 +251,12 @@ namespace shearphoto.Aspx
             if (numbered == null) return new List<UploadFile>(0);
 
             List<UploadFile> result = new List<UploadFile>(numbered.Count);
-            foreach (KeyValuePair<int, HttpPostedFile> pair in numbered)
+            foreach (KeyValuePair<int, List<HttpPostedFile>> pair in numbered)
             {
-                result.Add(new UploadFile(pair.Key, pair.Value));
+                for (int i = 0; i < pair.Value.Count; i++)
+                {
+                    result.Add(new UploadFile(pair.Key, pair.Value[i]));
+                }
             }
             return result;
         }
@@ -274,7 +288,7 @@ namespace shearphoto.Aspx
 
         /* ══ 业务流程 ══════════════════════════════════════════════════════════ */
 
-        /// <summary>校验 → 业务前置 → 统一保存 → 业务后置。</summary>
+        /*校验 → 业务前置 → 统一保存 → 业务后置。*/
         private List<SavedImage> Process(List<UploadFile> files, NameValueCollection fields, Options options)
         {
             if (options.MaxCount > 0 && files.Count > options.MaxCount)
@@ -310,14 +324,14 @@ namespace shearphoto.Aspx
             return result;
         }
 
-        /// <summary>给业务看的摘要：不含文件内容，可以安全写日志或入库。</summary>
+        /*给业务看的摘要：不含文件内容，可以安全写日志或入库。*/
         private static List<BusinessImage> Describe(List<CheckedFile> checkedFiles)
         {
             List<BusinessImage> result = new List<BusinessImage>(checkedFiles.Count);
             for (int i = 0; i < checkedFiles.Count; i++)
             {
                 CheckedFile item = checkedFiles[i];
-                result.Add(new BusinessImage(item.Index, item.Data.Length, item.Info.Ext, item.Info.Width, item.Info.Height));
+                result.Add(new BusinessImage(item.Index, item.File.ContentLength, item.Info.Ext, item.Info.Width, item.Info.Height));
             }
             return result;
         }
@@ -336,8 +350,20 @@ namespace shearphoto.Aspx
                     options.UploadMaxSize.ToString(CultureInfo.InvariantCulture) + "MB");
             }
 
-            byte[] data = ReadAllBytes(file);
-            ImageInfo info = ImageInfoParser.Read(data);
+            byte[] data = null;
+            ImageInfo info;
+            Stream stream = file.InputStream;
+            if (stream.CanSeek)
+            {
+                /*校验阶段只读文件头；读完复位流位置，保存时直接流式写盘，不再整张图读进内存再复制一次*/
+                info = ReadImageInfo(stream, file.ContentLength);
+                stream.Position = 0;
+            }
+            else
+            {
+                data = ReadAllBytes(file);
+                info = ImageInfoParser.Read(data);
+            }
             if (info == null)
             {
                 throw FileError(item.Index, "无法识别，请上传有效的图片文件");
@@ -363,29 +389,68 @@ namespace shearphoto.Aspx
             {
                 throw FileError(item.Index, "与后端绑定的比例不一致");
             }
-            return new CheckedFile(item.Index, data, info);
+            return new CheckedFile(item.Index, file, data, info);
         }
 
-        private static byte[] ReadAllBytes(HttpPostedFile file)
+        /*读取文件头识别真实格式与宽高：先读前 64KB，JPEG 帧头靠后时再补读（上限 16MB）*/
+        private static ImageInfo ReadImageInfo(Stream stream, int contentLength)
         {
-            int length = file.ContentLength;
-            byte[] data = new byte[length];
-            int offset = 0;
-            Stream stream = file.InputStream;
-            while (offset < length)
+            int first = Math.Min(contentLength, HeaderPeek);
+            byte[] data = ReadStreamBytes(stream, first);
+            ImageInfo info = ImageInfoParser.Read(data);
+            if (info != null || data.Length < HeaderPeek || data.Length < 2 || data[0] != 0xff || data[1] != 0xd8)
             {
-                int read = stream.Read(data, offset, length - offset);
+                return info;
+            }
+            int remaining = Math.Min(contentLength - first, HeaderLimit - first);
+            if (remaining <= 0)
+            {
+                return null;
+            }
+            byte[] rest = ReadStreamBytes(stream, remaining);
+            byte[] merged = new byte[first + rest.Length];
+            Buffer.BlockCopy(data, 0, merged, 0, first);
+            Buffer.BlockCopy(rest, 0, merged, first, rest.Length);
+            return ImageInfoParser.Read(merged);
+        }
+
+        private static byte[] ReadStreamBytes(Stream stream, int count)
+        {
+            byte[] buffer = new byte[count];
+            int offset = 0;
+            while (offset < count)
+            {
+                int read = stream.Read(buffer, offset, count - offset);
                 if (read <= 0)
                 {
                     break;
                 }
                 offset += read;
             }
-            if (offset != length)
+            if (offset != count)
             {
                 throw new shearphotoexception("读取上传文件失败");
             }
-            return data;
+            return buffer;
+        }
+
+        private static byte[] ReadAllBytes(HttpPostedFile file)
+        {
+            return ReadStreamBytes(file.InputStream, file.ContentLength);
+        }
+
+        /*直接把上传流写到目标文件；先复位到开头，避免校验只读文件头后从中间开始写*/
+        private static void WriteUploadedFile(HttpPostedFile file, string target)
+        {
+            Stream source = file.InputStream;
+            if (source.CanSeek)
+            {
+                source.Position = 0;
+            }
+            using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                source.CopyTo(output);
+            }
         }
 
         /*先全写完再返回；中途失败把已写的删掉，避免半套结果留在磁盘上*/
@@ -404,7 +469,14 @@ namespace shearphoto.Aspx
                     written.Add(target);
                     try
                     {
-                        File.WriteAllBytes(target, item.Data);
+                        if (item.Data != null)
+                        {
+                            File.WriteAllBytes(target, item.Data);
+                        }
+                        else
+                        {
+                            WriteUploadedFile(item.File, target);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -488,19 +560,23 @@ namespace shearphoto.Aspx
 
         private sealed class CheckedFile
         {
-            public CheckedFile(int index, byte[] data, ImageInfo info)
+            public CheckedFile(int index, HttpPostedFile file, byte[] data, ImageInfo info)
             {
                 Index = index;
+                File = file;
                 Data = data;
                 Info = info;
             }
 
             public int Index { get; private set; }
+            /*上传文件句柄；流可定位时 Data 为 null，保存阶段直接从流写盘*/
+            public HttpPostedFile File { get; private set; }
+            /*流不可定位时兜底缓存的上传字节*/
             public byte[] Data { get; private set; }
             public ImageInfo Info { get; private set; }
         }
 
-        /// <summary>给 BeforeSave 用的图片摘要，不暴露文件内容。</summary>
+        /*给 BeforeSave 用的图片摘要，不暴露文件内容。*/
         public sealed class BusinessImage
         {
             public BusinessImage(int index, int size, string ext, int width, int height)
@@ -624,7 +700,7 @@ namespace shearphoto.Aspx
             {
                 if (raw.IndexOf(',') >= 0 || raw.IndexOf('[') >= 0)
                 {
-                    List<string> items = SplitList(raw);
+                    List<string> items = SplitPositions(raw);
                     options.Limits = new int[items.Count == 0 ? 1 : items.Count];
                     for (int i = 0; i < items.Count; i++)
                     {
@@ -711,6 +787,21 @@ namespace shearphoto.Aspx
             private static List<string> SplitList(string raw)
             {
                 return new List<string>(raw.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries));
+            }
+
+            /*数组写法按位对齐：中间空位保留成 0（不限），否则 "250,,80" 被压缩成两项后，第 3 张会错用第 2 个上限*/
+            private static List<string> SplitPositions(string raw)
+            {
+                List<string> items = new List<string>(raw.Trim().Trim('[', ']').Split(ListSeparators));
+                while (items.Count > 0 && items[0].Trim().Length == 0)
+                {
+                    items.RemoveAt(0);
+                }
+                while (items.Count > 0 && items[items.Count - 1].Trim().Length == 0)
+                {
+                    items.RemoveAt(items.Count - 1);
+                }
+                return items;
             }
 
             private static int ToNonNegativeInt(string raw)
@@ -1025,20 +1116,11 @@ namespace shearphoto.Aspx
             }
         }
 
-        /* ══ 业务逻辑区（只改下面两个方法） ════════════════════════════════════
-         * BeforeSave（存图前）
-         *   fields  前端表单字段：userid、token 这些
-         *   files   每张图的摘要：index、size、ext、width、height
-         *   返回 true → 继续存；返回 false → 整批拒绝，前端看到“业务校验未通过”；
-         *   抛 shearphotoexception("文案") → 整批拒绝，前端看到你的文案。两种拒绝都不落盘。
-         *
-         * AfterSave（全部存好后）
-         *   result  已保存的文件：[{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, …]
-         *   这里抛异常只写 Trace，图片已存好、前端照常收到结果；
-         *   需要“入库失败就撤销上传”，把检查放进 BeforeSave。
-         * ══════════════════════════════════════════════════════════════════════ */
+        /* ══════════════════════════════════════════════════════════════
+         *   业 务 逻 辑 区（类的底部，只改下面两个方法）
+         * ══════════════════════════════════════════════════════════════ */
 
-        /* ──────────────────────────────────────────────────────────────────────
+        /* ══════════════════════════════════════════════════════════════════════
          *                          接 口 说 明
          * ----------------------------------------------------------------------
          * 接收（POST multipart/form-data）
@@ -1051,8 +1133,20 @@ namespace shearphoto.Aspx
          *
          * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
          *   校验不通过不会写入任何文件
-         * ────────────────────────────────────────────────────────────────────── */
+         * ══════════════════════════════════════════════════════════════════════ */
 
+        /* ┌──────────────────────────────────────────────────────────────────┐
+         * │  业 务 逻 辑 ①：存图之前检查                                        │
+         * │                                                                  │
+         * │  fields  就是 Request.Form：userid、token 这些表单字段            │
+         * │  files   本次每张图的摘要：Index、Size、Ext、Width、Height         │
+         * │                                                                  │
+         * │  返回 true                       → 继续存                          │
+         * │  返回 false                      → 整批拒绝，前端：业务校验未通过  │
+         * │  抛 shearphotoexception("文案")  → 整批拒绝，前端看到你的文案      │
+         * │                                                                  │
+         * │  上面三种拒绝，磁盘上都不会产生文件。                              │
+         * └──────────────────────────────────────────────────────────────────┘ */
         public bool BeforeSave(NameValueCollection fields, List<BusinessImage> files)
         {
             // ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
@@ -1069,7 +1163,7 @@ namespace shearphoto.Aspx
             return true;
         }
 
-        /* ──────────────────────────────────────────────────────────────────────
+        /* ══════════════════════════════════════════════════════════════════════
          *                          接 口 说 明
          * ----------------------------------------------------------------------
          * 接收（POST multipart/form-data）
@@ -1082,8 +1176,18 @@ namespace shearphoto.Aspx
          *
          * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
          *   校验不通过不会写入任何文件
-         * ────────────────────────────────────────────────────────────────────── */
+         * ══════════════════════════════════════════════════════════════════════ */
 
+        /* ┌──────────────────────────────────────────────────────────────────┐
+         * │  业 务 逻 辑 ②：全部存好之后做事                                    │
+         * │                                                                  │
+         * │  fields  同上                                                      │
+         * │  result  已保存的文件：                                            │
+         * │           [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, ...]      │
+         * │                                                                  │
+         * │  没有返回值；这里抛错只记日志，图片已经存好、前端照常收到结果。      │
+         * │  需要“入库失败就撤销上传”，请把检查放到 BeforeSave。              │
+         * └──────────────────────────────────────────────────────────────────┘ */
         public void AfterSave(NameValueCollection fields, List<SavedImage> result)
         {
             // ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓

@@ -31,11 +31,7 @@
 				</a>
 				<span v-if="ready" class="shearphoto-demo-badge">组件已就绪</span>
 			</div>
-			<p class="shearphoto-demo-switch">
-				<a class="shearphoto-demo-chip shearphoto-demo-chip-native" href="index.html">原生引入示例</a>
-				<a class="shearphoto-demo-chip shearphoto-demo-chip-module" href="index-module.html">ESM 模块示例</a>
-				<a class="shearphoto-demo-chip shearphoto-demo-chip-vue" href="index-vue.html">Vue 3 示例</a>
-			</p>
+			 
 		</header>
 
 		<div class="shearphoto-demo-card shearphoto-demo-card-instance1">
@@ -91,7 +87,7 @@
 								<button type="button" @click="save">保存截图</button>
 							</div>
 							<div class="shearphoto-demo-group">
-								<span class="shearphoto-demo-group-label">语言</span>
+								<span class="shearphoto-demo-group-label">语言 / lang</span>
 								<select class="shearphoto-demo-lang-select" data-role="lang" title="调用外部接口动态切换语言" @change="changeLang">
 									<option value="zh" selected>简体中文</option>
 									<option value="zh-TW">繁体中文</option>

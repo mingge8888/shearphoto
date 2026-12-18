@@ -13,10 +13,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { transform } from "esbuild";
-import sharp from "sharp";
-import { optimize as optimizeSvg } from "svgo";
+import { ensureDependencies } from "./deps.mjs";
 import { SETTINGS, urlToFile } from "./settings.mjs";
+
+/*首次运行（没有 node_modules）先自动 npm ci，再加载需要安装的依赖*/
+if (!(await ensureDependencies())) process.exit(1);
+const { transform } = await import("esbuild");
+const { default: sharp } = await import("sharp");
+const { optimize: optimizeSvg } = await import("svgo");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /*样式源文件由 SETTINGS.coreCssUrl 指定，按 urlMap 反查物理路径，改地址不用改脚本*/

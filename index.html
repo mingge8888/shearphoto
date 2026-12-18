@@ -45,11 +45,11 @@ const baseOptions = {
 	localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
 	uploadUrl: "/api/shearphoto",                // 截图上传接口地址；localSave: true 时不请求后端
 	extraParams: { userId: 1, token: "demo-token" }, // 追加提交给后端的自定义参数，原样放入 postData
-	scopeWidth: 500,                             // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
-	scopeHeight: 500,                            // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制
+	scopeWidth:  '500',                          // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
+	scopeHeight: '100%',                         // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制
 	proportional: [1, "35%", "35%"],             // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
 	outputSizes: [250, 100, 50],                 // 输出尺寸上限（必填）；数组长度就是生成并上传的截图张数
-	preview: ["12%"],                            // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+	preview: ["150" ],                           // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
 	previewRound: true,                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
 	roundCrop: true,                             // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
 	loadTip: false,                              // 外部接口操作时是否显示顶部 tip 提示（默认 false）
@@ -93,7 +93,7 @@ window.shearphoto.MINGGE(function () {
 	const photo3 = new shearphoto;
 	photo3.init(Object.assign({}, baseOptions, {
 		container: "shearphoto_demo3",              // 挂载容器 id（页面中对应的空 DIV）
-		proportional: [0.75, "35%"],                // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+		proportional: [0.75, "25%"],                // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
 		preview: [["9%", "12%"]],                   // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
 		roundCrop: false,                           // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
 		previewRound: false,                        // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
@@ -162,7 +162,7 @@ window.shearphoto.MINGGE(function () {
 				<span class="shearphoto-demo-badge" id="readyBadge" hidden>&#60;script&#62;方式加载</script></span>
 			</div>
 			<p class="shearphoto-demo-switch">
-				<a class="shearphoto-demo-chip shearphoto-demo-chip-native" href="index.html" aria-current="page">原生引入示例</a>
+				<a  class="shearphoto-demo-chip shearphoto-demo-chip-native" href="./" aria-current="page">原生引入示例</a>
 				<a class="shearphoto-demo-chip shearphoto-demo-chip-module" href="index-module.html">ESM 模块示例</a>
 				<a class="shearphoto-demo-chip shearphoto-demo-chip-vue" href="index-vue.html">Vue 3 示例</a>
 			</p>
@@ -174,7 +174,7 @@ window.shearphoto.MINGGE(function () {
 					<div class="shearphoto-demo-panel-head">
 						<strong>实例一外部接口调用示例</strong>
 						<span>按钮直接调用实例 API，效果与插件内置工具条一致</span>
-						<span class="shearphoto-demo-local-note">实例一：本地保存演示，截图不上传服务器</span>
+							<span class="shearphoto-demo-local-note">实例一：本地保存演示，截图不上传服务器</span>
 					</div>
 					<div class="shearphoto-demo-toolbar shearphoto-demo-toolbar-side">
 						<div class="shearphoto-demo-row shearphoto-demo-row-top">
@@ -212,7 +212,7 @@ window.shearphoto.MINGGE(function () {
 								<button type="button" data-action="save">保存截图</button>
 							</div>
 							<div class="shearphoto-demo-group">
-								<span class="shearphoto-demo-group-label">语言</span>
+								<span class="shearphoto-demo-group-label">语言 / lang</span>
 								<select class="shearphoto-demo-lang-select" data-role="lang" title="调用外部接口动态切换语言">
 									<option value="zh" selected>简体中文</option>
 									<option value="zh-TW">繁体中文</option>
@@ -247,7 +247,7 @@ window.shearphoto.MINGGE(function () {
 			<div class="shearphoto-demo-panel">
 				<div class="shearphoto-demo-panel-head">
 					<strong>实例 2（自由方形截框）</strong>
-					<span>roundCrop: false、previewRound: false，截框与预览都是自由方形，截框初始宽高为截图区的 25%，其余参数与实例 1 一致</span>
+					<span>roundCrop: false、previewRound: false </span>
 				</div>
 			</div>
 			<div class="shearphoto-demo-stage">
@@ -259,7 +259,7 @@ window.shearphoto.MINGGE(function () {
 			<div class="shearphoto-demo-panel">
 				<div class="shearphoto-demo-panel-head">
 					<strong>实例 3（3:4 长方形截框 · 关闭特效）</strong>
-					<span>proportional: [0.75, …] 与 preview: [["9%", "12%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+					<span>proportional: [0.75, …]  HTML5Effects: false </span>
 				</div>
 			</div>
 			<div class="shearphoto-demo-stage">

@@ -6,16 +6,18 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureDependencies, npmInvocation } from "./deps.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+/*Windows 上直接运行 npm-cli.js，不经过 cmd.exe*/
+const npm = npmInvocation();
 
 function run(args) {
 	return new Promise(function (resolve, reject) {
-		const child = spawn(npm, args, {
+		const child = spawn(npm.command, npm.args.concat(args), {
 			cwd: root,
 			stdio: "inherit",
-			shell: process.platform === "win32"
+			shell: npm.shell
 		});
 		child.once("error", reject);
 		child.once("exit", function (code) {
@@ -26,6 +28,8 @@ function run(args) {
 }
 
 (async function () {
+	/*首次运行（没有 node_modules）先自动 npm ci，不需要用户手动安装*/
+	if (!(await ensureDependencies())) process.exit(1);
 	console.log("[build] 构建 GIF 库");
 	await run(["run", "build:gif"]);
 	console.log("[build] 构建 npm 包");

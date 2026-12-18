@@ -79,15 +79,18 @@ export const SETTINGS = {
 		"shearphoto_common/static/images": "/static/images",
 		/*相册：与构建产物复制出来的位置一致*/
 		"shearphoto_common/static/file/shearphoto-photo": "/static/images/shearphoto-photo",
-		/*根目录官方手册与 README：单文件映射*/
+		 /*根目录官方手册与 README：单文件映射*/
 		"官方开发手册.html": "/官方开发手册.html",
 		"developer-manual.en.html": "/developer-manual.en.html",
 		"README.md": "/README.md",
 		"README.en.md": "/README.en.md",
+		"index.html": "/indexEcript.html",
+		"index-vue.html": "/index-vue.html",
+		"index-module.html": "/index-module.html",
 		/*后端手册 / README / logo：整个目录只放行文档和图片后缀*/
 		"shearphoto_common": {
 			url: "/shearphoto_common",
-			ext: [".html", ".htm", ".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]
+			ext: [".js",".html", ".htm", ".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]
 		}
 	},
 
