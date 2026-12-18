@@ -4,22 +4,13 @@ ShearPhoto 3.0 正式版 - Python 后端（单文件版）
 作者：明哥（大头仔）· 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto
 许可证：MIT
 
-════════════════════════════════════════════════════════════════════════════
- ╔══════════════════════════════════════════════════════════════════════╗
- ║  业务逻辑写在 class ShearPhoto 最底部的两个方法：                      ║
- ║      before_save(fields, files)    存图之前，可以整批拒绝             ║
- ║      after_save(fields, result)    存好之后，入库、记账、发通知       ║
- ║  一路滚到类底部的「业 务 逻 辑 区」，就是你要改的地方。                ║
- ╚══════════════════════════════════════════════════════════════════════╝
+文件从上到下只有三块：
+  1. ShearPhotoError：业务异常，抛出后前端收到 {"erro": "..."} 文案
+  2. class ShearPhoto：HTTP、校验、保存 + 类底部的 before_save / after_save 业务方法
+  3. 文件最后两行入口：if __name__ == "__main__" 创建实例并启动服务
 
- 这个文件从上到下就三块：
-     1. 异常类（1 行，不用管）
-     2. class ShearPhoto —— 校验、存图、HTTP 的机器 + 你的业务方法
-     3. 最底下入口 —— if __name__ == "__main__": 里面两行，下面没有任何代码
-
- 配置仍然在同目录 shearphoto.config.py，只放参数，不放业务。
- 只依赖 Python 标准库，不需要 pip install。
-════════════════════════════════════════════════════════════════════════════
+配置在同目录 shearphoto.config.py（只放参数）。
+只依赖 Python 3.8+ 标准库，不需要 pip install。
 """
 
 import importlib.util
@@ -50,7 +41,7 @@ CONFIG = _CONFIG_MODULE.CONFIG
 API_PATH = "/api/shearphoto"
 POST_MAX_MESSAGE = "上传数据超过 postMaxSize 限制，请调整 shearphoto.config.py"
 
-# 真正允许通过校验的格式
+# 允许通过校验的图片类型
 SUPPORTED_TYPES = frozenset(("jpg", "png", "gif", "webp"))
 
 # JPEG 帧头标记（SOF0~SOF15，排除 DHT / JPG / DAC）
@@ -59,7 +50,7 @@ JPEG_SOF_MARKERS = frozenset((
     0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF
 ))
 
-# 上传错误码对应的提示；本服务里只有"请求体被截断"会出现
+# 本服务解析 multipart 时只会上报错误码 3（请求体被截断）
 UPLOAD_ERRORS = {3: "文件只有部分被上传"}
 
 # 兼容 upImg1、upImg2……upImgN 的分开字段写法
@@ -71,10 +62,10 @@ class ShearPhotoError(Exception):
 
 
 class ShearPhoto(object):
-    """图片上传校验与保存，一个类装下 HTTP、校验、存图和你的业务逻辑。"""
+    """图片上传校验与保存，一个类装下 HTTP、校验、存图和业务逻辑。"""
 
     class _Handler(BaseHTTPRequestHandler):
-        """HTTP 适配：只暴露 POST /api/shearphoto，与 Java 版接口地址一致。"""
+        """HTTP 适配层：只处理 /api/shearphoto。"""
 
         server_version = "ShearPhotoPython/3.0"
         protocol_version = "HTTP/1.1"
@@ -91,7 +82,7 @@ class ShearPhoto(object):
         def _dispatch(self):
             service = self.server.service
             try:
-                # 跨域配置：cors 留空表示同源部署，不输出任何 CORS 头
+                # OPTIONS 预检：配置了 cors 才处理，返回 204
                 if self.command == "OPTIONS" and service.cors:
                     self._send_no_content()
                     return
@@ -100,7 +91,7 @@ class ShearPhoto(object):
                     self._send_json({"erro": "接口不存在：" + path}, 404)
                     return
 
-                # 仅探测后端环境：GET 直接返回名称，不读请求体、不写文件、不产生上传日志
+                # 后端环境探测：GET 直接返回名称，不读请求体、不写文件
                 if self.command == "GET":
                     self._send_json({"backend": "python", "name": "Python"})
                     return
@@ -109,8 +100,8 @@ class ShearPhoto(object):
                 uploads, fields, has_fields = service._parse_form(
                     body, self.headers.get("Content-Type") or ""
                 )
-                # 与 PHP 的 checkPostSize 一致：请求体带长度却解析不出任何字段，按数据被截断处理
-                if not has_fields and self._content_length() > 0:
+                # 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
+                if not has_fields and body:
                     raise ShearPhotoError(POST_MAX_MESSAGE)
 
                 result = service._process(uploads, fields)
@@ -124,21 +115,17 @@ class ShearPhoto(object):
         def _read_body(self, limit):
             """读取请求体；超过 limit 字节直接报错（limit <= 0 表示不限制）。"""
             if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
-                data = self._read_chunked()
-            else:
-                length = self._content_length()
-                if limit > 0 and length > limit:
-                    self.close_connection = True
-                    raise ShearPhotoError(POST_MAX_MESSAGE)
-                data = self.rfile.read(length) if length > 0 else b""
-            if limit > 0 and len(data) > limit:
+                return self._read_chunked(limit)
+            length = self._content_length()
+            if limit > 0 and length > limit:
                 self.close_connection = True
                 raise ShearPhotoError(POST_MAX_MESSAGE)
-            return data
+            return self.rfile.read(length) if length > 0 else b""
 
-        def _read_chunked(self):
-            """读取 Transfer-Encoding: chunked 的请求体；没读到结束块时按截断处理。"""
+        def _read_chunked(self, limit):
+            """读取 Transfer-Encoding: chunked 请求体；边读边累计大小，超过 limit 立即中止。"""
             chunks = []
+            total = 0
             while True:
                 line = self.rfile.readline()
                 if not line:
@@ -156,7 +143,16 @@ class ShearPhoto(object):
                     return b"".join(chunks)
                 chunk = self.rfile.read(size)
                 if len(chunk) < size:
-                    return b"".join(chunks) + chunk
+                    total += len(chunk)
+                    if limit > 0 and total > limit:
+                        self.close_connection = True
+                        raise ShearPhotoError(POST_MAX_MESSAGE)
+                    chunks.append(chunk)
+                    return b"".join(chunks)
+                total += size
+                if limit > 0 and total > limit:
+                    self.close_connection = True
+                    raise ShearPhotoError(POST_MAX_MESSAGE)
                 chunks.append(chunk)
                 self.rfile.read(2)
 
@@ -166,29 +162,14 @@ class ShearPhoto(object):
             except ValueError:
                 return 0
 
-        def _cors_headers(self):
-            cors = self.server.service.cors
-            if not cors:
-                return []
-            headers = [
-                ("Access-Control-Allow-Origin", cors),
-                ("Access-Control-Allow-Methods", "POST, OPTIONS"),
-                ("Access-Control-Allow-Headers", "Content-Type"),
-                # 缓存预检结果，减少跨域请求的 OPTIONS 次数
-                ("Access-Control-Max-Age", "86400")
-            ]
-            if cors != "*":
-                headers.append(("Vary", "Origin"))
-            return headers
-
         def _send_json(self, payload, status=200):
-            """所有错误也使用 HTTP 200 + erro 字段，前端只需判断 erro 是否存在。"""
+            """输出 JSON；成功和失败都用 HTTP 200，前端按有没有 erro 判断。"""
             body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             try:
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
-                for name, value in self._cors_headers():
+                for name, value in self.server.service.cors_headers:
                     self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(body)
@@ -196,9 +177,10 @@ class ShearPhoto(object):
                 self.close_connection = True
 
         def _send_no_content(self):
+            """OPTIONS 预检响应：204 无正文。"""
             try:
                 self.send_response(204)
-                for name, value in self._cors_headers():
+                for name, value in self.server.service.cors_headers:
                     self.send_header(name, value)
                 self.end_headers()
             except (BrokenPipeError, ConnectionResetError):
@@ -210,24 +192,33 @@ class ShearPhoto(object):
 
     def __init__(self, config):
         self.config = config
+        self._initialized = False
 
     def _init(self):
-        """启动时把配置一次性解析完，请求过程中不再重复计算。"""
+        """启动时把配置一次性解析完并缓存，请求过程中不再重复读配置、重复换算。"""
         self.host = self._config_text("host")
-        self.save_dir = self._resolve_save_dir()
-        self.url_base = self._resolve_save_url()
+        self.save_dir = self._required_text("saveDir", "请先在 shearphoto.config.py 中配置 saveDir")
+        self.url_base = self._required_text("saveUrl", "请先在 shearphoto.config.py 中配置 saveUrl")
         self.cors = self._config_text("cors")
-        self.max_size_mb = int(self._config("uploadMaxSize"))
-        self.post_max_bytes = int(self._config("postMaxSize")) * 1024 * 1024
+        self.cors_headers = self._build_cors_headers()
+        self.max_size_mb = max(0, self._php_int(self._config("uploadMaxSize")))
+        self.max_size_bytes = self.max_size_mb * 1024 * 1024
+        self.post_max_bytes = max(0, self._php_int(self._config("postMaxSize"))) * 1024 * 1024
         self.rule = self._upload_rule()
         self.proportions = self._proportions()
         self.allowed = self._allowed_image_types()
         self.fixed_tolerance = self._fixed_tolerance()
 
-    def handle(self):
-        """入口：建 HTTP 服务并开始监听。底部 __main__ 里调的就是这里。"""
-        try:
+    def _ensure_init(self):
+        """惰性初始化：HTTP 启动或框架直接调用 validate / save / handle_upload 时都能拿到配置。"""
+        if not self._initialized:
             self._init()
+            self._initialized = True
+
+    def handle(self):
+        """入口：建 HTTP 服务并开始监听。底部 __main__ 调用的就是这里。"""
+        try:
+            self._ensure_init()
             raw_port = sys.argv[1] if len(sys.argv) > 1 else self._config("port")
             port = self._php_int(raw_port)
         except ShearPhotoError as error:
@@ -237,11 +228,10 @@ class ShearPhoto(object):
         if port < 1 or port > 65535:
             print("[python] 端口无效：" + str(raw_port))
             sys.exit(1)
-        host = self.host
 
-        server = self._Server((host, port), self._Handler)
+        server = self._Server((self.host, port), self._Handler)
         server.service = self
-        print("[python] 接口服务已启动：http://%s:%d%s" % (host, port, API_PATH), flush=True)
+        print("[python] 接口服务已启动：http://%s:%d%s" % (self.host, port, API_PATH), flush=True)
         print("[python] 业务逻辑写在这里：%s 类底部的 before_save / after_save" % os.path.abspath(__file__), flush=True)
         try:
             server.serve_forever()
@@ -250,15 +240,14 @@ class ShearPhoto(object):
         finally:
             server.server_close()
 
-    # ── 以下都是机器，新手不用改 ──────────────────────────────────────────
+    # ── 以下为校验与保存实现，业务开发一般不用改 ──────────────────────────
 
     def _process(self, uploads, fields):
-        """校验 -> 业务前置 -> 保存 -> 业务后置。"""
+        """完整流程：校验 → 业务前置 → 保存 → 业务后置。"""
         checked = self.validate(uploads)
 
         # 业务前置：返回 False 或抛 ShearPhotoError 就整批拒绝，一张都不存
-        accepted = self.before_save(fields=fields, files=self.describe(checked))
-        if accepted is False:
+        if self.before_save(fields=fields, files=self.describe(checked)) is False:
             raise ShearPhotoError("业务校验未通过")
 
         result = self.save(checked)
@@ -272,51 +261,55 @@ class ShearPhoto(object):
         return result
 
     def handle_upload(self, body, content_type):
-        """框架里用：给请求体和 Content-Type，返回接口结果，不启动 HTTP 服务。"""
-        if not self.save_dir:
-            self._init()
-        uploads, fields, _has_fields = self._parse_form(body, content_type)
+        """框架里用：传请求体和 Content-Type，返回接口结果，不启动 HTTP 服务。"""
+        self._ensure_init()
+        uploads, fields, has_fields = self._parse_form(body, content_type)
+        if not has_fields and body:
+            raise ShearPhotoError(POST_MAX_MESSAGE)
         return self._process(uploads, fields)
 
     def validate(self, uploads):
-        """全部校验，不写文件；任意一张不合格抛 ShearPhotoError。"""
+        """校验全部上传；任意一张不合格抛 ShearPhotoError，不写任何文件。"""
+        self._ensure_init()
         if not uploads:
             raise ShearPhotoError("没有接收到上传文件，请至少上传 1 张图片")
-        rule = self.rule
-        if rule["maxCount"] > 0 and len(uploads) > rule["maxCount"]:
-            raise ShearPhotoError(
-                "最多只能上传 %d 张图片，本次上传了 %d 张" % (rule["maxCount"], len(uploads))
-            )
+        total = len(uploads)
+        max_count = self.rule["maxCount"]
+        if max_count > 0 and total > max_count:
+            raise ShearPhotoError("最多只能上传 %d 张图片，本次上传了 %d 张" % (max_count, total))
         checked = []
         for upload in uploads:
-            limit = self._limit_for(rule, upload["index"])
+            limit = self._limit_for(upload["index"])
             checked.append({"upload": upload, "info": self._validate_file(upload, limit)})
         return checked
 
-    def _limit_for(self, rule, index):
-        """第 index 张图的宽高上限：数字写法统一，数组写法按序号取，缺项直接报错。"""
-        if rule["uniform"]:
-            return rule["limit"]
-        limits = rule["limits"]
+    def _limit_for(self, index):
+        """第 index 张图的宽高上限：数字写法统一，列表写法按序号取，缺项直接报错。"""
+        if self.rule["uniform"]:
+            return self.rule["limit"]
+        limits = self.rule["limits"]
         if index < 0 or index >= len(limits):
             self._file_error(index, "没有配置宽高限制")
         return limits[index]
 
     def describe(self, checked):
-        """给业务层看的摘要：不含图片字节，可以安全打日志或入库。"""
+        """给业务层看的摘要：不含图片字节，可以安全写日志或入库。"""
         result = []
         for item in checked:
+            upload = item["upload"]
+            info = item["info"]
             result.append({
-                "index": item["upload"]["index"],
-                "size": len(item["upload"]["data"]),
-                "ext": item["info"]["ext"],
-                "width": item["info"]["width"],
-                "height": item["info"]["height"]
+                "index": upload["index"],
+                "size": len(upload["data"]),
+                "ext": info["ext"],
+                "width": info["width"],
+                "height": info["height"]
             })
         return result
 
     def save(self, checked):
         """全部校验通过后再落盘；任意一张写失败会清掉本批已写文件。"""
+        self._ensure_init()
         self._prepare_dir()
         result = []
         written = []
@@ -324,7 +317,7 @@ class ShearPhoto(object):
             for item in checked:
                 result.append(self._save_file(item["upload"], item["info"], written))
         except ShearPhotoError:
-            # 任何一张写盘失败都清理本批已写文件，避免留下半批结果
+            # 任意一张写盘失败都清理本批已写文件，避免留下半批结果
             for target in written:
                 try:
                     os.remove(target)
@@ -334,18 +327,18 @@ class ShearPhoto(object):
         return result
 
     def _file_error(self, index, message):
-        """统一输出单张图片错误：第几张图片 + 具体原因。"""
+        """统一输出单张图片错误：第 N 张图片：原因。"""
         raise ShearPhotoError("第%d张图片：%s" % (index + 1, message))
 
     def _validate_file(self, upload, limit):
-        """校验单张图片：上传状态、大小、真实格式、宽高、比例。"""
+        """校验单张图片：上传状态 → 大小 → 真实格式 → 宽高 → 比例。"""
         index = upload["index"]
         if upload["error"]:
             self._file_error(index, UPLOAD_ERRORS.get(upload["error"], "上传失败"))
         size = len(upload["data"])
         if size <= 0:
             self._file_error(index, "文件大小为 0，请重新选择图片")
-        if self.max_size_mb > 0 and size > self.max_size_mb * 1024 * 1024:
+        if self.max_size_bytes > 0 and size > self.max_size_bytes:
             self._file_error(index, "单张大小不能超过 %dMB" % self.max_size_mb)
         info = self._read_image_info(upload["data"])
         if info is None:
@@ -361,14 +354,11 @@ class ShearPhoto(object):
         if self.proportions:
             tolerance = self.fixed_tolerance
             if tolerance is None:
-                # auto 分三档：
-                # 1. 至少 0.5px，容纳整数像素四舍五入；
-                # 2. 输出大于等于 50px 时放宽到 1px，容纳宽高分别取整造成的 1px 差异；
-                # 3. 大图保留 1% 容差
+                # auto 容差：至少 0.5px；宽或高达到 50px 时至少 1px；大图按高度 1% 放宽
                 tolerance = max(0.5, info["height"] * 0.01)
-                if max(info["width"], info["height"]) >= 50:
+                if info["width"] >= 50 or info["height"] >= 50:
                     tolerance = max(1, tolerance)
-            # 多个比例时，任意一项匹配即通过；在像素空间比较，浮点误差远小于 0.5px 容差
+            # 多个比例任意一项匹配即通过；在像素空间比较，浮点误差远小于 0.5px 容差
             for proportion in self.proportions:
                 if abs(info["width"] - info["height"] * proportion) <= tolerance + 1e-9:
                     break
@@ -397,11 +387,9 @@ class ShearPhoto(object):
         }
 
     def _prepare_dir(self):
-        """目录不存在就递归创建，创建不了或不可写时给明确原因。"""
-        # 路径被文件占用时直接提示，避免创建目录报一个含糊的错误
+        """目录不存在就递归创建；被文件占用、不可创建或不可写时给出明确原因。"""
         if os.path.exists(self.save_dir) and not os.path.isdir(self.save_dir):
             raise ShearPhotoError("截图目录路径被文件占用，请检查 saveDir 配置")
-        # 递归创建，支持 uploads/2026/12 这类多级目录
         if not os.path.isdir(self.save_dir):
             try:
                 os.makedirs(self.save_dir, 0o755, exist_ok=True)
@@ -440,51 +428,71 @@ class ShearPhoto(object):
         解析 multipart/form-data。
 
         返回 (files, fields, has_fields)：
-          files       文件字段列表 [(字段名, 文件名, 内容, 错误码)]，顺序与提交顺序一致
+          files       文件段列表 [(字段名, 文件名, 内容, 错误码)]，顺序与提交顺序一致
           fields      普通表单字段 {字段名: 字符串值}，同名取最后一个（同 PHP 的 $_POST）
-          has_fields  请求体里是否有任何 form 段，用于判断请求体是否被截断
+          has_fields  是否解析到任何带 Content-Disposition 的段，用于判断请求体是否被截断
         """
         delimiter = b"--" + boundary
+        start = body.find(delimiter)
+        if start == -1:
+            return [], {}, False
+
         files = []
         fields = {}
         has_fields = False
-        chunks = body.split(delimiter)[1:]
-        for position, chunk in enumerate(chunks):
-            if chunk[:2] == b"--":
+        position = start + len(delimiter)
+        length = len(body)
+
+        while position < length:
+            # 结束边界 --boundary--
+            if body[position:position + 2] == b"--":
                 break
-            # 没有结束边界时，最后一段就是没传完的那一段
-            error = 3 if position == len(chunks) - 1 else 0
-            if chunk[:2] == b"\r\n":
-                chunk = chunk[2:]
-            elif chunk[:1] == b"\n":
-                chunk = chunk[1:]
-            if not error:
+            # 跳过分隔符后面的换行
+            if body[position:position + 2] == b"\r\n":
+                position += 2
+            elif body[position:position + 1] == b"\n":
+                position += 1
+
+            next_position = body.find(delimiter, position)
+            truncated = next_position == -1
+            end = length if truncated else next_position
+            chunk = body[position:end]
+            if not truncated:
+                # 非截断段的末尾有分隔符前的 CRLF/LF，去掉它才是段内容
                 if chunk[-2:] == b"\r\n":
                     chunk = chunk[:-2]
                 elif chunk[-1:] == b"\n":
                     chunk = chunk[:-1]
+
             head, separator, data = chunk.partition(b"\r\n\r\n")
             if not separator:
                 head, separator, data = chunk.partition(b"\n\n")
-                if not separator:
-                    continue
+            if not separator:
+                if truncated:
+                    break
+                position = next_position + len(delimiter)
+                continue
+
             headers = BytesHeaderParser().parsebytes(head + b"\r\n\r\n")
-            if not headers.get("Content-Disposition"):
-                continue
-            has_fields = True
-            name = self._header_param(headers, "name") or ""
-            filename = self._header_param(headers, "filename")
-            if filename is None:
-                # 普通字段保留下来交给业务使用
-                fields[name] = data.decode("utf-8", "replace")
-                continue
-            files.append((name, filename, data, error))
+            if headers.get("Content-Disposition"):
+                has_fields = True
+                name = self._header_param(headers, "name") or ""
+                filename = self._header_param(headers, "filename")
+                if filename is None:
+                    # 普通表单字段交给业务使用
+                    fields[name] = data.decode("utf-8", "replace")
+                else:
+                    files.append((name, filename, data, 3 if truncated else 0))
+
+            if truncated:
+                break
+            position = next_position + len(delimiter)
+
         return files, fields, has_fields
 
     def _collect_uploads(self, files):
         """
         收集上传文件：支持 upImg、upImg[]、upImg1~N。
-
         每个文件保留原始序号，用于匹配 upMaxWH 对应项；空 filename 的槽位直接跳过。
         """
         entries = []
@@ -503,7 +511,7 @@ class ShearPhoto(object):
 
         uploads = []
         for index, filename, data, error in entries:
-            # 空 filename 的槽位（没选文件）直接跳过，方便前端固定传 3 个字段
+            # 没选文件的空槽位跳过，方便前端固定传 3 个字段
             if filename == "":
                 continue
             uploads.append({"index": index, "data": data, "error": error})
@@ -537,7 +545,7 @@ class ShearPhoto(object):
             size = self._webp_size(data)
             ext = "webp"
         elif self._is_other_image(data):
-            # 是图片但类型不在允许列表，ext 留空，校验时按"图片类型与后端设置不符"拒绝
+            # 是图片但类型不在允许列表，ext 留空，后续按"图片类型与后端设置不符"拒绝
             return {"width": 0, "height": 0, "ext": ""}
         else:
             return None
@@ -611,9 +619,8 @@ class ShearPhoto(object):
 
     def _is_other_image(self, data):
         """
-        PHP 的 getimagesize 还能识别这些真实图片格式，但它们不在允许列表里。
-        只需要认出"是图片"，宽高不解析，校验时会在类型这一步被拒绝，
-        这样错误提示是"图片类型与后端设置不符"而不是"无法识别"。
+        识别不在允许列表里的常见图片格式（BMP / ICO / TIFF / PSD / SWF / XBM / JPEG2000 / HEIC/AVIF）。
+        只判断"是图片"，宽高不解析，后续类型校验会返回"图片类型与后端设置不符"。
         """
         if data[:2] == b"BM" or data[:4] == b"\x00\x00\x01\x00":
             return True
@@ -631,18 +638,25 @@ class ShearPhoto(object):
             return True
         return False
 
-    # ── 配置解析：把 shearphoto.config.py 变成运行时能用的值 ─────────────────────────
+    # ── 配置解析：把 shearphoto.config.py 变成运行时直接复用的值 ─────────────
 
     def _config(self, key):
-        """读取配置项：默认参数只写在 shearphoto.config.py 里，代码不兜底，缺哪项直接报错。"""
+        """读取配置项：默认参数只写在 shearphoto.config.py，代码不兜底，缺项直接报错。"""
         if key not in self.config:
             raise ShearPhotoError("请先在 shearphoto.config.py 中配置 " + key)
         return self.config[key]
 
     def _config_text(self, key):
-        """读取字符串配置项并去掉首尾空白。"""
+        """读取字符串配置并去掉首尾空白。"""
         value = self._config(key)
         return "" if value is None else str(value).strip()
+
+    def _required_text(self, key, message):
+        """读取必填文本配置；为空时抛出指定提示。"""
+        value = self._config_text(key)
+        if not value:
+            raise ShearPhotoError(message)
+        return value
 
     def _is_numeric(self, value):
         """对应 PHP 的 is_numeric：数字或纯数字字符串。"""
@@ -672,7 +686,7 @@ class ShearPhoto(object):
         return int(number) if math.isfinite(number) else 0
 
     def _parse_proportion(self, value):
-        """单个比例值：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 None。"""
+        """解析单个比例：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 None。"""
         if not isinstance(value, (str, int, float)) or isinstance(value, bool):
             return None
         text = str(value).strip()
@@ -693,52 +707,36 @@ class ShearPhoto(object):
             return None
         return number if math.isfinite(number) and number > 0 else None
 
-    def _resolve_save_dir(self):
-        """保存目录：原样使用，主程序不做任何拼接；相对路径按进程工作目录解析。"""
-        directory = self._config_text("saveDir")
-        if not directory:
-            raise ShearPhotoError("请先在 shearphoto.config.py 中配置 saveDir")
-        return directory
-
-    def _resolve_save_url(self):
-        """返回给前端的图片 URL 前缀：原样使用，主程序不补斜杠、不改分隔符，必须是可直接访问的完整地址。"""
-        url = self._config_text("saveUrl")
-        if not url:
-            raise ShearPhotoError("请先在 shearphoto.config.py 中配置 saveUrl")
-        return url
-
     def _upload_rule(self):
         """
-        读取上传规则：
-
-        - upMaxWH 为列表时，第 N 项对应第 N 张的宽高上限，列表长度即最多张数，upMaxCount 忽略；
-        - upMaxWH 为数字时，所有图片宽高统一限制为该数字，最多张数由 upMaxCount 控制（0 不限制）。
+        上传规则：
+        - upMaxWH 为列表 / 元组：第 N 项限制第 N 张，长度即最多张数（upMaxCount 忽略）
+        - upMaxWH 为数字：所有图片统一上限，最多张数由 upMaxCount 控制（0 不限制）
         """
         value = self._config("upMaxWH")
         if isinstance(value, (list, tuple)):
-            limits = [max(0, int(item)) for item in value]
+            limits = [max(0, self._php_int(item)) for item in value]
             return {"uniform": False, "limit": 0, "limits": limits, "maxCount": len(limits)}
         return {
             "uniform": True,
-            "limit": max(0, int(value)),
+            "limit": max(0, self._php_int(value)),
             "limits": [],
-            "maxCount": max(0, int(self._config("upMaxCount")))
+            "maxCount": max(0, self._php_int(self._config("upMaxCount")))
         }
 
     def _proportions(self):
-        """截图比例列表：支持单个值或列表；列表时每张图片符合任意一项即可；空列表表示不校验比例。"""
+        """比例列表：支持单值或列表；非法项跳过并去重；空列表表示不校验比例。"""
         value = self._config("proportional")
         items = value if isinstance(value, (list, tuple)) else [value]
         result = []
         for item in items:
             number = self._parse_proportion(item)
-            # 跳过非法项并去重，避免报错信息里出现重复比例
             if number is not None and number not in result:
                 result.append(number)
         return result
 
     def _fixed_tolerance(self):
-        """比例容差：auto 走自动规则，数字表示固定像素容差。"""
+        """比例容差：auto 自动计算（返回 None）；数字表示固定像素容差；非法值按 auto 处理。"""
         value = self._config("proportionalTolerance")
         if isinstance(value, str) and value.strip() == "auto":
             return None
@@ -749,10 +747,10 @@ class ShearPhoto(object):
         return None
 
     def _allowed_image_types(self):
-        """读取允许的图片类型，仅以 imageTypes 为准；jpeg / jpe / jfif 统一成 jpg。"""
+        """读取允许的图片类型，仅以 imageTypes 列表为准；jpeg / jpe / jfif 统一成 jpg。"""
         value = self._config("imageTypes")
         if not isinstance(value, (list, tuple)):
-            value = []
+            raise ShearPhotoError("shearphoto.config.py 的 imageTypes 必须是列表")
         allowed = set()
         for item in value:
             name = str(item).strip().lower().lstrip(".")
@@ -762,81 +760,68 @@ class ShearPhoto(object):
                 allowed.add(name)
         return allowed
 
+    def _build_cors_headers(self):
+        """预先拼好本次启动要输出的 CORS 头；cors 留空返回空列表。"""
+        if not self.cors:
+            return []
+        headers = [
+            ("Access-Control-Allow-Origin", self.cors),
+            ("Access-Control-Allow-Methods", "POST, OPTIONS"),
+            ("Access-Control-Allow-Headers", "Content-Type"),
+            # 缓存预检结果，减少跨域请求的 OPTIONS 次数
+            ("Access-Control-Max-Age", "86400")
+        ]
+        if self.cors != "*":
+            headers.append(("Vary", "Origin"))
+        return headers
+
     # ══════════════════════════════════════════════════════════════════════
-    #   业 务 逻 辑 区（类的底部，只改下面两个方法）
+    #   业 务 逻 辑 区：只需要改下面两个方法
+    #
+    #   接口（POST multipart/form-data）
+    #     文件字段：upImg / upImg[] / upImg1~N，按顺序对应 upMaxWH 每一项
+    #     业务参数：fields，即表单普通字段（前端 extraParams 或 SendServer(postData) 提交）
+    #
+    #   成功：HTTP 200，返回数组，顺序与上传一致
+    #     [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg",
+    #       "ImgWidth":250,"ImgHeight":250}, ...]
+    #     ImgUrl = saveUrl + 文件名，前端原样使用
+    #
+    #   失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
+    #     校验不通过不会写入任何文件
     # ══════════════════════════════════════════════════════════════════════
 
-    # ──────────────────────────────────────────────────────────────────────
-    #                          接 口 说 明
-    # ----------------------------------------------------------------------
-    # 接收（POST multipart/form-data）
-    #   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-    #   fields                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
-    #
-    # 成功：HTTP 200，返回数组，顺序与上传一致
-    #   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-    #   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
-    #
-    # 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-    #   校验不通过不会写入任何文件
-    # ──────────────────────────────────────────────────────────────────────
-
-    # ┌──────────────────────────────────────────────────────────────────┐
-    # │  业 务 逻 辑 ①：存图之前检查                                        │
-    # │                                                                  │
-    # │  fields  就是前端提交的业务参数：userid、token 这些表单字段         │
-    # │  files   本次每张图的摘要：index、size、ext、width、height          │
-    # │                                                                  │
-    # │  返回 True 或什么都不返回（None）→ 继续存                          │
-    # │  返回 False                       → 整批拒绝，前端：业务校验未通过  │
-    # │  抛 ShearPhotoError("文案")       → 整批拒绝，前端看到你的文案     │
-    # │                                                                  │
-    # │  上面三种拒绝，磁盘上都不会产生文件。                              │
-    # └──────────────────────────────────────────────────────────────────┘
     def before_save(self, fields, files):
-        """写盘之前调用；返回 False 或抛出 ShearPhotoError 都会整批拒绝，且不产生任何文件。"""
-        # ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
+        """
+        写盘之前调用；返回 False 或抛出 ShearPhotoError 都会整批拒绝，且不产生任何文件。
 
-        # 例：没登录就别传
+        fields：业务参数字典（userid、token 等）
+        files ：每张图摘要列表 [{index, size, ext, width, height}, ...]
+        返回 True / None 继续保存；返回 False 整批拒绝（前端收到“业务校验未通过”）
+        """
+        # ↓↓↓ 在这里写你的校验：登录、配额、内容审核、去重等 ↓↓↓
+
+        # 例：未登录直接拒绝，前端看到自定义文案
         # if not fields.get("userid"):
         #     raise ShearPhotoError("请先登录")
         #
-        # 例：配额不够就拒绝
+        # 例：配额不够返回 False
         # if user["remaining"] < len(files):
         #     return False
 
         return True
 
-    # ──────────────────────────────────────────────────────────────────────
-    #                          接 口 说 明
-    # ----------------------------------------------------------------------
-    # 接收（POST multipart/form-data）
-    #   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-    #   fields                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
-    #
-    # 成功：HTTP 200，返回数组，顺序与上传一致
-    #   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-    #   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
-    #
-    # 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-    #   校验不通过不会写入任何文件
-    # ──────────────────────────────────────────────────────────────────────
-
-    # ┌──────────────────────────────────────────────────────────────────┐
-    # │  业 务 逻 辑 ②：全部存好之后做事                                    │
-    # │                                                                  │
-    # │  fields  同上                                                      │
-    # │  result  已保存的文件：                                            │
-    # │           [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, ...]      │
-    # │                                                                  │
-    # │  没有返回值；这里抛错只记日志，图片已经存好、前端照常收到结果。      │
-    # │  需要"入库失败就撤销上传"，请把检查放到 before_save。               │
-    # └──────────────────────────────────────────────────────────────────┘
     def after_save(self, fields, result):
-        """全部写盘成功之后调用；这里抛错只记日志，不影响本次响应。"""
-        # ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓
+        """
+        全部写盘成功之后调用；入库、记账、发通知等后置处理。
 
-        # 例：把地址写进数据库
+        fields：业务参数字典
+        result：已保存文件列表 [{"ImgUrl","ImgName","ImgWidth","ImgHeight"}, ...]
+        这里抛错只记日志，图片已经保存好、前端照常收到结果；需要失败时撤销上传请放到 before_save。
+        """
+        # ↓↓↓ 在这里写你的后置处理：入库、记账、发消息等 ↓↓↓
+
+        # 例：把保存结果写进数据库
         # db.insert_files(fields.get("userid"), result)
         pass
 
