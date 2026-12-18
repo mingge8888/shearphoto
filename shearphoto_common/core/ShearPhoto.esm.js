@@ -8223,7 +8223,9 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			arg.mobileUI = mobileLayout;
 			this.applyMobile(mobileLayout);
 		}
-		if (this.ImgWidth) {
+		/*完成界面与初始选图界面不参与编辑态预览：完成层显示期间不断改视口（尤其跨断点）时，
+		  不能重建/打开预览 DOM，否则会把已隐藏的特效栏和预览区重新显示出来*/
+		if (editing) {
 			const oldPreviewDom = this.preview.dom;
 			syncPreviewDom(this, arg);
 			/*预览 DOM 刚创建或重建：再算一次，把预览区的实际间隔也算进最大承载宽度*/
