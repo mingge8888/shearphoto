@@ -3296,7 +3296,7 @@ function isStableWidthBox(el, widgetOuter) {
   自身宽度可能为 0 或被子组件外框撑大，不能直接拿来当百分比基准；
   沿祖先链向上找到宽度独立的包含块，扣除祖先内边距/边框/外边距、同层兄弟占位和间距，
   得到容器内容区域可用的宽度（clientWidth 口径，不含滚动条）*/
-function getAutoContainerWidth(el, widgetOuter) {
+function getAutoContainerWidth(el, widgetOuter, metrics) {
 	let node = el;
 	let parent;
 	let extra;
@@ -3324,6 +3324,7 @@ function getAutoContainerWidth(el, widgetOuter) {
 			usage = flexRow ? siblingHorizontalUsage(parent, node, true) : { basis: 0, min: 0 };
 			basisAvail = parentContent - usage.basis - extra;
 			minAvail = parentContent - usage.min - extra;
+			if (metrics) metrics.maxWidth = minAvail > 0 ? minAvail : 0;
 			/*同级 flex 兄弟可收缩时，插件太窄会让整体比例失衡：
 			  在兄弟收缩到 min-width 的范围内，尽量保证插件有默认宽度 500px 的可用空间*/
 			if (minAvail > basisAvail) {
@@ -3366,17 +3367,24 @@ function measureContainerLayoutWidth(container, widget) {
 	const el = resolveContainerElement(container);
 	const widgetOuter = widget && typeof widget.getBoundingClientRect === "function" ?
 		widget.getBoundingClientRect().width : (widget ? (widget.offsetWidth || 0) : 0);
+	const metrics = {};
 	let direct;
 	let autoWidth;
-	if (!el) return { width: 0, auto: false };
+	if (!el) return { width: 0, maxWidth: 0, auto: false };
 	direct = readElementContentWidth(el);
 	if (direct > 0 && isStableWidthBox(el, widgetOuter)) {
-		return { width: direct, auto: false };
+		return { width: direct, maxWidth: direct, auto: false };
 	}
-	autoWidth = getAutoContainerWidth(el, widgetOuter);
-	if (autoWidth > 0) return { width: capElementMaxWidth(el, autoWidth), auto: true };
-	if (direct > 0) return { width: direct, auto: false };
-	return { width: 0, auto: true };
+	autoWidth = getAutoContainerWidth(el, widgetOuter, metrics);
+	if (autoWidth > 0) {
+		return {
+			width: capElementMaxWidth(el, autoWidth),
+			maxWidth: metrics.maxWidth > 0 ? capElementMaxWidth(el, metrics.maxWidth) : capElementMaxWidth(el, autoWidth),
+			auto: true
+		};
+	}
+	if (direct > 0) return { width: direct, maxWidth: direct, auto: false };
+	return { width: 0, maxWidth: 0, auto: true };
 }
 
 /*挂载容器宽度（沿用原逻辑：clientWidth 不含滚动条；空容器按视口兜底预留 32px）*/
@@ -3400,6 +3408,24 @@ function getScopeContainerWidth(arg, widget, mobileLayout) {
 		if (info.width > 0) return mobileLayout ? info.width : Math.floor(info.width);
 	}
 	return getContainerWidth(arg.container);
+}
+
+/*预览配置里是否包含百分比项：百分比预览要用不随组件外框变化的外部可用宽度作基准，避免撑大容器后来回迭代*/
+function previewHasPercent(value) {
+	let i;
+	if (typeof value === "string") return RE_PERCENT.test(value.replace(RE_TRIM, ""));
+	if (!Array.isArray(value)) return false;
+	for (i = 0; i < value.length; i++) {
+		if (previewHasPercent(value[i])) return true;
+	}
+	return false;
+}
+
+/*预览百分比基准宽度：内容撑开型容器取祖先可用布局宽度，有独立宽度的容器直接取容器内容宽度*/
+function getPreviewBaseWidth(arg, widget, mobileLayout, fallback) {
+	let info = measureContainerLayoutWidth(arg.container, widget);
+	if (info.width > 0) return mobileLayout ? info.width : Math.floor(info.width);
+	return fallback;
 }
 
 /*className 判读与增删，统一维护移动端/完成态的状态类名*/
@@ -6354,9 +6380,13 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	if (!instance.preview.dom) {
 		const previewBase = previewBaseFor(arg, !!arg.mobileUI);
 		if (previewEnabled(arg, !!arg.mobileUI)) {
+			const previewWidget = instance.dom && instance.dom.root ? instance.dom.root.parentNode : null;
+			let previewLayoutWidth = getScopeContainerWidth(arg, previewWidget, !!arg.mobileUI);
+			if (previewHasPercent(previewBase)) {
+				previewLayoutWidth = getPreviewBaseWidth(arg, previewWidget, !!arg.mobileUI, previewLayoutWidth);
+			}
 			const previewPixels = previewLayout({ preview: clonePreview(previewBase) },
-				getScopeContainerWidth(arg, instance.dom && instance.dom.root ? instance.dom.root.parentNode : null, !!arg.mobileUI),
-				arg.scopeHeight);
+				previewLayoutWidth, arg.scopeHeight);
 			if (previewPixels.sizes.length > 0) arg.preview = previewPixels.sizes;
 			instance.preview.run(arg, instance);
 		} else {
@@ -7952,12 +7982,25 @@ class ShearPhoto {
 		/*PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight*/
 		baseWidth = mobileLayout ? arg.mobileScopeWidth : arg._spBaseWidth;
 		baseHeight = mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
-		/*容器宽度只读一次：百分比/auto 宽度取稳定可用的布局宽度（不含滚动条、不被组件外框撑大），
-		  固定像素宽度沿用原逻辑，避免改变自适应容器随组件外框撑开的原行为*/
+		/*容器宽度只读一次：百分比/auto 宽度取稳定可用的布局宽度（不含滚动条、不被组件外框撑大）；
+		  固定像素宽度遇到内容撑开型容器时取外部最大可用布局宽度（含可收缩兄弟），
+		  避免读到被上一轮预览撑大的宽度后再反过来多轮迭代*/
 		if (typeof baseWidth === "string") {
 			containerWidth = getScopeContainerWidth(arg, widget, mobileLayout);
-		} else if (typeof containerWidth !== "number") {
-			containerWidth = getContainerWidth(arg.container);
+		} else {
+			let fixedFromAuto = false;
+			/*编辑态且固定像素宽度时，内容撑开型容器用外部最大可用布局宽度排版，
+			  避免读到被预览撑大的容器宽度后反复回流；初始选图/完成界面仍沿用原宽度逻辑*/
+			if (editing) {
+				const layoutInfo = measureContainerLayoutWidth(arg.container, widget);
+				if (layoutInfo.auto && layoutInfo.maxWidth > 0) {
+					containerWidth = mobileLayout ? layoutInfo.maxWidth : Math.floor(layoutInfo.maxWidth);
+					fixedFromAuto = true;
+				}
+			}
+			if (!fixedFromAuto && typeof containerWidth !== "number") {
+				containerWidth = getContainerWidth(arg.container);
+			}
 		}
 		/*容器尚未测量时用布局视口宽度兜底（不含滚动条），避免百分比解析成 0*/
 		if (!(containerWidth > 0)) containerWidth = readLayoutViewportWidth();
@@ -8059,16 +8102,21 @@ class ShearPhoto {
 		hasPreview = editing && Array.isArray(previewBase) && previewBase.length > 0;
 		/*特效区宽、两侧栏间隔、截图区边框都实时占容器宽度；关闭的侧栏对应部分为 0*/
 		effectsWidth = effectsShown ? (arg._spEffectsWidth || 0) : 0;
-		/*第 2 步：预览区单格宽高上限 = (容器宽度 - 特效区宽度) × 0.3；特效区关闭时按容器宽度算*/
-		previewMax = previewMaxSize(containerWidth, effectsWidth);
+		/*预览百分比使用稳定布局宽度作基准；否则固定 scopeWidth 的内容撑开型容器会被预览撑大后反复迭代*/
+		let previewBaseWidth = containerWidth;
+		if (hasPreview && previewHasPercent(previewBase)) {
+			previewBaseWidth = getPreviewBaseWidth(arg, widget, mobileLayout, containerWidth);
+		}
+		/*第 2 步：预览区单格宽高上限 = (基准宽度 - 特效区宽度) × 0.3；特效区关闭时按基准宽度算*/
+		previewMax = previewMaxSize(previewBaseWidth, effectsWidth);
 		/*预览配置一次解析成像素并封顶，两个排版分支和迭代过程共用，避免重复解析百分比*/
-		previewPixels = hasPreview ? resolvePreviewPixels(previewBase, containerWidth, previewMax) : [];
+		previewPixels = hasPreview ? resolvePreviewPixels(previewBase, previewBaseWidth, previewMax) : [];
 		/*间隔只读一次：截图区排版用 total，移动端工具条占位直接复用 preview*/
 		gaps = pluginGaps(arg, this.preview && this.preview.dom, effectsShown, hasPreview);
-		/*百分比/auto 宽度且预览显示时，外层宽度还要加 2px（与 preview.open_ 的 rootWidth 计算保持一致），
-		  确保组件外框不超过容器可用宽度；固定像素宽度沿用原计算，保持容器随外框撑开的原行为*/
+		/*预览显示时外层宽度还要加 2px（与 preview.open_ 的 rootWidth 计算保持一致），
+		  避免每次布局把组件外框多撑出 2px 又触发下一轮 ResizeObserver 回流*/
 		chromeWidth = effectsWidth + gaps.total + scopeBorderWidth(arg.scope, this._scopeBorders) +
-			(hasPreview && typeof baseWidth === "string" ? 2 : 0);
+			(hasPreview ? 2 : 0);
 		preview = hasPreview ? clonePreview(previewBase) : arg.preview;
 		if (!editing) {
 			/*初始选图界面没有特效区和预览区：宽高取设定值与容器宽度的较小值；
@@ -8213,6 +8261,11 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			/*截图区尺寸没变，但特效区、工具条、滑块与完成界面可能随视口/语言变化*/
 			finishResponsiveLayout(this, effectsShown, true);
 			this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
+			/*记录本轮布局后的容器宽度/视口：组件外框把自适应容器撑开时，
+			  排队的 ResizeObserver 通知不再被当成新的外部视口变化再重排一次*/
+			this._responsiveLastWidth = getScopeContainerWidth(arg, widget, mobileLayout);
+			this._responsiveLastViewportWidth = viewportSize[0];
+			this._responsiveLastViewportHeight = viewportSize[1];
 			return;
 		}
 		arg.scopeWidth = size.width;
@@ -8236,6 +8289,9 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		this.resizeLayout();
 		finishResponsiveLayout(this, effectsShown, false);
 		this.syncResponsiveBoxState(widget, containerWidth, mobileLayout);
+		this._responsiveLastWidth = getScopeContainerWidth(arg, widget, mobileLayout);
+		this._responsiveLastViewportWidth = viewportSize[0];
+		this._responsiveLastViewportHeight = viewportSize[1];
 	}
 	/*切换移动端 / 桌面端标记，并调整选图层的归属*/
 	applyMobile(mobile) {
