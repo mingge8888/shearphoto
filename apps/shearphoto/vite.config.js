@@ -354,7 +354,8 @@ export default async function config(configEnv) {
 			dedupe: ["vue"]
 		},
 		/*产物布局：dist/index.html + favicon.ico / apple-touch-icon.png（copyPaths 复制），
-		  JS / CSS / 图片统一收进 dist/static/：static/js/（入口 index-<hash>.js，含 worker 与 lang）、
+		  JS / CSS / 图片统一收进 dist/static/：static/js/（入口 index-<hash>.js 与核心 chunk）、
+		  static/js/shearphoto-plugin/（特效 / GIF / HEIC 运行时 chunk、*-worker.js 与 lang/ 语言包）、
 		  static/css/、static/images/；CSS 名同样是 index-<hash>.css*/
 		build: shearphotobuild({
 			jsDir: "static/js",

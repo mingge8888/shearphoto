@@ -344,7 +344,8 @@ export function localOnlyUrls() {
  *   pluginName：运行时模块源码目录名，默认 shearphoto-plugin；
  *   pluginDir：运行时模块 chunk 目录，默认 <jsDir>/<pluginName>；langDir：语言包 chunk 目录，默认与 jsDir 相同；
  *   chunkName：非入口 chunk 文件名模板，默认 [name]-[hash]；
- *   cssName / entryName：CSS 与入口文件名模板，默认 index-[hash]
+ *   cssName / entryName：CSS 与入口文件名模板，默认 index-[hash]；
+ *   Worker 静态资源（shearphoto-*-worker.js）同样收进 pluginDir，文件名保持 [name]-[hash]
  */
 export function shearphotobuild(options) {
 	const opts = options || {};
@@ -360,6 +361,8 @@ export function shearphotobuild(options) {
 	/*运行时模块（特效 / GIF / HEIC / 语言包）的源码路径特征：Chunk 统一收进 pluginDir*/
 	const pluginRe = new RegExp("[\\\\/]" + pluginName + "[\\\\/]");
 	const pluginLangRe = new RegExp("[\\\\/]" + pluginName + "[\\\\/]lang[\\\\/]");
+	/*Worker 脚本以静态资源形式产出：和运行时模块一起收进 pluginDir，不散落在 js 根*/
+	const workerAssetRe = /(?:^|[\\/])shearphoto-[^\\/]*-worker\.js$/i;
 	/*CSS 与入口都沿用 index-<hash> 的惯例：index-<hash>.js / index-<hash>.css*/
 	const cssName = opts.cssName || "index-[hash]";
 	const entryName = opts.entryName || "index-[hash]";
@@ -381,6 +384,7 @@ export function shearphotobuild(options) {
 					const ext = path.extname(source).toLowerCase();
 					if (ext === ".css") return cssDir + "/" + cssName + "[extname]";
 					if (IMAGE_EXTENSIONS.has(ext)) return imageDir + "/[name]-[hash][extname]";
+					if (workerAssetRe.test(source)) return pluginDir + "/[name]-[hash][extname]";
 					return jsDir + "/[name]-[hash][extname]";
 				}
 			}
