@@ -41,23 +41,23 @@ const demoAlbum = [
 
 /* 三个实例共用参数（完整参数见 官方开发手册.html） */
 const baseOptions = {
-	lang: "zh",                      // 界面语言
-	localSave: false,                // false 走服务器保存；实例一单独设为 true 本地保存
-	uploadUrl: "/api/shearphoto",    // 后端保存接口；localSave: true 时不请求
-	extraParams: { userId: 1, token: "demo-token" }, // 额外提交参数
-	scopeWidth: 500,                 // 编辑区宽
-	scopeHeight: 500,                // 编辑区高（百分比/auto 取当前截框实际宽度百分比；sh、sw 都固定数值时按 sh/sw 比例；sh 固定而 sw 百分比/auto 时直接取 sh 值）
-	proportional: [1, "35%", "35%"], // [宽高比, 截框宽, 截框高]
-	outputSizes: [250, 100, 50],     // 输出尺寸上限（必填，数量=生成张数）
-	preview: ["12%"],                // 预览框尺寸
-	previewRound: true,              // 预览框圆形
-	roundCrop: true,                 // 截框圆形
-	loadTip: false,                  // 外部操作不显示顶部提示
-	HTML5Effects: true,              // 截图特效栏
-	HTML5ZIP: [1200, 1],             // 载入前压缩 [最大边, 质量]
-	translate3d: true,               // 使用 GPU 位移
-	beforeSubmit: function (postData) { return true; }, // 提交前钩子；返回 false 取消提交
-	complete: function (result) { console.log("截图完成", result); } // 截图完成回调
+	lang: "zh",                                  // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de
+	localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
+	uploadUrl: "/api/shearphoto",                // 截图上传接口地址；localSave: true 时不请求后端
+	extraParams: { userId: 1, token: "demo-token" }, // 追加提交给后端的自定义参数，原样放入 postData
+	scopeWidth: 500,                             // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
+	scopeHeight: 500,                            // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制
+	proportional: [1, "35%", "35%"],             // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+	outputSizes: [250, 100, 50],                 // 输出尺寸上限（必填）；数组长度就是生成并上传的截图张数
+	preview: ["12%"],                            // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+	previewRound: true,                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
+	roundCrop: true,                             // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+	loadTip: false,                              // 导入图片后是否显示“可以拖动或拉伸蓝边框进行截图”的顶部提示
+	HTML5Effects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
+	HTML5ZIP: [1200, 1],                         // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
+	translate3d: true,                           // 是否使用 translate3d 移动大图（GPU 加速）
+	beforeSubmit: function (postData) { return true; }, // 提交前钩子：可直接修改 postData；返回 false 取消提交
+	complete: function (result) { console.log("截图完成", result); } // 截图完成回调；参数 result 为后端返回数据或本地 Blob 结果
 };
 
 /* 实例就绪：导入示例相册并显示徽章（demo 演示用） */
@@ -72,33 +72,33 @@ window.ShearPhoto.MINGGE(function () {
 	const photo = new ShearPhoto;
 	window.demoPhoto = photo;
 	photo.init(Object.assign({}, baseOptions, {
-		container: "shearphoto_demo1",
-		localSave: true,
-		ready: demoReady
+		container: "shearphoto_demo1",              // 挂载容器 id（页面中对应的空 DIV）
+		localSave: true,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
+		ready: demoReady                            // 初始化完成回调，参数为当前插件实例
 	}));
 
 	// 实例 2：自由方形截框，截框初始宽高为编辑区的 25%
 	const photo2 = new ShearPhoto;
 	photo2.init(Object.assign({}, baseOptions, {
-		container: "shearphoto_demo2",
-		proportional: [0, "25%", "25%"],
-		preview: "12%",
-		mobilePreview: "12%",
-		roundCrop: false,
-		previewRound: false,
-		ready: demoReady
+		container: "shearphoto_demo2",              // 挂载容器 id（页面中对应的空 DIV）
+		proportional: [0, "25%", "25%"],            // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+		preview: "12%",                             // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+		mobilePreview: "12%",                       // 移动端专用预览尺寸：规则同 preview；默认 false 关闭，写 "auto" 跟随 global preview
+		roundCrop: false,                           // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+		previewRound: false,                        // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
+		ready: demoReady                            // 初始化完成回调，参数为当前插件实例
 	}));
 
 	// 实例 3：3:4 长方形截框，关闭截图特效栏
 	const photo3 = new ShearPhoto;
 	photo3.init(Object.assign({}, baseOptions, {
-		container: "shearphoto_demo3",
-		proportional: [0.75, "35%"],
-		preview: [["9%", "12%"]],
-		roundCrop: false,
-		previewRound: false,
-		HTML5Effects: false,
-		ready: demoReady
+		container: "shearphoto_demo3",              // 挂载容器 id（页面中对应的空 DIV）
+		proportional: [0.75, "35%"],                // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
+		preview: [["9%", "12%"]],                   // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
+		roundCrop: false,                           // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
+		previewRound: false,                        // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
+		HTML5Effects: false,                        // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
+		ready: demoReady                            // 初始化完成回调，参数为当前插件实例
 	}));
 
 	/* 常用接口：左侧外部接口按钮直接调用（与插件内置工具条同一套 API） */
@@ -114,7 +114,7 @@ window.ShearPhoto.MINGGE(function () {
 		"ratio-34": () => photo.SetProportional(3 / 4), // 截框 3:4
 		save: () => photo.SendServer(photo.arg.extraParams), // 保存截图
 		"tip-hide": () => photo.hideTip(), // 收起提示
-		lang: (code) => photo.setLang(code), // 切换语言
+		lang: (code) => photo.setLang(code),        // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de
 		tip: (type) => photo.showTip("这是一条自定义顶部提示，3 秒后自动收起。", { type, duration: 3000 }), // 呼起提示
 		file: (file) => photo.loadFile(file) // 外部 input 选图
 	};
