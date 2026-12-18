@@ -297,6 +297,38 @@ const LANG = {
 /*当前语言：全局唯一，多实例以最后设置的为准*/
 let currentLang = "zh";
 
+/*占位符替换：等价于 /\{(\w+)\}/g，但避免每次取词都新建正则与替换回调*/
+function formatLangText(text, args) {
+	const length = text.length;
+	let index = 0;
+	let start = 0;
+	let result = "";
+	let matched = false;
+	while (index < length) {
+		if (text.charCodeAt(index) !== 123) {
+			index++;
+			continue;
+		}
+		let end = index + 1;
+		let code = end < length ? text.charCodeAt(end) : 0;
+		while (end < length && ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95)) {
+			end++;
+			code = end < length ? text.charCodeAt(end) : 0;
+		}
+		if (end > index + 1 && code === 125) {
+			matched = true;
+			result += text.slice(start, index);
+			const value = args[text.slice(index + 1, end)];
+			result += value == null ? text.slice(index, end + 1) : String(value);
+			index = end + 1;
+			start = index;
+			continue;
+		}
+		index++;
+	}
+	return matched ? result + text.slice(start) : text;
+}
+
 /*取词：args.lang 指定 → 当前语言 → zh → 告警并返回 key 本身。占位符 {name} 换成 args.name，缺参保留原样*/
 function t(key, args) {
 	const lang = (args && args.lang) || currentLang;
@@ -305,11 +337,7 @@ function t(key, args) {
 	if (Object.prototype.hasOwnProperty.call(pack, key)) text = pack[key];
 	else if (pack !== LANG.zh && Object.prototype.hasOwnProperty.call(LANG.zh, key)) text = LANG.zh[key];
 	else return key;
-	if (args && text.indexOf("{") >= 0) {
-		text = text.replace(/\{(\w+)\}/g, function(match, name) {
-			return args[name] == null ? match : String(args[name]);
-		});
-	}
+	if (args && text.indexOf("{") >= 0) text = formatLangText(text, args);
 	return text;
 }
 /*--------------------------界面文案（语言包）结束-------------------------------------------------------------------------------*/
@@ -478,8 +506,9 @@ class DragMoveHandler {
 function applyCropResizeDrag(state, eve) {
 	const this_ = state.this_;
 	if (this_.pinchActive) return false;
-	const eveclientX = this_.eveMold[3](eve, "clientX"),
-		eveclientY = this_.eveMold[3](eve, "clientY"),
+	const point = this_.eveMold[3];
+	const eveclientX = point(eve, "clientX"),
+		eveclientY = point(eve, "clientY"),
 		argform = this_.arg.form;
 	let iW = state.PNW * (eveclientX - state.disX);
 	let iH = state.PNH * (eveclientY - state.disY);
@@ -510,8 +539,9 @@ function applyCropResizeDrag(state, eve) {
 function applyMoveDivDrag(state, eve) {
 	const this_ = state.this_;
 	if (this_.pinchActive) return false;
-	const eveclientX = this_.eveMold[3](eve, "clientX"),
-		eveclientY = this_.eveMold[3](eve, "clientY");
+	const point = this_.eveMold[3];
+	const eveclientX = point(eve, "clientX"),
+		eveclientY = point(eve, "clientY");
 	const iL = clampRange(eveclientX - state.disX, -state.shifting[0], state.maxL);
 	const iT = clampRange(eveclientY - state.disY, -state.shifting[1], state.maxT);
 	this_.HTML5.setLT(state.argform, iL + "px", iT + "px");
@@ -666,21 +696,30 @@ function off(target, type, handler, options, records) {
 	}
 }
 
+/*一次性 load / error 双监听处理器：对象监听替代每次新建两个闭包，触发后自动解绑*/
+class LoadErrorHandler {
+	constructor(obj, onLoad, onError) {
+		this._obj = obj;
+		this._onLoad = onLoad;
+		this._onError = onError;
+		this._done = false;
+	}
+	handleEvent(event) {
+		if (this._done) return;
+		this._done = true;
+		const obj = this._obj;
+		off(obj, "load", this);
+		off(obj, "error", this);
+		if (event && event.type === "error") this._onError.call(obj, obj, event);
+		else this._onLoad.call(obj, obj, event);
+	}
+}
 /*一次性 load / error 双监听：任一事件触发后自动解绑两个监听，临时对象与回调不长期相互持有*/
 function bindLoadError(obj, onLoad, onError) {
 	if (!obj || !isFunction(obj.addEventListener)) return;
-	const handleLoad = function(event) {
-		off(obj, "load", handleLoad);
-		off(obj, "error", handleError);
-		onLoad.call(obj, obj, event);
-	};
-	const handleError = function(event) {
-		off(obj, "load", handleLoad);
-		off(obj, "error", handleError);
-		onError.call(obj, obj, event);
-	};
-	on(obj, "load", handleLoad);
-	on(obj, "error", handleError);
+	const handler = new LoadErrorHandler(obj, onLoad, onError);
+	on(obj, "load", handler);
+	on(obj, "error", handler);
 }
 
 /*拖拽按下公共前导：阻止默认行为、过滤双指/空触点、记录事件模式与起点坐标。
@@ -803,7 +842,7 @@ function shearClone(source) {
 /*数值解析：Symbol 等无法隐式转成字符串的输入统一回退 NaN，避免 parseFloat 抛异常*/
 function safeParseFloat(value) {
 	if (isSymbol(value)) return NaN;
-	return parseFloat(String(value));
+	return parseFloat(value);
 }
 
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
@@ -825,17 +864,20 @@ function withRoundClass(base, round) {
 	return round ? `${base} ${base}-round` : base;
 }
 
+/*HTML 属性转义表：模块级复用，避免每次替换都新建映射对象*/
+const HTML_ESCAPE_MAP = {
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	'"': "&quot;",
+	"'": "&#39;"
+};
+function escapeHtmlChar(ch) {
+	return HTML_ESCAPE_MAP[ch];
+}
 /*转义写入 HTML 属性的配置值，避免相册地址里的引号破坏结构或注入标签*/
 function escapeAttribute(value) {
-	return String(value === null || value === undefined ? "" : value).replace(RE_HTML_ESCAPE, function(ch) {
-		return {
-			"&": "&amp;",
-			"<": "&lt;",
-			">": "&gt;",
-			'"': "&quot;",
-			"'": "&#39;"
-		}[ch];
-	});
+	return String(value === null || value === undefined ? "" : value).replace(RE_HTML_ESCAPE, escapeHtmlChar);
 }
 
 /*错误明细里的地址：data URL 可能非常长，只保留前缀，避免错误对象占用大量内存*/
@@ -1762,7 +1804,7 @@ const Uploader = {
 		const this_ = context.instance;
 		const createResults = function() {
 			return new Promise(function(resolve, reject) {
-				createLocalSaveResults(this_, context.blobs, context.outputs, resolve, reject);
+				createLocalSaveResults(context.blobs, context.outputs, resolve, reject);
 			});
 		};
 		(async function() {
@@ -4278,7 +4320,7 @@ function releaseLocalResults(instance) {
 }
 
 /*脱离后端保存：把裁剪结果转成模拟服务端返回的数组*/
-function createLocalSaveResults(instance, blobs, outputs, success, fail) {
+function createLocalSaveResults(blobs, outputs, success, fail) {
 	let results = [];
 	let urls = [];
 	let pending = blobs.length;
@@ -4325,34 +4367,34 @@ function createLocalSaveResults(instance, blobs, outputs, success, fail) {
 	}
 
 	for (let i = 0; i < blobs.length; i++) {
-		(function(index, blob) {
-			const output = outputs[index];
-			let image;
-			let url;
-			if (output && output.blob === blob && output.width > 0 && output.height > 0) {
-				assign(index, blob, output.width, output.height);
+		const index = i;
+		const blob = blobs[i];
+		const output = outputs[index];
+		let image;
+		let url;
+		if (output && output.blob === blob && output.width > 0 && output.height > 0) {
+			assign(index, blob, output.width, output.height);
+			continue;
+		}
+		url = window.URL.createObjectURL(blob);
+		image = new Image();
+		bindLoadError(image, function(img) {
+			const width = img.naturalWidth || img.width,
+				height = img.naturalHeight || img.height;
+			window.URL.revokeObjectURL(url);
+			image = null;
+			if (failed) return;
+			if (!width || !height) {
+				error(t("error.local.sizeRead"));
 				return;
 			}
-			url = window.URL.createObjectURL(blob);
-			image = new Image();
-			bindLoadError(image, function(img) {
-				const width = img.naturalWidth || img.width,
-					height = img.naturalHeight || img.height;
-				window.URL.revokeObjectURL(url);
-				image = null;
-				if (failed) return;
-				if (!width || !height) {
-					error(t("error.local.sizeRead"));
-					return;
-				}
-				assign(index, blob, width, height);
-			}, function() {
-				window.URL.revokeObjectURL(url);
-				image = null;
-				error(t("error.local.read"));
-			});
-			image.src = url;
-		})(i, blobs[i]);
+			assign(index, blob, width, height);
+		}, function() {
+			window.URL.revokeObjectURL(url);
+			image = null;
+			error(t("error.local.read"));
+		});
+		image.src = url;
 	}
 }
 
@@ -6407,6 +6449,20 @@ const HTML5_PLAIN_METHODS = {
 	}
 };
 
+/*Blob 能力探测只做一次：首次 init 检测后缓存，后续实例直接复用结果*/
+let blobSupported = null;
+function isBlobSupported() {
+	if (blobSupported === null) {
+		try {
+			new Blob(["1"], { type: "text/plain" });
+			blobSupported = true;
+		} catch (error) {
+			blobSupported = false;
+		}
+	}
+	return blobSupported;
+}
+
 const shearphotohtml5 = {
 		Reg: new RegExp("translate3d\\((.*?)\\)", "i"),
 		HTML5LT: function(Transform) {
@@ -6656,20 +6712,28 @@ const shearphotohtml5 = {
 			this._effectName = "";
 			this.artwork && (this.artwork.className = "Aclick");
 		},
-		/*把特效应用到指定图片/画布：Worker 与 psLib 编排都在 effects.js 引擎里*/
-		runImageEffect: function(name, source, type, quality, success, fail) {
-			return applyImageEffect(source, name, type, quality, success, fail);
-		},
 		BlobRegExp: new RegExp("^data:.*base64,"),
+		/*dataURL → Blob：字符串快路径用 exec + slice，避免 replace 回调；非字符串保留原替换语义*/
 		FormBlob: function(dataURI) {
 			let byteString;
 			let splits = false;
-			const splits1 = dataURI.replace(this.BlobRegExp, function() {
+			let payload;
+			if (isString(dataURI)) {
+				const match = this.BlobRegExp.exec(dataURI);
+				if (match) {
+					splits = true;
+					payload = dataURI.slice(match.index + match[0].length);
+				} else {
+					payload = dataURI;
+				}
+			} else {
+				payload = dataURI.replace(this.BlobRegExp, function() {
 					splits = true;
 					return "";
 				});
-			if (splits) byteString = atob(splits1);
-			else byteString = unescape(splits1);
+			}
+			if (splits) byteString = atob(payload);
+			else byteString = unescape(payload);
 			const byteStringlength = byteString.length,
 				ia = new Uint8Array(byteStringlength);
 			for (let i = 0; i < byteStringlength; i++) {
@@ -6680,13 +6744,7 @@ const shearphotohtml5 = {
 			});
 		},
 		IfHTML5: function(transform, H5True) {
-			try {
-				new Blob(["1"], {
-					type: "text/plain"
-				});
-			} catch (e) {
-				H5True = false;
-			}
+			if (!isBlobSupported()) H5True = false;
 			transform && H5True && (this.canvas = true);
 		},
 		/*按当前截图参数生成单张裁剪图 Blob，供 beforeSubmit 或兜底使用*/
@@ -6955,7 +7013,6 @@ const shearphotopreview = {
 		domimg: false,
 		WH: new Array(2),
 		parentNodes: false,
-		SetPreview: function() {},
 		EffTrue: false,
 		handle: function(argarr, True, argOrHtml5, args) {
 			if (!this.dom || !this.domimg || !this._main || !this._arg) {
@@ -6968,6 +7025,7 @@ const shearphotopreview = {
 			const domimgA = this.domimg[0];
 			const clipNodes = this._clipNodes;
 			const leng = this.domimg[1];
+			const previewSizes = arg.preview;
 			const left = argarr.left;
 			const top = argarr.top;
 			const hasLeft = !isBoolean(left);
@@ -6983,14 +7041,15 @@ const shearphotopreview = {
 			const leftBorder = hasLeft ? left + arg.Border : 0;
 			const topBorder = hasLeft ? top + arg.Border : 0;
 			for (let i = 0; i < leng; i++) {
+				const previewItem = previewSizes[i];
 				const domimgi = domimgA[i];
 				/*contain：按预览框与截框宽高的较小比例缩放，完整显示截框范围；多出的空间上下左右居中*/
-				const pro = Math.min(arg.preview[i][0] / formAllW, arg.preview[i][1] / formAllH);
+				const pro = Math.min(previewItem[0] / formAllW, previewItem[1] / formAllH);
 				const clip = clipNodes[i],
 					clipW = Math.round(formAllW * pro) + "px",
 					clipH = Math.round(formAllH * pro) + "px",
-					clipL = Math.round((arg.preview[i][0] - formAllW * pro) / 2) + "px",
-					clipT = Math.round((arg.preview[i][1] - formAllH * pro) / 2) + "px";
+					clipL = Math.round((previewItem[0] - formAllW * pro) / 2) + "px",
+					clipT = Math.round((previewItem[1] - formAllH * pro) / 2) + "px";
 				if (clip) {
 					if (clip.style.width !== clipW) clip.style.width = clipW;
 					if (clip.style.height !== clipH) clip.style.height = clipH;
@@ -7630,7 +7689,6 @@ function releaseCamera(instance) {
 
 /*bindUI 第 4 段：拍照入口与无摄像头环境兜底*/
 function bindCameraUI(instance, up) {
-	const this_ = instance;
 	const arg = instance.arg;
 	const dom = instance.dom;
 	/*非安全环境（如局域网 HTTP 的 iPhone）没有 getUserMedia，
@@ -7864,7 +7922,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 			tt.DivH = CropBox.outer(instance.formH, instance.Mdouble);
 		},
 		zIndex: 100,
-		MoveFun: function(iL, iT, MoveScale) {
+		MoveFun: function(iL, iT) {
 			instance.formLeft = iL;
 			instance.formTop = iT;
 			/*同步记录当前位置，缩放图片时才能原样保持，而不是跳回上一次的位置*/
@@ -8129,6 +8187,9 @@ class shearphoto {
 		this._effectBusy = false;
 		this._busyLocked = false;
 		this._loadToken = 0;
+		this._pointAlignFrame = null;
+		this._responsiveFrame = null;
+		this._syncEffectsFrame = null;
 		this.uid = ++shearphotouid;
 		/*随机后缀，避免与用户页面已有 id 冲突*/
 		this.idPrefix = `shearphoto-${this.uid}_${Math.random().toString(36).slice(2, 7)}_`;
@@ -8317,13 +8378,16 @@ class shearphoto {
 	}
 	/*视口连续变化时逐帧对齐提示，避免等待响应式布局防抖的 160ms 内提示停在旧位置*/
 	schedulePointAlign() {
-		const this_ = this;
 		let align;
 		if (!this._pointClip || this._pointAlignRaf) return;
-		align = function() {
-			this_._pointAlignRaf = 0;
-			this_.positionPoint();
-		};
+		if (!this._pointAlignFrame) {
+			const this_ = this;
+			this._pointAlignFrame = function() {
+				this_._pointAlignRaf = 0;
+				this_.positionPoint();
+			};
+		}
+		align = this._pointAlignFrame;
 		if (isFunction(window.requestAnimationFrame)) {
 			this._pointAlignRaf = window.requestAnimationFrame(align);
 		} else {
@@ -8332,17 +8396,20 @@ class shearphoto {
 	}
 	/*拖动视口期间逐帧重排，避免防抖窗口内插件保持旧尺寸而溢出用户容器*/
 	scheduleResponsiveLayout(containerWidth) {
-		const this_ = this;
 		let run;
 		/*同一帧内多次 resize / ResizeObserver 只保留最新宽度，避免重复读取布局*/
 		this._responsivePendingWidth = containerWidth;
 		if (this._responsiveRaf) return;
-		run = function() {
-			this_._responsiveRaf = 0;
-			const width = this_._responsivePendingWidth;
-			this_._responsivePendingWidth = null;
-			this_.ResponsiveLayout(width);
-		};
+		if (!this._responsiveFrame) {
+			const this_ = this;
+			this._responsiveFrame = function() {
+				this_._responsiveRaf = 0;
+				const width = this_._responsivePendingWidth;
+				this_._responsivePendingWidth = null;
+				this_.ResponsiveLayout(width);
+			};
+		}
+		run = this._responsiveFrame;
 		if (isFunction(window.requestAnimationFrame)) {
 			this._responsiveRaf = window.requestAnimationFrame(run);
 		} else {
@@ -8743,7 +8810,6 @@ class shearphoto {
 			setFormSize(this, this.formW, this.formH);
 		}
 		/*配置已经生效：预览按新比例重算，大图原地不动，避免反复切换比例时页面抖动*/
-		if (this.preview && isFunction(this.preview.SetPreview)) this.preview.SetPreview(ratio);
 		movePhotoStill(this);
 		if (size && this.MoveDiv && isFunction(this.MoveDiv.DivWHFun)) this.MoveDiv.DivWHFun();
 		return true;
@@ -8776,7 +8842,6 @@ class shearphoto {
 			this_.reset();
 			this_.run.apply(this_, runImgUrl);
 			this_.HTML5.ImagesType = Type;
-			this_.preview.SetPreview(next[0]);
 		});
 		return true;
 	}
@@ -9782,7 +9847,6 @@ class shearphoto {
 		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		let visible;
 		let hasEffects;
-		const this_ = this;
 		if (!arg || !widget || !arg.mobileUI) return;
 		visible = effectsVisible(arg);
 		hasEffects = hasClass(widget, "shearphoto-mobile-effects");
@@ -9791,10 +9855,14 @@ class shearphoto {
 		visible ? addClass(widget, "shearphoto-mobile-effects") : removeClass(widget, "shearphoto-mobile-effects");
 		/*放到当前调用栈之后执行，避免预览/特效打开过程中重复排版*/
 		if (this._syncTimer) clearTimeout(this._syncTimer);
-		this._syncTimer = setTimeout(function() {
-			this_._syncTimer = null;
-			this_.ResponsiveLayout();
-		}, 0);
+		if (!this._syncEffectsFrame) {
+			const this_ = this;
+			this._syncEffectsFrame = function() {
+				this_._syncTimer = null;
+				this_.ResponsiveLayout();
+			};
+		}
+		this._syncTimer = setTimeout(this._syncEffectsFrame, 0);
 	}
 	/*只调整尺寸和位置，不重建 DOM，图片、旋转和特效都保留*/
 	resizeLayout() {
@@ -10881,6 +10949,9 @@ class shearphoto {
 			clearTimeout(this._syncTimer);
 			this._syncTimer = null;
 		}
+		this._pointAlignFrame = null;
+		this._responsiveFrame = null;
+		this._syncEffectsFrame = null;
 		if (isFunction(this.MoveDivEve)) {
 			this.MoveDivEve();
 			this.MoveDivEve = false;
@@ -11250,12 +11321,16 @@ shearphoto.addLang = function(code, dict) {
 };
 
 /*语言切换后特效名长度会变：通知所有存活实例按新文案重算布局，避免特效区变宽后挤出截图区*/
+function relayoutInstance(instance) {
+	if (instance && !instance._destroyed && instance.arg && isFunction(instance.ResponsiveLayout)) {
+		instance.ResponsiveLayout();
+	}
+}
 function relayoutInstances() {
-	LIVE_INSTANCES.forEach(function(instance) {
-		if (instance && !instance._destroyed && instance.arg && isFunction(instance.ResponsiveLayout)) {
-			instance.ResponsiveLayout();
-		}
-	});
+	LIVE_INSTANCES.forEach(relayoutInstance);
+}
+function clearInstanceLang(instance) {
+	if (instance) instance._lang = "";
 }
 
 /*四类文案节点一次查完，减少大页面上的 DOM 遍历次数*/
@@ -11303,9 +11378,7 @@ shearphoto.setLang = function(code, scope) {
 	if (!scope) {
 		currentLang = code;
 		/*全局切换覆盖所有实例，清掉单实例语言，后续按导入等操作跟随全局*/
-		LIVE_INSTANCES.forEach(function(instance) {
-			if (instance) instance._lang = "";
-		});
+		LIVE_INSTANCES.forEach(clearInstanceLang);
 		refreshLangNodes(document, code);
 		/*特效名变长/变短会改变 auto 特效区宽度，重新排版所有实例*/
 		relayoutInstances();
@@ -11929,7 +12002,7 @@ class Camera {
 		const this_ = this;
 		let video;
 		let token;
-		callback = isFunction(callback) ? callback : function() {};
+		callback = isFunction(callback) ? callback : noop;
 		/*getUserMedia 要求安全上下文：http 局域网 IP 下真机不可用，明确提示便于自查*/
 		if (window.isSecureContext === false) {
 			callback(new Error(t("error.cam.context")));
@@ -11985,7 +12058,7 @@ class Camera {
 			setStageRatio();
 			const playResult = video.play();
 			if (playResult && isFunction(playResult["catch"])) {
-				playResult["catch"](function() {});
+				playResult["catch"](noop);
 			}
 			callback(null);
 		})["catch"](function(err) {
