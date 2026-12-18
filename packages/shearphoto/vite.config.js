@@ -37,23 +37,20 @@ function workerFilesPlugin() {
 		enforce: "pre",
 		apply: "build",
 		async buildStart() {
-			const entries = Object.keys(WORKER_FILES);
-			const sources = await Promise.all(entries.map(function(key) {
-				return readMinified(WORKER_FILES[key].source);
+			const entries = Object.values(WORKER_FILES);
+			const sources = await Promise.all(entries.map(function(entry) {
+				return readMinified(entry.source);
 			}));
-			for (let i = 0; i < entries.length; i++) {
-				this.emitFile({
-					type: "asset",
-					fileName: WORKER_FILES[entries[i]].output,
-					source: sources[i]
-				});
-			}
+			entries.forEach((entry, index) => {
+				this.emitFile({ type: "asset", fileName: entry.output, source: sources[index] });
+			});
 		},
 		generateBundle(options, bundle) {
-			for (const name of Object.keys(bundle)) {
-				const item = bundle[name];
-				if (item.type !== "chunk" || item.code.indexOf(SOURCE_WORKER_DIR) < 0) continue;
-				item.code = item.code.split(SOURCE_WORKER_DIR).join(DIST_WORKER_DIR);
+			/*把适配层里的源码相对路径改为 dist 内 Worker 真实文件路径*/
+			for (const item of Object.values(bundle)) {
+				if (item.type === "chunk" && item.code.includes(SOURCE_WORKER_DIR)) {
+					item.code = item.code.replaceAll(SOURCE_WORKER_DIR, DIST_WORKER_DIR);
+				}
 			}
 		}
 	};

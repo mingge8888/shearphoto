@@ -955,12 +955,10 @@ try {
 /*GIF 库通过事件交接，不占用全局变量；编解码库内联在文件末尾，监听器必须先注册，
   未登记时 GIF 消息直接报错，由调用方回退主线程*/
 let gifLib = null;
-if (typeof self !== "undefined" && typeof self.addEventListener === "function") {
-	self.addEventListener("shearphoto:gif", function(event) {
-		const detail = event && event.detail;
-		if (detail && typeof detail.encode === "function") gifLib = detail;
-	});
-}
+self.addEventListener("shearphoto:gif", function(event) {
+	const detail = event && event.detail;
+	if (detail && typeof detail.encode === "function") gifLib = detail;
+});
 
 /*--------------------------GIF 管线：解码缓存 + 批量帧特效 + 编码--------------------------*/
 /*解码缓存：同一 GIF 只解码一次，切换特效时复用 raw 帧*/
@@ -1493,13 +1491,13 @@ function processEffect(data) {
 
 /*消息入口：子 Worker 分片任务直接回传，其余任务走 Promise 结果通道*/
 self.onmessage = function(event) {
-	const data = event.data,
-		isGif = data.type === "gif" || data.type === "gifDecode" || data.type === "gifEncode" || data.type === "gifEncodeBitmaps";
+	const data = event.data;
 	/*子 Worker 分片任务：同步处理并自行回传，不走下面的 Promise 结果通道*/
 	if (data.type === "gifEffectChunk") {
 		handleGifEffectChunk(data);
 		return;
 	}
+	const isGif = data.type === "gif" || data.type === "gifDecode" || data.type === "gifEncode" || data.type === "gifEncodeBitmaps";
 	function fail(error) {
 		self.postMessage({
 			id: data.id,

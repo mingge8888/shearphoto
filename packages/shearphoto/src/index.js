@@ -8,12 +8,17 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from 
 /*核心与样式只有一份源码：shearphoto_common，包内不再保留副本*/
 import "../../../shearphoto_common/static/css/shearphoto.css";
 
+/*当前已挂载的核心：SSR 环境没有 window 时返回 null*/
+function installedCore() {
+	return typeof window !== "undefined" ? window.shearphoto : null;
+}
+
 /*核心只加载一次：多个组件挂载复用同一个 Promise；失败后清缓存允许下次重试*/
 var coreLoading = null;
 function loadCore() {
 	if (!coreLoading) {
 		coreLoading = import("../../../shearphoto_common/core/shearphoto.js").then(function() {
-			var Core = window.shearphoto;
+			var Core = installedCore();
 			if (!Core) throw new Error("shearphoto: 核心文件加载失败");
 			installPluginLoader(Core);
 			return Core;
@@ -35,25 +40,35 @@ var pluginModules = {
 };
 
 /*Worker 脚本以真实文件发布（dist/chunks/shearphoto-plugin/），运行时直接用文件 URL 创建 Worker，
-  不创建 Blob；源码路径供 dev 直接读取插件目录，包构建时由 vite.config.js 改写成 dist 内相对路径*/
-var WORKER_URLS = {
-	gifEffects: new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif-effects-worker.js", import.meta.url).href,
-	heic: new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic-worker.js", import.meta.url).href
-};
+  不创建 Blob；源码路径供 dev 直接读取插件目录，包构建时由 vite.config.js 改写成 dist 内相对路径。
+  地址首次用到时才解析并缓存，后续复用同一个字符串*/
+var gifWorkerUrl = "";
+var heicWorkerUrl = "";
+var workerChecked = null;
 
 /*与核心 effectWorker.supported() 保持一致：只有确实会走 Worker 才返回 Worker 地址，
-  主线程兜底时不加载任何 Worker 文件*/
+  主线程兜底时不加载任何 Worker 文件；能力检测只做一次*/
 function workerSupported() {
-	return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+	if (workerChecked === null) {
+		workerChecked = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+	}
+	return workerChecked;
 }
 
 function effectWorkerUrl() {
-	return workerSupported() ? WORKER_URLS.gifEffects : "";
+	if (!workerSupported()) return "";
+	if (!gifWorkerUrl) {
+		gifWorkerUrl = new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif-effects-worker.js", import.meta.url).href;
+	}
+	return gifWorkerUrl;
 }
 
-/*HEIC Worker 地址：文件存在但只有首次导入 HEIC 时核心才会创建 Worker*/
-function heicWorkerUrl() {
-	return WORKER_URLS.heic;
+/*HEIC Worker 地址：首次导入 HEIC 时核心才会创建 Worker*/
+function heicWorkerUrlReady() {
+	if (!heicWorkerUrl) {
+		heicWorkerUrl = new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic-worker.js", import.meta.url).href;
+	}
+	return heicWorkerUrl;
 }
 
 /*核心加载后立刻装上：特效 / GIF / HEIC / 语言包都走动态 import，不再拼 URL*/
@@ -71,14 +86,14 @@ function installPluginLoader(Core) {
 		/*交给核心的 Worker 脚本地址：拿不到可用地址时核心退回主线程，不影响功能*/
 		worker: effectWorkerUrl,
 		/*HEIC 专用 Worker：核心首次导入 HEIC 时才创建 Worker*/
-		heicWorker: heicWorkerUrl
+		heicWorker: heicWorkerUrlReady
 	});
 }
 
 /*确保特效能力就绪：支持 Worker 时核心直接完成，主线程无需下载 effects 脚本；
   只有浏览器不支持 Worker 或 Worker 失败时才按需加载 psLib 兜底*/
 export function loadEffects() {
-	var Core = typeof window !== "undefined" ? window.shearphoto : null;
+	var Core = installedCore();
 	if (!Core || typeof Core.loadEffects !== "function") {
 		return Promise.reject(new Error("shearphoto: 核心文件未就绪"));
 	}
@@ -89,7 +104,7 @@ export function loadEffects() {
 var pendingLanguages = [];
 
 export function addLang(code, dict) {
-	var Core = typeof window !== "undefined" ? window.shearphoto : null;
+	var Core = installedCore();
 	if (Core && typeof Core.addLang === "function") Core.addLang(code, dict);
 	else pendingLanguages.push([code, dict]);
 	return dict;
@@ -151,47 +166,33 @@ export var shearphoto = defineComponent({
 			}
 		});
 
+		/*统一转发实例方法：未就绪时返回 fallback，避免每个方法重复判空*/
+		function forward(method, fallback) {
+			return function() {
+				var current = instance.value;
+				return current ? current[method].apply(current, arguments) : fallback;
+			};
+		}
+
 		context.expose({
 			get instance() {
 				return instance.value;
 			},
-			save: function(postData, uploadUrl) {
-				instance.value && instance.value.SendServer(postData, uploadUrl);
-			},
-			rotate: function(direction) {
-				instance.value && instance.value.Rotate(direction);
-			},
-			again: function() {
-				instance.value && instance.value.again();
-			},
-			setProportional: function(value) {
-				instance.value && instance.value.SetProportional(value);
-			},
+			save: forward("SendServer"),
+			rotate: forward("Rotate"),
+			again: forward("again"),
+			setProportional: forward("SetProportional"),
 			setLang: function(code) {
 				if (!instance.value) return Promise.reject(new Error("shearphoto 实例未就绪"));
 				return instance.value.setLang(code);
 			},
-			load: function(url, callback) {
-				return instance.value ? instance.value.run(url, callback) : false;
-			},
-			loadFile: function(file, callback) {
-				return instance.value ? instance.value.loadFile(file, callback) : false;
-			},
-			importAlbum: function(album, options) {
-				return instance.value ? instance.value.ImportAlbum(album, options) : false;
-			},
-			zoom: function(factor) {
-				return instance.value ? instance.value.Zoom(factor) : false;
-			},
-			applyEffect: function(name) {
-				return instance.value ? instance.value.ApplyEffect(name) : false;
-			},
-			showTip: function(text, options) {
-				return instance.value ? instance.value.showTip(text, options) : false;
-			},
-			hideTip: function() {
-				return instance.value ? instance.value.hideTip() : false;
-			}
+			load: forward("run", false),
+			loadFile: forward("loadFile", false),
+			importAlbum: forward("ImportAlbum", false),
+			zoom: forward("Zoom", false),
+			applyEffect: forward("ApplyEffect", false),
+			showTip: forward("showTip", false),
+			hideTip: forward("hideTip", false)
 		});
 
 		return function() {

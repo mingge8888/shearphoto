@@ -38,7 +38,7 @@ npm install shearphoto
 ## 运行时模块
 
 npm 用户不需要任何部署：特效、GIF、HEIC 与语言包都由包内动态 `import()` 按需加载，地址由打包器决定。
-特效 Worker 同样随包自带，运行时自动创建（Blob 地址），不需要部署 Worker 文件或做任何额外配置；浏览器不支持或被 CSP 拦截时会自动回退主线程。
+特效 Worker 同样随包自带，构建时由打包器随包复制为静态资源，运行时用同源文件 URL 自动创建，不需要部署 Worker 文件或做任何额外配置；浏览器不支持或 Worker 加载失败时会自动回退主线程。
 `pluginUrl` 只在原生 `<script>` 引入 `shearphoto.js` 时才需要，默认 `"shearphoto-plugin"` 相对核心 JS 地址解析（即核心同级的 `plugin/`），也可写根路径或 CDN 地址。
 
 原生用法需要的目录结构：

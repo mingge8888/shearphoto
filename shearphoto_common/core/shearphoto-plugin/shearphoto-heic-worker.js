@@ -5,10 +5,11 @@
 /* Worker 环境引导：提供 window 与最小 document / OffscreenCanvas 画布 shim */
 if (typeof importScripts === "function") {
 	self.window = self;
+	const hasOffscreenCanvas = typeof OffscreenCanvas === "function";
 	self.document = {
 		title: "",
 		createElement: function(tag) {
-			if (typeof OffscreenCanvas !== "function") return null;
+			if (!hasOffscreenCanvas) return null;
 			if (tag !== "canvas") return {};
 			const canvas = new OffscreenCanvas(1, 1);
 			return {

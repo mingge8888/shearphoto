@@ -2620,8 +2620,8 @@ function heicDecodeError(error) {
 	return err;
 }
 
-/*Worker 脚本地址：打包器接管时由适配层懒加载 HEIC 源码并返回 Blob 地址；
-  原生用法同样取插件脚本文本后包成 Blob 地址，Worker 只执行 Blob 中的 xxx-worker.js*/
+/*Worker 脚本地址：打包器接管时由适配层返回 Worker 文件地址（如 npm 包的同源文件 URL）；
+  原生用法取插件脚本文本后包成 Blob 地址，Worker 只执行 xxx-worker.js 文件*/
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
 	const loader = shearphoto.pluginLoader;
