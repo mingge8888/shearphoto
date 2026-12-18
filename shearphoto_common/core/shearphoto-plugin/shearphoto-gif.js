@@ -1421,6 +1421,7 @@
   var ImageToPixels = _ImageToPixels;
 
   // tools/vendor/modern-palette/transformers/MedianCut.ts
+  var SORTER_CACHE = /* @__PURE__ */ new Map();
   var MedianCut = class _MedianCut {
     constructor(maxColors) {
       __publicField(this, "maxColors", maxColors);
@@ -1442,12 +1443,17 @@
       }));
     }
     static createSorter(sort) {
-      const k0 = sort[0];
-      const k1 = sort[1];
-      const k2 = sort[2];
-      return (a, b) => {
-        return a.lab[k0] - b.lab[k0] || a.lab[k1] - b.lab[k1] || a.lab[k2] - b.lab[k2];
-      };
+      let sorter = SORTER_CACHE.get(sort);
+      if (!sorter) {
+        const k0 = sort[0];
+        const k1 = sort[1];
+        const k2 = sort[2];
+        sorter = (a, b) => {
+          return a.lab[k0] - b.lab[k0] || a.lab[k1] - b.lab[k1] || a.lab[k2] - b.lab[k2];
+        };
+        SORTER_CACHE.set(sort, sorter);
+      }
+      return sorter;
     }
     _colorsToBoxes(colors) {
       let box = {

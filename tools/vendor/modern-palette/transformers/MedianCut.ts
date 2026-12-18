@@ -1,6 +1,9 @@
 import { oklabToRgb, rgbToRgbInt } from '../utils'
 import type { Color, Oklab, OklabSort, QuantizedColor } from '../types'
 
+/*sort 只有六种排列：按 key 缓存比较器，避免在调色板循环里反复创建闭包；缓存上限由 OklabSort 固定为 6*/
+const SORTER_CACHE = new Map<OklabSort, (a: Color, b: Color) => number>()
+
 interface Box {
   count: number
   score: number
@@ -14,15 +17,19 @@ interface Box {
 
 export class MedianCut implements ReadableWritablePair<Array<QuantizedColor>, Array<Color>> {
   static createSorter(sort: OklabSort) {
-    const k0 = sort[0] as 'l' | 'a' | 'b'
-    const k1 = sort[1] as 'l' | 'a' | 'b'
-    const k2 = sort[2] as 'l' | 'a' | 'b'
-
-    return (a: Color, b: Color) => {
-      return (a.lab[k0] - b.lab[k0])
-        || (a.lab[k1] - b.lab[k1])
-        || (a.lab[k2] - b.lab[k2])
+    let sorter = SORTER_CACHE.get(sort)
+    if (!sorter) {
+      const k0 = sort[0] as 'l' | 'a' | 'b'
+      const k1 = sort[1] as 'l' | 'a' | 'b'
+      const k2 = sort[2] as 'l' | 'a' | 'b'
+      sorter = (a: Color, b: Color) => {
+        return (a.lab[k0] - b.lab[k0])
+          || (a.lab[k1] - b.lab[k1])
+          || (a.lab[k2] - b.lab[k2])
+      }
+      SORTER_CACHE.set(sort, sorter)
     }
+    return sorter
   }
 
   protected _rsControler!: ReadableStreamDefaultController<Array<QuantizedColor>>

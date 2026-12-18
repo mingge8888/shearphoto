@@ -81,6 +81,13 @@ const BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAAL
 const DEFAULT_PROPORTIONAL = [1, "35%", "35%"];
 /*默认编辑区宽度：内容撑开型容器遇到可收缩 flex 兄弟时的保底可用宽度*/
 const DEFAULT_SCOPE_WIDTH = 500;
+/*空操作函数：可复用引用，避免拖动等高频路径每次创建占位回调*/
+function noop() {}
+/*正则首处匹配替换成字面量：用 exec + slice 代替每次新建 replace 回调，也不解释替换串里的 $ 符号*/
+function replaceFirstMatch(text, pattern, value) {
+	const match = pattern.exec(text);
+	return match ? text.slice(0, match.index) + value + text.slice(match.index + match[0].length) : null;
+}
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/shearphoto.css，改完执行 npm run css:merge；标记之间由脚本生成，勿手改*/
 /*__shearphoto_css_start__*/
@@ -384,57 +391,63 @@ function dragEventMold(event) {
 /*
  * 拖动处理器：触摸移动按帧合并，鼠标即时生效；
  * 拉伸手柄和移动截框共用同一套右键、双指屏蔽和结束逻辑。
+ * 每次拖动需要独立的 rafId / 最后一帧坐标，不能提升为模块级函数，按 D3 用 class 承载状态。
  */
-function createDragMove(this_, apply) {
-	let pendingEve = null,
-		rafId = 0;
-	function flush() {
-		if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-		rafId = 0;
-		const eve = pendingEve;
-		pendingEve = null;
-		if (eve) apply(eve);
+class DragMoveHandler {
+	constructor(this_, apply) {
+		this._this = this_;
+		this._apply = apply;
+		this._pendingEve = null;
+		this._rafId = 0;
+		this._frame = this._onFrame.bind(this);
 	}
-	const handler = function(eve) {
+	_onFrame() {
+		this._rafId = 0;
+		const latest = this._pendingEve;
+		this._pendingEve = null;
+		if (latest) this._apply(latest);
+	}
+	flush() {
+		if (this._rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(this._rafId);
+		this._rafId = 0;
+		const eve = this._pendingEve;
+		this._pendingEve = null;
+		if (eve) this._apply(eve);
+	}
+	cancel() {
+		if (this._rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(this._rafId);
+		this._rafId = 0;
+		this._pendingEve = null;
+	}
+	handleEvent(eve) {
+		const this_ = this._this;
 		if (this_.pinchActive) return false;
 		if (eve.button > 1) {
-			this_.DomUp(this_)();
+			this_.DomUp(this_).finish();
 			return false;
 		}
 		if (eve.touches) {
 			/*没有有效触点的事件直接忽略，避免拿到 0 坐标导致截框闪跳*/
 			if (!eve.touches.length && !(eve.changedTouches && eve.changedTouches.length)) return false;
 			eve.cancelable && eve.preventDefault && eve.preventDefault();
-			pendingEve = eve;
-			if (rafId) return false;
+			this._pendingEve = eve;
+			if (this._rafId) return false;
 			if (typeof window.requestAnimationFrame === "function") {
-				rafId = window.requestAnimationFrame(function() {
-					rafId = 0;
-					const latest = pendingEve;
-					pendingEve = null;
-					if (latest) apply(latest);
-				});
+				this._rafId = window.requestAnimationFrame(this._frame);
 			} else {
-				flush();
+				this.flush();
 			}
 			return false;
 		}
 		if (typeof this_.selectionempty === "function") this_.selectionempty();
-		apply(eve);
+		this._apply(eve);
 		return false;
-	};
-	handler.flush = flush;
-	handler.cancel = function() {
-		if (rafId && window.cancelAnimationFrame) window.cancelAnimationFrame(rafId);
-		rafId = 0;
-		pendingEve = null;
-	};
-	return handler;
+	}
 }
 
 /*绑定拖动结束事件：document / window 双绑，触摸同时锁页面手势*/
 function bindDragEnd(this_, dom) {
-	if (typeof this_.DomUpEve === "function") {
+	if (this_.DomUpEve) {
 		this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 		this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 		this_.delEvent(window, "blur", this_.DomUpEve);
@@ -454,12 +467,12 @@ function bindDragEnd(this_, dom) {
 /*解绑拖动事件并解除触摸手势锁，结束后不再响应残留事件*/
 function unbindDrag(this_) {
 	if (this_.eveMold) {
-		if (typeof this_.DomMoveEve === "function") {
+		if (this_.DomMoveEve) {
 			/*取消合并到下一帧的残留移动，避免解绑后旧坐标仍写回 DOM*/
 			typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
 			this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
 		}
-		if (typeof this_.DomUpEve === "function") {
+		if (this_.DomUpEve) {
 			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, "blur", this_.DomUpEve);
@@ -469,6 +482,11 @@ function unbindDrag(this_) {
 	this_.DomMoveEve = false;
 	this_.DomUpEve = false;
 	if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
+}
+
+/*事件监听器判定：支持函数与带 handleEvent 的监听对象（class 处理器实例）*/
+function isEventListener(handler) {
+	return typeof handler === "function" || !!(handler && typeof handler.handleEvent === "function");
 }
 
 /*DOM 事件工具：类似 jQuery 的 on/off，支持单事件与事件映射，统一走 addEventListener/removeEventListener：
@@ -485,15 +503,15 @@ function on(target, type, handler, options) {
 		let bound = false;
 		for (let i = 0; i < keys.length; i++) {
 			const event = keys[i], value = type[event];
-			if (typeof value === "function") {
+			if (isEventListener(value)) {
 				bound = on(target, event, value, baseOptions) || bound;
-			} else if (Array.isArray(value) && typeof value[0] === "function") {
+			} else if (Array.isArray(value) && isEventListener(value[0])) {
 				bound = on(target, event, value[0], value.length > 1 ? value[1] : baseOptions) || bound;
 			}
 		}
 		return bound;
 	}
-	if (typeof handler !== "function") return false;
+	if (!isEventListener(handler)) return false;
 	if (options !== undefined) {
 		try {
 			target.addEventListener(type, handler, options);
@@ -520,12 +538,12 @@ function off(target, type, handler, options) {
 		const keys = Object.keys(type);
 		for (let i = 0; i < keys.length; i++) {
 			const event = keys[i], value = type[event];
-			if (typeof value === "function") off(target, event, value, baseOptions);
-			else if (Array.isArray(value) && typeof value[0] === "function") off(target, event, value[0], value.length > 1 ? value[1] : baseOptions);
+			if (isEventListener(value)) off(target, event, value, baseOptions);
+			else if (Array.isArray(value) && isEventListener(value[0])) off(target, event, value[0], value.length > 1 ? value[1] : baseOptions);
 		}
 		return;
 	}
-	if (typeof handler !== "function") return;
+	if (!isEventListener(handler)) return;
 	const capture = typeof options === "boolean" ? options : !!(options && options.capture);
 	target.removeEventListener(type, handler, capture);
 }
@@ -577,18 +595,32 @@ function dragGestureStart(this_, event) {
 	};
 }
 
-/*拖拽结束回调工厂：先补最后一帧，再执行可选清理，最后解绑；document/window 双绑只生效一次*/
-function createDomUp(this_, afterFlush) {
-	let done = false;
-	return function() {
-		if (done) return false;
-		done = true;
+/*拖拽结束处理器：先补最后一帧，再执行可选清理，最后解绑；document/window 双绑只生效一次。
+  done 状态与实例每次拖动独立，不能提升为模块级函数，按 D3 用 class 承载；DOM 监听直接注册该对象（handleEvent）*/
+function afterCropDragEnd(this_) {
+	if (typeof this_.arg.UpFun === "function") this_.arg.UpFun();
+	this_.DelPointerShape();
+}
+
+class DragEndHandler {
+	constructor(this_, afterFlush) {
+		this._this = this_;
+		this._afterFlush = afterFlush || null;
+		this._done = false;
+	}
+	handleEvent() {
+		return this.finish();
+	}
+	finish() {
+		if (this._done) return false;
+		this._done = true;
+		const this_ = this._this;
 		/*先把合并到下一帧、还没执行的最后一次移动补上，避免松手停在上一帧*/
-		if (typeof this_.DomMoveEve === "function" && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
-		if (afterFlush) afterFlush();
+		if (this_.DomMoveEve && typeof this_.DomMoveEve.flush === "function") this_.DomMoveEve.flush();
+		if (this._afterFlush) this._afterFlush(this_);
 		unbindDrag(this_);
 		return false;
-	};
+	}
 }
 
 /*区间夹紧统一入口：上限优先，与各处原有夹紧身序一致*/
@@ -1464,30 +1496,29 @@ const StageGeometry = {
 	},
 	/*transform 合成：已有 rotate / translate 就地替换，否则追加*/
 	composeRotate: function(current, rotate, shift) {
-		let replacedRotate = false,
-			replacedShift = false,
-			text = current.replace(RE_TRANSFORM_ROTATE, function() {
-				replacedRotate = true;
-				return rotate;
-			}),
-			result;
-		if (!replacedRotate) text = `${current} ${rotate}`;
-		result = text.replace(RE_TRANSFORM_TRANSLATE, function() {
-			replacedShift = true;
-			return shift;
-		});
-		return replacedShift ? result : `${text} ${shift}`;
+		const rotated = replaceFirstMatch(current, RE_TRANSFORM_ROTATE, rotate),
+			text = rotated === null ? `${current} ${rotate}` : rotated,
+			shifted = replaceFirstMatch(text, RE_TRANSFORM_TRANSLATE, shift);
+		return shifted === null ? `${text} ${shift}` : shifted;
 	},
 	/*只替换 translate，保留已有 rotate*/
 	composeShift: function(current, shift) {
-		let replaced = false;
-		const result = current.replace(RE_TRANSFORM_TRANSLATE, function() {
-				replaced = true;
-				return shift;
-			});
-		return replaced ? result : `${current} ${shift}`;
+		const shifted = replaceFirstMatch(current, RE_TRANSFORM_TRANSLATE, shift);
+		return shifted === null ? `${current} ${shift}` : shifted;
 	}
 };
+
+/*旋转后主图 transform 合成：原 _exchange_ 返回的闭包，按判定树 B 提升为显式传参函数*/
+function applyStageRotation(this_, IfRotate, ImgMain, rotate) {
+	if (IfRotate === 90 || IfRotate === 270) {
+		const slate = StageGeometry.rotateSlate(this_.ImgWidth, this_.ImgHeight, IfRotate),
+			str = `translate(${slate}px,${slate}px)`;
+		ImgMain.style[this_.transform] = this_.SetRote.run(ImgMain, this_.transform, rotate, str);
+		return slate;
+	}
+	ImgMain.style[this_.transform] = this_.SetRote.run(ImgMain, this_.transform, rotate, "translate(0,0)");
+	return 0;
+}
 
 /*
  * StageSource：Stage 取图分流。
@@ -6121,6 +6152,62 @@ const shearphotodefaults = {
 	lang: ""
 };
 
+/*特效点击上下文：节点 → { instance, effectName }，监听器为模块级共享函数，不按节点创建闭包*/
+const EFFECT_NODES = new WeakMap();
+
+function handleEffectClick(this_, HTML5, StrEvent, effectNode) {
+	if (HTML5.lock) return;
+	if (this_._saving) {
+		this_.pointhandle(1500, 1, instanceT(this_, "tip.saving"), 1, TIP_COLORS.wait, "#fff");
+		return;
+	}
+	if (HTML5.Aclick === effectNode) {
+		this_.pointhandle(1500, 1, instanceT(this_, "effect.applied", { effect: instanceEffectName(this_, StrEvent) }), 3, TIP_COLORS.success, "#fff");
+		return;
+	}
+	const effectToken = HTML5.effectToken,
+		sourceImage = HTML5.Images,
+		previousAclick = HTML5.Aclick,
+		previousEffectName = HTML5._effectName || "";
+	setEffectBusy(this_, true);
+	HTML5.Aclick && (HTML5.Aclick.className = "");
+	HTML5.Aclick = effectNode;
+	effectNode.className = "Aclick";
+	/*记录当前特效名，保存时据此在原图裁剪结果上重新应用*/
+	HTML5._effectName = StrEvent === LANG.zh["effect.original"] ? "" : StrEvent;
+
+	/*特效失败时恢复上一个高亮项，保证同一个效果可以再次点击重试*/
+	function restoreActive() {
+		if (HTML5.Aclick !== effectNode) return;
+		effectNode.className = "";
+		HTML5.Aclick = previousAclick || HTML5.artwork || false;
+		HTML5._effectName = previousEffectName;
+		HTML5.Aclick && (HTML5.Aclick.className = "Aclick");
+	}
+
+	/*GIF 特效：预览、缓存与令牌都在 GIF 引擎里，这里只负责换图与提示*/
+	if (this_._gifSource || this_._gifRemoteUrl) {
+		applyGifEffectPipeline(this_, StrEvent, { restore: restoreActive, flag: 1 });
+		return;
+	}
+
+	/*普通特效：缓存、Worker/psLib 调度与结果落地走统一管线*/
+	applyEffectPipeline(this_, StrEvent, {
+		source: sourceImage,
+		token: effectToken,
+		quality: 0.9,
+		restore: restoreActive,
+		flag: 1
+	});
+}
+
+function onEffectClick(event) {
+	const effectNode = event.currentTarget,
+		data = EFFECT_NODES.get(effectNode);
+	if (!data) return;
+	handleEffectClick(data.instance, data.instance.HTML5, data.effectName, effectNode);
+}
+
 const shearphotohtml5 = {
 		Reg: new RegExp("translate3d\\((.*?)\\)", "i"),
 		HTML5LT: function(Transform) {
@@ -6136,38 +6223,38 @@ const shearphotohtml5 = {
 				/*值没变时跳过 CSSOM 写入：拖动/拉伸每帧都会调用，避免无效样式失效*/
 				this.setLT = function(dom, L, T) {
 					const domstyle = dom.style;
-					let RegTrue = true;
 					const domstyleTransform = domstyle[Transform];
 					const txt = `translate3d(${L},${T},0)`;
-					const str = domstyleTransform.replace(this.Reg, function(a) {
-							RegTrue = false;
-							return txt;
-						});
-					const next = RegTrue ? `${domstyleTransform} ${txt}` : str;
+					const replaced = replaceFirstMatch(domstyleTransform, this.Reg, txt);
+					const next = replaced === null ? `${domstyleTransform} ${txt}` : replaced;
 					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 				this.setL = function(dom, L) {
 					const domstyle = dom.style;
-					let RegTrue = true;
 					const domstyleTransform = domstyle[Transform];
-					const str = domstyleTransform.replace(this.Reg, function(a, b) {
-							RegTrue = false;
-							const T = b.split(",", 2)[1];
-							return `translate3d(${L},${T},0)`;
-						});
-					const next = RegTrue ? `${domstyleTransform} translate3d(${L},0,0)` : str;
+					const matched = this.Reg.exec(domstyleTransform);
+					let next;
+					if (matched) {
+						const T = matched[1].split(",", 2)[1];
+						const txt = `translate3d(${L},${T},0)`;
+						next = domstyleTransform.slice(0, matched.index) + txt + domstyleTransform.slice(matched.index + matched[0].length);
+					} else {
+						next = `${domstyleTransform} translate3d(${L},0,0)`;
+					}
 					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 				this.setT = function(dom, T) {
 					const domstyle = dom.style;
-					let RegTrue = true;
 					const domstyleTransform = domstyle[Transform];
-					const str = domstyleTransform.replace(this.Reg, function(a, b) {
-							RegTrue = false;
-							const L = b.split(",", 2)[0];
-							return `translate3d(${L},${T},0)`;
-						});
-					const next = RegTrue ? `${domstyleTransform} translate3d(0,${T},0)` : str;
+					const matched = this.Reg.exec(domstyleTransform);
+					let next;
+					if (matched) {
+						const L = matched[1].split(",", 2)[0];
+						const txt = `translate3d(${L},${T},0)`;
+						next = domstyleTransform.slice(0, matched.index) + txt + domstyleTransform.slice(matched.index + matched[0].length);
+					} else {
+						next = `${domstyleTransform} translate3d(0,${T},0)`;
+					}
 					if (domstyleTransform !== next) domstyle[Transform] = next;
 				};
 			} else {
@@ -6430,57 +6517,6 @@ const shearphotohtml5 = {
 		/*把特效应用到指定图片/画布：Worker 与 psLib 编排都在 effects.js 引擎里*/
 		runImageEffect: function(name, source, type, quality, success, fail) {
 			return applyImageEffect(source, name, type, quality, success, fail);
-		},
-		Effects: function(StrEvent, HTML5) {
-			const ImgMain = this.arg.ImgMain,
-				preview = this.preview,
-				this_ = this;
-			return function() {
-				if (HTML5.lock) return;
-				if (this_._saving) {
-					this_.pointhandle(1500, 1, instanceT(this_, "tip.saving"), 1, TIP_COLORS.wait, "#fff");
-					return;
-				}
-				if (HTML5.Aclick === this) {
-					this_.pointhandle(1500, 1, instanceT(this_, "effect.applied", { effect: instanceEffectName(this_, StrEvent) }), 3, TIP_COLORS.success, "#fff");
-					return;
-				}
-				const effectNode = this,
-					effectToken = HTML5.effectToken,
-					sourceImage = HTML5.Images,
-					previousAclick = HTML5.Aclick,
-					previousEffectName = HTML5._effectName || "";
-				setEffectBusy(this_, true);
-				HTML5.Aclick && (HTML5.Aclick.className = "");
-				HTML5.Aclick = effectNode;
-				effectNode.className = "Aclick";
-				/*记录当前特效名，保存时据此在原图裁剪结果上重新应用*/
-				HTML5._effectName = StrEvent === LANG.zh["effect.original"] ? "" : StrEvent;
-
-				/*特效失败时恢复上一个高亮项，保证同一个效果可以再次点击重试*/
-				function restoreActive() {
-					if (HTML5.Aclick !== effectNode) return;
-					effectNode.className = "";
-					HTML5.Aclick = previousAclick || HTML5.artwork || false;
-					HTML5._effectName = previousEffectName;
-					HTML5.Aclick && (HTML5.Aclick.className = "Aclick");
-				}
-
-				/*GIF 特效：预览、缓存与令牌都在 GIF 引擎里，这里只负责换图与提示*/
-				if (this_._gifSource || this_._gifRemoteUrl) {
-					applyGifEffectPipeline(this_, StrEvent, { restore: restoreActive, flag: 1 });
-					return;
-				}
-
-				/*普通特效：缓存、Worker/psLib 调度与结果落地走统一管线*/
-				applyEffectPipeline(this_, StrEvent, {
-					source: sourceImage,
-					token: effectToken,
-					quality: 0.9,
-					restore: restoreActive,
-					flag: 1
-				});
-			};
 		},
 		BlobRegExp: new RegExp("^data:.*base64,"),
 		FormBlob: function(dataURI) {
@@ -6784,8 +6820,9 @@ const shearphotopreview = {
 					};
 					this.handle = function(argarr, True, TrueHTML5, args) {
 						True && this.open_(args || arg, TrueHTML5);
-						let left = argarr.left;
+						const left = argarr.left;
 						const top = argarr.top;
+						const hasLeft = typeof left !== "boolean";
 						const formAllW = argarr.formAllW;
 						const formAllH = argarr.formAllH;
 						const imgUrl = argarr.imgUrl;
@@ -6796,10 +6833,10 @@ const shearphotopreview = {
 						typeof imgUrl === "boolean" ? funone = EmptyFun : funone = imgUrlFun;
 						TF ? funtwo = imgWHFun : funtwo = EmptyFun;
 						typeof R === "boolean" ? funthree = EmptyFun : funthree = RFun;
-						typeof left === "boolean" ? left = EmptyFun : (leftBorder = left + arg.Border, topBorder = top + arg.Border,
-							left = function(pro) {
-								HTML3D.setLT(domimgi, Math.round(leftBorder * pro) + "px", Math.round(topBorder * pro) + "px");
-							});
+						if (hasLeft) {
+							leftBorder = left + arg.Border;
+							topBorder = top + arg.Border;
+						}
 						for (let i = 0; i < leng; i++) {
 							domimgi = domimgA[i];
 							/*contain：按预览框与截框宽高的较小比例缩放，完整显示截框范围；多出的空间上下左右居中*/
@@ -6815,7 +6852,7 @@ const shearphotopreview = {
 								if (clip.style.left !== clipL) clip.style.left = clipL;
 								if (clip.style.top !== clipT) clip.style.top = clipT;
 							}
-							left(pro);
+							if (hasLeft) HTML3D.setLT(domimgi, Math.round(leftBorder * pro) + "px", Math.round(topBorder * pro) + "px");
 							funone(domimgi, imgUrl);
 							funtwo(domimgi, this.WH, pro, i);
 							funthree(domimgi, styleR, R, pro);
@@ -7741,6 +7778,58 @@ function resolveLoadedSource(instance, image, relatImgUrl, done, quick, loadToke
 	return relatImgUrl;
 }
 
+/*拉伸手柄按下处理器：每次手柄共用实例状态 + 固定配置，按 D3 用 class 承载，监听器只创建一次*/
+class CropResizeDownHandler {
+	constructor(this_, name) {
+		this._this = this_;
+		this._cfg = RESIZE_HANDLES[name];
+	}
+	handleEvent(event) {
+		const this_ = this._this,
+			cfg = this._cfg;
+		const gesture = dragGestureStart(this_, event);
+		let PNW = 1;
+		let PNH = 1;
+		let strLL = "NO";
+		let strTT = "NO";
+		let MaxW;
+		let MaxH;
+		let W;
+		let H;
+		let formParent;
+		let left;
+		let top;
+		let disX;
+		let disY;
+		if (!gesture) return false;
+		if (gesture.active) {
+			W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, left = this_.formLeft, top = this_.formTop;
+			if (cfg) {
+				PNW = cfg.pnw, PNH = cfg.pnh, strLL = cfg.ll, strTT = cfg.tt;
+				MaxW = resizeMaxSpace(cfg.maxW, left, top, W, H, this_.relatW, this_.relatH);
+				MaxH = resizeMaxSpace(cfg.maxH, left, top, W, H, this_.relatW, this_.relatH);
+				this_.drawfun = this_.arg.proportional[0] ?
+					(cfg.axis === "W" ? this_.setWtrue : this_.setHtrue) :
+					(cfg.free === "H" ? this_.setHfalse : cfg.free === "W" ? this_.setWfalse : this_.setWHfalse);
+				this_.PointerShape(cfg.cursor);
+			}
+			disX = gesture.clientX - PNW * W;
+			disY = gesture.clientY - PNH * H;
+
+			if (this_.DomMoveEve) {
+				/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
+				typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
+				this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+			}
+			this_.DomMoveEve = this_.DomMove(this_, event.currentTarget, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT);
+			this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
+		} else {
+			this_.DomUp(event.currentTarget).finish();
+		}
+		return false;
+	}
+}
+
 class shearphoto {
 	constructor() {
 		this.transform = this.DomMoveEve = this.DomUpEve = this.MoveDivEve = this.zoomEve = this.eveMold = false;
@@ -7818,35 +7907,21 @@ class shearphoto {
 		}
 		e("ImgWidth", "ImgHeight");
 	}
-	_exchange_() {
-		const this_ = this;
-		this._ieexchange_();
+	/*按当前旋转角度返回逻辑尺寸；90 / 270 时同步写入旋转补偿平移*/
+	ImgRotateFun(W, H) {
 		const IfRotate = this.rotate;
 		if (IfRotate === 90 || IfRotate === 270) {
-			this.ImgRotateFun = function(W, H) {
-				const offset = StageGeometry.rotateOffset(W, H, IfRotate) + "px",
-					arg = this.arg,
-					str = `translate(${offset},${offset})`;
-				arg.ImgMain.style[this_.transform] = this_.SetRote.runSL(arg.ImgMain, this_.transform, str);
-				return StageGeometry.rotatedSize(W, H, IfRotate);
-			};
-			return function(ImgMain, rotate) {
-				const slate = StageGeometry.rotateSlate(this_.ImgWidth, this_.ImgHeight, IfRotate),
-					str = `translate(${slate}px,${slate}px)`;
-				ImgMain.style[this_.transform] = this_.SetRote.run(ImgMain, this_.transform, rotate, str);
-				return slate;
-			};
-			setPreviewWH(this_, this_.ImgHeight, this_.ImgWidth);
-		} else {
-			setPreviewWH(this_, this_.ImgWidth, this_.ImgHeight);
-			this.ImgRotateFun = function(W, H) {
-				return StageGeometry.rotatedSize(W, H, IfRotate);
-			};
-			return function(ImgMain, rotate) {
-				ImgMain.style[this_.transform] = this_.SetRote.run(ImgMain, this_.transform, rotate, "translate(0,0)");
-				return 0;
-			};
+			const offset = StageGeometry.rotateOffset(W, H, IfRotate) + "px",
+				arg = this.arg,
+				str = `translate(${offset},${offset})`;
+			arg.ImgMain.style[this.transform] = this.SetRote.runSL(arg.ImgMain, this.transform, str);
 		}
+		return StageGeometry.rotatedSize(W, H, IfRotate);
+	}
+	_exchange_() {
+		this._ieexchange_();
+		const IfRotate = this.rotate;
+		if (IfRotate !== 90 && IfRotate !== 270) setPreviewWH(this, this.ImgWidth, this.ImgHeight);
 	}
 	/*是否处于可编辑状态：已载入图片、未完成截图、无特效处理*/
 	canEdit(context) {
@@ -7898,9 +7973,10 @@ class shearphoto {
 				"-180": 180
 			}[this.rotate] || 0;
 			rotate = `rotate(${this.rotate}deg)`;
-			const fun = this._exchange_();
+			const IfRotate = this.rotate;
+			this._exchange_();
 			this.setinitial(this.arg, true);
-			const SL = fun(this.arg.ImgMain, rotate);
+			const SL = applyStageRotation(this, IfRotate, this.arg.ImgMain, rotate);
 			this.preview.handle({
 				left: this.ImgDomL,
 				top: this.ImgDomT,
@@ -9093,7 +9169,8 @@ class shearphoto {
 			this.HTML5.artwork = this.HTML5.Aclick = EffectsA[0];
 			for (let i = 0; i < EffectsA.length; i++) {
 				EffectsAi = EffectsA[i];
-				this.addEvent(EffectsAi, "click", this.HTML5.Effects.call(this, EffectsAi.getAttribute("StrEvent"), this.HTML5));
+				EFFECT_NODES.set(EffectsAi, { instance: this, effectName: EffectsAi.getAttribute("StrEvent") });
+				this.addEvent(EffectsAi, "click", onEffectClick);
 			}
 		}
 		if (this.dom) {
@@ -9822,7 +9899,7 @@ class shearphoto {
 	et() {
 		for (const [key, dom] of Object.entries(this.arg.to)) {
 			let handler = this.DivDownEVe[key];
-			if (typeof handler !== "function") {
+			if (!handler) {
 				handler = this.DivDownEVe[key] = this.DivDown(key);
 			} else {
 				this.delEvent(dom, { mousedown: handler, touchstart: handler });
@@ -9989,12 +10066,13 @@ class shearphoto {
 				state.last = null;
 				return;
 			}
-			state.raf = window.requestAnimationFrame(function() {
-				state.raf = 0;
-				const touches = state.last;
-				state.last = null;
-				if (state.active && touches) apply(touches);
-			});
+			state.raf = window.requestAnimationFrame(frame);
+		}
+		function frame() {
+			state.raf = 0;
+			const touches = state.last;
+			state.last = null;
+			if (state.active && touches) apply(touches);
 		}
 		function end(e) {
 			/*手指离开前把最后一帧坐标补上，避免松手时停在上一帧*/
@@ -10014,8 +10092,8 @@ class shearphoto {
 			unlockPageGesture();
 			/*DomUp 内部已经触发过 UpFun，这里只补没有拖动时的结束回调，避免重复触发*/
 			const hadDrag = !!this_.DomMoveEve;
-			if (this_.DomMoveEve) this_.DomUp(this_)();
-			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv)();
+			if (this_.DomMoveEve) this_.DomUp(this_).finish();
+			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv).finish();
 			if (!hadDrag && typeof this_.arg.UpFun === "function") this_.arg.UpFun();
 		}
 		/*触摸开始必须捕获且非被动，双指才能抢在页面缩放前拦截；touchmove 必须 passive:false，否则 iOS 会忽略 preventDefault*/
@@ -10035,8 +10113,8 @@ class shearphoto {
 			const keys = Object.keys(evetype);
 			for (let i = 0; i < keys.length; i++) {
 				const event = keys[i], value = evetype[event];
-				if (typeof value === "function") this.addEvent(obj, event, value, baseOptions);
-				else if (Array.isArray(value) && typeof value[0] === "function") this.addEvent(obj, event, value[0], value.length > 1 ? value[1] : baseOptions);
+				if (isEventListener(value)) this.addEvent(obj, event, value, baseOptions);
+				else if (Array.isArray(value) && isEventListener(value[0])) this.addEvent(obj, event, value[0], value.length > 1 ? value[1] : baseOptions);
 			}
 			return;
 		}
@@ -10049,8 +10127,8 @@ class shearphoto {
 			const keys = Object.keys(evetype);
 			for (let i = 0; i < keys.length; i++) {
 				const event = keys[i], value = evetype[event];
-				if (typeof value === "function") this.delEvent(obj, event, value, baseOptions);
-				else if (Array.isArray(value) && typeof value[0] === "function") this.delEvent(obj, event, value[0], value.length > 1 ? value[1] : baseOptions);
+				if (isEventListener(value)) this.delEvent(obj, event, value, baseOptions);
+				else if (Array.isArray(value) && isEventListener(value[0])) this.delEvent(obj, event, value[0], value.length > 1 ? value[1] : baseOptions);
 			}
 			return;
 		}
@@ -10067,11 +10145,7 @@ class shearphoto {
 		}
 	}
 	DomUp(dom) {
-		const this_ = this;
-		return createDomUp(this_, function() {
-			typeof this_.arg.UpFun === "function" && this_.arg.UpFun();
-			this_.DelPointerShape();
-		});
+		return new DragEndHandler(this, afterCropDragEnd);
 	}
 	setWHfalse(argform, iW, iH, proportional, MaxW, MaxH) {
 		return [clampSize(iW, this.min, MaxW), clampSize(iH, this.min, MaxH)];
@@ -10193,7 +10267,7 @@ class shearphoto {
 			this_.MovePhoto(true, 0, 0);
 			return false;
 		}
-		return createDragMove(this_, apply);
+		return new DragMoveHandler(this_, apply);
 	}
 	defaultShear() {
 		this.cancelPinch();
@@ -10209,9 +10283,6 @@ class shearphoto {
 		this.rotate = this.ImgMainT = this.ImgDomT = this.ImgMainL = this.ImgDomL = 0;
 		this.preview.isW = [];
 		this.preview.isH = [];
-		this.ImgRotateFun = function(W, H) {
-			return [W, H];
-		};
 	}
 	/*统一上报载入 / 保存错误；钩子异常不会影响插件自身流程*/
 	emitError(type, code, message, detail) {
@@ -10640,7 +10711,7 @@ class shearphoto {
 		if (typeof this.zoomEve === "function") this.zoomEve();
 		/*组件在拖动/拖动途中被卸载时，取消待执行帧并清理拖动状态；文档/窗口监听已由上方统一解绑*/
 		if (this.eveMold) {
-			if (typeof this.DomMoveEve === "function") {
+			if (this.DomMoveEve) {
 				typeof this.DomMoveEve.cancel === "function" && this.DomMoveEve.cancel();
 				this.DomMoveEve = false;
 			}
@@ -10649,12 +10720,12 @@ class shearphoto {
 		}
 		if (this.MoveDiv) {
 			const moveDiv = this.MoveDiv;
-			if (moveDiv.eveMold && typeof moveDiv.DomMoveEve === "function") {
+			if (moveDiv.eveMold && moveDiv.DomMoveEve) {
 				typeof moveDiv.DomMoveEve.cancel === "function" && moveDiv.DomMoveEve.cancel();
 				moveDiv.delEvent(document, moveDiv.eveMold[1], moveDiv.DomMoveEve);
 				moveDiv.DomMoveEve = false;
 			}
-			if (moveDiv.eveMold && typeof moveDiv.DomUpEve === "function") {
+			if (moveDiv.eveMold && moveDiv.DomUpEve) {
 				moveDiv.delEvent(document, moveDiv.eveMold[2], moveDiv.DomUpEve);
 				moveDiv.delEvent(window, moveDiv.eveMold[2], moveDiv.DomUpEve);
 				moveDiv.delEvent(window, "blur", moveDiv.DomUpEve);
@@ -10983,50 +11054,7 @@ class shearphoto {
 		}
 	}
 	DivDown(a) {
-		const this_ = this,
-			cfg = RESIZE_HANDLES[a];
-		return function(event) {
-			const gesture = dragGestureStart(this_, event);
-			let PNW = 1;
-			let PNH = 1;
-			let strLL = "NO";
-			let strTT = "NO";
-			let MaxW;
-			let MaxH;
-			let W;
-			let H;
-			let formParent;
-			let left;
-			let top;
-			let disX;
-			let disY;
-			if (!gesture) return false;
-			if (gesture.active) {
-				W = this_.formAllW, H = this_.formAllH, formParent = this_.formParent, left = this_.formLeft, top = this_.formTop;
-				if (cfg) {
-					PNW = cfg.pnw, PNH = cfg.pnh, strLL = cfg.ll, strTT = cfg.tt;
-					MaxW = resizeMaxSpace(cfg.maxW, left, top, W, H, this_.relatW, this_.relatH);
-					MaxH = resizeMaxSpace(cfg.maxH, left, top, W, H, this_.relatW, this_.relatH);
-					this_.drawfun = this_.arg.proportional[0] ?
-						(cfg.axis === "W" ? this_.setWtrue : this_.setHtrue) :
-						(cfg.free === "H" ? this_.setHfalse : cfg.free === "W" ? this_.setWfalse : this_.setWHfalse);
-					this_.PointerShape(cfg.cursor);
-				}
-				disX = gesture.clientX - PNW * W;
-				disY = gesture.clientY - PNH * H;
-
-				if (typeof this_.DomMoveEve === "function") {
-					/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
-					typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
-					this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-				}
-				this_.DomMoveEve = this_.DomMove(this_, this, disX, disY, PNW, PNH, formParent, MaxW, MaxH, strLL, strTT);
-				this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
-			} else {
-				this_.DomUp(this)();
-			}
-			return false;
-		};
+		return new CropResizeDownHandler(this, a);
 	}
 }
 window.shearphoto = shearphoto;
@@ -11224,6 +11252,37 @@ window.shearphoto.MINGGE = function(a) {
 
 
 
+/*移动组件按下处理器：原返回闭包改为 class 方法，实例级绑定状态按 D3 用 class 承载*/
+class MoveDivDownHandler {
+	constructor(this_) {
+		this._this = this_;
+	}
+	handleEvent(event) {
+		const this_ = this._this;
+		const gesture = dragGestureStart(this_, event);
+		if (!gesture) return false;
+		if (gesture.active) {
+			const getLT = this_.HTML5.getLT(this_.arg.form),
+				formLeft = safeParseFloat(getLT[0]),
+				formTop = safeParseFloat(getLT[1]),
+				disX = gesture.clientX - formLeft,
+				disY = gesture.clientY - formTop;
+
+			typeof this_.arg.DivDownFun === "function" && this_.arg.DivDownFun(this_);
+			if (this_.DomMoveEve) {
+				/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
+				typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
+				this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
+			}
+			this_.DomMoveEve = this_.DomMove(this_, event.currentTarget, disX, disY);
+			this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
+		} else {
+			this_.DomUp(event.currentTarget).finish();
+		}
+		return false;
+	}
+}
+
 class MoveDiv {
 	constructor() {
 		this.arg = new Array(), this.ReckonWH = this.DivW = this.DivH = this.selectionempty = this.DivDownEVe = this.DomMoveEve = this.DomUpEve = this.eveMold = false;
@@ -11254,7 +11313,7 @@ class MoveDiv {
 		this.ReckonWH = ReckonWH;
 	}
 	DomUp(dom) {
-		return createDomUp(this);
+		return new DragEndHandler(this);
 	}
 	DivWHFun() {
 		this.DivW = this.arg.form.offsetWidth;
@@ -11265,7 +11324,7 @@ class MoveDiv {
 		const DivW = this_.DivW;
 		const DivH = this_.DivH;
 		let MoveScale;
-		let MoveFun = function() {};
+		let MoveFun = noop;
 		const shifting = this_.arg.shifting = Array.isArray(this_.arg.shifting) && this_.arg.shifting.length > 1 ? this_.arg.shifting : new Array(0, 0);
 		const argMoveWidth = this_.arg.MoveWidth - shifting[0];
 		const argMoveHeight = this_.arg.MoveHeight - shifting[1];
@@ -11287,38 +11346,15 @@ class MoveDiv {
 			MoveFun(iL, iT, MoveScale);
 			return false;
 		}
-		return createDragMove(this_, apply);
+		return new DragMoveHandler(this_, apply);
 	}
 	DivDown() {
-		const this_ = this;
-		return function(event) {
-			const gesture = dragGestureStart(this_, event);
-			if (!gesture) return false;
-			if (gesture.active) {
-				const getLT = this_.HTML5.getLT(this_.arg.form),
-					formLeft = safeParseFloat(getLT[0]),
-					formTop = safeParseFloat(getLT[1]),
-					disX = gesture.clientX - formLeft,
-					disY = gesture.clientY - formTop;
-
-				typeof this_.arg.DivDownFun === "function" && this_.arg.DivDownFun(this_);
-				if (typeof this_.DomMoveEve === "function") {
-					/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
-					typeof this_.DomMoveEve.cancel === "function" && this_.DomMoveEve.cancel();
-					this_.delEvent(document, this_.eveMold[1], this_.DomMoveEve);
-				}
-				this_.DomMoveEve = this_.DomMove(this_, this, disX, disY);
-				this_.addEvent(document, this_.eveMold[1], this_.DomMoveEve);
-			} else {
-				this_.DomUp(this)();
-			}
-			return false;
-		};
+		return new MoveDivDownHandler(this);
 	}
 	et() {
 		const cursor = this.arg.cursor || "move";
 		for (let i = 0; i < this.arg.to.length; i++) {
-			if (typeof this.DivDownEVe !== "function") {
+			if (!this.DivDownEVe) {
 				this.DivDownEVe = this.DivDown();
 			} else {
 				this.delshearphotodown(this.arg.to[i], this.DivDownEVe);
@@ -11329,7 +11365,7 @@ class MoveDiv {
 	}
 	delDownEve() {
 		for (let i = 0; i < this.arg.to.length; i++) {
-			if (typeof this.DivDownEVe === "function") {
+			if (this.DivDownEVe) {
 				this.delshearphotodown(this.arg.to[i], this.DivDownEVe);
 			}
 		}

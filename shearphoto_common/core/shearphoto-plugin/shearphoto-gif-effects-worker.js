@@ -380,11 +380,11 @@ try {
 			shearphoto[a].module("curve", function(a) {
 				return {
 					process: function(b, c) {
-						var fn = a.lib.dorsyMath.lagrange(c[0], c[1]),
+						var math = a.lib.dorsyMath,
 							lut = new Float64Array(256),
 							e = b.data, n, v;
 						/*插值只依赖 0~255 的输入：先建查找表，避免逐像素重复做 O(控制点²) 的拉格朗日求值*/
-						for (v = 0; v < 256; v++) lut[v] = fn(v);
+						for (v = 0; v < 256; v++) lut[v] = math.lagrange(c[0], c[1], v);
 						for (n = 0; n < e.length; n += 4) {
 							e[n] = lut[e[n]];
 							e[n + 1] = lut[e[n + 1]];
@@ -465,16 +465,13 @@ try {
 						var d = new b.C();
 						return d.r = c * Math.cos(a), d.i = c * Math.sin(a), d;
 					},
-					lagrange: function(a, b) {
-						var c = a.length;
-						return function(d) {
-							var e, f, g, h, i;
-							for (e = 0, f = 0; c > f; f++) {
-								for (g = 1, h = 1, i = 0; c > i; i++) i != f && (g *= a[f] - a[i], h *= d - a[i]);
-								e += b[f] * (h / g);
-							}
-							return e;
-						};
+					lagrange: function(a, b, d) {
+						var c = a.length, e, f, g, h, i;
+						for (e = 0, f = 0; c > f; f++) {
+							for (g = 1, h = 1, i = 0; c > i; i++) i != f && (g *= a[f] - a[i], h *= d - a[i]);
+							e += b[f] * (h / g);
+						}
+						return e;
 					},
 					/*逐像素直接累加卷积，不再为每个像素创建 Matrix 和三维临时数组，显著降低大图 GC 压力*/
 					applyMatrix: function(c, d, e) {
@@ -593,14 +590,12 @@ try {
 						var dx = a[0] - c[0], dy = a[1] - c[1];
 						return Math.sqrt(dx * dx + dy * dy);
 					},
-					xyToIFun: function(a) {
-						return function(b, c, d) {
-							return 4 * (c * a + b) + (d || 0);
-						};
+					xyToIFun: function(a, b, c, d) {
+						return 4 * (c * a + b) + (d || 0);
 					},
 					xyCal: function(a, b, c, d, e) {
-						var f, g, h;
-						for (f = this.xyToIFun(a.width), g = 0; 3 > g; g++) h = f(b, c, g), a[h] = d(a[h]);
+						var f = a.width, g, h;
+						for (g = 0; 3 > g; g++) h = this.xyToIFun(f, b, c, g), a[h] = d(a[h]);
 						e && (a[h + 1] = e(a[h + 1]));
 					}
 				};
@@ -2993,6 +2988,7 @@ self.addEventListener("message", function(event) {
   var ImageToPixels = _ImageToPixels;
 
   // tools/vendor/modern-palette/transformers/MedianCut.ts
+  var SORTER_CACHE = /* @__PURE__ */ new Map();
   var MedianCut = class _MedianCut {
     constructor(maxColors) {
       __publicField(this, "maxColors", maxColors);
@@ -3014,12 +3010,17 @@ self.addEventListener("message", function(event) {
       }));
     }
     static createSorter(sort) {
-      const k0 = sort[0];
-      const k1 = sort[1];
-      const k2 = sort[2];
-      return (a, b) => {
-        return a.lab[k0] - b.lab[k0] || a.lab[k1] - b.lab[k1] || a.lab[k2] - b.lab[k2];
-      };
+      let sorter = SORTER_CACHE.get(sort);
+      if (!sorter) {
+        const k0 = sort[0];
+        const k1 = sort[1];
+        const k2 = sort[2];
+        sorter = (a, b) => {
+          return a.lab[k0] - b.lab[k0] || a.lab[k1] - b.lab[k1] || a.lab[k2] - b.lab[k2];
+        };
+        SORTER_CACHE.set(sort, sorter);
+      }
+      return sorter;
     }
     _colorsToBoxes(colors) {
       let box = {
