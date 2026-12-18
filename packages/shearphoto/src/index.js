@@ -1,5 +1,5 @@
 /*
- * ShearPhoto Vue 3 插件适配层（npm 包源码）
+ * shearphoto Vue 3 插件适配层（npm 包源码）
  * 核心文件在组件挂载后才动态加载，避免 SSR 环境访问 window 报错。
  * 样式：核心运行时自动注入内置样式，用户只 import 组件即可；需要外链样式时再额外
  * import "shearphoto/shearphoto.css" 并设 injectCss: false。
@@ -74,7 +74,7 @@ function installPluginLoader(Core) {
 export function loadEffects() {
 	var Core = typeof window !== "undefined" ? window.shearphoto : null;
 	if (!Core || typeof Core.loadEffects !== "function") {
-		return Promise.reject(new Error("ShearPhoto: 核心文件未就绪"));
+		return Promise.reject(new Error("shearphoto: 核心文件未就绪"));
 	}
 	return Core.loadEffects();
 }
@@ -97,8 +97,8 @@ function applyLanguages(Core) {
 	pendingLanguages = [];
 }
 
-export var ShearPhoto = defineComponent({
-	name: "ShearPhoto",
+export var shearphoto = defineComponent({
+	name: "shearphoto",
 	props: {
 		options: {
 			type: Object,
@@ -118,7 +118,7 @@ export var ShearPhoto = defineComponent({
 			loadCore().then(function() {
 				if (disposed || !mount.value) return;
 				var Core = window.shearphoto;
-				if (!Core) throw new Error("ShearPhoto: 核心文件加载失败");
+				if (!Core) throw new Error("shearphoto: 核心文件加载失败");
 				/*先把静态导入的语言包写入核心，init 的 lang 参数才能直接生效*/
 				applyLanguages(Core);
 				var options = {},
@@ -171,7 +171,7 @@ export var ShearPhoto = defineComponent({
 				instance.value && instance.value.SetProportional(value);
 			},
 			setLang: function(code) {
-				if (!instance.value) return Promise.reject(new Error("ShearPhoto 实例未就绪"));
+				if (!instance.value) return Promise.reject(new Error("shearphoto 实例未就绪"));
 				return instance.value.setLang(code);
 			},
 			load: function(url, callback) {
@@ -205,6 +205,6 @@ export var ShearPhoto = defineComponent({
 
 export default {
 	install: function(app) {
-		app.component("ShearPhoto", ShearPhoto);
+		app.component("shearphoto", shearphoto);
 	}
 };

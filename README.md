@@ -288,17 +288,17 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto";
+import shearphotoPlugin from "shearphoto";
 import App from "./App.vue";
 
-createApp(App).use(ShearPhotoPlugin).mount("#app");
+createApp(App).use(shearphotoPlugin).mount("#app");
 ```
 
 ### 使用组件
 
 ```vue
 <template>
-  <ShearPhoto
+  <shearphoto
     ref="photoRef"
     :options="options"
     @complete="onComplete"
@@ -341,8 +341,8 @@ function fail(error) {
 
 | 事件 | 参数 | 说明 |
 | --- | --- | --- |
-| `complete` | `array`（`ShearPhotoResult[]`） | 截图完成，返回后端数据 |
-| `ready` | `object`（`ShearPhotoInstance`） | 组件初始化完成 |
+| `complete` | `array`（`shearphotoResult[]`） | 截图完成，返回后端数据 |
+| `ready` | `object`（`shearphotoInstance`） | 组件初始化完成 |
 | `error` | `object`（`Error`） | 核心加载或初始化失败 |
 
 > 载入失败、保存失败、截框变化和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`。它们是实例事件，不是上面的组件事件，详见[事件与钩子总览](#事件与钩子总览)。
@@ -362,7 +362,7 @@ photoRef.value.again();                 //重新选择
 photoRef.value.setProportional(3 / 4);  //修改比例
 photoRef.value.showTip("图片已保存", { duration: 3000 }); //插件顶部提示
 photoRef.value.hideTip();              //按原动画收起顶部提示
-photoRef.value.instance;                //原始 ShearPhoto 实例
+photoRef.value.instance;                //原始 shearphoto 实例
 ```
 
 ### 注意事项
@@ -529,7 +529,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 不需要复制语言包：npm 包里的运行时模块（含语言包）由核心按需动态 `import()` 加载；原生页面部署 `shearphoto_common` 时语言包也已经在 `pluginUrl` 指向的 `lang/` 目录下。需要手动注册时直接引入对应 `.mjs` 并交给 `addLang`：
 
 ```js
-import { ShearPhoto, addLang } from "shearphoto";
+import { shearphoto, addLang } from "shearphoto";
 // 原生 ESM / 仓库示例可直接按路径引入，不需要额外复制
 import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
@@ -1597,7 +1597,7 @@ raw.on("complete", function (serverdata) {
 });
 ```
 
-`instance` 是原始的 `ShearPhoto` 实例。Vue 封装没有提供的方法（例如 `on`、`destroy`、`renderComplete`），都可以通过它调用。
+`instance` 是原始的 `shearphoto` 实例。Vue 封装没有提供的方法（例如 `on`、`destroy`、`renderComplete`），都可以通过它调用。
 
 <a id="method-on"></a>
 ### `on` / `destroy`：事件订阅与销毁
@@ -1725,7 +1725,7 @@ window.shearphoto.loadScript(url, {
 
 各演示后端一致的部分：
 
-- 统一接口 `POST /api/shearphoto`、默认端口 `59527`，换后端不用改前端 `uploadUrl`；同一时间只能启动一个后端。ASPX 版是例外：`npm run aspx-dev` 由 Vite 把 `/api/shearphoto` 重写到 `/ShearPhotoUpload.aspx`（端口仍是 59527），自己部署到 IIS 时接口地址和端口由站点决定。
+- 统一接口 `POST /api/shearphoto`、默认端口 `59527`，换后端不用改前端 `uploadUrl`；同一时间只能启动一个后端。ASPX 版是例外：`npm run aspx-dev` 由 Vite 把 `/api/shearphoto` 重写到 `/shearphotoUpload.aspx`（端口仍是 59527），自己部署到 IIS 时接口地址和端口由站点决定。
 - 校验顺序都是 数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存；任意一张不合格整批拒绝，不会留下部分文件。
 - 默认都把截图保存到 `shearphoto_common/static/file/shearphoto_file`；开发演示由 Vite 映射该目录，预览可以直接显示。
 

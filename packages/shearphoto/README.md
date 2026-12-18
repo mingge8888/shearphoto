@@ -68,23 +68,23 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto";
+import shearphotoPlugin from "shearphoto";
 import App from "./App.vue";
 
-createApp(App).use(ShearPhotoPlugin).mount("#app");
+createApp(App).use(shearphotoPlugin).mount("#app");
 ```
 
 也可以只命名导入组件，不使用插件注册（样式与 Worker 仍自动生效）：
 
 ```js
-import { ShearPhoto } from "shearphoto";
+import { shearphoto } from "shearphoto";
 ```
 
 组件用法：
 
 ```vue
 <template>
-  <ShearPhoto
+  <shearphoto
     ref="photoRef"
     :options="options"
     @complete="onComplete"
@@ -249,16 +249,16 @@ import "shearphoto/shearphoto.css";
 
 | 事件 | 参数 | 说明 |
 | --- | --- | --- |
-| `complete` | `ShearPhotoResult[]` | 截图成功，返回后端数据 |
-| `ready` | `ShearPhotoInstance` | 组件初始化完成 |
+| `complete` | `shearphotoResult[]` | 截图成功，返回后端数据 |
+| `ready` | `shearphotoInstance` | 组件初始化完成 |
 | `error` | `Error` | 核心加载或初始化失败 |
 
 > 载入失败、保存失败、截框变化和载入后处理也可以用实例事件订阅：`photoRef.value.instance.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`。它们是实例事件，不是上面的组件事件，可与 `@error` 同时配置。
 
-`ShearPhotoResult`：
+`shearphotoResult`：
 
 ```ts
-interface ShearPhotoResult {
+interface shearphotoResult {
   ImgUrl: string;
   ImgName: string;
   ImgWidth: number;
@@ -313,7 +313,7 @@ shearphoto_common/
    └─ aspx/                # .NET Framework 4.8 的 WebForms 接口
 ```
 
-默认演示后端是 Java（Spring Boot，59527，接口 `/api/shearphoto`）；Python 版在 `server/python`、Node.js 版在 `server/node`、Go 版在 `server/go`、C# 版在 `server/csharp`（同一接口地址和端口，Python 需 3.8+、Node.js 需 22.12+、Go 需 1.20+、C# 需 .NET 8 SDK，都不需要第三方依赖），PHP 版保留在 `server/php`，需要系统 PHP；`server/aspx` 是 .NET Framework 4.8 的 WebForms 版，接口 `/ShearPhotoUpload.aspx`，只能在 Windows + IIS 上运行。`server/` 是仓库示例，不随 npm 包发布。
+默认演示后端是 Java（Spring Boot，59527，接口 `/api/shearphoto`）；Python 版在 `server/python`、Node.js 版在 `server/node`、Go 版在 `server/go`、C# 版在 `server/csharp`（同一接口地址和端口，Python 需 3.8+、Node.js 需 22.12+、Go 需 1.20+、C# 需 .NET 8 SDK，都不需要第三方依赖），PHP 版保留在 `server/php`，需要系统 PHP；`server/aspx` 是 .NET Framework 4.8 的 WebForms 版，接口 `/shearphotoUpload.aspx`，只能在 Windows + IIS 上运行。`server/` 是仓库示例，不随 npm 包发布。
 
 npm 用法不需要部署任何文件，只需要接口地址：
 
@@ -357,7 +357,7 @@ const options = {
 
 ```vue
 <ClientOnly>
-  <ShearPhoto :options="options" />
+  <shearphoto :options="options" />
 </ClientOnly>
 ```
 

@@ -288,17 +288,17 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import ShearPhotoPlugin from "shearphoto";
+import shearphotoPlugin from "shearphoto";
 import App from "./App.vue";
 
-createApp(App).use(ShearPhotoPlugin).mount("#app");
+createApp(App).use(shearphotoPlugin).mount("#app");
 ```
 
 ### Use the component
 
 ```vue
 <template>
-  <ShearPhoto
+  <shearphoto
     ref="photoRef"
     :options="options"
     @complete="onComplete"
@@ -341,8 +341,8 @@ See [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue) f
 
 | Event | Arguments | Description |
 | --- | --- | --- |
-| `complete` | `array` (`ShearPhotoResult[]`) | Cropping finished; returns backend data |
-| `ready` | `object` (`ShearPhotoInstance`) | Component initialization finished |
+| `complete` | `array` (`shearphotoResult[]`) | Cropping finished; returns backend data |
+| `ready` | `object` (`shearphotoInstance`) | Component initialization finished |
 | `error` | `object` (`Error`) | Core loading or initialization failed |
 
 > Load failures, save failures, crop-box changes and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`. They are instance events, not the component events above; see [Events and hooks overview](#events-and-hooks-overview).
@@ -362,7 +362,7 @@ photoRef.value.again();                 //Choose again
 photoRef.value.setProportional(3 / 4);  //Change the ratio
 photoRef.value.showTip("图片已保存", { duration: 3000 }); //Tip at the top of the plugin
 photoRef.value.hideTip();              //Hide the top tip with the original animation
-photoRef.value.instance;                //Raw ShearPhoto instance
+photoRef.value.instance;                //Raw shearphoto instance
 ```
 
 ### Notes
@@ -529,7 +529,7 @@ Each language module also writes its dictionary to `window.shearphotos.langPacks
 No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
 
 ```js
-import { ShearPhoto, addLang } from "shearphoto";
+import { shearphoto, addLang } from "shearphoto";
 // Native ESM / repository demos can import by path without copying files
 import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
@@ -1597,7 +1597,7 @@ raw.on("complete", function (serverdata) {
 });
 ```
 
-`instance` is the raw `ShearPhoto` instance. Any method the Vue wrapper does not expose (such as `on`, `destroy`, `renderComplete`) can be called through it.
+`instance` is the raw `shearphoto` instance. Any method the Vue wrapper does not expose (such as `on`, `destroy`, `renderComplete`) can be called through it.
 
 <a id="method-on"></a>
 ### `on` / `destroy`: Event subscription and disposal
@@ -1725,7 +1725,7 @@ The backend-only commands skip every frontend step and never stop a frontend tha
 
 What all demo backends share:
 
-- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/ShearPhotoUpload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
+- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/shearphotoUpload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
 - The same validation order: count → size → real format → width/height → ratio → save as-is; one rejected image rejects the whole batch and leaves no partial files.
 - Screenshots are saved to `shearphoto_common/static/file/shearphoto_file` by default; the Vite dev server maps that directory, so previews display directly.
 

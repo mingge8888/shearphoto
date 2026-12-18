@@ -1,17 +1,17 @@
 /*
- * ShearPhoto Vue 3 插件适配层
+ * shearphoto Vue 3 插件适配层
  * 原生页面继续使用 <script src="shearphoto.js">，Vue 项目使用：
- *   import ShearPhotoPlugin from './shearphoto_common/core/vue/shearphoto-vue.js'
- *   app.use(ShearPhotoPlugin)
- *   <ShearPhoto :options="{ pluginUrl: 'shearphoto_common/core/shearphoto-plugin/' }" @complete="onComplete" />
+ *   import shearphotoPlugin from './shearphoto_common/core/vue/shearphoto-vue.js'
+ *   app.use(shearphotoPlugin)
+ *   <shearphoto :options="{ pluginUrl: 'shearphoto_common/core/shearphoto-plugin/' }" @complete="onComplete" />
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import "../shearphoto.js";
 
 var Core = window.shearphoto;
 
-export var ShearPhoto = defineComponent({
-	name: "ShearPhoto",
+export var shearphoto = defineComponent({
+	name: "shearphoto",
 	props: {
 		options: {
 			type: Object,
@@ -28,7 +28,7 @@ export var ShearPhoto = defineComponent({
 		onMounted(function () {
 			if (!mount.value) return;
 			if (!Core) {
-				emit("error", new Error("ShearPhoto: 核心文件未加载"));
+				emit("error", new Error("shearphoto: 核心文件未加载"));
 				return;
 			}
 			var options = {},
@@ -82,7 +82,7 @@ export var ShearPhoto = defineComponent({
 				return instance.value ? instance.value.ImportAlbum(album, options) : false;
 			},
 			setLang: function (code) {
-				if (!instance.value) return Promise.reject(new Error("ShearPhoto 实例未就绪"));
+				if (!instance.value) return Promise.reject(new Error("shearphoto 实例未就绪"));
 				return instance.value.setLang(code);
 			},
 			zoom: function (factor) {
@@ -106,6 +106,6 @@ export var ShearPhoto = defineComponent({
 
 export default {
 	install: function (app) {
-		app.component("ShearPhoto", ShearPhoto);
+		app.component("shearphoto", shearphoto);
 	}
 };

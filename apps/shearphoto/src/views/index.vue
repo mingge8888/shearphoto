@@ -6,7 +6,7 @@
 				<div>
 					<h1>ShearPhoto 3.0 正式版 · Vue 3 示例</h1>
 					<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
-					<p>本页为 Vite / Vue CLI 单文件组件示例：从 npm 包 <code>shearphoto</code> 引入 <code>&lt;ShearPhoto&gt;</code> 组件，样式由入口导入 <code>shearphoto/shearphoto.css</code>；组件参数、事件与方法见官方开发手册，其它示例见下方导航。</p>
+					<p>本页为 Vite / Vue CLI 单文件组件示例：从 npm 包 <code>shearphoto</code> 引入 <code>&lt;shearphoto&gt;</code> 组件，样式由入口导入 <code>shearphoto/shearphoto.css</code>；组件参数、事件与方法见官方开发手册，其它示例见下方导航。</p>
 				</div>
 			</div>
 			<div class="shearphoto-demo-head-actions">
@@ -118,7 +118,7 @@
 				</aside>
 				<div class="shearphoto-demo-stage shearphoto-demo-stage-main">
 					<!-- container 由组件自动注入，不要写在 options 里 -->
-					<ShearPhoto ref="photoRef" :options="options" @ready="demoReady" />
+					<shearphoto ref="photoRef" :options="options" @ready="demoReady" />
 				</div>
 			</div>
 		</div>
@@ -141,7 +141,7 @@
 			</div>
 			<div class="shearphoto-demo-stage">
 				<!-- container 由组件自动注入，不要写在 options 里 -->
-				<ShearPhoto :options="squareOptions" @ready="demoReady" />
+				<shearphoto :options="squareOptions" @ready="demoReady" />
 			</div>
 		</div>
 
@@ -163,7 +163,7 @@
 			</div>
 			<div class="shearphoto-demo-stage">
 				<!-- container 由组件自动注入，不要写在 options 里 -->
-				<ShearPhoto :options="noEffectsOptions" @ready="demoReady" />
+				<shearphoto :options="noEffectsOptions" @ready="demoReady" />
 			</div>
 		</div>
 
@@ -186,14 +186,14 @@
  * ShearPhoto 3.0 Vue 3 单文件组件示例（Vite / Vue CLI）
  * 1. 安装：npm install shearphoto
  * 2. 入口导入样式：import "shearphoto/shearphoto.css"
- * 3. 组件按需引入：import { ShearPhoto } from "shearphoto"
+ * 3. 组件按需引入：import { shearphoto } from "shearphoto"
  * 参数、回调与方法说明请参考根目录下：官方开发手册.html
  * 作者：明哥（大头仔） · 联系QQ：399195513
  * 版权所有 © 2026 ShearPhoto
  * options 只在组件挂载时读取一次，挂载后修改不会自动重建
  */
 import { ref } from "vue";
-import { ShearPhoto } from "shearphoto";
+import { shearphoto } from "shearphoto";
 
 /* 示例相册：src 是列表缩略图，url 是点击后载入的原图；按 Vite base 拼接，生产换成自己的服务器地址 */
 const albumBase = import.meta.env.BASE_URL + "image/shearphoto-photo/";

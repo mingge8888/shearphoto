@@ -2,7 +2,7 @@
 /**
  * 生成 npm 包的 Worker 内联源码。
  *
- * npm 用户只写 import { ShearPhoto } from "shearphoto";，没有地方配置 Worker 地址，
+ * npm 用户只写 import { shearphoto } from "shearphoto";，没有地方配置 Worker 地址，
  * 所以把 effects / gif 两个 classic 脚本压成一段字符串打进包里：
  * 适配层用 Blob URL 交给核心的 effectWorker，Worker 才能真正跑起来。
  *

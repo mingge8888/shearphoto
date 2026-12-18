@@ -1,6 +1,6 @@
 import type { DefineComponent, Plugin } from "vue";
 
-export interface ShearPhotoResult {
+export interface shearphotoResult {
 	ImgUrl: string;
 	ImgName: string;
 	ImgWidth: number;
@@ -8,13 +8,13 @@ export interface ShearPhotoResult {
 }
 
 /** 最终提交内容，beforeSubmit 的参数，和后端收到的字段一一对应 */
-export interface ShearPhotoSubmitData extends Record<string, unknown> {
+export interface shearphotoSubmitData extends Record<string, unknown> {
 	/** 裁剪后的图片 Blob；多尺寸时为按 outputSizes 顺序排列的 Blob 数组，可替换成自己处理过的图片再上传 */
 	upImg?: Blob | Blob[];
 }
 
 /** 选图入口配置：show 控制显隐，text 控制按钮文案 */
-export interface ShearPhotoEntryConfig {
+export interface shearphotoEntryConfig {
 	/** 是否显示该入口，默认 true */
 	show?: boolean;
 	/** 按钮文案；不传时使用默认文案 */
@@ -22,7 +22,7 @@ export interface ShearPhotoEntryConfig {
 }
 
 /** 相册项：src 是列表里显示的缩略图，url 是点击后载入的原图地址，可传函数或 Promise 按需取值 */
-export interface ShearPhotoAlbumItem {
+export interface shearphotoAlbumItem {
 	/** 列表缩略图地址 */
 	src: string;
 	/** 点击后载入的原图地址；不传时使用 src；支持函数或 Promise 按需返回 */
@@ -30,9 +30,9 @@ export interface ShearPhotoAlbumItem {
 }
 
 /** 相册配置：list 为相册数据，show / text / title 控制入口显隐、按钮文案和弹窗标题 */
-export interface ShearPhotoAlbumConfig {
+export interface shearphotoAlbumConfig {
 	/** 相册图片列表 */
-	list: ShearPhotoAlbumItem[];
+	list: shearphotoAlbumItem[];
 	/** 是否显示相册入口，默认 true */
 	show?: boolean;
 	/** 相册按钮文案，默认 "相册选取" */
@@ -42,7 +42,7 @@ export interface ShearPhotoAlbumConfig {
 }
 
 /** 运行时导入相册的配置 */
-export interface ShearPhotoImportAlbumOptions {
+export interface shearphotoImportAlbumOptions {
 	/** replace：覆盖导入，用新列表替换现有相册（默认）；append：全新导入，追加到现有相册后面 */
 	mode?: "replace" | "append";
 	/** 相册按钮文案；不传沿用当前值 */
@@ -54,12 +54,12 @@ export interface ShearPhotoImportAlbumOptions {
 }
 
 /** 插件顶部提示的原有样式类型 */
-export type ShearPhotoTipType = "info" | "success" | "wait" | "error";
+export type shearphotoTipType = "info" | "success" | "wait" | "error";
 
 /** showTip 的可选配置 */
-export interface ShearPhotoTipOptions {
+export interface shearphotoTipOptions {
 	/** 提示类型，默认 info；对应插件原有的图标和配色 */
-	type?: ShearPhotoTipType;
+	type?: shearphotoTipType;
 	/** 自动收起时间（毫秒）；0 或不传表示常驻，需要调用 hideTip */
 	duration?: number;
 	/** 自定义背景色，传入后覆盖 type 的默认背景 */
@@ -69,7 +69,7 @@ export interface ShearPhotoTipOptions {
 }
 
 /** 载入 / 保存失败时 fail 收到的错误对象 */
-export interface ShearPhotoError {
+export interface shearphotoError {
 	/** load：载入图片失败；save：保存截图失败 */
 	type: "load" | "save";
 	/** 稳定的错误码，见官方手册“fail”错误码表 */
@@ -81,7 +81,7 @@ export interface ShearPhotoError {
 }
 
 /** 截图框变化时传给 cropChange 的截框信息：坐标相对截图区，宽高含边框 */
-export interface ShearPhotoCropBox {
+export interface shearphotoCropBox {
 	left: number;
 	top: number;
 	width: number;
@@ -89,10 +89,10 @@ export interface ShearPhotoCropBox {
 }
 
 /** 图片包：保持导入时的原始形式，Blob 仍是 Blob、base64 仍是字符串、URL 仍是地址，不做任何转换 */
-export type ShearPhotoImagePackage = Blob | string | false;
+export type shearphotoImagePackage = Blob | string | false;
 
 /** 截图框变化时传给 cropChange 的图片信息：left/top/cropWidth/cropHeight 是画布上理论裁剪范围 */
-export interface ShearPhotoCropImage {
+export interface shearphotoCropImage {
 	width: number;
 	height: number;
 	left: number;
@@ -102,12 +102,12 @@ export interface ShearPhotoCropImage {
 	displayWidth: number;
 	displayHeight: number;
 	/** 当前预览图的原始包：预览由 Blob 生成时为 Blob，base64 / 地址导入时为对应字符串 */
-	previewPackage: ShearPhotoImagePackage;
+	previewPackage: shearphotoImagePackage;
 	/** 当前原图的原始包：压缩前是 Blob / File 时返回原对象，base64 / 地址导入时返回原字符串；没有独立原图时与 previewPackage 相同 */
-	originalPackage: ShearPhotoImagePackage;
+	originalPackage: shearphotoImagePackage;
 }
 
-export interface ShearPhotoOptions {
+export interface shearphotoOptions {
 	/** 模块依赖目录：相对路径按核心 JS 地址解析（默认即核心同级 plugin/），可写根路径或 CDN 地址；默认 "plugin" */
 	pluginUrl?: string;
 	/** 是否在第一次 init 时把内置样式注入 <style>；页面已自行引入样式时可传 false；默认 true */
@@ -117,17 +117,17 @@ export interface ShearPhotoOptions {
 	lang?: string;
 	/** 脱离后端：true 时截图不发送后端，直接生成本地 Blob 地址并触发 complete；默认 false */
 	localSave?: boolean;
-	extraParams?: ShearPhotoSubmitData | false;
-	beforeSubmit?: (postData: ShearPhotoSubmitData, instance: ShearPhotoInstance) => boolean | ShearPhotoSubmitData | void;
-	afterLoad?: (image: HTMLImageElement, instance: ShearPhotoInstance) => HTMLImageElement | Blob | File | string | false | void;
+	extraParams?: shearphotoSubmitData | false;
+	beforeSubmit?: (postData: shearphotoSubmitData, instance: shearphotoInstance) => boolean | shearphotoSubmitData | void;
+	afterLoad?: (image: HTMLImageElement, instance: shearphotoInstance) => HTMLImageElement | Blob | File | string | false | void;
 	/** 截图框变化钩子：拖动、拉伸、缩放、旋转、布局变化时触发 */
-	cropChange?: (crop: ShearPhotoCropBox, image: ShearPhotoCropImage) => void;
+	cropChange?: (crop: shearphotoCropBox, image: shearphotoCropImage) => void;
 	/** 载入图片失败或保存截图失败时触发，返回值会被忽略 */
-	fail?: (error: ShearPhotoError, instance: ShearPhotoInstance) => void;
+	fail?: (error: shearphotoError, instance: shearphotoInstance) => void;
 	/** 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；默认在显示内置完成界面前触发，返回 `false` 可跳过内置界面；详细请看 [complete](#complete) */
-	complete?: (serverdata: ShearPhotoResult[]) => void;
+	complete?: (serverdata: shearphotoResult[]) => void;
 	/** 插件加载完毕：`init` 完成后触发一次，参数是当前实例；等价于 `photo.on("ready", fn)` */
-	ready?: (instance: ShearPhotoInstance) => void;
+	ready?: (instance: shearphotoInstance) => void;
 	/** PC 编辑区宽度；可写数字、百分比或 "auto"，百分比以挂载容器宽度为基准，"auto" 等价 "100%" */
 	scopeWidth?: number | string;
 	/** PC 编辑区高度；规则与 scopeWidth 相同 */
@@ -175,9 +175,9 @@ export interface ShearPhotoOptions {
 	/** 最大档基准：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸 */
 	baseTier?: "output" | "native";
 	/** 拍摄照片入口：false 隐藏；字符串只改按钮文案；对象同时设置显隐和文案 */
-	camera?: boolean | string | ShearPhotoEntryConfig;
+	camera?: boolean | string | shearphotoEntryConfig;
 	/** 选择图片入口：false 隐藏；字符串只改按钮文案；对象同时设置显隐和文案 */
-	selectImage?: boolean | string | ShearPhotoEntryConfig;
+	selectImage?: boolean | string | shearphotoEntryConfig;
 	/** 导入图片后删除底部工具栏的“重新选择”“保存截图”按钮节点，默认 false */
 	hideSaveAndAgain?: boolean;
 	/** 导入图片后删除底部工具栏的左右旋转按钮和缩放条节点，默认 false */
@@ -197,11 +197,11 @@ export interface ShearPhotoOptions {
 	traverse?: boolean;
 	translate3d?: boolean;
 	/** 相册数据；也可用 { list, text, title, show } 同时配置数据、按钮文案、弹窗标题和显隐 */
-	album?: ShearPhotoAlbumItem[] | ShearPhotoAlbumConfig | false;
+	album?: shearphotoAlbumItem[] | shearphotoAlbumConfig | false;
 	[key: string]: unknown;
 }
 
-export interface ShearPhotoInstance {
+export interface shearphotoInstance {
 	destroy(): void;
 	run(url: string, callback?: (image: HTMLImageElement | false) => void): void;
 	loadFile(file: File, callback?: (image: HTMLImageElement | false) => void): boolean;
@@ -213,45 +213,45 @@ export interface ShearPhotoInstance {
 	/** @deprecated 已改名为 SendServer，建议改用 SendServer(postData, uploadUrl) */
 	SendPHP(postData?: Record<string, unknown>, uploadUrl?: string): void;
 	/** 导入相册：默认覆盖现有相册，mode: "append" 时追加；返回是否导入成功 */
-	ImportAlbum(album: ShearPhotoAlbumItem[] | ShearPhotoAlbumConfig | false, options?: ShearPhotoImportAlbumOptions): boolean;
+	ImportAlbum(album: shearphotoAlbumItem[] | shearphotoAlbumConfig | false, options?: shearphotoImportAlbumOptions): boolean;
 	again(): void;
 	/** 修改截框比例：数字只改比例（沿用当前宽度），数组与 init.proportional 同一套参数；返回是否有变化 */
 	SetProportional(value: number | (number | string)[]): boolean;
 	/** 呼起或更新插件原有的顶部提示；未初始化或已销毁时返回 false */
-	showTip(text: string | number, options?: ShearPhotoTipOptions | number): boolean;
+	showTip(text: string | number, options?: shearphotoTipOptions | number): boolean;
 	/** 关闭 showTip 呼起的顶部提示；没有可关闭的提示时返回 false */
 	hideTip(): boolean;
 	/** 插件加载完毕时触发，参数是当前实例（需在 init 之前注册） */
-	on(name: "ready", callback: (instance: ShearPhotoInstance) => void): ShearPhotoInstance;
+	on(name: "ready", callback: (instance: shearphotoInstance) => void): shearphotoInstance;
 	/** 截图完成后触发，参数是后端返回的数据 */
-	on(name: "complete", callback: (serverdata: ShearPhotoResult[]) => void): ShearPhotoInstance;
+	on(name: "complete", callback: (serverdata: shearphotoResult[]) => void): shearphotoInstance;
 	/** 截图框变化时触发：拖动、拉伸、缩放、旋转、布局变化都会通知截框与图片信息 */
-	on(name: "cropChange", callback: (crop: ShearPhotoCropBox, image: ShearPhotoCropImage) => void): ShearPhotoInstance;
+	on(name: "cropChange", callback: (crop: shearphotoCropBox, image: shearphotoCropImage) => void): shearphotoInstance;
 	/** 载入图片或保存截图失败时触发，参数与 fail 选项一致 */
-	on(name: "fail", callback: (error: ShearPhotoError, instance: ShearPhotoInstance) => void): ShearPhotoInstance;
+	on(name: "fail", callback: (error: shearphotoError, instance: shearphotoInstance) => void): shearphotoInstance;
 	/** 图片载入完成后触发；事件只做通知，替换图片仍要用 afterLoad 选项 */
-	on(name: "afterLoad", callback: (image: HTMLImageElement, instance: ShearPhotoInstance) => void): ShearPhotoInstance;
+	on(name: "afterLoad", callback: (image: HTMLImageElement, instance: shearphotoInstance) => void): shearphotoInstance;
 	/** 提交前触发，可直接修改 submitData；取消提交仍要用 beforeSubmit 选项返回 false */
-	on(name: "beforeSubmit", callback: (postData: ShearPhotoSubmitData, instance: ShearPhotoInstance) => void): ShearPhotoInstance;
+	on(name: "beforeSubmit", callback: (postData: shearphotoSubmitData, instance: shearphotoInstance) => void): shearphotoInstance;
 	/** 切换当前实例语言：语言包按需加载，加载完只刷新该实例；成功 resolve true */
 	setLang(code: string): Promise<boolean>;
 	[key: string]: unknown;
 }
 
-export interface ShearPhotoExpose {
-	readonly instance: ShearPhotoInstance | null;
+export interface shearphotoExpose {
+	readonly instance: shearphotoInstance | null;
 	/** 保存截图；uploadUrl 可选，用于本次保存临时覆盖 init 里的接口地址 */
 	save(postData?: Record<string, unknown>, uploadUrl?: string): void;
 	load(url: string, callback?: (image: HTMLImageElement | false) => void): boolean;
 	loadFile(file: File, callback?: (image: HTMLImageElement | false) => void): boolean;
 	/** 导入相册：默认覆盖现有相册，mode: "append" 时追加；返回是否导入成功 */
-	importAlbum(album: ShearPhotoAlbumItem[] | ShearPhotoAlbumConfig | false, options?: ShearPhotoImportAlbumOptions): boolean;
+	importAlbum(album: shearphotoAlbumItem[] | shearphotoAlbumConfig | false, options?: shearphotoImportAlbumOptions): boolean;
 	zoom(factor: number): boolean;
 	applyEffect(name: string): boolean;
 	rotate(direction: "left" | "right"): void;
 	again(): void;
 	setProportional(value: number | number[]): void;
-	showTip(text: string | number, options?: ShearPhotoTipOptions | number): boolean;
+	showTip(text: string | number, options?: shearphotoTipOptions | number): boolean;
 	hideTip(): boolean;
 	/** 切换当前实例语言：语言包按需加载，加载完只刷新该实例；成功 resolve true */
 	setLang(code: string): Promise<boolean>;
@@ -262,8 +262,8 @@ export declare function loadEffects(): Promise<unknown>;
 /** 注册语言字典：组件挂载前即可调用，核心加载后会在 init 之前写入 */
 export declare function addLang(code: string, dict: Record<string, string>): Record<string, string>;
 
-export declare const ShearPhoto: DefineComponent<{
-	options?: ShearPhotoOptions;
+export declare const shearphoto: DefineComponent<{
+	options?: shearphotoOptions;
 }>;
 
 declare const plugin: Plugin;
