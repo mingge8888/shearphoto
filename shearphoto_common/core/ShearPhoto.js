@@ -3154,9 +3154,35 @@ function flexItemPreferredOuterWidth(el, parentContent) {
 	return width + margin;
 }
 
-/*父级同层兄弟占用的横向宽度：flex 行布局还要加上列间距；隐藏和绝对定位子项不占位*/
+/*flex 行内兄弟项允许收缩到的最小占位宽度：只有可收缩（flex-shrink > 0）且写了明确 min-width 时才允许让出空间*/
+function flexItemMinOuterWidth(el, parentContent, preferred) {
+	const cs = window.getComputedStyle ? window.getComputedStyle(el, null) : null;
+	let shrink;
+	let minText;
+	let minW;
+	let boxSizing;
+	let borderPadding;
+	let margin;
+	if (!cs) return preferred;
+	shrink = safeParseFloat(cs.flexShrink);
+	minText = cs.minWidth || "";
+	if (!(shrink > 0) || !minText || minText === "auto" || minText === "content") return preferred;
+	minW = resolveCssLength(minText, parentContent, NaN);
+	if (!isFinite(minW) || minW < 0) return preferred;
+	boxSizing = cs.boxSizing || "content-box";
+	borderPadding = (safeParseFloat(cs.borderLeftWidth) || 0) + (safeParseFloat(cs.borderRightWidth) || 0) +
+		(safeParseFloat(cs.paddingLeft) || 0) + (safeParseFloat(cs.paddingRight) || 0);
+	if (boxSizing !== "border-box") minW += borderPadding;
+	margin = Math.max(0, safeParseFloat(cs.marginLeft) || 0) + Math.max(0, safeParseFloat(cs.marginRight) || 0);
+	minW += margin;
+	return minW < preferred ? minW : preferred;
+}
+
+/*父级同层兄弟占用的横向宽度：flex 行布局还要加上列间距；隐藏和绝对定位子项不占位
+  返回 basis（按 flex-basis / 设定宽度）和 min（可收缩兄弟按 min-width 让出空间后的下限）*/
 function siblingHorizontalUsage(parent, child, flexRow) {
-	let total = 0;
+	let basis = 0;
+	let min = 0;
 	let count = 0;
 	let gap = 0;
 	let cs;
@@ -3164,9 +3190,10 @@ function siblingHorizontalUsage(parent, child, flexRow) {
 	let ncs;
 	let rect;
 	let margin;
+	let preferred;
 	let i;
 	let parentContent;
-	if (!parent || !parent.children) return 0;
+	if (!parent || !parent.children) return { basis: 0, min: 0 };
 	cs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
 	parentContent = readElementContentWidth(parent);
 	if (flexRow && cs) {
@@ -3180,21 +3207,28 @@ function siblingHorizontalUsage(parent, child, flexRow) {
 		ncs = window.getComputedStyle ? window.getComputedStyle(node, null) : null;
 		if (ncs && (ncs.display === "none" || ncs.position === "absolute" || ncs.position === "fixed")) continue;
 		if (flexRow) {
-			total += flexItemPreferredOuterWidth(node, parentContent);
+			preferred = flexItemPreferredOuterWidth(node, parentContent);
+			basis += preferred;
+			min += flexItemMinOuterWidth(node, parentContent, preferred);
 		} else {
 			rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
-			total += rect ? rect.width : (node.offsetWidth || 0);
+			preferred = rect ? rect.width : (node.offsetWidth || 0);
 			if (ncs) {
 				margin = safeParseFloat(ncs.marginLeft);
-				if (margin > 0) total += margin;
+				if (margin > 0) preferred += margin;
 				margin = safeParseFloat(ncs.marginRight);
-				if (margin > 0) total += margin;
+				if (margin > 0) preferred += margin;
 			}
+			basis += preferred;
+			min += preferred;
 		}
 		count++;
 	}
-	if (gap > 0 && count > 0) total += gap * count;
-	return total;
+	if (gap > 0 && count > 0) {
+		basis += gap * count;
+		min += gap * count;
+	}
+	return { basis: basis, min: min };
 }
 
 /*判断元素当前布局宽度是否独立于自身内容（不会被子元素撑大或被百分比子元素反过来撑宽）；
@@ -3269,6 +3303,9 @@ function getAutoContainerWidth(el, widgetOuter) {
 	let pcs;
 	let flexRow;
 	let parentContent;
+	let usage;
+	let basisAvail;
+	let minAvail;
 	let guard = 0;
 	if (!el || el.nodeType !== 1) return 0;
 	extra = elementHorizontalInsets(el);
@@ -3284,14 +3321,21 @@ function getAutoContainerWidth(el, widgetOuter) {
 			pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
 			flexRow = !!(pcs && (pcs.display === "flex" || pcs.display === "inline-flex") &&
 				((pcs.flexDirection || "row") === "row" || pcs.flexDirection === "row-reverse"));
-			if (flexRow) parentContent -= siblingHorizontalUsage(parent, node, true);
-			parentContent -= extra;
-			return parentContent > 0 ? parentContent : 0;
+			usage = flexRow ? siblingHorizontalUsage(parent, node, true) : { basis: 0, min: 0 };
+			basisAvail = parentContent - usage.basis - extra;
+			minAvail = parentContent - usage.min - extra;
+			/*同级 flex 兄弟可收缩时，插件太窄会让整体比例失衡：
+			  在兄弟收缩到 min-width 的范围内，尽量保证插件有默认宽度 500px 的可用空间*/
+			if (minAvail > basisAvail) {
+				basisAvail = Math.min(minAvail, Math.max(basisAvail, 500));
+			}
+			return basisAvail > 0 ? basisAvail : 0;
 		}
 		pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
 		flexRow = !!(pcs && (pcs.display === "flex" || pcs.display === "inline-flex") &&
 			((pcs.flexDirection || "row") === "row" || pcs.flexDirection === "row-reverse"));
-		extra += elementHorizontalInsets(parent) + siblingHorizontalUsage(parent, node, flexRow);
+		usage = siblingHorizontalUsage(parent, node, flexRow);
+		extra += elementHorizontalInsets(parent) + usage.basis;
 		node = parent;
 	}
 	return Math.max(0, readLayoutViewportWidth() - extra);
