@@ -5,7 +5,7 @@
  * stage 取值：load / render / effect / export / upload，判断不出来写 unknown。
  */
 (function() {
-	/*jQuery 风格类型判断工具*/
+	/*类型判断工具*/
 	function isFunction(value) {
 		return typeof value === "function";
 	}

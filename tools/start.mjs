@@ -65,7 +65,7 @@ import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isString(value) {
 	return typeof value === "string";
 }

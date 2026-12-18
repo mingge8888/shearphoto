@@ -11,7 +11,7 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isString(value) {
 	return typeof value === "string";
 }

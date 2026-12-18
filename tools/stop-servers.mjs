@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SETTINGS, projectRoot as root } from "./settings.mjs";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 const isArray = Array.isArray;
 
 /*固定端口：前端 dev / preview 与后端接口取自 SETTINGS*/

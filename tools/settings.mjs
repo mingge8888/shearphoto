@@ -6,7 +6,7 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isString(value) {
 	return typeof value === "string";
 }

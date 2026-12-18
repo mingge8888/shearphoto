@@ -6,7 +6,7 @@
 
 /*--------------------------HEIC 解码库（当前上下文直接解码，不创建子 Worker）--------------------------*/
 (function(global) {
-	/*jQuery 风格类型判断工具*/
+	/*类型判断工具*/
 	function isObject(value) { return value !== null && typeof value === "object"; }
 	function isNumber(value) { return typeof value === "number"; }
 	function isString(value) { return typeof value === "string"; }
@@ -202,7 +202,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
  */
 (function(global) {
 	"use strict";
-	/*jQuery 风格类型判断工具*/
+	/*类型判断工具*/
 	function isFunction(value) { return typeof value === "function"; }
 	const isArray = Array.isArray;
 	let HOST = null;

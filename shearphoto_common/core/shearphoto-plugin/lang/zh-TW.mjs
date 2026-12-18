@@ -1,5 +1,5 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 const isFunction = function(value) { return typeof value === "function"; };
 const dict = {
 	"effect.applied": "已經是{effect}效果",

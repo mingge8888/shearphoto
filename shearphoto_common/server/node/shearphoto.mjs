@@ -28,7 +28,7 @@ import path from "node:path";
 
 import { CONFIG as shearConfig } from "./shearphoto.config.mjs";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isBoolean(value) {
 	return typeof value === "boolean";
 }

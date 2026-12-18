@@ -7,7 +7,7 @@
  * 特效与 GIF 的 Worker 处理全部在本文件完成：GIF 编解码库由 tools/build-gif-lib.mjs
  * 注入到文件末尾的标记之间，原生部署与 npm 包都只加载这一份 Worker 脚本。
  */
-/*jQuery 风格类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
+/*类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
 const isFunction = function(value) { return typeof value === "function"; };
 const isNumber = function(value) { return typeof value === "number"; };
 const isString = function(value) { return typeof value === "string"; };

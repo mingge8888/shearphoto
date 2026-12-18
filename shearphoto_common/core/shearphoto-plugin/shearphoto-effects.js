@@ -4,7 +4,7 @@
  */
 /*特效引擎独立作用域，避免向页面泄漏变量或修改原生原型*/
 (function() {
-/*jQuery 风格类型判断工具：与核心同名同语义*/
+/*类型判断工具：与核心同名同语义*/
 function isFunction(value) {
 	return typeof value === "function";
 }

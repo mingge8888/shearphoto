@@ -19,7 +19,7 @@ import { pipeline } from "node:stream/promises";
 import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
 import { canRun, isFile, isWin, listDirs, platformKey, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isString(value) {
 	return typeof value === "string";
 }

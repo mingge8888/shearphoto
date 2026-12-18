@@ -9,7 +9,7 @@ import { ENV_HOME } from "./runtime-env.mjs";
 import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { portOpen } from "./util.mjs";
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isString(value) {
 	return typeof value === "string";
 }

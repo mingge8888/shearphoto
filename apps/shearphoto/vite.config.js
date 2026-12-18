@@ -23,7 +23,7 @@ import {
 /*保持既有引用路径：脚本与文档里从 vite.config.js 取 SETTINGS 的写法仍然有效*/
 export { SETTINGS };
 
-/*jQuery 风格类型判断工具*/
+/*类型判断工具*/
 function isObject(value) {
 	return value !== null && typeof value === "object";
 }

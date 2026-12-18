@@ -2,7 +2,7 @@
  * shearphoto HEIC Worker 脚本：自包含 heic2any/libheif 解码库与 Worker 消息入口，只在 Worker 内运行。
  * 解码在当前 Worker 内直接完成，不创建子 Worker；主线程兜底使用独立的 shearphoto-heic.js，两边互不依赖。
  */
-/*jQuery 风格类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
+/*类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
 const isObject = function(value) { return value !== null && typeof value === "object"; };
 const isNumber = function(value) { return typeof value === "number"; };
 const isString = function(value) { return typeof value === "string"; };

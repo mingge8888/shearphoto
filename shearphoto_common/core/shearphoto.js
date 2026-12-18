@@ -88,7 +88,7 @@ function replaceFirstMatch(text, pattern, value) {
 	const match = pattern.exec(text);
 	return match ? text.slice(0, match.index) + value + text.slice(match.index + match[0].length) : null;
 }
-/*jQuery 风格类型判断工具：统一收口 typeof / Array.isArray 判断，业务代码只调用 isXxx 方法*/
+/*类型判断工具：统一收口 typeof / Array.isArray 判断，业务代码只调用 isXxx 方法*/
 const class2type = {};
 const objectToString = Object.prototype.toString;
 const hasOwn = Object.prototype.hasOwnProperty;
@@ -98,13 +98,13 @@ const TYPE_NAMES = "Boolean Number String Function Array Date RegExp Object Erro
 for (let i = 0; i < TYPE_NAMES.length; i++) {
 	class2type["[object " + TYPE_NAMES[i] + "]"] = TYPE_NAMES[i].toLowerCase();
 }
-/*jQuery.type：区分 array/date/regexp/object 等，基础类型直接返回 typeof 结果*/
+/*区分 array/date/regexp/object 等，基础类型直接返回 typeof 结果*/
 function type(value) {
 	if (value == null) return value + "";
 	return typeof value === "object" || typeof value === "function" ?
 		class2type[objectToString.call(value)] || "object" : typeof value;
 }
-/*jQuery.isFunction：排除带 nodeType 的可调用宿主对象*/
+/*排除带 nodeType 的可调用宿主对象*/
 function isFunction(value) {
 	return typeof value === "function" && typeof value.nodeType !== "number";
 }
@@ -123,12 +123,12 @@ function isUndefined(value) {
 function isSymbol(value) {
 	return typeof value === "symbol";
 }
-/*jQuery.isArray 直接复用原生 Array.isArray*/
+/*直接复用原生 Array.isArray*/
 const isArray = Array.isArray;
 function isObject(value) {
 	return value !== null && typeof value === "object";
 }
-/*jQuery.isPlainObject：排除数组、Date、自定义类实例等非纯对象*/
+/*排除数组、Date、自定义类实例等非纯对象*/
 function isPlainObject(value) {
 	if (!isObject(value) || type(value) !== "object") return false;
 	const proto = Object.getPrototypeOf(value);
@@ -136,7 +136,7 @@ function isPlainObject(value) {
 	const Ctor = hasOwn.call(proto, "constructor") && proto.constructor;
 	return isFunction(Ctor) && functionToString.call(Ctor) === objectFunctionString;
 }
-/*jQuery.isNumeric：数字或可完整转数字的字符串*/
+/*数字或可完整转数字的字符串*/
 function isNumeric(value) {
 	const valueType = type(value);
 	return (valueType === "number" || valueType === "string") && !isNaN(value - parseFloat(value));
@@ -617,7 +617,7 @@ function eventCapture(options) {
 	return isBoolean(options) ? options : !!(options && options.capture);
 }
 
-/*DOM 事件工具：类似 jQuery 的 on/off，支持单事件与事件映射，统一走 addEventListener/removeEventListener：
+/*DOM 事件工具：支持单事件与事件映射，统一走 addEventListener/removeEventListener：
   on(target, "click", handler, options)
   on(target, { click: handler, change: [handler, options] }, options)
   off(target, "click", handler, options)
