@@ -88,7 +88,19 @@ export function createImage(url: string): HTMLImageElement {
 export function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = createImage(url)
-    img.onload = () => resolve(img)
-    img.onerror = reject
+    const cleanup = () => {
+      img.removeEventListener('load', onLoad)
+      img.removeEventListener('error', onError)
+    }
+    const onLoad = () => {
+      cleanup()
+      resolve(img)
+    }
+    const onError = (event: Event) => {
+      cleanup()
+      reject(event)
+    }
+    img.addEventListener('load', onLoad)
+    img.addEventListener('error', onError)
   })
 }

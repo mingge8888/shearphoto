@@ -26,8 +26,20 @@
 				return;
 			}
 			var reader = new FileReader();
-			reader.onload = function(event) { resolve(event.target.result); };
-			reader.onerror = function() { reject("ERR_DOM Error on reading blob"); };
+			function cleanup() {
+				reader.removeEventListener("load", onLoad);
+				reader.removeEventListener("error", onError);
+			}
+			function onLoad(event) {
+				cleanup();
+				resolve(event.target.result);
+			}
+			function onError() {
+				cleanup();
+				reject("ERR_DOM Error on reading blob");
+			}
+			reader.addEventListener("load", onLoad);
+			reader.addEventListener("error", onError);
 			reader.readAsArrayBuffer(blob);
 		});
 	}
@@ -82,7 +94,7 @@
 
 var Module=void 0!==Module?Module:{};(function(){var d={print:function(A){A=Array.prototype.slice.call(arguments).join(" "),console.log(A)},printErr:function(A){A=Array.prototype.slice.call(arguments).join(" "),console.error(A)},canvas:{},noInitialRun:!0},A={};for(Sr in d)d.hasOwnProperty(Sr)&&(A[Sr]=d[Sr]);var i,f,e=!0,l=!1,o=!1,r=!1;
 d.read=function(e){try{var A=new XMLHttpRequest;return A.open("GET",e,!1),A.send(null),A.responseText}catch(A){var r=vr(e);if(r)return kr(r);throw A}};
-d.readAsync=function(e,r,i){var f=new XMLHttpRequest;f.open("GET",e,!0),f.responseType="arraybuffer",f.onload=function(){if(200==f.status||0==f.status&&f.response)r(f.response);else{var A=vr(e);A?r(A.buffer):i()}},f.onerror=i,f.send(null)};
+d.readAsync=function(e,r,i){var f=new XMLHttpRequest;f.open("GET",e,!0),f.responseType="arraybuffer";var cleanup=function(){f.removeEventListener("load",onLoad);f.removeEventListener("error",onError)};var onLoad=function(){cleanup();if(200==f.status||0==f.status&&f.response)r(f.response);else{var A=vr(e);A?r(A.buffer):i()}};var onError=function(event){cleanup();i(event)};f.addEventListener("load",onLoad);f.addEventListener("error",onError);f.send(null)};
 void 0!==arguments&&(d.arguments=arguments);
 if("undefined"!=typeof console)d.print||(d.print=function(A){console.log(A)}),d.printErr||(d.printErr=function(A){console.warn(A)});else{d.print||(d.print=function(A){})}
 void 0===d.setWindowTitle&&(d.setWindowTitle=function(A){document.title=A});

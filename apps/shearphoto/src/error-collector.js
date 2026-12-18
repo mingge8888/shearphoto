@@ -1,6 +1,6 @@
 /*
  * 示例页统一错误收集（只挂在 apps/shearphoto，不改核心）：
- * 捕获 window.onerror、unhandledrejection、worker.onerror，统一打印一行：
+ * 捕获 window error、unhandledrejection、worker error，统一打印一行：
  *   [SP-ERR][stage] message @ file:line
  * stage 取值：load / render / effect / export / upload，判断不出来写 unknown。
  */
@@ -39,17 +39,16 @@
 		console.error(text);
 	}
 
-	window.onerror = function(message, source, lineno, colno, error) {
-		report(message, source, lineno, colno, error);
-		return false;
-	};
+	window.addEventListener("error", function(event) {
+		report(event.message, event.filename, event.lineno, event.colno, event.error);
+	});
 
 	window.addEventListener("unhandledrejection", function(event) {
 		var reason = event.reason;
 		report(reason && reason.message ? reason.message : String(reason), "", 0, 0, reason);
 	});
 
-	/*worker 的报错不会冒泡到 window，这里包一层构造器补 onerror 监听*/
+	/*worker 的报错不会冒泡到 window，这里包一层构造器补 error 事件监听*/
 	var NativeWorker = window.Worker;
 	if (typeof NativeWorker === "function") {
 		window.Worker = function(url, options) {

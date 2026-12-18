@@ -87,7 +87,7 @@ try {
 						this.tempPsLib = null, this;
 				},
 				replace: function(a) {
-					return a && (a.onload = function() {}, a.src = this.save()), this;
+					return a && (a.addEventListener("load", function() {}, { once: true }), a.src = this.save()), this;
 				},
 				add: function() {
 					var a, c, d, e, f, g = [];

@@ -83,8 +83,20 @@
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = createImage(url);
-      img.onload = () => resolve(img);
-      img.onerror = reject;
+      const cleanup = () => {
+        img.removeEventListener("load", onLoad);
+        img.removeEventListener("error", onError);
+      };
+      const onLoad = () => {
+        cleanup();
+        resolve(img);
+      };
+      const onError = (event) => {
+        cleanup();
+        reject(event);
+      };
+      img.addEventListener("load", onLoad);
+      img.addEventListener("error", onError);
     });
   }
 
@@ -1312,8 +1324,20 @@
       img.decoding = "sync";
       img.loading = "eager";
       img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(img);
+      const cleanup = () => {
+        img.removeEventListener("load", onLoad);
+        img.removeEventListener("error", onError);
+      };
+      const onLoad = () => {
+        cleanup();
+        resolve(img);
+      };
+      const onError = () => {
+        cleanup();
+        resolve(img);
+      };
+      img.addEventListener("load", onLoad);
+      img.addEventListener("error", onError);
       img.src = url;
     });
   }

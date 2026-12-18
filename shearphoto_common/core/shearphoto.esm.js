@@ -427,7 +427,7 @@ function bindDragEnd(this_, dom) {
 		this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 		this_.delEvent(window, "blur", this_.DomUpEve);
 		/*上一轮触摸可能遗留 touchcancel，避免多次触发结束回调*/
-		this_.delEvent(document, "touchcancel", this_.DomUpEve);
+		if (this_.eveMold[0] === "touchstart") this_.delEvent(document, "touchcancel", this_.DomUpEve);
 	}
 	this_.DomUpEve = this_.DomUp(dom);
 	this_.addEvent(document, this_.eveMold[2], this_.DomUpEve);
@@ -451,7 +451,7 @@ function unbindDrag(this_) {
 			this_.delEvent(document, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, this_.eveMold[2], this_.DomUpEve);
 			this_.delEvent(window, "blur", this_.DomUpEve);
-			this_.delEvent(document, "touchcancel", this_.DomUpEve);
+			if (this_.eveMold[0] === "touchstart") this_.delEvent(document, "touchcancel", this_.DomUpEve);
 		}
 	}
 	this_.DomMoveEve = false;
@@ -459,21 +459,48 @@ function unbindDrag(this_) {
 	if (this_.eveMold && this_.eveMold[0] === "touchstart") unlockPageGesture();
 }
 
-/*统一事件绑定：触摸事件必须显式 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动*/
-function addEventSafe(obj, evetype, fun) {
-	if (!obj || typeof obj.addEventListener !== "function") return;
+/*统一事件绑定：触摸事件默认 passive:false，否则 iOS 按被动监听处理，拖动时页面会跟着滚动；
+  调用方可传 capture / once 等 options，返回是否实际绑定成功*/
+function addEventSafe(obj, evetype, fun, options) {
+	if (!obj || typeof obj.addEventListener !== "function" || typeof fun !== "function") return false;
+	if (options !== undefined) {
+		obj.addEventListener(evetype, fun, options);
+		return true;
+	}
 	if (evetype === "touchmove" || evetype === "touchstart") {
 		try {
 			obj.addEventListener(evetype, fun, { passive: false });
-			return;
+			return true;
 		} catch (e) {}
 	}
 	obj.addEventListener(evetype, fun, false);
+	return true;
 }
 
-function delEventSafe(obj, evetype, fun) {
-	if (!obj || typeof obj.removeEventListener !== "function") return;
-	obj.removeEventListener(evetype, fun, false);
+function delEventSafe(obj, evetype, fun, options) {
+	if (!obj || typeof obj.removeEventListener !== "function" || typeof fun !== "function") return;
+	const capture = typeof options === "boolean" ? options : !!(options && options.capture);
+	obj.removeEventListener(evetype, fun, capture);
+}
+
+/*一次性 load / error 双监听：任一事件触发后自动解绑两个监听，临时对象与回调不长期相互持有*/
+function bindLoadError(obj, onLoad, onError) {
+	if (!obj || typeof obj.addEventListener !== "function") return;
+	let cleanup;
+	const handleLoad = function(event) {
+		cleanup();
+		onLoad.call(obj, obj, event);
+	};
+	const handleError = function(event) {
+		cleanup();
+		onError.call(obj, obj, event);
+	};
+	cleanup = function() {
+		obj.removeEventListener("load", handleLoad);
+		obj.removeEventListener("error", handleError);
+	};
+	obj.addEventListener("load", handleLoad);
+	obj.addEventListener("error", handleError);
 }
 
 /*按下事件统一双绑鼠标/触摸，两套拖拽原型共用*/
@@ -1148,9 +1175,12 @@ const openImageSource = async function(options) {
 	}
 	const readAsDataUrl = function(target) {
 		return new Promise(function(resolve, reject) {
-			let reader = new window.FileReader();
-			reader.onload = function() { const dataUrl = reader.result; reader = null; resolve(dataUrl); };
-			reader.onerror = function() { reader = null; reject(reasonError("read")); };
+			const reader = new window.FileReader();
+			bindLoadError(reader, function(fileReader) {
+				resolve(fileReader.result);
+			}, function() {
+				reject(reasonError("read"));
+			});
 			reader.readAsDataURL(target);
 		});
 	};
@@ -2535,6 +2565,8 @@ let heicDecoderLoading = null;
 let heicWorker = null;
 let heicWorkerTask = null;
 let heicWorkerUrl = "";
+let heicWorkerMessageHandler = null;
+let heicWorkerErrorHandler = null;
 let heicWorkerSupportedCache = null;
 let heicWorkerSeq = 0;
 let heicWorkerPending = {};
@@ -2589,6 +2621,14 @@ function releaseHeicWorker() {
 	const worker = heicWorker;
 	heicWorker = null;
 	if (!worker) return;
+	if (heicWorkerMessageHandler) {
+		worker.removeEventListener("message", heicWorkerMessageHandler);
+		heicWorkerMessageHandler = null;
+	}
+	if (heicWorkerErrorHandler) {
+		worker.removeEventListener("error", heicWorkerErrorHandler);
+		heicWorkerErrorHandler = null;
+	}
 	try {
 		worker.terminate();
 	} catch (error) {}
@@ -2629,7 +2669,7 @@ function getHeicWorker() {
 		} catch (error) {
 			throw heicFallbackError(error);
 		}
-		worker.onmessage = function(event) {
+		const handleMessage = function(event) {
 			const data = event.data || {};
 			const task = heicWorkerPending[data.id];
 			if (!task) return;
@@ -2646,10 +2686,14 @@ function getHeicWorker() {
 			}
 			heicWorkerMaybeIdle();
 		};
-		worker.onerror = function(event) {
+		const handleError = function(event) {
 			heicWorkerTask = null;
 			heicWorkerFailAll(heicFallbackError(new Error(event && event.message ? event.message : t("error.heic.decoderLoad"))));
 		};
+		heicWorkerMessageHandler = handleMessage;
+		heicWorkerErrorHandler = handleError;
+		worker.addEventListener("message", handleMessage);
+		worker.addEventListener("error", handleError);
 		heicWorker = worker;
 		heicWorkerTask = null;
 		return worker;
@@ -2671,12 +2715,11 @@ function readHeicBuffer(blob, success, fail) {
 		return;
 	}
 	const reader = new FileReader();
-	reader.onload = function() {
-		success(reader.result);
-	};
-	reader.onerror = function() {
+	bindLoadError(reader, function(fileReader) {
+		success(fileReader.result);
+	}, function() {
 		fail(new Error(t("error.heic.read")));
-	};
+	});
 	reader.readAsArrayBuffer(blob);
 }
 
@@ -2909,12 +2952,11 @@ const GifEngine = (function() {
 			return;
 		}
 		const reader = new FileReader();
-		reader.onload = function() {
-			success(reader.result);
-		};
-		reader.onerror = function() {
+		bindLoadError(reader, function(fileReader) {
+			success(fileReader.result);
+		}, function() {
 			fail(new Error(t("error.file.read")));
-		};
+		});
 		reader.readAsArrayBuffer(blob);
 	}
 	/*读取原 GIF 字节：本地文件直接读，远程地址走 fetch*/
@@ -3708,20 +3750,19 @@ function compressGifSource(instance, zip, done) {
 		return;
 	}
 	probe = new Image();
-	probe.onload = function() {
-		const width = probe.width,
-			height = probe.height;
+	bindLoadError(probe, function(img) {
+		const width = img.width,
+			height = img.height;
 		probe = null;
 		if (!(width > 0 && height > 0) || (width <= maxEdge && height <= maxEdge)) {
 			done(false);
 			return;
 		}
 		GifEngine.compress(instance, maxEdge, maxColors, done);
-	};
-	probe.onerror = function() {
+	}, function() {
 		probe = null;
 		done(false);
-	};
+	});
 	probe.src = sourceUrl;
 }
 
@@ -3804,18 +3845,17 @@ function effectResultToCanvas(result, width, height, success, fail) {
 		url = window.URL.createObjectURL(blob);
 	}
 	image = new Image();
-	image.onload = function() {
+	bindLoadError(image, function(img) {
 		canvas = createCanvas(width, height);
-		canvas.getContext("2d").drawImage(image, 0, 0, width, height);
+		canvas.getContext("2d").drawImage(img, 0, 0, width, height);
 		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
 		image = null;
 		success(canvas);
-	};
-	image.onerror = function() {
+	}, function() {
 		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
 		image = null;
 		fail(new Error(t("error.effect.read")));
-	};
+	});
 	image.src = url;
 }
 
@@ -4146,9 +4186,9 @@ function createLocalSaveResults(instance, blobs, outputs, success, fail) {
 			}
 			url = window.URL.createObjectURL(blob);
 			image = new Image();
-			image.onload = function() {
-				const width = image.naturalWidth || image.width,
-					height = image.naturalHeight || image.height;
+			bindLoadError(image, function(img) {
+				const width = img.naturalWidth || img.width,
+					height = img.naturalHeight || img.height;
 				window.URL.revokeObjectURL(url);
 				image = null;
 				if (failed) return;
@@ -4157,12 +4197,11 @@ function createLocalSaveResults(instance, blobs, outputs, success, fail) {
 					return;
 				}
 				assign(index, blob, width, height);
-			};
-			image.onerror = function() {
+			}, function() {
 				window.URL.revokeObjectURL(url);
 				image = null;
 				error(t("error.local.read"));
-			};
+			});
 			image.src = url;
 		})(i, blobs[i]);
 	}
@@ -5581,15 +5620,14 @@ function completeImageSize(item) {
 
 /*后端没给尺寸时，等图片加载完补上自然尺寸再重排一次*/
 function bindCompleteImageSize(instance, node, entry) {
-	node.onload = function() {
+	addEventSafe(node, "load", function() {
 		const width = node.naturalWidth || node.width,
 			height = node.naturalHeight || node.height;
-		node.onload = null;
 		if (!(width > 0) || !(height > 0)) return;
 		entry.w = width;
 		entry.h = height;
 		if (instance && instance._completed) layoutCompleteImages(instance);
-	};
+	}, { once: true });
 }
 
 /*计算图片流式排版后的实际内容高度，用于把完成卡片贴到图片区域下方*/
@@ -5778,7 +5816,7 @@ function buildAlbumMarkup(album, albumItems) {
 /*相册项点击：字符串直接载入；url 是函数 / thenable 时按需解析后再载入*/
 function bindAlbumItem(this_, li, item) {
 	const target = item && item.url;
-	li.onclick = function() {
+	addEventSafe(li, "click", function() {
 		let serveUrl, pending;
 		this_.dom.photoalbum.style.display = "none";
 		/*url 是函数 / thenable：用到哪张才去取哪张的地址，解析完成再载入*/
@@ -5813,7 +5851,7 @@ function bindAlbumItem(this_, li, item) {
 		this_.HTML5.ImagesType = this_.getImageType(serveUrl);
 		/*base64 相册图由 run 统一转 Blob*/
 		this_.run(serveUrl);
-	};
+	});
 }
 
 /*把相册项按顺序绑到对应的 li；初始化与运行时导入共用*/
@@ -6229,7 +6267,7 @@ const shearphotohtml5 = {
 			let Image64 = new Image();
 			let originalDataUrl = DataUrl;
 			const this_ = this;
-			Image64.onload = function() {
+			bindLoadError(Image64, function() {
 				const newcanvas = document.createElement("canvas");
 				let ctx;
 				let width = this.width;
@@ -6309,14 +6347,13 @@ const shearphotohtml5 = {
 				} else {
 					fromDataUrl();
 				}
-			};
-			Image64.onerror = function() {
+			}, function() {
 				/*浏览器无法解码该格式（例如旧版本不支持 AVIF / JXL），交给调用方提示*/
 				Image64 = null;
 				DataUrl = null;
 				originalDataUrl = null;
 				typeof error === "function" && error();
-			};
+			});
 			Image64.src = DataUrl;
 			DataUrl = null;
 		},
@@ -6621,7 +6658,7 @@ const shearphotohtml5 = {
 			}
 			/*把裁剪坐标从压缩预览图映射到原图像素空间*/
 			const image = new Image();
-			image.onload = function() {
+			bindLoadError(image, function() {
 				const width = image.naturalWidth || image.width;
 				const height = image.naturalHeight || image.height;
 				let scale;
@@ -6645,11 +6682,10 @@ const shearphotohtml5 = {
 					return;
 				}
 				buildFromSource(image, width, height, drawSend, false, baseLimit);
-			};
-			image.onerror = function() {
+			}, function() {
 				/*原图解码失败时回退预览图；预览图可能已经带效果，不能再次应用特效*/
 				buildFromSource(null, 0, 0, SendArry, false, baseLimit);
-			};
+			});
 			image.src = html5.originalSource;
 		},
 		CanvasImg: function(SendArry, postArgs, this_, blobs) {
@@ -7452,15 +7488,15 @@ function bindCameraUI(instance, up) {
 		camInput.setAttribute("capture", "environment");
 		camInput.setAttribute("name", "CamFile");
 		camInput.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3;";
-		camInput.onclick = function(e) {
+		instance.addEvent(camInput, "click", function(e) {
 			e.stopPropagation && e.stopPropagation();
-		};
-		camInput.onchange = function() {
+		});
+		instance.addEvent(camInput, "change", function() {
 			if (camInput.files && camInput.files.length) {
 				up.Upsubmit(camInput);
 			}
 			camInput.value = "";
-		};
+		});
 		dom.camerasImage.appendChild(camInput);
 		instance.camInput = camInput;
 	} else if (noCamera) {
@@ -7505,14 +7541,14 @@ function bindAlbumUI(instance, noCamera) {
 	bindAlbumItems(this_);
 	/*相册列表为空时隐藏相册入口，剩余入口由 CSS 弹性布局自动居中*/
 	syncAlbumEntry(this_);
-	dom.PhotoLoading.onclick = function() {
+	instance.addEvent(dom.PhotoLoading, "click", function() {
 		dom.photoalbum.style.display = "block";
 		refreshAlbumView(this_);
-	};
-	dom.close.onclick = function() {
+	});
+	instance.addEvent(dom.close, "click", function() {
 		dom.photoalbum.style.display = "none";
-	};
-	dom.camerasImage.onclick = function() {
+	});
+	instance.addEvent(dom.camerasImage, "click", function() {
 		if (noCamera) {
 			/*移动端由上面的相机输入框接管；桌面端 HTTP 无法调用摄像头，给出明确提示*/
 			if (this_.camInput) {
@@ -7538,8 +7574,8 @@ function bindAlbumUI(instance, noCamera) {
 				this_.SendUserMsg(t("error.cam.open") + (err.message || err), 5e3, 0, TIP_COLORS.error, "#fff", true, true);
 			}
 		});
-	};
-	dom.CamOk.onclick = function() {
+	});
+	instance.addEvent(dom.CamOk, "click", function() {
 		let shot;
 		if (!this_.camera) return;
 		shot = this_.camera.snap();
@@ -7550,27 +7586,25 @@ function bindAlbumUI(instance, noCamera) {
 		}
 		this_.HTML5.ImagesType = "image/jpeg";
 		this_.loadCapturedImage(shot.dataURL);
-	};
-	dom.setCam.onclick = function() {
+	});
+	instance.addEvent(dom.setCam, "click", function() {
 		if (!this_.camera) return;
 		this_.camera.switchCamera(function(err) {
 			if (err) {
 				this_.SendUserMsg(t("error.cam.switch") + (err.message || err), 3e3, 0, TIP_COLORS.error, "#fff", false);
 			}
 		});
-	};
-	dom.camClose.onclick = function() {
+	});
+	instance.addEvent(dom.camClose, "click", function() {
 		this_.closeCamera();
-	};
+	});
 	/*Esc 或浏览器主动关闭 dialog 时同步释放摄像头，避免界面已关而相机仍在占用*/
-	if (dom.CamBox && typeof dom.CamBox.addEventListener === "function") {
-		dom.CamBox.addEventListener("cancel", function() {
-			if (this_.camera) this_.closeCamera();
-		});
-		dom.CamBox.addEventListener("close", function() {
-			if (this_.camera) this_.closeCamera();
-		});
-	}
+	instance.addEvent(dom.CamBox, "cancel", function() {
+		if (this_.camera) this_.closeCamera();
+	});
+	instance.addEvent(dom.CamBox, "close", function() {
+		if (this_.camera) this_.closeCamera();
+	});
 
 }
 
@@ -7715,11 +7749,9 @@ function resolveLoadedSource(instance, image, relatImgUrl, done, quick, loadToke
 	const hookSrc = instance.applyAfterLoad(image, relatImgUrl, quick);
 	/*钩子里可能调用 run / again / destroy，令牌变化或已销毁时立即停止旧加载*/
 	if (instance._destroyed || loadToken !== instance._loadToken) {
-		image.onload = image.onerror = null;
 		return null;
 	}
 	if (hookSrc) {
-		image.onload = image.onerror = null;
 		instance.run(hookSrc, done, false, true);
 		return null;
 	}
@@ -7740,6 +7772,8 @@ class shearphoto {
 		this.pinchState = false;
 		this.DivDownEVe = {};
 		this._events = {};
+		/*通过实例 addEvent 绑定的 DOM 监听统一登记，destroy 时逐个解绑，避免卸载后仍持有回调*/
+		this._domEvents = [];
 		this._pointToken = 0;
 		this._saving = false;
 		this._saveToken = 0;
@@ -8443,8 +8477,10 @@ class shearphoto {
 				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase())) {
 					if (typeof link.click === "function") {
 						link.click();
-					} else if (typeof link.onclick === "function") {
-						link.onclick.call(link);
+					} else if (typeof link.dispatchEvent === "function") {
+						const clickEvent = document.createEvent("MouseEvents");
+						clickEvent.initEvent("click", true, true);
+						link.dispatchEvent(clickEvent);
 					}
 					return true;
 				}
@@ -8695,9 +8731,8 @@ class shearphoto {
 			this.loadHeicUrl(relatImgUrl, loadToken, SetPro, skipAfterLoad, done);
 			return true;
 		}
-		image.onload = function() {
+		bindLoadError(image, function() {
 			if (loadToken !== this_._loadToken) {
-				image.onload = image.onerror = null;
 				image = null;
 				return;
 			}
@@ -8717,15 +8752,13 @@ class shearphoto {
 			enterEditStage(this_, arg, image, relatImgUrl, done);
 			relatImgUrl = null;
 			ImgUrl = null;
-		};
-		image.onerror = function() {
+		}, function() {
 			if (loadToken !== this_._loadToken) {
-				image.onload = image.onerror = null;
 				image = null;
 				return;
 			}
 			handleRunError(this_, relatImgUrl, done);
-		};
+		});
 		this.pointhandle(0, 1, t("tip.creating"), 1, TIP_COLORS.wait, "#fff");
 		markPointLang(this, "tip.creating");
 		/*立即开始解码图片，不再等待提示动画的定时器，避免后台标签页被节流*/
@@ -9072,21 +9105,21 @@ class shearphoto {
 		arg.Shearbar.style.width = "100%";
 		arg.Shearbar.style.marginLeft = "0";
 		arg.Shearbar.style.marginRight = "0";
-		arg.scope.ondragstart = function() {
-			return false;
-		};
+		this.addEvent(arg.scope, "dragstart", function(event) {
+			event.preventDefault();
+		});
 		/*安卓长按图片会弹出“保存图片”菜单并打断拖动，编辑态统一屏蔽截图区右键/长按菜单；
 		  完成界面（桌面端挂在截图区内）保留右键，方便直接另存结果图*/
-		arg.scope.oncontextmenu = function() {
-			return !!(arg._spInstance && arg._spInstance._completed);
-		};
+		this.addEvent(arg.scope, "contextmenu", function(event) {
+			if (!(arg._spInstance && arg._spInstance._completed)) event.preventDefault();
+		});
 		if (this.preview.EffTrue = arg.HTML5Effects !== false && this.HTML5.canvas && arg.Effects) {
 			const EffectsA = arg.Effects.getElementsByTagName("a");
 			let EffectsAi;
 			this.HTML5.artwork = this.HTML5.Aclick = EffectsA[0];
 			for (let i = 0; i < EffectsA.length; i++) {
 				EffectsAi = EffectsA[i];
-				EffectsAi.onclick = EffectsApi.handler(this, EffectsAi.getAttribute("StrEvent"));
+				this.addEvent(EffectsAi, "click", EffectsApi.handler(this, EffectsAi.getAttribute("StrEvent")));
 			}
 		}
 		if (this.dom) {
@@ -9820,10 +9853,12 @@ class shearphoto {
 		addClass(point, next);
 	}
 	shearphotodown(obj, fun) {
-		bindDownEvents(obj, fun);
+		this.addEvent(obj, "mousedown", fun);
+		this.addEvent(obj, "touchstart", fun);
 	}
 	delshearphotodown(obj, fun) {
-		unbindDownEvents(obj, fun);
+		this.delEvent(obj, "mousedown", fun);
+		this.delEvent(obj, "touchstart", fun);
 	}
 	et() {
 		for (const [key, dom] of Object.entries(this.arg.to)) {
@@ -10023,25 +10058,35 @@ class shearphoto {
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomUp(this_.MoveDiv)();
 			if (!hadDrag && typeof this_.arg.UpFun === "function") this_.arg.UpFun();
 		}
+		const blockGesture = function(e) {
+			if (e.cancelable) e.preventDefault();
+		};
 		/*触摸开始必须捕获且非被动，双指才能抢在页面缩放前拦截*/
-		scope.addEventListener("touchstart", start, { capture: true, passive: false });
+		this_.addEvent(scope, "touchstart", start, { capture: true, passive: false });
 		/*必须用 passive:false，否则 iOS 会忽略 preventDefault 导致页面跟着缩放*/
-		scope.addEventListener("touchmove", move, { passive: false });
-		scope.addEventListener("touchend", end, false);
-		scope.addEventListener("touchcancel", end, false);
+		this_.addEvent(scope, "touchmove", move, { passive: false });
+		this_.addEvent(scope, "touchend", end, false);
+		this_.addEvent(scope, "touchcancel", end, false);
 		/*未载图时也要拦截，否则双指捏合会把整个页面缩放、布局错乱*/
-		scope.addEventListener("gesturestart", function(e) {
-			if (e.cancelable) e.preventDefault();
-		}, { passive: false });
-		scope.addEventListener("gesturechange", function(e) {
-			if (e.cancelable) e.preventDefault();
-		}, { passive: false });
+		this_.addEvent(scope, "gesturestart", blockGesture, { passive: false });
+		this_.addEvent(scope, "gesturechange", blockGesture, { passive: false });
 	}
-	addEvent(obj, evetype, fun) {
-		addEventSafe(obj, evetype, fun);
+	addEvent(obj, evetype, fun, options) {
+		if (!addEventSafe(obj, evetype, fun, options)) return;
+		(this._domEvents || (this._domEvents = [])).push({ obj: obj, type: evetype, fun: fun, options: options });
 	}
-	delEvent(obj, evetype, fun) {
-		delEventSafe(obj, evetype, fun);
+	delEvent(obj, evetype, fun, options) {
+		delEventSafe(obj, evetype, fun, options);
+		const list = this._domEvents;
+		if (!list || !list.length) return;
+		const capture = typeof options === "boolean" ? options : !!(options && options.capture);
+		for (let i = list.length - 1; i >= 0; i--) {
+			const rec = list[i];
+			if (rec.obj === obj && rec.type === evetype && rec.fun === fun &&
+				(typeof rec.options === "boolean" ? rec.options : !!(rec.options && rec.options.capture)) === capture) {
+				list.splice(i, 1);
+			}
+		}
 	}
 	DomUp(dom) {
 		const this_ = this;
@@ -10549,6 +10594,15 @@ class shearphoto {
 		if (this._destroyed) return;
 		this._destroyed = true;
 		LIVE_INSTANCES.delete(this);
+		/*统一解绑实例登记的 DOM 监听，避免组件卸载后文档/窗口监听继续持有实例与回调*/
+		if (this._domEvents && this._domEvents.length) {
+			const domEvents = this._domEvents;
+			this._domEvents = [];
+			for (let i = 0; i < domEvents.length; i++) {
+				const rec = domEvents[i];
+				delEventSafe(rec.obj, rec.type, rec.fun, rec.options);
+			}
+		}
 		/*停止尚未结束的提示动画，避免销毁后定时器继续访问已释放的 DOM*/
 		this._pointToken = (this._pointToken || 0) + 1;
 		/*彻底移除遗留提示和裁剪层，不让旧提示留在页面上*/
@@ -10597,11 +10651,8 @@ class shearphoto {
 			this._resizeObserver.disconnect();
 			this._resizeObserver = false;
 		}
-		if (this._responsiveHandler) {
-			this.delEvent(window, "resize", this._responsiveHandler);
-			this.delEvent(window, "orientationchange", this._responsiveHandler);
-			this._responsiveHandler = false;
-		}
+		/*窗口监听已由上方 _domEvents 统一解绑，这里只清引用*/
+		this._responsiveHandler = false;
 		this._responsiveBound = false;
 		if (this._pointAlignRaf) {
 			if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(this._pointAlignRaf);
@@ -10617,20 +10668,13 @@ class shearphoto {
 		}
 		if (typeof this.MoveDivEve === "function") this.MoveDivEve();
 		if (typeof this.zoomEve === "function") this.zoomEve();
-		/*组件在拖动/拖动途中被卸载时，移除文档级监听并取消待执行帧，避免销毁后仍在改 DOM*/
+		/*组件在拖动/拖动途中被卸载时，取消待执行帧并清理拖动状态；文档/窗口监听已由上方统一解绑*/
 		if (this.eveMold) {
 			if (typeof this.DomMoveEve === "function") {
 				typeof this.DomMoveEve.cancel === "function" && this.DomMoveEve.cancel();
-				this.delEvent(document, this.eveMold[1], this.DomMoveEve);
 				this.DomMoveEve = false;
 			}
-			if (typeof this.DomUpEve === "function") {
-				this.delEvent(document, this.eveMold[2], this.DomUpEve);
-				this.delEvent(window, this.eveMold[2], this.DomUpEve);
-				this.delEvent(window, "blur", this.DomUpEve);
-				this.delEvent(document, "touchcancel", this.DomUpEve);
-				this.DomUpEve = false;
-			}
+			this.DomUpEve = false;
 			if (this.eveMold[0] === "touchstart") unlockPageGesture();
 		}
 		if (this.MoveDiv) {
@@ -10644,7 +10688,7 @@ class shearphoto {
 				moveDiv.delEvent(document, moveDiv.eveMold[2], moveDiv.DomUpEve);
 				moveDiv.delEvent(window, moveDiv.eveMold[2], moveDiv.DomUpEve);
 				moveDiv.delEvent(window, "blur", moveDiv.DomUpEve);
-				moveDiv.delEvent(document, "touchcancel", moveDiv.DomUpEve);
+				if (moveDiv.eveMold[0] === "touchstart") moveDiv.delEvent(document, "touchcancel", moveDiv.DomUpEve);
 				moveDiv.DomUpEve = false;
 			}
 			if (moveDiv.eveMold && moveDiv.eveMold[0] === "touchstart") unlockPageGesture();
@@ -10657,6 +10701,7 @@ class shearphoto {
 		this._gifSource = false;
 		this._gifUrl = false;
 		this._gifRemoteUrl = false;
+		this.clearComplete();
 		if (root) {
 			wrap = root.parentNode;
 			if (wrap && wrap.parentNode && hasClass(wrap, "shearphoto-widget")) {
@@ -10679,7 +10724,9 @@ class shearphoto {
 		if (this.HTML5) this.HTML5.Images = false;
 		if (this.HTML5) this.HTML5.previewPackage = false;
 		this.runImgUrl = false;
+		if (this.up && typeof this.up.destroy === "function") this.up.destroy();
 		this.up = false;
+		if (this.arg) this.arg._spInstance = false;
 		this.MoveDiv = false;
 		this.camInput = false;
 		this.complete = false;
@@ -10787,8 +10834,7 @@ class shearphoto {
 		layoutCompleteImages(this);
 		completeA = complete.getElementsByTagName("a")[0];
 		this.preview.close_();
-		completeA.onclick = function() {
-			completeA.onclick = null;
+		addEventSafe(completeA, "click", function() {
 			this_._completed = false;
 			complete.parentNode.removeChild(complete);
 			this_._completeNode = false;
@@ -10797,7 +10843,7 @@ class shearphoto {
 			}
 			this_.again();
 			this_.pointhandle(3e3, 10, instanceT(this_, "tip.complete"), 3, TIP_COLORS.success, "#fff");
-		};
+		}, { once: true });
 	}
 	CoordinateData() {
 		const calcSmallerSize = function(W, H, P) {
@@ -11399,6 +11445,7 @@ class MyAjax {
 	constructor() {
 		this.serverdata = this.erromsg = this.timeout = this.stop = this.xmlhttp = false;
 		this.transit = true;
+		this._requestCleanup = null;
 	}
 	/*中止当前请求：解绑事件、清理定时器并断开连接；主动取消不触发任何回调*/
 	abort() {
@@ -11410,8 +11457,10 @@ class MyAjax {
 	this.timeout = false;
 	if (timer) clearTimeout(timer);
 	if (!xmlhttp) return;
-	xmlhttp.onreadystatechange = null;
-	if (xmlhttp.upload) xmlhttp.upload.onprogress = null;
+	if (this._requestCleanup) {
+		this._requestCleanup();
+		this._requestCleanup = null;
+	}
 	try {
 		xmlhttp.abort();
 	} catch (error) {}
@@ -11433,6 +11482,16 @@ class MyAjax {
 	const xmlhttp = new XMLHttpRequest();
 	let timer = false;
 	let finished = false;
+	let progressHandler = null;
+	let readyHandler = null;
+
+	/*解绑本次请求的监听，避免结束后的 XHR 继续持有闭包*/
+	function cleanupRequest() {
+		if (readyHandler) xmlhttp.removeEventListener("readystatechange", readyHandler);
+		if (progressHandler && xmlhttp.upload) xmlhttp.upload.removeEventListener("progress", progressHandler);
+		progressHandler = null;
+		if (self._requestCleanup === cleanupRequest) self._requestCleanup = null;
+	}
 
 	/*统一结算：只执行一次，避免 readystatechange / 超时 / abort 重复回调*/
 	function finish(code, text) {
@@ -11442,8 +11501,7 @@ class MyAjax {
 			clearTimeout(timer);
 			timer = false;
 		}
-		xmlhttp.onreadystatechange = null;
-		if (xmlhttp.upload) xmlhttp.upload.onprogress = null;
+		cleanupRequest();
 		/*已被更晚的请求顶替：旧响应直接丢弃，不动当前请求状态*/
 		if (self.xmlhttp !== xmlhttp) return;
 		self.xmlhttp = false;
@@ -11471,7 +11529,8 @@ class MyAjax {
 	self.erromsg = false;
 	self.serverdata = false;
 	self.xmlhttp = xmlhttp;
-	xmlhttp.onreadystatechange = function() {
+	self._requestCleanup = cleanupRequest;
+	readyHandler = function() {
 		if (finished) return;
 		if (xmlhttp.readyState === 4) {
 			finish(xmlhttp.status || 0, xmlhttp.responseText);
@@ -11480,7 +11539,11 @@ class MyAjax {
 			finish(0, "");
 		}
 	};
-	if (arg.progress && xmlhttp.upload) xmlhttp.upload.onprogress = arg.progress;
+	xmlhttp.addEventListener("readystatechange", readyHandler);
+	if (typeof arg.progress === "function" && xmlhttp.upload) {
+		progressHandler = arg.progress;
+		xmlhttp.upload.addEventListener("progress", progressHandler);
+	}
 	try {
 		xmlhttp.open(method, url, async);
 		if (method !== "GET" && !isFormData) {
@@ -11533,6 +11596,9 @@ class frameUpImg {
 		}
 		this.options = options;
 		this.upfileclick = false;
+		this._changeHandler = null;
+		this._clickHandler = null;
+		this._clickBlocked = false;
 		typeof options.erro !== "function" && (options.erro = function() {});
 		this.parentNodes = this.upfile && this.upfile.parentNode;
 	}
@@ -11547,10 +11613,36 @@ class frameUpImg {
 		}
 		return -1;
 	}
+	_unbindUpfile() {
+		const input = this.upfile;
+		if (!input) return;
+		if (this._changeHandler) input.removeEventListener("change", this._changeHandler);
+		if (this._clickHandler) input.removeEventListener("click", this._clickHandler);
+		this._changeHandler = null;
+		this._clickHandler = null;
+	}
+	_bindUpfile() {
+		const input = this.upfile, this_ = this;
+		if (!input || this._changeHandler) return;
+		this._changeHandler = function() {
+			if (input.value == "") return;
+			this_._clickBlocked = true;
+			this_.Upsubmit(input);
+		};
+		this._clickHandler = function(event) {
+			if (this_._clickBlocked) {
+				event.preventDefault();
+				return;
+			}
+			if (typeof this_.upfileclick === "function") this_.upfileclick.call(input, event);
+		};
+		input.addEventListener("change", this._changeHandler);
+		input.addEventListener("click", this._clickHandler);
+	}
 	DelCreateUpfile() {
 		if (!this.upfile || !this.parentNodes) return;
-		const change = this.upfile.onchange;
-		this.upfile.onchange = this.upfile.onclick = null;
+		const bound = !!this._changeHandler;
+		this._unbindUpfile();
 		this.parentNodes.removeChild(this.upfile);
 		const inputfile = document.createElement("input");
 		inputfile.setAttribute("type", "file");
@@ -11558,8 +11650,14 @@ class frameUpImg {
 		inputfile.setAttribute("accept", this.options.accept || IMAGE_ACCEPT);
 		this.parentNodes.appendChild(inputfile);
 		this.upfile = inputfile;
-		this.upfile.onchange = change;
-		this.upfile.onclick = this.upfileclick;
+		this._clickBlocked = false;
+		if (bound) this._bindUpfile();
+	}
+	destroy() {
+		this._unbindUpfile();
+		this.upfile = null;
+		this.upfileclick = false;
+		this.fun = false;
 	}
 	Upsubmit(upfile) {
 		try {
@@ -11643,16 +11741,11 @@ class frameUpImg {
 		const this_ = this;
 		this.fun = fun;
 		if (!this.upfile) return;
-		this.upfile.onclick = this.upfileclick = function() {
+		this.upfileclick = function() {
 			typeof this_.options.fileClick === "function" && this_.options.fileClick();
 		};
-		this.upfile.onchange = function() {
-			if (this.value == "") return false;
-			this.onclick = function() {
-				return false;
-			};
-			this_.Upsubmit(this);
-		};
+		this._clickBlocked = false;
+		this._bindUpfile();
 	}
 }
 shearphoto.frameUpImg = frameUpImg;
@@ -11677,6 +11770,7 @@ class Camera {
 		this.video = null;
 		this.facingMode = this.options.facingMode || "user";
 		this._streamToken = 0;
+		this._metadataHandler = null;
 	}
 	open(callback) {
 		const this_ = this;
@@ -11733,7 +11827,8 @@ class Camera {
 					this_.container.parentNode.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
 				}
 			};
-			video.onloadedmetadata = setStageRatio;
+			this_._metadataHandler = setStageRatio;
+			video.addEventListener("loadedmetadata", setStageRatio);
 			setStageRatio();
 			const playResult = video.play();
 			if (playResult && typeof playResult["catch"] === "function") {
@@ -11789,7 +11884,10 @@ class Camera {
 		/*停止所有轨道；即使流挂在 video.srcObject 上也要释放，避免摄像头指示灯常亮*/
 		stopMediaStream(stream);
 		if (video) {
-			video.onloadedmetadata = null;
+			if (this._metadataHandler) {
+				video.removeEventListener("loadedmetadata", this._metadataHandler);
+				this._metadataHandler = null;
+			}
 			if (typeof video.pause === "function") video.pause();
 			if ("srcObject" in video) video.srcObject = null;
 			else if (video.src) video.src = "";
@@ -11834,10 +11932,23 @@ shearphoto.loadScript = function(url, options) {
 		const script = document.createElement("script");
 		let timer = 0,
 			done = false;
+		function onLoad() {
+			/*load 只代表脚本执行结束：内容无效时浏览器同样触发，必须由 test 确认依赖已注册*/
+			if (test && !check()) {
+				finish(false, new Error(opts.error || ("脚本加载后未就绪：" + url)));
+				return;
+			}
+			finish(true);
+		}
+		function onError() {
+			finish(false, new Error(opts.error || ("脚本加载失败：" + url)));
+		}
 		function finish(ok, error) {
 			if (done) return;
 			done = true;
 			if (timer) clearTimeout(timer);
+			script.removeEventListener("load", onLoad);
+			script.removeEventListener("error", onError);
 			delete shearphoto._scriptLoading[key];
 			if (!ok && script.parentNode) script.parentNode.removeChild(script);
 			if (ok) resolve(true);
@@ -11851,17 +11962,8 @@ shearphoto.loadScript = function(url, options) {
 		script.async = true;
 		if (opts.type === "module") script.type = "module";
 		if (opts.id) script.id = opts.id;
-		script.onload = function() {
-			/*onload 只代表脚本执行结束：内容无效时浏览器同样触发，必须由 test 确认依赖已注册*/
-			if (test && !check()) {
-				finish(false, new Error(opts.error || ("脚本加载后未就绪：" + url)));
-				return;
-			}
-			finish(true);
-		};
-		script.onerror = function() {
-			finish(false, new Error(opts.error || ("脚本加载失败：" + url)));
-		};
+		script.addEventListener("load", onLoad);
+		script.addEventListener("error", onError);
 		script.src = url;
 		(document.head || document.body).appendChild(script);
 		if (timeout) {
@@ -11925,6 +12027,7 @@ shearphoto.loadEffects = function() {
 let effectWorkerSupported = null;
 shearphoto.effectWorker = {
 	worker: false,
+	workerHandlers: null,
 	pending: {},
 	uid: 0,
 	idleTimer: false,
@@ -11950,6 +12053,16 @@ shearphoto.effectWorker = {
 			self_.release();
 		}, this.idleMs);
 	},
+	/*解绑 Worker 消息/错误监听，避免终止后的 Worker 继续持有回调与实例状态*/
+	detachWorker: function(worker) {
+		const meta = this.workerHandlers;
+		if (!meta || (worker && meta.worker !== worker)) return;
+		this.workerHandlers = null;
+		try {
+			meta.worker.removeEventListener("message", meta.message);
+			meta.worker.removeEventListener("error", meta.error);
+		} catch (e) {}
+	},
 	/*终止 Worker 并让未完成任务失败，避免销毁后 Promise 一直悬挂*/
 	release: function() {
 		const worker = this.worker;
@@ -11961,6 +12074,7 @@ shearphoto.effectWorker = {
 		}
 		if (!worker) return;
 		this.worker = false;
+		this.detachWorker(worker);
 		try {
 			worker.terminate();
 		} catch (e) {}
@@ -11977,7 +12091,7 @@ shearphoto.effectWorker = {
 		try {
 			const worker = new Worker(url),
 				self_ = this;
-			worker.onmessage = function(event) {
+			const handleMessage = function(event) {
 				const data = event.data,
 					task = self_.pending[data.id];
 				if (!task) return;
@@ -11994,12 +12108,13 @@ shearphoto.effectWorker = {
 				}
 				self_.maybeIdle();
 			};
-			worker.onerror = function(event) {
+			const handleError = function(event) {
 				let id;
 				if (self_.idleTimer) {
 					clearTimeout(self_.idleTimer);
 					self_.idleTimer = false;
 				}
+				self_.detachWorker(worker);
 				for (id in self_.pending) {
 					self_.pending[id].reject(new Error(event.message || t("error.worker.run")));
 				}
@@ -12009,6 +12124,9 @@ shearphoto.effectWorker = {
 				} catch (error) {}
 				self_.worker = false;
 			};
+			worker.addEventListener("message", handleMessage);
+			worker.addEventListener("error", handleError);
+			this.workerHandlers = { worker: worker, message: handleMessage, error: handleError };
 			this.worker = worker;
 			return worker;
 		} catch (error) {
@@ -12091,10 +12209,13 @@ shearphoto.effectWorker = {
 					error = new Error(t("error.worker.timeout"));
 					error.code = "EFFECT_TIMEOUT";
 					/*终止卡住的 Worker，避免后续请求全部排队超时*/
+					if (self_.worker === worker) {
+						self_.worker = false;
+						self_.detachWorker(worker);
+					}
 					try {
 						worker.terminate();
 					} catch (e) {}
-					if (self_.worker === worker) self_.worker = false;
 					for (key in self_.pending) {
 						if (Object.prototype.hasOwnProperty.call(self_.pending, key)) {
 							self_.pending[key].reject(error);

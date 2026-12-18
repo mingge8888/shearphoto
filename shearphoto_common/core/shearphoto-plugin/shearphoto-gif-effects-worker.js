@@ -118,7 +118,7 @@ try {
 						this.tempPsLib = null, this;
 				},
 				replace: function(a) {
-					return a && (a.onload = function() {}, a.src = this.save()), this;
+					return a && (a.addEventListener("load", function() {}, { once: true }), a.src = this.save()), this;
 				},
 				add: function() {
 					var a, c, d, e, f, g = [];
@@ -1490,7 +1490,7 @@ function processEffect(data) {
 }
 
 /*消息入口：子 Worker 分片任务直接回传，其余任务走 Promise 结果通道*/
-self.onmessage = function(event) {
+self.addEventListener("message", function(event) {
 	const data = event.data;
 	/*子 Worker 分片任务：同步处理并自行回传，不走下面的 Promise 结果通道*/
 	if (data.type === "gifEffectChunk") {
@@ -1525,7 +1525,7 @@ self.onmessage = function(event) {
 	} catch (error) {
 		fail(error);
 	}
-};
+});
 /*__shearphoto_gif_lib_start__*/
 (() => {
   var __defProp = Object.defineProperty;
@@ -1612,8 +1612,20 @@ self.onmessage = function(event) {
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = createImage(url);
-      img.onload = () => resolve(img);
-      img.onerror = reject;
+      const cleanup = () => {
+        img.removeEventListener("load", onLoad);
+        img.removeEventListener("error", onError);
+      };
+      const onLoad = () => {
+        cleanup();
+        resolve(img);
+      };
+      const onError = (event) => {
+        cleanup();
+        reject(event);
+      };
+      img.addEventListener("load", onLoad);
+      img.addEventListener("error", onError);
     });
   }
 
@@ -2841,8 +2853,20 @@ self.onmessage = function(event) {
       img.decoding = "sync";
       img.loading = "eager";
       img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(img);
+      const cleanup = () => {
+        img.removeEventListener("load", onLoad);
+        img.removeEventListener("error", onError);
+      };
+      const onLoad = () => {
+        cleanup();
+        resolve(img);
+      };
+      const onError = () => {
+        cleanup();
+        resolve(img);
+      };
+      img.addEventListener("load", onLoad);
+      img.addEventListener("error", onError);
       img.src = url;
     });
   }

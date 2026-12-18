@@ -204,8 +204,20 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
     img.decoding = 'sync'
     img.loading = 'eager'
     img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(img)
+    const cleanup = () => {
+      img.removeEventListener('load', onLoad)
+      img.removeEventListener('error', onError)
+    }
+    const onLoad = () => {
+      cleanup()
+      resolve(img)
+    }
+    const onError = () => {
+      cleanup()
+      resolve(img)
+    }
+    img.addEventListener('load', onLoad)
+    img.addEventListener('error', onError)
     img.src = url
   })
 }

@@ -1241,11 +1241,11 @@ Useful when you want the image picker outside the plugin. Pass a browser `File` 
   var picker = document.getElementById("picker");
 
   //trigger file selection from your own button
-  document.getElementById("my-btn").onclick = function () {
+  document.getElementById("my-btn").addEventListener("click", function () {
     picker.click();
-  };
+  });
 
-  picker.onchange = function () {
+  picker.addEventListener("change", function () {
     var file = picker.files && picker.files[0];
     if (file) {
       photo.loadFile(file, function (image) {
@@ -1253,7 +1253,7 @@ Useful when you want the image picker outside the plugin. Pass a browser `File` 
       });
     }
     picker.value = ""; //clear it so the same file can be selected again
-  };
+  });
 </script>
 ```
 
@@ -1634,25 +1634,25 @@ photo.on("fail", function (error, instance) {
 <button id="save">保存截图</button>
 
 <script>
-  document.getElementById("load").onclick = function () {
+  document.getElementById("load").addEventListener("click", function () {
     photo.run("photo/1.jpg");
-  };
+  });
 
-  document.getElementById("zoom-in").onclick = function () {
+  document.getElementById("zoom-in").addEventListener("click", function () {
     photo.Zoom(1.2);
-  };
+  });
 
-  document.getElementById("zoom-out").onclick = function () {
+  document.getElementById("zoom-out").addEventListener("click", function () {
     photo.Zoom(1 / 1.2);
-  };
+  });
 
-  document.getElementById("effect").onchange = function () {
-    photo.ApplyEffect(this.value);
-  };
+  document.getElementById("effect").addEventListener("change", function (event) {
+    photo.ApplyEffect(event.target.value);
+  });
 
-  document.getElementById("save").onclick = function () {
+  document.getElementById("save").addEventListener("click", function () {
     photo.SendServer({ userId: 1 });
-  };
+  });
 </script>
 ```
 
