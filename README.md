@@ -1957,7 +1957,7 @@ preview: false
 
 可以。`loadFile` 支持 HEIC / HEIF 及 `.hif`，会在浏览器里无损转成 PNG 后再裁剪、压缩和保存；`run` 只自动转换以 `.heic` / `.heif` 结尾的地址，`.hif` 请改用 `loadFile`；转换与输出规则见 [loadFile](#method-loadfile)。
 
-解码器 `shearphoto-heic.js`（约 1.3MB）在首次导入时按需加载，之后复用。转换失败时依次检查：解码器是否随 `pluginUrl` 正确部署、页面是否通过 HTTP(S) 打开、跨域地址是否允许 CORS、CSP 是否放行 WebAssembly 与 `blob:` Worker。转换后按 JPEG 提交，PHP 接口无需适配。
+解码器 `shearphoto-heic.js`（约 1.3MB）在首次导入时按需加载，之后复用。转换失败时依次检查：解码器是否随 `pluginUrl` 正确部署、页面是否通过 HTTP(S) 打开、跨域地址是否允许 CORS、CSP 是否放行 WebAssembly 与同源 Worker。转换后按 JPEG 提交，PHP 接口无需适配。
 
 </details>
 

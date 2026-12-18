@@ -1957,7 +1957,7 @@ When loading cross-origin album or `run` images, the image server must return `A
 
 Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs; see [loadFile](#method-loadfile) for conversion and output rules.
 
-The decoder `shearphoto-heic.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `pluginUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and a `blob:` Worker. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
+The decoder `shearphoto-heic.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `pluginUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and same-origin Workers. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
 
 </details>
 

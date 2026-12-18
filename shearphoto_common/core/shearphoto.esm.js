@@ -593,55 +593,6 @@ function resolveUrl(base, url) {
 	return base + url;
 }
 
-/*Worker 脚本统一走 Blob：原生部署也先取 xxx-worker.js 文本再包成 Blob 地址，
-  确保 Worker 只在 Blob 中执行；同一地址的加载任务与结果都缓存，失败时清掉允许重试*/
-const workerBlobs = Object.create(null);
-function resolveWorkerBlob(url) {
-	const cached = workerBlobs[url];
-	if (typeof cached === "string") return Promise.resolve(cached);
-	if (cached) return cached;
-	const task = new Promise(function(resolve, reject) {
-		const create = function(text) {
-			try {
-				if (!text) throw new Error("Worker 脚本为空");
-				const blobUrl = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
-				workerBlobs[url] = blobUrl;
-				resolve(blobUrl);
-			} catch (error) {
-				reject(error);
-			}
-		};
-		if (typeof fetch === "function") {
-			fetch(url, { credentials: "same-origin" }).then(function(response) {
-				if (!response.ok) throw new Error("Worker 脚本加载失败：" + response.status);
-				return response.text();
-			}).then(create, reject);
-			return;
-		}
-		/*没有 fetch 的旧环境退回 XHR*/
-		try {
-			const xhr = new XMLHttpRequest();
-			xhr.open("GET", url, true);
-			xhr.onload = function() {
-				if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) create(xhr.responseText);
-				else reject(new Error("Worker 脚本加载失败：" + xhr.status));
-			};
-			xhr.onerror = function() {
-				reject(new Error("Worker 脚本加载失败"));
-			};
-			xhr.send();
-		} catch (error) {
-			reject(error);
-		}
-	});
-	workerBlobs[url] = task;
-	/*失败时清掉进行中的任务，下一次调用可以重试*/
-	task.then(function() {}, function() {
-		if (workerBlobs[url] === task) delete workerBlobs[url];
-	});
-	return task;
-}
-
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
 function albumAddress(item, key) {
 	const value = typeof item === "string" ? item : item && item[key];
@@ -2600,8 +2551,7 @@ const HEIC_WORKER_IDLE_MS = 30000;
 /*能力检测只算一次：环境不会在运行期变化*/
 function heicWorkerSupported() {
 	if (heicWorkerSupportedCache === null) {
-		heicWorkerSupportedCache = !!(typeof Worker !== "undefined" && typeof Blob !== "undefined" &&
-			typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+		heicWorkerSupportedCache = !!(typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined");
 	}
 	return heicWorkerSupportedCache;
 }
@@ -2620,14 +2570,14 @@ function heicDecodeError(error) {
 	return err;
 }
 
-/*Worker 脚本地址：打包器接管时由适配层返回 Worker 文件地址（如 npm 包的同源文件 URL）；
-  原生用法取插件脚本文本后包成 Blob 地址，Worker 只执行 xxx-worker.js 文件*/
+/*Worker 脚本地址：打包器接管时由适配层返回同源文件地址；原生用法直接指向插件目录里的 xxx-worker.js，
+  不再创建 Blob*/
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
 	const loader = shearphoto.pluginLoader;
 	const task = loader && typeof loader.heicWorker === "function" ?
 		Promise.resolve(loader.heicWorker()) :
-		resolveWorkerBlob(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
+		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
 	return task.then(function(url) {
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
@@ -11982,7 +11932,7 @@ shearphoto.effectWorker = {
 	idleMs: 3e4,
 	supported: function() {
 		if (effectWorkerSupported === null) {
-			effectWorkerSupported = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL);
+			effectWorkerSupported = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined");
 		}
 		return effectWorkerSupported;
 	},
@@ -12081,10 +12031,7 @@ shearphoto.effectWorker = {
 			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
 			if (url && typeof url.then === "function") return false;
 		} else {
-			/*原生部署也走 Blob：仅复用已取好的 Blob 地址，取脚本是异步过程交给 acquire()*/
-			const cached = workerBlobs[resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`)];
-			if (typeof cached !== "string") return false;
-			url = cached;
+			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
 		}
 		return this.open(url);
 	},
@@ -12103,7 +12050,7 @@ shearphoto.effectWorker = {
 				return Promise.resolve(false);
 			}
 		} else {
-			url = resolveWorkerBlob(resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`));
+			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
 		}
 		if (url && typeof url.then === "function") {
 			return Promise.resolve(url).then(function(resolved) {

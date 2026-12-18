@@ -50,7 +50,7 @@ var workerChecked = null;
   主线程兜底时不加载任何 Worker 文件；能力检测只做一次*/
 function workerSupported() {
 	if (workerChecked === null) {
-		workerChecked = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+		workerChecked = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined");
 	}
 	return workerChecked;
 }
