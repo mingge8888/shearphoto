@@ -203,6 +203,10 @@ window.ShearPhoto.MINGGE(function () {
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}
 }
+/*PC 窄桌面区间：面板与实例并排放不下完整编辑区时，在卡片内横向滚动，避免把截图区压得很小*/
+@media (min-width:956px) and (max-width:1250px){
+	.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
+}
 /*面板已缩到最小宽度：保持实例在左、面板在右并排，极窄时在卡片内横向滚动*/
 @media (max-width:955px){
 	.shearphoto-demo-split{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
