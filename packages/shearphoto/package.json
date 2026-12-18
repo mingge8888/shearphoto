@@ -12,14 +12,14 @@
 		"url": "https://github.com/mingge8888/shearphoto/issues"
 	},
 	"type": "module",
-	"main": "./dist/shearphoto-vue.js",
-	"module": "./dist/shearphoto-vue.js",
+	"main": "./dist/shearphoto.js",
+	"module": "./dist/shearphoto.js",
 	"types": "./index.d.ts",
 	"exports": {
 		".": {
 			"types": "./index.d.ts",
-			"import": "./dist/shearphoto-vue.js",
-			"default": "./dist/shearphoto-vue.js"
+			"import": "./dist/shearphoto.js",
+			"default": "./dist/shearphoto.js"
 		},
 		"./shearphoto.css": "./dist/chunks/css/shearphoto.css",
 		"./package.json": "./package.json"

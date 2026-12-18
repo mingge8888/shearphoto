@@ -58,7 +58,7 @@ export default defineConfig({
 		lib: {
 			entry: resolve(packageRoot, "src/index.js"),
 			formats: ["es"],
-			fileName: "shearphoto-vue"
+			fileName: "shearphoto"
 		},
 		/*样式并成一份固定路径：适配层随包引入核心 CSS，构建时压缩后落到 chunks/css/shearphoto.css*/
 		cssCodeSplit: false,

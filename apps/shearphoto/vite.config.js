@@ -130,7 +130,7 @@ const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
 const packageEntry = path.resolve(repoRoot, SETTINGS.packageEntry);
 /*npm 包产物：演示站构建时从这里拿核心 js / 核心 css / 插件，与 npm install shearphoto 的新用户一致*/
 const packageDistRoot = path.resolve(repoRoot, SETTINGS.packageDist);
-const packageDistEntry = path.join(packageDistRoot, "shearphoto-vue.js");
+const packageDistEntry = path.join(packageDistRoot, "shearphoto.js");
 const packageDistCss = path.join(packageDistRoot, "chunks/css/shearphoto.css");
 /*npm 模式：消费 apps/shearphoto 依赖里的正式包 shearphoto-npm（npm:shearphoto@x.y.z），
   普通 npm install 就会装好，与工作区 packages/shearphoto 互不影响*/
@@ -142,7 +142,7 @@ function resolveNpmPackage(spec, fallback) {
 		return path.join(appRoot, "node_modules/shearphoto-npm", fallback);
 	}
 }
-const npmPackageEntry = resolveNpmPackage("shearphoto-npm", "dist/shearphoto-vue.js");
+const npmPackageEntry = resolveNpmPackage("shearphoto-npm", "dist/shearphoto.js");
 const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/chunks/css/shearphoto.css");
 /*SETTINGS.coreCssUrl 反查仓库里的源码 CSS：dev 下 shearphoto/shearphoto.css 指向它*/
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
