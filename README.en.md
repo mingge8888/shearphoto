@@ -6,7 +6,7 @@
 
 **Pure vanilla JavaScript image cropping / avatar picker plugin**
 
-**Language:** [简体中文](README.md) (primary) · English
+**Language:** [简体中文](官方开发手册.html) (primary) · English
 
 A zero-dependency, browser-side image cropping component with desktop and mobile support, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects, plus a Vue 3 wrapper and TypeScript type definitions.
 
