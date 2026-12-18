@@ -27,7 +27,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -43,10 +42,9 @@ import java.util.regex.Pattern;
 /**
  * ShearPhoto 3.0 截图接口 Java 版。
  *
- * <p>一个类包住整个后端：HTTP 接口、图片校验、落盘、业务钩子都在这里。
- * 配置在 {@code src/main/resources/shearphoto.config.yml}，业务代码在最底部
- * {@link #beforeSave(Map, List)} 和 {@link #afterSave(Map, List)}。</p>
- *
+ * <p>一个类包住整个后端：HTTP 接口、图片校验、落盘、业务钩子都在这里。</p>
+ * <p>配置在 {@code src/main/resources/shearphoto.config.yml}，只放参数；
+ * 业务逻辑写在类底部的 {@link #beforeSave(Map, List)} 和 {@link #afterSave(Map, List)}。</p>
  * <p>启动：在 {@code server/java} 目录执行 {@code ./mvnw spring-boot:run}。</p>
  */
 @SpringBootApplication
@@ -55,20 +53,23 @@ public class ShearPhoto {
     private static final Set<String> SUPPORTED_TYPES = Set.of("jpg", "png", "gif", "webp");
     private static final Pattern LIST_SEPARATOR = Pattern.compile("[,;\\s]+");
     private static final Pattern NUMBERED_FIELD = Pattern.compile("^upImg([1-9][0-9]*)$");
+    private static final String METHOD_GET = "GET";
+    private static final String METHOD_OPTIONS = "OPTIONS";
 
     @Autowired
     private Environment environment;
 
-    /* 所有参数只从 shearphoto.config.yml 读取，代码中不设兜底默认值 */
+    /* 所有参数只从 shearphoto.config.yml 读取，启动时一次解析并缓存，请求过程中不再重复解析 */
     private Path saveDirPath;
     private String urlBase;
-    private String proportional;
-    private String proportionalTolerance;
-    private String imageTypes;
-    private String upMaxWh;
+    private String cors;
+    private UploadRule uploadRule;
+    private List<Double> proportions;
+    private Set<String> allowedTypes;
+    private Double fixedTolerance;
     private int upMaxCount;
     private int uploadMaxSize;
-    private String cors;
+    private long maxSizeBytes;
 
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(ShearPhoto.class);
@@ -77,23 +78,27 @@ public class ShearPhoto {
         application.run(args);
     }
 
+    /**
+     * 启动时解析全部配置并缓存为运行时直接可用的结构；缺项或非法值直接启动失败。
+     */
     @PostConstruct
     void loadConfig() {
         saveDirPath = resolveSaveDir(required("shearphoto.save-dir"));
         urlBase = resolveSaveUrl(required("shearphoto.save-url"));
-        proportional = required("shearphoto.proportional");
-        proportionalTolerance = required("shearphoto.proportional-tolerance");
-        imageTypes = required("shearphoto.image-types");
-        upMaxWh = required("shearphoto.up-max-wh");
-        upMaxCount = Integer.parseInt(required("shearphoto.up-max-count"));
-        uploadMaxSize = Integer.parseInt(required("shearphoto.upload-max-size"));
+        upMaxCount = requiredInt("shearphoto.up-max-count");
+        uploadMaxSize = requiredInt("shearphoto.upload-max-size");
         if (upMaxCount < 0) {
             throw new ShearPhotoException("shearphoto.config.yml 的 up-max-count 不能为负数");
         }
         if (uploadMaxSize < 0) {
             throw new ShearPhotoException("shearphoto.config.yml 的 upload-max-size 不能为负数");
         }
-        cors = required("shearphoto.cors");
+        maxSizeBytes = (long) uploadMaxSize * 1024L * 1024L;
+        cors = required("shearphoto.cors").trim();
+        uploadRule = parseUploadRule(required("shearphoto.up-max-wh"));
+        proportions = parseProportions(required("shearphoto.proportional"));
+        allowedTypes = parseAllowedTypes(required("shearphoto.image-types"));
+        fixedTolerance = parseTolerance(required("shearphoto.proportional-tolerance"));
     }
 
     /* 默认参数只写在 shearphoto.config.yml 里，代码不兜底：缺哪项直接报错 */
@@ -105,16 +110,27 @@ public class ShearPhoto {
         return value;
     }
 
+    /* 必填整数配置：解析失败时给出明确提示 */
+    private int requiredInt(String key) {
+        String raw = required(key).trim();
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException error) {
+            throw new ShearPhotoException("shearphoto.config.yml 的 " + key + " 必须是整数");
+        }
+    }
+
     /**
      * 所有请求的总入口：统一 CORS、统一 JSON、统一异常。
      */
     public ResponseEntity<?> handle(HttpServletRequest request, HttpServletResponse response) {
         applyCors(response);
-        if (RequestMethod.OPTIONS.name().equalsIgnoreCase(request.getMethod())) {
+        String method = request.getMethod();
+        if (METHOD_OPTIONS.equalsIgnoreCase(method)) {
             return ResponseEntity.noContent().build();
         }
-        /*仅探测后端环境：GET 直接返回名称，不读文件、不写文件、不产生上传日志*/
-        if (RequestMethod.GET.name().equalsIgnoreCase(request.getMethod())) {
+        /* 后端环境探测：GET 直接返回名称，不读文件、不写文件、不产生上传日志 */
+        if (METHOD_GET.equalsIgnoreCase(method)) {
             response.setHeader("Content-Type", "application/json; charset=utf-8");
             return ResponseEntity.ok(Map.of("backend", "java", "name", "Java"));
         }
@@ -129,7 +145,7 @@ public class ShearPhoto {
     }
 
     /**
-     * 真正的处理顺序：校验 -> 业务前置 -> 落盘 -> 业务后置。
+     * 完整处理顺序：解析 -> 校验 -> 业务前置 -> 落盘 -> 业务后置。
      */
     private List<SavedImage> process(HttpServletRequest request) {
         if (!(request instanceof MultipartHttpServletRequest multipart)) {
@@ -141,17 +157,14 @@ public class ShearPhoto {
             throw new ShearPhotoException("没有接收到上传文件，请至少上传 1 张图片");
         }
 
-        UploadRule rule = uploadRule();
+        UploadRule rule = uploadRule;
         if (rule.maxCount() > 0 && files.size() > rule.maxCount()) {
             throw new ShearPhotoException("最多只能上传 " + rule.maxCount() + " 张图片，本次上传了 " + files.size() + " 张");
         }
 
-        List<Double> proportions = proportions();
-        Set<String> allowedTypes = allowedTypes();
-        Double fixedTolerance = configuredTolerance();
-        List<ValidatedFile> checked = new ArrayList<>();
+        List<ValidatedFile> checked = new ArrayList<>(files.size());
         for (IndexedFile item : files) {
-            checked.add(validateFile(item, limitFor(rule, item.index()), proportions, allowedTypes, fixedTolerance));
+            checked.add(validateFile(item, limitFor(item.index())));
         }
 
         /* 业务前置：返回 false 或抛 ShearPhotoException 都整批拒绝，此时一张文件都没写 */
@@ -183,7 +196,8 @@ public class ShearPhoto {
     }
 
     /**
-     * 支持 upImg、upImg[]、upImg1~N 三种字段写法。
+     * 收集上传文件：支持 upImg、upImg[]、upImg1~N 三种字段写法。
+     * 优先级：upImg -> upImg[] -> upImg1~N；保留原始序号用于对应 upMaxWH；空槽位跳过但序号照占。
      */
     private List<IndexedFile> collectFiles(MultipartHttpServletRequest request) {
         List<IndexedFile> result = new ArrayList<>();
@@ -201,8 +215,13 @@ public class ShearPhoto {
         TreeMap<Integer, MultipartFile> numbered = new TreeMap<>();
         for (Map.Entry<String, MultipartFile> entry : request.getFileMap().entrySet()) {
             Matcher matcher = NUMBERED_FIELD.matcher(entry.getKey());
-            if (matcher.matches()) {
+            if (!matcher.matches()) {
+                continue;
+            }
+            try {
                 numbered.put(Integer.parseInt(matcher.group(1)) - 1, entry.getValue());
+            } catch (NumberFormatException ignored) {
+                // 超大编号不可能来自正常前端，直接忽略
             }
         }
         for (Map.Entry<Integer, MultipartFile> entry : numbered.entrySet()) {
@@ -219,43 +238,42 @@ public class ShearPhoto {
     }
 
     /**
-     * upMaxWH 数字/数组解析。包含逗号或方括号按数组处理，否则按数字处理。
+     * 解析 upMaxWH：包含逗号或方括号按数组处理，否则按数字处理。
      */
-    private UploadRule uploadRule() {
-        String raw = upMaxWh;
-        boolean arrayMode = raw.contains(",") || raw.contains("[");
-        if (arrayMode) {
+    private UploadRule parseUploadRule(String raw) {
+        if (raw.contains(",") || raw.contains("[")) {
             List<String> items = splitList(raw);
             if (items.isEmpty()) {
                 items = List.of("0");
             }
-            List<Integer> limits = new ArrayList<>();
+            List<Integer> limits = new ArrayList<>(items.size());
             for (String item : items) {
                 limits.add(toNonNegativeInt(item));
             }
-            return new UploadRule(false, 0, Collections.unmodifiableList(limits), limits.size());
+            return new UploadRule(false, 0, List.copyOf(limits), limits.size());
         }
-        int limit = toNonNegativeInt(raw);
-        return new UploadRule(true, limit, List.of(), upMaxCount);
+        return new UploadRule(true, toNonNegativeInt(raw), List.of(), upMaxCount);
     }
 
     /* 第 index 张图的宽高上限：数字写法统一，数组写法按序号取，缺项直接报错 */
-    private int limitFor(UploadRule rule, int index) {
-        if (rule.uniform()) {
-            return rule.limit();
+    private int limitFor(int index) {
+        if (uploadRule.uniform()) {
+            return uploadRule.limit();
         }
-        if (index < 0 || index >= rule.limits().size()) {
+        if (index < 0 || index >= uploadRule.limits().size()) {
             fileError(index, "没有配置宽高限制");
         }
-        return rule.limits().get(index);
+        return uploadRule.limits().get(index);
     }
 
-    private ValidatedFile validateFile(IndexedFile item, int limit, List<Double> proportions,
-            Set<String> allowedTypes, Double fixedTolerance) {
+    /**
+     * 校验单张图片：大小 -> 真实格式 -> 允许类型 -> 宽高 -> 比例。
+     */
+    private ValidatedFile validateFile(IndexedFile item, int limit) {
         int index = item.index();
         MultipartFile file = item.file();
         long size = file.getSize();
-        if (uploadMaxSize > 0 && size > (long) uploadMaxSize * 1024 * 1024) {
+        if (maxSizeBytes > 0 && size > maxSizeBytes) {
             fileError(index, "单张大小不能超过 " + uploadMaxSize + "MB");
         }
         ImageInfo info = readImageInfo(file);
@@ -270,7 +288,7 @@ public class ShearPhoto {
                     + "），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
         }
         if (!proportions.isEmpty()) {
-            double tolerance = tolerance(info.width(), info.height(), fixedTolerance);
+            double tolerance = tolerance(info.width(), info.height());
             boolean matched = false;
             for (Double proportion : proportions) {
                 if (Math.abs(info.width() - info.height() * proportion) <= tolerance + 1e-9) {
@@ -314,15 +332,18 @@ public class ShearPhoto {
         }
     }
 
-    private List<Double> proportions() {
-        List<Double> result = new ArrayList<>();
-        for (String item : splitList(proportional)) {
+    /**
+     * 解析比例列表：逗号/空白分隔，支持 1、0.75、3/4；非法项跳过并去重；空列表表示不校验比例。
+     */
+    private List<Double> parseProportions(String raw) {
+        Set<Double> result = new LinkedHashSet<>();
+        for (String item : splitList(raw)) {
             Double value = parseProportion(item);
-            if (value != null && !result.contains(value)) {
+            if (value != null) {
                 result.add(value);
             }
         }
-        return result;
+        return List.copyOf(result);
     }
 
     private Double parseProportion(String raw) {
@@ -347,31 +368,38 @@ public class ShearPhoto {
         }
     }
 
-    private double tolerance(int width, int height, Double fixedTolerance) {
+    /**
+     * 比例容差：固定值直接返回；auto 自动规则为 max(0.5px, 高度 × 1%)，宽或高 >= 50px 时至少 1px。
+     */
+    private double tolerance(int width, int height) {
         if (fixedTolerance != null) {
             return fixedTolerance;
         }
         double value = Math.max(0.5, height * 0.01);
-        if (Math.max(width, height) >= 50) {
+        if (width >= 50 || height >= 50) {
             value = Math.max(1, value);
         }
         return value;
     }
 
-    /* 配置里的固定容差只解析一次；auto 或非法值返回 null，走自动规则 */
-    private Double configuredTolerance() {
-        String raw = proportionalTolerance;
+    /** 解析固定容差；auto 或非法值返回 null，走自动规则 */
+    private Double parseTolerance(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty() || "auto".equalsIgnoreCase(value)) {
+            return null;
+        }
         try {
-            double value = Double.parseDouble(raw.trim());
-            return Double.isFinite(value) && value >= 0 ? value : null;
+            double number = Double.parseDouble(value);
+            return Double.isFinite(number) && number >= 0 ? number : null;
         } catch (NumberFormatException error) {
             return null;
         }
     }
 
-    private Set<String> allowedTypes() {
+    /** 解析允许的图片类型；jpeg / jpe / jfif 统一成 jpg */
+    private Set<String> parseAllowedTypes(String raw) {
         Set<String> allowed = new LinkedHashSet<>();
-        for (String item : splitList(imageTypes)) {
+        for (String item : splitList(raw)) {
             String type = item.toLowerCase(Locale.ROOT);
             while (type.startsWith(".")) {
                 type = type.substring(1);
@@ -383,11 +411,11 @@ public class ShearPhoto {
                 allowed.add(type);
             }
         }
-        return allowed;
+        return Set.copyOf(allowed);
     }
 
     private List<BusinessImage> describe(List<ValidatedFile> checked) {
-        List<BusinessImage> result = new ArrayList<>();
+        List<BusinessImage> result = new ArrayList<>(checked.size());
         for (ValidatedFile item : checked) {
             result.add(new BusinessImage(item.index(), item.file().getSize(), item.ext(), item.width(), item.height()));
         }
@@ -396,8 +424,8 @@ public class ShearPhoto {
 
     private List<SavedImage> saveAll(List<ValidatedFile> checked) {
         Path dir = prepareDir();
-        List<SavedImage> result = new ArrayList<>();
-        List<Path> written = new ArrayList<>();
+        List<SavedImage> result = new ArrayList<>(checked.size());
+        List<Path> written = new ArrayList<>(checked.size());
         try {
             for (ValidatedFile item : checked) {
                 String name = "shearphoto_" + Long.toHexString(System.nanoTime()) + "_"
@@ -460,6 +488,7 @@ public class ShearPhoto {
         return url;
     }
 
+    /** 拆分配置里的列表字符串：去掉方括号，按逗号 / 分号 / 空白分隔 */
     private List<String> splitList(String raw) {
         String value = raw.replace("[", "").replace("]", "").trim();
         if (value.isEmpty()) {
@@ -486,16 +515,17 @@ public class ShearPhoto {
         throw new ShearPhotoException("第" + (index + 1) + "张图片：" + message);
     }
 
+    /** 输出跨域头；cors 留空表示同源部署，不输出任何 CORS 头 */
     private void applyCors(HttpServletResponse response) {
-        if (cors.isBlank()) {
+        if (cors.isEmpty()) {
             return;
         }
-        String value = cors.trim();
-        response.setHeader("Access-Control-Allow-Origin", value);
+        response.setHeader("Access-Control-Allow-Origin", cors);
         response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
         response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        // 缓存预检结果，减少跨域请求的 OPTIONS 次数
         response.setHeader("Access-Control-Max-Age", "86400");
-        if (!"*".equals(value)) {
+        if (!"*".equals(cors)) {
             response.setHeader("Vary", "Origin");
         }
     }
@@ -562,44 +592,38 @@ public class ShearPhoto {
     }
 
     /* ============================================================================
-     * 插件业务逻辑
-     * ============================================================================
+     * 业务逻辑区：只需要改下面两个方法
      *
-     * 接口说明
-     * ----------------------------------------------------------------------------
-     * 接收（POST multipart/form-data）
+     * 接口（POST multipart/form-data）
      *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
      *   fields                       业务参数（相当于 PHP 的 $_POST），
      *                                由前端 extraParams 或 SendServer(postData) 提交
      *
      * 成功：HTTP 200，返回数组，顺序与上传一致
-     *   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-     *   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
+     *   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg",
+     *     "ImgWidth":250,"ImgHeight":250}, ...]
+     *   ImgUrl = saveUrl + 文件名，前端原样使用
      *
      * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
      *   校验不通过不会写入任何文件
-     *
-     * 下面两个方法就是业务扩展点，直接在这个文件里改，不要改上面的机器代码。
      * ========================================================================== */
 
     /**
-     * 业务逻辑①：校验通过之后、落盘之前。
-     *
-     * <p>返回 false 或抛 ShearPhotoException 都会整批拒绝，磁盘上不会产生任何文件。</p>
+     * 存图之前调用：返回 false 或抛 ShearPhotoException 都会整批拒绝，磁盘上不会产生任何文件。
      *
      * @param fields 表单业务参数，来自前端 extraParams / postData
      * @param files  已通过图片校验的文件信息，尚未落盘
      * @return true 继续保存；false 整批拒绝（前端显示“业务校验未通过”）
      */
     public boolean beforeSave(Map<String, String> fields, List<BusinessImage> files) {
-        // ↓↓↓ 在这里写你的校验：登录、配额、审核、去重 ↓↓↓
+        // ↓↓↓ 在这里写你的校验：登录、配额、内容审核、去重等 ↓↓↓
 
-        // 例：没登录就别传
+        // 例：未登录直接拒绝，前端看到自定义文案
         // if (fields.get("userid") == null || fields.get("userid").isBlank()) {
         //     throw new ShearPhotoException("请先登录");
         // }
         //
-        // 例：配额不够就拒绝
+        // 例：配额不够返回 false
         // if (remaining < files.size()) {
         //     return false;
         // }
@@ -607,34 +631,17 @@ public class ShearPhoto {
         return true;
     }
 
-    /* ============================================================================
-     * 接口说明
-     * ----------------------------------------------------------------------------
-     * 接收（POST multipart/form-data）
-     *   upImg / upImg[] / upImg1~N   图片文件，按顺序对应 upMaxWH 的每一项
-     *   fields                       业务参数，字段由 extraParams 或 SendServer(postData) 提交
-     *
-     * 成功：HTTP 200，返回数组，顺序与上传一致
-     *   [{"ImgUrl":"/static/file/shearphoto_file/xxx_1.jpg","ImgName":"xxx_1.jpg","ImgWidth":250,"ImgHeight":250}]
-     *   ImgUrl 由 saveUrl + 文件名组成，前端原样使用；saveUrl 必须写成可直接访问的完整地址
-     *
-     * 失败：HTTP 200，返回 {"erro":"第2张图片：与后端绑定的比例不一致"}
-     *   校验不通过不会写入任何文件
-     * ========================================================================== */
-
     /**
-     * 业务逻辑②：全部文件落盘成功之后。
-     *
-     * <p>这里抛异常只写日志，图片已经保存，前端照常收到成功结果。
-     * 需要“入库失败就撤销上传”，请把检查放到 beforeSave。</p>
+     * 全部文件落盘成功之后调用：入库、记账、发通知等后置处理。
+     * 这里抛异常只写日志，图片已经保存，前端照常收到成功结果；需要失败时撤销上传请放到 beforeSave。
      *
      * @param fields 表单业务参数
      * @param result 已保存的文件，字段与接口响应一致
      */
     public void afterSave(Map<String, String> fields, List<SavedImage> result) {
-        // ↓↓↓ 在这里写你的后置处理：入库、记账、发消息 ↓↓↓
+        // ↓↓↓ 在这里写你的后置处理：入库、记账、发消息等 ↓↓↓
 
-        // 例：把地址写进数据库
+        // 例：把保存结果写进数据库
         // saveAvatarToDatabase(fields.get("userid"), result);
     }
 }
