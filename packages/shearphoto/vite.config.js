@@ -13,43 +13,54 @@ const BUILD_TARGET = "es2017";
 const ASSETS_INLINE_LIMIT = 0;
 const TERSER_OPTIONS = { compress: { passes: 2 } };
 
-/*Worker 源码不进 src 文件：由虚拟模块在构建/开发时直接读取、压缩并导出字符串，
-  产物直接落到 dist/chunks/shearphoto-plugin*/
-const WORKER_VIRTUAL = {
-	gifEffects: "virtual:shearphoto-gif-effects-worker",
-	heic: "virtual:shearphoto-heic-worker"
+/*Worker 以真实文件输出到 dist，适配层用文件 URL 创建 Worker，不再生成字符串 chunk / Blob。
+  源码里的相对路径用于开发模式直接读取仓库插件目录，构建后改写为 dist 内相对路径*/
+const SOURCE_WORKER_DIR = "../../../shearphoto_common/core/shearphoto-plugin/";
+const DIST_WORKER_DIR = "./chunks/shearphoto-plugin/";
+const WORKER_FILES = {
+	gifEffects: {
+		source: resolve(pluginDir, "shearphoto-gif-effects-worker.js"),
+		output: "chunks/shearphoto-plugin/shearphoto-gif-effects-worker.js"
+	},
+	heic: {
+		source: resolve(pluginDir, "shearphoto-heic-worker.js"),
+		output: "chunks/shearphoto-plugin/shearphoto-heic-worker.js"
+	}
 };
-export function workerSourcePlugin() {
-	const files = {
-		gifEffects: resolve(pluginDir, "shearphoto-gif-effects-worker.js"),
-		heic: resolve(pluginDir, "shearphoto-heic-worker.js")
-	};
-	const sheet = function(source) {
-		return "export default " + JSON.stringify(source) + ";\n";
+function workerFilesPlugin() {
+	const readMinified = async function(file) {
+		const source = await fs.promises.readFile(file, "utf8");
+		return (await transform(source, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim() + "\n";
 	};
 	return {
-		name: "shearphoto-worker-source",
+		name: "shearphoto-worker-files",
 		enforce: "pre",
-		resolveId: function(id) {
-			return id === WORKER_VIRTUAL.gifEffects || id === WORKER_VIRTUAL.heic ? "\0" + id : null;
+		apply: "build",
+		async buildStart() {
+			const entries = Object.keys(WORKER_FILES);
+			const sources = await Promise.all(entries.map(function(key) {
+				return readMinified(WORKER_FILES[key].source);
+			}));
+			for (let i = 0; i < entries.length; i++) {
+				this.emitFile({
+					type: "asset",
+					fileName: WORKER_FILES[entries[i]].output,
+					source: sources[i]
+				});
+			}
 		},
-		load: async function(id) {
-			if (id === "\0" + WORKER_VIRTUAL.gifEffects) {
-				/*特效与 GIF 处理全部在 shearphoto-gif-effects-worker.js 内完成，直接压缩导出*/
-				const raw = await fs.promises.readFile(files.gifEffects, "utf8");
-				const code = (await transform(raw, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim();
-				return sheet(code + ";\n");
+		generateBundle(options, bundle) {
+			for (const name of Object.keys(bundle)) {
+				const item = bundle[name];
+				if (item.type !== "chunk" || item.code.indexOf(SOURCE_WORKER_DIR) < 0) continue;
+				item.code = item.code.split(SOURCE_WORKER_DIR).join(DIST_WORKER_DIR);
 			}
-			if (id === "\0" + WORKER_VIRTUAL.heic) {
-				return sheet(await fs.promises.readFile(files.heic, "utf8"));
-			}
-			return null;
 		}
 	};
 }
 
 export default defineConfig({
-	plugins: [workerSourcePlugin()],
+	plugins: [workerFilesPlugin()],
 	build: {
 		target: BUILD_TARGET,
 		assetsInlineLimit: ASSETS_INLINE_LIMIT,
@@ -68,13 +79,9 @@ export default defineConfig({
 				assetFileNames: function(assetInfo) {
 					return assetInfo.name && /\.css$/i.test(assetInfo.name) ? "chunks/css/shearphoto.css" : "assets/[name]-[hash][extname]";
 				},
-				/*运行时模块与 Worker 产物统一进 chunks/shearphoto-plugin：语言包再往下进 lang，Worker 按用途命名*/
+				/*运行时模块统一进 chunks/shearphoto-plugin：语言包再往下进 lang*/
 				chunkFileNames: function(chunkInfo) {
 					const facade = String((chunkInfo && chunkInfo.facadeModuleId) || "").split("?")[0].replace(/\\/g, "/");
-					/*特效 + GIF 合一的 Blob Worker 源码（虚拟模块直接生成）*/
-					if (facade.includes(WORKER_VIRTUAL.gifEffects)) return "chunks/shearphoto-plugin/shearphoto-gif-effects-worker-[hash].js";
-					/*HEIC 专用 Worker 源码（虚拟模块直接生成）*/
-					if (facade.includes(WORKER_VIRTUAL.heic)) return "chunks/shearphoto-plugin/shearphoto-heic-worker-[hash].js";
 					if (facade.includes("/shearphoto-plugin/lang/")) return "chunks/shearphoto-plugin/lang/[name]-[hash].js";
 					if (facade.includes("/shearphoto-plugin/")) return "chunks/shearphoto-plugin/[name]-[hash].js";
 					return "chunks/[name]-[hash].js";

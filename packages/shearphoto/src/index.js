@@ -34,64 +34,31 @@ var pluginModules = {
 	"effects": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js"); }
 };
 
-/*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
-  Worker 只加载虚拟模块生成的 heic-worker chunk，主线程兜底只导入自包含的 shearphoto-heic.js，
-  两边互不加载对方脚本*/
-var heicWorkerUrl = "";
-var heicWorkerTask = null;
-function heicWorkerUrlReady() {
-	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
-	if (heicWorkerTask) return heicWorkerTask;
-	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return Promise.resolve("");
-	heicWorkerTask = import("virtual:shearphoto-heic-worker").then(function(mod) {
-		if (mod.default) heicWorkerUrl = URL.createObjectURL(new Blob([mod.default], { type: "text/javascript" }));
-		heicWorkerTask = null;
-		return heicWorkerUrl;
-	}, function() {
-		/*加载失败清掉任务，后续仍可按需重试*/
-		heicWorkerTask = null;
-		return "";
-	});
-	return heicWorkerTask;
-}
+/*Worker 脚本以真实文件发布（dist/chunks/shearphoto-plugin/），运行时直接用文件 URL 创建 Worker，
+  不创建 Blob；源码路径供 dev 直接读取插件目录，包构建时由 vite.config.js 改写成 dist 内相对路径*/
+var WORKER_URLS = {
+	gifEffects: new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif-effects-worker.js", import.meta.url).href,
+	heic: new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic-worker.js", import.meta.url).href
+};
 
-/*Worker 源码单独成 chunk（虚拟模块经 Vite 直接生成进 dist），不占首屏：
-  组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回 Promise，核心等待源码就绪后再创建 Worker*/
-var workerUrl = "";
-var workerTask = null;
-
-/*与核心 effectWorker.supported() 保持一致：只有确实会走 Worker 才预热 Worker 源码，
-  主线程兜底时绝不加载 Worker 脚本*/
+/*与核心 effectWorker.supported() 保持一致：只有确实会走 Worker 才返回 Worker 地址，
+  主线程兜底时不加载任何 Worker 文件*/
 function workerSupported() {
-	return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+	return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
 }
 
 function effectWorkerUrl() {
-	if (workerUrl) return workerUrl;
-	if (!workerSupported()) return "";
-	if (workerTask) return workerTask;
-	workerTask = import("virtual:shearphoto-gif-effects-worker").then(function(mod) {
-		if (!mod.default) throw new Error("shearphoto: Worker 源码为空");
-		/*Blob URL 长期复用：核心空闲释放的是 Worker 实例，不是这个地址*/
-		workerUrl = URL.createObjectURL(new Blob([mod.default], { type: "text/javascript" }));
-		workerTask = null;
-		return workerUrl;
-	}, function(error) {
-		/*加载失败清掉任务，后续仍可按需重试*/
-		workerTask = null;
-		throw error;
-	});
-	return workerTask;
+	return workerSupported() ? WORKER_URLS.gifEffects : "";
+}
+
+/*HEIC Worker 地址：文件存在但只有首次导入 HEIC 时核心才会创建 Worker*/
+function heicWorkerUrl() {
+	return WORKER_URLS.heic;
 }
 
 /*核心加载后立刻装上：特效 / GIF / HEIC / 语言包都走动态 import，不再拼 URL*/
 function installPluginLoader(Core) {
 	if (!Core || typeof Core.setPluginLoader !== "function") return;
-	/*仅 Worker 可用时预热 Worker 源码；主线程路径不下载任何 Worker 文件*/
-	if (workerSupported()) {
-		var warm = effectWorkerUrl();
-		if (warm && typeof warm.then === "function") warm.catch(function() {});
-	}
 	Core.setPluginLoader({
 		script: function(name) {
 			if (name === "heic") return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
@@ -103,8 +70,8 @@ function installPluginLoader(Core) {
 		},
 		/*交给核心的 Worker 脚本地址：拿不到可用地址时核心退回主线程，不影响功能*/
 		worker: effectWorkerUrl,
-		/*HEIC 专用 Worker：首次导入 HEIC 时才懒加载源码并生成 Blob 地址*/
-		heicWorker: heicWorkerUrlReady
+		/*HEIC 专用 Worker：核心首次导入 HEIC 时才创建 Worker*/
+		heicWorker: heicWorkerUrl
 	});
 }
 

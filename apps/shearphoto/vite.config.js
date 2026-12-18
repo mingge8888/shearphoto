@@ -307,9 +307,6 @@ export default async function config(configEnv) {
 	const { ViteImageOptimizer } = await import("vite-plugin-image-optimizer");
 	/*sharp 只在构建期复制图片时用：dev / preview 不加载这个原生模块*/
 	const sharp = build ? (await import("sharp")).default : null;
-	/*dev 直接跑 npm 包源码时，复用包构建里的虚拟 Worker 模块解析（构建走包产物，不触发源码虚拟模块）*/
-	const workerSourcePlugin = (!build && !useNpmPackage) ?
-		(await import("../../packages/shearphoto/vite.config.js")).workerSourcePlugin : null;
 
 	return defineConfig({
 		/*单入口但没有 history 路由：不存在的 html / 路径直接 404，不回落 index.html*/
@@ -321,8 +318,6 @@ export default async function config(configEnv) {
 		plugins: [
 			/*dev 下按 SETTINGS.urlMap 把模块 URL 改成配置的前缀，不暴露本机 /@fs 路径*/
 			urlMapPlugin(),
-			/*dev 消费包源码时解析虚拟 Worker 模块，与包自身构建保持同一套源码入口*/
-			...(workerSourcePlugin ? [workerSourcePlugin()] : []),
 			vue(),
 			/*SETTINGS.urlMap 逐条挂载成静态目录或单文件：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
