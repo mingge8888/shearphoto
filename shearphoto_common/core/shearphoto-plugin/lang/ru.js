@@ -2,7 +2,7 @@
 (function (g) {
 	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
+		console.warn("[shearphoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("ru", {
@@ -101,12 +101,12 @@
 		"error.image.readRetry": "Не удалось прочитать изображение, повторите попытку",
 		"error.image.typeDenied": "Допустимые форматы: ",
 		"error.image.wrongFile": "Выберите корректный файл изображения",
-		"error.init.container": "ShearPhoto: укажите корректный container для init",
-		"error.init.containerScope": "ShearPhoto: отсутствует container или scope",
-		"error.init.destroyed": "ShearPhoto: экземпляр уничтожен, создайте новый",
-		"error.init.duplicated": "ShearPhoto: уже инициализировано, сначала вызовите destroy()",
-		"error.init.invalid": "ShearPhoto: недопустимые параметры init",
-		"error.init.outputSizes": "ShearPhoto: требуется outputSizes (например, [250, 100, 50])",
+		"error.init.container": "shearphoto: укажите корректный container для init",
+		"error.init.containerScope": "shearphoto: отсутствует container или scope",
+		"error.init.destroyed": "shearphoto: экземпляр уничтожен, создайте новый",
+		"error.init.duplicated": "shearphoto: уже инициализировано, сначала вызовите destroy()",
+		"error.init.invalid": "shearphoto: недопустимые параметры init",
+		"error.init.outputSizes": "shearphoto: требуется outputSizes (например, [250, 100, 50])",
 		"error.local.read": "Не удалось прочитать снимок",
 		"error.local.sizeRead": "Не удалось определить размер снимка",
 		"error.local.unsupported": "Браузер не поддерживает локальное сохранение",

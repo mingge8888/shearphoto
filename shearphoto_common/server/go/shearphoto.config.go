@@ -58,7 +58,7 @@ type Config struct {
 }
 
 func configPath() string {
-	if path := strings.TrimSpace(os.Getenv("SHEARPHOTO_CONFIG")); path != "" {
+	if path := strings.TrimSpace(os.Getenv("shearphoto_config")); path != "" {
 		return path
 	}
 	return "shearphoto.config.json"

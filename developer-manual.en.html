@@ -4,7 +4,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>ShearPhoto Developer Manual</title>
+	<title>shearphoto Developer Manual</title>
 	<link rel="alternate" hreflang="zh-CN" href="官方开发手册.html">
 	<link rel="alternate" hreflang="en" href="developer-manual.en.html">
 	<link rel="icon" href="favicon.ico" sizes="any">
@@ -579,7 +579,7 @@
 	<header class="manual-head">
 		<div class="manual-head-inner">
 			<div class="manual-title">
-				<h1>ShearPhoto Developer Manual</h1>
+				<h1>shearphoto Developer Manual</h1>
 				<p>A powerful vanilla JavaScript image cropper and avatar picker, with full module support.</p>
 			</div>
 			<nav class="manual-nav" aria-label="Site navigation">
@@ -605,7 +605,7 @@
 	</main>
 
 	<div class="manual-foot">
-		Copyright &copy; 2026 Mingge (Datouzi) · QQ 399195513 · ShearPhoto 3.0
+		Copyright &copy; 2026 Mingge (Datouzi) · QQ 399195513 · shearphoto 3.0
 	</div>
 
 		<!-- Markdown 渲染：marked v18.4.0（MIT），内联到本页，不依赖额外文件 -->
@@ -738,7 +738,7 @@
 				var avatar = document.createElement("img");
 				avatar.className = "author-avatar";
 				avatar.src = "shearphoto_common/static/images/avatar.png";
-				avatar.alt = "ShearPhoto author portrait";
+				avatar.alt = "shearphoto author portrait";
 				avatar.width = 56;
 				avatar.height = 56;
 				avatar.loading = "eager";
@@ -748,7 +748,7 @@
 				var info = document.createElement("div");
 				info.className = "author-info";
 				var title = document.createElement("h3");
-				title.textContent = cellText(infoCell, "strong") || "ShearPhoto Author";
+				title.textContent = cellText(infoCell, "strong") || "shearphoto Author";
 				var name = document.createElement("p");
 				name.className = "author-name";
 				name.textContent = cellText(infoCell, "small");
@@ -883,7 +883,7 @@
 					decorate();
 					buildToc();
 					status.style.display = "none";
-					document.title = "ShearPhoto Developer Manual";
+					document.title = "shearphoto Developer Manual";
 					/*标题 id 生成后再执行 hash 定位*/
 					scheduleHashScroll();
 				})

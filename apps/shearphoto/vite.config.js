@@ -14,10 +14,10 @@ import {
 	imageOptimizerOptions,
 	localOnlyUrls,
 	normalizeExtensions,
-	shearphotoBuild,
-	shearphotoInlineImages,
-	shearphotoServer,
-	shearphotoStatic
+	shearphotobuild,
+	shearphotoinlineimages,
+	shearphotoserver,
+	shearphotostatic
 } from "../../tools/vite-presets.mjs";
 
 /*保持既有引用路径：脚本与文档里从 vite.config.js 取 SETTINGS 的写法仍然有效*/
@@ -274,10 +274,10 @@ function urlMapPlugin() {
 }
 
 /*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响*/
-const aspxPage = process.env.SHEARPHOTO_ASPX === "1" ? SETTINGS.backend.aspxPage : null;
+const aspxPage = process.env.shearphoto_aspx === "1" ? SETTINGS.backend.aspxPage : null;
 
 /*截图接口代理：统一接口地址 + 兼容旧地址，dev 与 preview 共用*/
-const screenshotProxy = shearphotoServer({
+const screenshotProxy = shearphotoserver({
 	proxy: {
 		target: backendTarget,
 		apiPath: SETTINGS.backend.apiPath,
@@ -319,14 +319,14 @@ export default async function config(configEnv) {
 			vue(),
 			/*SETTINGS.urlMap 逐条挂载成静态目录或单文件：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
-				return shearphotoStatic({
+				return shearphotostatic({
 					sourceDir: mapping.root,
 					urlPrefix: mapping.urlPrefix,
 					extensions: mapping.extensions
 				});
 			}),
 			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成独立文件（产物 image/ 目录）*/
-			shearphotoInlineImages({ imageDir: "image" }),
+			shearphotoinlineimages({ imageDir: "image" }),
 			/*控制台只打印本机地址，不列出 VPN / 虚拟网卡的 Network 行*/
 			localOnlyUrls(),
 			/*构建时把示例图片与相册复制到产物根*/
@@ -352,7 +352,7 @@ export default async function config(configEnv) {
 			dedupe: ["vue"]
 		},
 		/*产物布局：dist/index.html + favicon.ico、js/（入口 index-<hash>.js，shearphoto-plugin 含 lang）、css/、image/；CSS 名同样是 index-<hash>.css*/
-		build: shearphotoBuild({
+		build: shearphotobuild({
 			jsDir: "js",
 			cssDir: "css",
 			imageDir: "image",

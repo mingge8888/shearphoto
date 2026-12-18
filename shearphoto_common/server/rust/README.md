@@ -1,4 +1,4 @@
-# ShearPhoto Rust 后端（Axum）
+# shearphoto Rust 后端（Axum）
 
 > ## 📌 业务逻辑写在 `src/shearphoto.rs` 类的最底部
 >
@@ -45,7 +45,7 @@ npm run rust-dev
 等价于 `node tools/start.mjs rust`：先停掉本项目已有服务，再启动 Vite（9527）和 `cargo run`（后端 59527）。
 `cargo` 按 `CARGO_BIN` → `~/.cargo/bin/cargo` → `PATH` 的顺序查找；都没有会先询问，确认后下载官方 `rustup-init`，
 把 stable 工具链以 minimal profile 装进仓库根目录的 `runtime/rust/rustup`（`RUSTUP_HOME` / `CARGO_HOME` 都在里面，不写用户目录）。
-`SHEARPHOTO_PORTABLE=1` 强制用 `runtime/` 里的版本，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载。
+`shearphoto_portable=1` 强制用 `runtime/` 里的版本，`shearphoto_no_download=1` 禁用下载，`shearphoto_install=1` 非交互终端也直接下载。
 
 只想起后端、不要前端时，在本目录直接运行：
 
@@ -120,7 +120,7 @@ shearphoto_common/server/rust/shearphoto.config.json
 也可以用环境变量指定另一份配置：
 
 ```bash
-SHEARPHOTO_CONFIG=/path/to/custom.json cargo run
+shearphoto_config=/path/to/custom.json cargo run
 ```
 
 相对 `saveDir` 按**进程工作目录**解析（`cargo run` 从 `server/rust` 启动）；因此 `../../static/file/shearphoto_file` 实际落到 `shearphoto_common/static/file/shearphoto_file`。主程序原样使用，不做拼接。

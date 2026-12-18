@@ -1,5 +1,5 @@
 /**
- * ShearPhoto 演示站的 Vite 预设（仓库内部使用，不随 npm 包发布）：
+ * shearphoto 演示站的 Vite 预设（仓库内部使用，不随 npm 包发布）：
  * 把静态目录映射到插件使用的 URL 前缀（带 ETag / 304 / preview immutable）、
  * 构建后把内联 base64 还原成独立文件，并给出与演示站一致的构建参数与截图接口代理。
  *
@@ -190,7 +190,7 @@ function serveStaticFile(sourceRoot, immutable, extensions, req, res, next) {
  *   extensions：允许访问的文件后缀，空值不限制
  *   immutable：preview 下是否对带 ?v= 的脚本启用长缓存，默认 true
  */
-export function shearphotoStatic(options) {
+export function shearphotostatic(options) {
 	const opts = options || {};
 	const urlPrefix = normalizeUrlPrefix(opts.urlPrefix, "/static");
 	const sourceDir = opts.sourceDir || "public/shearphoto";
@@ -251,7 +251,7 @@ export function shearphotoStatic(options) {
  * @param {{ urlPrefix?: string, assetDir?: string, imageDir?: string }} options
  *   urlPrefix：对外前缀，默认 /static；assetDir 默认由它派生；imageDir 指定产物里的图片目录，默认 <assetDir>/img
  */
-export function shearphotoInlineImages(options) {
+export function shearphotoinlineimages(options) {
 	const opts = options || {};
 	const assetDir = opts.assetDir || assetDirFromPrefix(opts.urlPrefix);
 	const imageDirName = opts.imageDir || (assetDir + "/img");
@@ -346,7 +346,7 @@ export function localOnlyUrls() {
  *   chunkName：非入口 chunk 文件名模板，默认 [name]-[hash]；
  *   cssName / entryName：CSS 与入口文件名模板，默认 index-[hash]
  */
-export function shearphotoBuild(options) {
+export function shearphotobuild(options) {
 	const opts = options || {};
 	const assetDir = opts.assetDir || assetDirFromPrefix(opts.urlPrefix);
 	const jsDir = opts.jsDir || (assetDir + "/js");
@@ -397,7 +397,7 @@ export function shearphotoBuild(options) {
  *
  * @param {{ proxy?: { target?: string, apiPath?: string, legacyPath?: string|false }, rewrite?: Function }} options
  */
-export function shearphotoServer(options) {
+export function shearphotoserver(options) {
 	const opts = options || {};
 	const config = opts.proxy;
 	let target;

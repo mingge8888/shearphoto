@@ -2,7 +2,7 @@
 (function (g) {
 	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
+		console.warn("[shearphoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("ja", {
@@ -101,12 +101,12 @@
 		"error.image.readRetry": "画像の読み込みに失敗しました。再試行してください",
 		"error.image.typeDenied": "インポートできる形式は次のとおりです：",
 		"error.image.wrongFile": "正しい画像を選択してください",
-		"error.init.container": "ShearPhoto: init に有効な container を指定してください",
-		"error.init.containerScope": "ShearPhoto: container または scope オブジェクトがありません",
-		"error.init.destroyed": "ShearPhoto: このインスタンスは破棄されました。新しく new shearphoto してください",
-		"error.init.duplicated": "ShearPhoto: このインスタンスは初期化済みです。再初期化する前に destroy() を呼んでください",
-		"error.init.invalid": "ShearPhoto: init の引数が無効です",
-		"error.init.outputSizes": "ShearPhoto: init には outputSizes（出力サイズ上限の配列、例：[250, 100, 50]）が必要です",
+		"error.init.container": "shearphoto: init に有効な container を指定してください",
+		"error.init.containerScope": "shearphoto: container または scope オブジェクトがありません",
+		"error.init.destroyed": "shearphoto: このインスタンスは破棄されました。新しく new shearphoto してください",
+		"error.init.duplicated": "shearphoto: このインスタンスは初期化済みです。再初期化する前に destroy() を呼んでください",
+		"error.init.invalid": "shearphoto: init の引数が無効です",
+		"error.init.outputSizes": "shearphoto: init には outputSizes（出力サイズ上限の配列、例：[250, 100, 50]）が必要です",
 		"error.local.read": "ローカルの切り取り画像の読み込みに失敗しました",
 		"error.local.sizeRead": "ローカル切り取り画像のサイズを取得できません",
 		"error.local.unsupported": "このブラウザはローカル保存に対応していません",
@@ -123,7 +123,7 @@
 		"error.save.sendFailed": "保存リクエストの送信に失敗しました",
 		"error.upload.noUrl": "先に init の uploadUrl でアップロード先を設定するか、呼び出し時に指定してください",
 		"error.upload.tooBig": "エラー：HTML5 アップロードの上限は",
-		"error.upload.unsupported": "ShearPhoto: このブラウザは HTML5 アップロードに対応していません。ブラウザを更新してください",
+		"error.upload.unsupported": "shearphoto: このブラウザは HTML5 アップロードに対応していません。ブラウザを更新してください",
 		"error.upload.unsupported2": "このブラウザは HTML5 アップロードに対応していません。ブラウザを更新してください",
 		"error.worker.exited": "Worker が終了しました",
 		"error.worker.run": "効果 Worker の実行に失敗しました",

@@ -40,7 +40,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * ShearPhoto 3.0 截图接口 Java 版。
+ * shearphoto 3.0 截图接口 Java 版。
  *
  * <p>一个类包住整个后端：HTTP 接口、图片校验、落盘、业务钩子都在这里。</p>
  * <p>配置在 {@code src/main/resources/shearphoto.config.yml}，只放参数；
@@ -88,10 +88,10 @@ public class shearphoto {
         upMaxCount = requiredInt("shearphoto.up-max-count");
         uploadMaxSize = requiredInt("shearphoto.upload-max-size");
         if (upMaxCount < 0) {
-            throw new shearphotoException("shearphoto.config.yml 的 up-max-count 不能为负数");
+            throw new shearphotoexception("shearphoto.config.yml 的 up-max-count 不能为负数");
         }
         if (uploadMaxSize < 0) {
-            throw new shearphotoException("shearphoto.config.yml 的 upload-max-size 不能为负数");
+            throw new shearphotoexception("shearphoto.config.yml 的 upload-max-size 不能为负数");
         }
         maxSizeBytes = (long) uploadMaxSize * 1024L * 1024L;
         cors = required("shearphoto.cors").trim();
@@ -105,7 +105,7 @@ public class shearphoto {
     private String required(String key) {
         String value = environment.getProperty(key);
         if (value == null) {
-            throw new shearphotoException("请先在 shearphoto.config.yml 中配置 " + key);
+            throw new shearphotoexception("请先在 shearphoto.config.yml 中配置 " + key);
         }
         return value;
     }
@@ -116,7 +116,7 @@ public class shearphoto {
         try {
             return Integer.parseInt(raw);
         } catch (NumberFormatException error) {
-            throw new shearphotoException("shearphoto.config.yml 的 " + key + " 必须是整数");
+            throw new shearphotoexception("shearphoto.config.yml 的 " + key + " 必须是整数");
         }
     }
 
@@ -136,7 +136,7 @@ public class shearphoto {
         }
         try {
             return ResponseEntity.ok(process(request));
-        } catch (shearphotoException error) {
+        } catch (shearphotoexception error) {
             return ResponseEntity.ok(Map.of("erro", error.getMessage()));
         } catch (Exception error) {
             error.printStackTrace();
@@ -149,17 +149,17 @@ public class shearphoto {
      */
     private List<SavedImage> process(HttpServletRequest request) {
         if (!(request instanceof MultipartHttpServletRequest multipart)) {
-            throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
+            throw new shearphotoexception("没有接收到上传文件，请至少上传 1 张图片");
         }
         Map<String, String> fields = collectFields(multipart);
         List<IndexedFile> files = collectFiles(multipart);
         if (files.isEmpty()) {
-            throw new shearphotoException("没有接收到上传文件，请至少上传 1 张图片");
+            throw new shearphotoexception("没有接收到上传文件，请至少上传 1 张图片");
         }
 
         UploadRule rule = uploadRule;
         if (rule.maxCount() > 0 && files.size() > rule.maxCount()) {
-            throw new shearphotoException("最多只能上传 " + rule.maxCount() + " 张图片，本次上传了 " + files.size() + " 张");
+            throw new shearphotoexception("最多只能上传 " + rule.maxCount() + " 张图片，本次上传了 " + files.size() + " 张");
         }
 
         List<ValidatedFile> checked = new ArrayList<>(files.size());
@@ -167,9 +167,9 @@ public class shearphoto {
             checked.add(validateFile(item, limitFor(item.index())));
         }
 
-        /* 业务前置：返回 false 或抛 shearphotoException 都整批拒绝，此时一张文件都没写 */
+        /* 业务前置：返回 false 或抛 shearphotoexception 都整批拒绝，此时一张文件都没写 */
         if (!beforeSave(fields, describe(checked))) {
-            throw new shearphotoException("业务校验未通过");
+            throw new shearphotoexception("业务校验未通过");
         }
 
         List<SavedImage> result = saveAll(checked);
@@ -458,14 +458,14 @@ public class shearphoto {
         Path dir = saveDirPath;
         try {
             if (Files.exists(dir) && !Files.isDirectory(dir)) {
-                throw new shearphotoException("截图目录路径被文件占用，请检查 saveDir 配置");
+                throw new shearphotoexception("截图目录路径被文件占用，请检查 saveDir 配置");
             }
             Files.createDirectories(dir);
         } catch (IOException error) {
-            throw new shearphotoException("截图目录创建失败，请检查 saveDir 配置和目录权限");
+            throw new shearphotoexception("截图目录创建失败，请检查 saveDir 配置和目录权限");
         }
         if (!Files.isWritable(dir)) {
-            throw new shearphotoException("截图目录不可写，请检查 saveDir 配置和目录权限");
+            throw new shearphotoexception("截图目录不可写，请检查 saveDir 配置和目录权限");
         }
         return dir;
     }
@@ -474,7 +474,7 @@ public class shearphoto {
     private static Path resolveSaveDir(String raw) {
         String dir = raw.trim();
         if (dir.isEmpty()) {
-            throw new shearphotoException("请先配置 saveDir");
+            throw new shearphotoexception("请先配置 saveDir");
         }
         return Paths.get(dir);
     }
@@ -483,7 +483,7 @@ public class shearphoto {
     private static String resolveSaveUrl(String raw) {
         String url = raw.trim();
         if (url.isEmpty()) {
-            throw new shearphotoException("请先配置 saveUrl");
+            throw new shearphotoexception("请先配置 saveUrl");
         }
         return url;
     }
@@ -512,7 +512,7 @@ public class shearphoto {
     }
 
     private void fileError(int index, String message) {
-        throw new shearphotoException("第" + (index + 1) + "张图片：" + message);
+        throw new shearphotoexception("第" + (index + 1) + "张图片：" + message);
     }
 
     /** 输出跨域头；cors 留空表示同源部署，不输出任何 CORS 头 */
@@ -561,8 +561,8 @@ public class shearphoto {
     /**
      * 业务校验失败；统一返回 {"erro":"..."}，HTTP 200。
      */
-    public static class shearphotoException extends RuntimeException {
-        public shearphotoException(String message) {
+    public static class shearphotoexception extends RuntimeException {
+        public shearphotoexception(String message) {
             super(message);
         }
     }
@@ -609,7 +609,7 @@ public class shearphoto {
      * ========================================================================== */
 
     /**
-     * 存图之前调用：返回 false 或抛 shearphotoException 都会整批拒绝，磁盘上不会产生任何文件。
+     * 存图之前调用：返回 false 或抛 shearphotoexception 都会整批拒绝，磁盘上不会产生任何文件。
      *
      * @param fields 表单业务参数，来自前端 extraParams / postData
      * @param files  已通过图片校验的文件信息，尚未落盘
@@ -620,7 +620,7 @@ public class shearphoto {
 
         // 例：未登录直接拒绝，前端看到自定义文案
         // if (fields.get("userid") == null || fields.get("userid").isBlank()) {
-        //     throw new shearphotoException("请先登录");
+        //     throw new shearphotoexception("请先登录");
         // }
         //
         // 例：配额不够返回 false

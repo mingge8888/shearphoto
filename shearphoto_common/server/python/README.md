@@ -1,9 +1,9 @@
-# ShearPhoto Python 后端
+# shearphoto Python 后端
 
 > ## 📌 业务逻辑写在 `shearphoto.py` 类的最底部
 >
 > 打开 `shearphoto.py`，一路滚到 `class shearphoto` 的底部，「业 务 逻 辑 区」就是你要改的地方：
-> - `before_save(fields, files)` —— 校验通过、写盘之前；返回 `False` 或抛 `shearphotoError` 就整批拒绝，磁盘上不会产生文件。
+> - `before_save(fields, files)` —— 校验通过、写盘之前；返回 `False` 或抛 `shearphotoerror` 就整批拒绝，磁盘上不会产生文件。
 > - `after_save(fields, result)` —— 全部写盘成功之后；抛错只记日志，不影响本次响应。
 >
 > 上面全是校验、存图、HTTP 的机器方法，**新手不用动**。详见 [5. 业务扩展](#5-业务扩展（写你自己的逻辑）) 和 [6. 复制进你自己的框架](#6-复制进你自己的框架)。
@@ -55,7 +55,7 @@ if __name__ == "__main__":
 npm run py-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Python 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。运行时优先用仓库根目录 `runtime/` 里已装的便携版，其次按 `PYTHON_BIN` → 常见安装目录 → `PATH` 找系统 Python；都没有时会询问是否下载便携版到 `runtime/`（约 22 MB，需要联网）。`SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载。
+这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Python 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。运行时优先用仓库根目录 `runtime/` 里已装的便携版，其次按 `PYTHON_BIN` → 常见安装目录 → `PATH` 找系统 Python；都没有时会询问是否下载便携版到 `runtime/`（约 22 MB，需要联网）。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
 
 运行环境变量写在 `runtime/python/config/python.env`（缺失时自动生成），启动时自动注入；同目录的 `sitecustomize.py` 会统一标准输出为 UTF-8，避免 Windows 控制台中文乱码。
 
@@ -299,7 +299,7 @@ shearphoto_common/server/python/shearphoto.config.py
 | --- | --- |
 | `True` 或 `None` | 继续保存（默认） |
 | `False` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `raise shearphotoError("文案")` | 整批拒绝，前端收到你的文案 |
+| `raise shearphotoerror("文案")` | 整批拒绝，前端收到你的文案 |
 | 抛其它异常 | 整批拒绝，前端收到通用失败文案，堆栈进日志 |
 
 以上三种拒绝方式，**磁盘上都不会产生本次的任何文件**。
@@ -313,12 +313,12 @@ class MyPhoto(shearphoto):
     def before_save(self, fields, files):
         user = db.find_user(fields.get("userid"))
         if not user:
-            raise shearphotoError("登录状态已失效，请重新登录")
+            raise shearphotoerror("登录状态已失效，请重新登录")
         if user["remaining"] < len(files):
             return False
         for file in files:
             if file["width"] < 50:
-                raise shearphotoError("第%d张图片太小" % (file["index"] + 1))
+                raise shearphotoerror("第%d张图片太小" % (file["index"] + 1))
         return True
 
     def after_save(self, fields, result):
@@ -332,23 +332,23 @@ class MyPhoto(shearphoto):
 
 1. 不要在钩子里 `print` 出 JSON —— 响应由 HTTP 层统一发送。
 2. 不要改 `result` 里的字段名 —— 前端按 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight` 取值。
-3. 钩子里的异常要分清：想给用户看文案就抛 `shearphotoError`，内部错误直接让异常冒出去（会记日志、返回通用文案）。
+3. 钩子里的异常要分清：想给用户看文案就抛 `shearphotoerror`，内部错误直接让异常冒出去（会记日志、返回通用文案）。
 
 ## 6. 复制进你自己的框架
 
-`shearphoto.py` 只有两个类（`shearphotoError` + `shearphoto`），底部入口有 `if __name__ == "__main__"` 保护，`import` 不会启动服务。复制 `shearphoto.py` 进你的项目，或者只把这两个类粘过去，再传自己的配置字典即可。
+`shearphoto.py` 只有两个类（`shearphotoerror` + `shearphoto`），底部入口有 `if __name__ == "__main__"` 保护，`import` 不会启动服务。复制 `shearphoto.py` 进你的项目，或者只把这两个类粘过去，再传自己的配置字典即可。
 
 ### 6.1 继承后在子类里写业务
 
 ```python
-from shearphoto import shearphoto, shearphotoError
+from shearphoto import shearphoto, shearphotoerror
 
 CONFIG = {"saveDir": "/abs/path", "saveUrl": "/uploads/"}  # 或你自己的配置字典
 
 class MyPhoto(shearphoto):
     def before_save(self, fields, files):
         if not fields.get("userid"):
-            raise shearphotoError("请先登录")
+            raise shearphotoerror("请先登录")
         return True
 
     def after_save(self, fields, result):
@@ -365,7 +365,7 @@ def upload():
     try:
         result = MyPhoto(CONFIG).handle_upload(request.get_data(), request.content_type)
         return jsonify(result)
-    except shearphotoError as error:
+    except shearphotoerror as error:
         return jsonify({"erro": str(error)})
 ```
 
@@ -388,7 +388,7 @@ result = photo.save(checked)           # 通过后才落盘
 - `saveDir` 原样使用、不做拼接，相对路径按进程工作目录算；换项目或目录层级变化时，建议直接写**绝对路径**。
 - `saveUrl` 填你自己的静态目录或 CDN 前缀，必须是浏览器能直接访问的完整地址。
 - `shearphoto.py` 顶部用按路径加载的方式读取 `shearphoto.config.py`；你的项目没有这个文件时，改成自己的配置来源，或者只复制两个类。
-- 类名就叫 `shearphoto`、异常类叫 `shearphotoError`，避免和你项目里的类重名。
+- 类名就叫 `shearphoto`、异常类叫 `shearphotoerror`，避免和你项目里的类重名。
 
 ## 7. 相关文档
 

@@ -2,7 +2,7 @@
 name = "shearphoto"
 version = "3.0.3"
 edition = "2021"
-description = "ShearPhoto 3.0 截图接口 Rust Axum 版"
+description = "shearphoto 3.0 截图接口 Rust Axum 版"
 
 [[bin]]
 name = "shearphoto"

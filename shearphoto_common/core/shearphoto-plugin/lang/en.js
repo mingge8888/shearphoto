@@ -2,7 +2,7 @@
 (function (g) {
 	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
+		console.warn("[shearphoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("en", {
@@ -101,12 +101,12 @@
 		"error.image.readRetry": "Failed to read the image. Please try again",
 		"error.image.typeDenied": "Only these formats are allowed: ",
 		"error.image.wrongFile": "Please choose a valid image",
-		"error.init.container": "ShearPhoto: please provide a valid container to init",
-		"error.init.containerScope": "ShearPhoto: missing container or scope object",
-		"error.init.destroyed": "ShearPhoto: the instance was destroyed; create a new shearphoto",
-		"error.init.duplicated": "ShearPhoto: the instance is already initialized; call destroy() before re-initializing",
-		"error.init.invalid": "ShearPhoto: invalid init arguments",
-		"error.init.outputSizes": "ShearPhoto: init requires outputSizes (array of output size limits, e.g. [250, 100, 50])",
+		"error.init.container": "shearphoto: please provide a valid container to init",
+		"error.init.containerScope": "shearphoto: missing container or scope object",
+		"error.init.destroyed": "shearphoto: the instance was destroyed; create a new shearphoto",
+		"error.init.duplicated": "shearphoto: the instance is already initialized; call destroy() before re-initializing",
+		"error.init.invalid": "shearphoto: invalid init arguments",
+		"error.init.outputSizes": "shearphoto: init requires outputSizes (array of output size limits, e.g. [250, 100, 50])",
 		"error.local.read": "Failed to read the local cropped image",
 		"error.local.sizeRead": "Failed to read the local crop size",
 		"error.local.unsupported": "This browser does not support local saving",
@@ -123,7 +123,7 @@
 		"error.save.sendFailed": "Failed to send the save request",
 		"error.upload.noUrl": "Configure the crop upload endpoint in init's uploadUrl first, or pass it when calling",
 		"error.upload.tooBig": "Error: HTML5 upload size must not exceed ",
-		"error.upload.unsupported": "ShearPhoto: this browser does not support HTML5 upload; please upgrade your browser",
+		"error.upload.unsupported": "shearphoto: this browser does not support HTML5 upload; please upgrade your browser",
 		"error.upload.unsupported2": "This browser does not support HTML5 upload; please upgrade your browser",
 		"error.worker.exited": "Worker has exited",
 		"error.worker.run": "The effect worker failed to run",

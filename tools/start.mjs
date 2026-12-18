@@ -27,8 +27,8 @@
  * 启动前会先停止本项目已有的 web 服务（前端 / PHP / Java / Python / Node.js / Go / Rust），避免端口冲突。
  * PHP / Go / Python / JDK 运行时由 tools/toolchain.mjs 引导：系统装了就直接用；没装就自动下载官方便携版到
  *   仓库根目录的 runtime/（不再询问用户），所以 Windows / macOS / Linux 都只需要这一条命令。
- *   可用 PHP_BIN / GO_BIN / PYTHON_BIN / JAVA_HOME 指定，SHEARPHOTO_PORTABLE=1 强制用便携版，
- *   SHEARPHOTO_NO_DOWNLOAD=1 禁用自动下载。
+ *   可用 PHP_BIN / GO_BIN / PYTHON_BIN / JAVA_HOME 指定，shearphoto_portable=1 强制用便携版，
+ *   shearphoto_no_download=1 禁用自动下载。
  * Rust 没有官方便携包，同样由 toolchain.mjs 引导：没装 cargo 时下载官方 rustup-init，
  *   把 stable 工具链以 minimal profile 装进 runtime/rust/rustup（RUSTUP_HOME / CARGO_HOME 都在里面）；
  *   可用 CARGO_BIN 指定 cargo 路径。
@@ -823,11 +823,11 @@ const BACKENDS = {
 	csharp: {
 		prepare: function () { return ensureRuntime("dotnet"); },
 		launch: function (runtime, backendCwd) {
-			/*MSBuild 产物收进 runtime/csharp/cache（Directory.Build.props 依据 SHEARPHOTO_ARTIFACTS 重定向），
+			/*MSBuild 产物收进 runtime/csharp/cache（Directory.Build.props 依据 shearphoto_artifacts 重定向），
 			  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
 			const cache = backendCache("csharp");
 			const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
-			env.SHEARPHOTO_ARTIFACTS = cache.dir;
+			env.shearphoto_artifacts = cache.dir;
 			env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
 			run("csharp", runtime, ["run"], env, backendCwd);
 		}
@@ -930,7 +930,7 @@ async function main() {
 	/*前端：开发模式先同步包内静态图片再启动 Vite dev；--dist 先完整构建，再启动 preview 预览生产产物；
 	  --backend-only 跳过整个前端段*/
 	if (!backendOnly) {
-		const frontendEnv = backendKey === "aspx" ? { ...process.env, SHEARPHOTO_ASPX: "1" } : process.env;
+		const frontendEnv = backendKey === "aspx" ? { ...process.env, shearphoto_aspx: "1" } : process.env;
 		const frontendCwd = path.join(root, SETTINGS.frontendDir);
 		const viteBin = resolveViteBin();
 		const predevScript = path.join(frontendCwd, "scripts", "predev.mjs");

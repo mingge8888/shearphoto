@@ -1,10 +1,10 @@
-# ShearPhoto PHP 后端
+# shearphoto PHP 后端
 
 > ## 📌 业务逻辑写在 `shearphoto.php` 里 class shearphoto 的两个方法
 >
 > 整个后端只有一个文件：`shearphoto.php`。往下滚到「业 务 逻 辑 ①」的框注释，就是你要改的地方：
 >
-> - `beforeSave($fields, $files)` —— 存图之前；返回 `false` 或抛 `shearphotoException` 就整批拒绝，磁盘上不会产生文件。
+> - `beforeSave($fields, $files)` —— 存图之前；返回 `false` 或抛 `shearphotoexception` 就整批拒绝，磁盘上不会产生文件。
 > - `afterSave($fields, $result)` —— 全部存好之后；抛错只写 `error_log`，不影响本次响应。
 >
 > 同一个类上面是校验、存图的机器，不用看；配置在 `shearphoto.config.php`，只放参数。
@@ -43,7 +43,7 @@ npm run php-dev
 ### 1.1 环境要求
 
 - 运行时优先用仓库根目录 `runtime/` 里已装的便携版 PHP 8.5.7，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP（建议 8.x）；都没有时 `npm run php-dev` 会询问是否下载便携版到 `runtime/`（约 15 MB，需要联网）
-- `SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载
+- `shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载
 - 依赖 `getimagesize` 识别真实格式；`fileinfo` 存在时会做交叉校验，不是必需扩展（便携版已自带）
 - `runtime/php/config/php.ini` 缺失时（`npm run php-dev` / `npm run php` 启动时）会自动补回一份演示用配置（`upload_max_filesize=20M`、`post_max_size=200M`、`max_file_uploads=20`、`display_errors=Off` 等）；已存在则不覆盖，可自行修改，重启后生效。便携版 PHP 用 `-c` 指定加载这份 ini，系统 PHP 仍用它自己的配置
 
@@ -55,7 +55,7 @@ npm run php-dev
 npm run php-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 PHP 内置服务器（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。PHP 可执行文件优先用 `runtime/` 里已装的便携版，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP；都没有时会询问是否下载便携版到 `runtime/`。`SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载。
+这条命令会先同步核心代码，然后启动前端 Vite（9527）和 PHP 内置服务器（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。PHP 可执行文件优先用 `runtime/` 里已装的便携版，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP；都没有时会询问是否下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
 
 > `npm run php-dev` 不接受端口参数，端口固定为 59527（与其它后端一致，同一时间只能启动一个后端）。
 
@@ -321,7 +321,7 @@ array(
 | --- | --- |
 | `true` 或不返回（`null`） | 继续保存（默认） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new shearphotoException("文案")` | 整批拒绝，前端收到你的文案 |
+| `throw new shearphotoexception("文案")` | 整批拒绝，前端收到你的文案 |
 | 抛其它异常 | 整批拒绝，前端收到通用失败文案，堆栈进 `error_log` |
 
 前三种拒绝都**不会在磁盘上产生任何文件**。
@@ -335,14 +335,14 @@ public function beforeSave($fields, $files) {
 	$userId = isset($fields["userid"]) ? (int) $fields["userid"] : 0;
 	$user = getUserById($userId);
 	if (!$user) {
-		throw new shearphotoException("登录状态已失效，请重新登录");
+		throw new shearphotoexception("登录状态已失效，请重新登录");
 	}
 	if ($user["remaining"] < count($files)) {
 		return false;
 	}
 	foreach ($files as $file) {
 		if ($file["width"] < 50) {
-			throw new shearphotoException("第" . ($file["index"] + 1) . "张图片太小");
+			throw new shearphotoexception("第" . ($file["index"] + 1) . "张图片太小");
 		}
 	}
 	return true;
@@ -357,11 +357,11 @@ public function afterSave($fields, $result) {
 
 1. 不要在方法里 `echo` / `var_dump` —— 响应由 `handle()` 统一输出。
 2. 不要改 `$result` 里的字段名 —— 前端按 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight` 取值。
-3. 想给用户看文案就抛 `shearphotoException`；内部错误直接让异常冒出去（会记日志、返回通用文案）。
+3. 想给用户看文案就抛 `shearphotoexception`；内部错误直接让异常冒出去（会记日志、返回通用文案）。
 
 ## 6. 复制进你自己的框架
 
-复制 `shearphoto.php` 里的 **两个类**（`class shearphotoException` 到 `class shearphoto` 结束），**不要带文件最后这两行**：
+复制 `shearphoto.php` 里的 **两个类**（`class shearphotoexception` 到 `class shearphoto` 结束），**不要带文件最后这两行**：
 
 ```php
 $shearphoto = new shearphoto($shearConfig);
@@ -381,7 +381,7 @@ $shearphoto->handle();
 class MyBusinessPhoto extends shearphoto {
 	public function beforeSave($fields, $files) {
 		if (empty($fields["userid"])) {
-			throw new shearphotoException("请先登录");
+			throw new shearphotoexception("请先登录");
 		}
 		return true;
 	}
@@ -415,7 +415,7 @@ $photo->handle();   // 直接输出 JSON 并结束请求，放在控制器最后
 - **不要 `require` 演示入口文件本身**：`shearphoto.php` 底部两行会立刻执行并输出；框架里要么复制类、要么删掉最后两行。
 - `$shearConfig` 是演示文件顶部从 `shearphoto.config.php` 读出来的；复制进框架时换成你自己的 `$config` 数组即可。
 - `saveDir` 原样使用、不做拼接，相对路径按进程工作目录算；换项目或目录层级变化时，建议直接写**绝对路径**。
-- 类名就叫 `shearphoto`、异常类叫 `shearphotoException`，避免和你项目里的类重名；重名就自己改个名。
+- 类名就叫 `shearphoto`、异常类叫 `shearphotoexception`，避免和你项目里的类重名；重名就自己改个名。
 - 用 `require_once`，不要重复 include，否则类会重复定义。
 - `handle()` 直接 `echo` JSON 后返回，不会 `exit`；如果你要把结果交给框架的 Response 再加工，就别调 `handle()`，改调类里的校验/保存逻辑或自行包一层。
 

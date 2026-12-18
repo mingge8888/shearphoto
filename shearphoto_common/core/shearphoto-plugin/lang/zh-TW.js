@@ -2,7 +2,7 @@
 (function (g) {
 	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
+		console.warn("[shearphoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("zh-TW", {
@@ -101,12 +101,12 @@
 		"error.image.readRetry": "圖片讀取失敗，請重試",
 		"error.image.typeDenied": "目前僅允許匯入：",
 		"error.image.wrongFile": "請選擇正確的圖片",
-		"error.init.container": "ShearPhoto: 請為 init 提供有效的 container",
-		"error.init.containerScope": "ShearPhoto: 缺少 container 或 scope 物件",
-		"error.init.destroyed": "ShearPhoto: 實例已銷毀，請重新 new shearphoto",
-		"error.init.duplicated": "ShearPhoto: 實例已初始化，如需重新初始化請先呼叫 destroy()",
-		"error.init.invalid": "ShearPhoto: init 參數無效",
-		"error.init.outputSizes": "ShearPhoto: init 必須設定 outputSizes（輸出尺寸上限陣列，例如 [250, 100, 50]）",
+		"error.init.container": "shearphoto: 請為 init 提供有效的 container",
+		"error.init.containerScope": "shearphoto: 缺少 container 或 scope 物件",
+		"error.init.destroyed": "shearphoto: 實例已銷毀，請重新 new shearphoto",
+		"error.init.duplicated": "shearphoto: 實例已初始化，如需重新初始化請先呼叫 destroy()",
+		"error.init.invalid": "shearphoto: init 參數無效",
+		"error.init.outputSizes": "shearphoto: init 必須設定 outputSizes（輸出尺寸上限陣列，例如 [250, 100, 50]）",
 		"error.local.read": "本機截圖讀取失敗",
 		"error.local.sizeRead": "本機截圖尺寸讀取失敗",
 		"error.local.unsupported": "目前瀏覽器不支援本機儲存",
@@ -123,7 +123,7 @@
 		"error.save.sendFailed": "儲存請求傳送失敗",
 		"error.upload.noUrl": "請先在 init 的 uploadUrl 中設定截圖介面網址，或呼叫時傳入",
 		"error.upload.tooBig": "錯誤：HTML5 上傳不能大於",
-		"error.upload.unsupported": "ShearPhoto: 目前瀏覽器不支援 HTML5 上傳，請升級瀏覽器",
+		"error.upload.unsupported": "shearphoto: 目前瀏覽器不支援 HTML5 上傳，請升級瀏覽器",
 		"error.upload.unsupported2": "目前瀏覽器不支援 HTML5 上傳，請升級瀏覽器",
 		"error.worker.exited": "Worker 已結束",
 		"error.worker.run": "特效 Worker 執行失敗",

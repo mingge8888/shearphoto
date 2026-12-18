@@ -1,7 +1,7 @@
 /* 顶部 Worker 环境预置：shim document / getComputedStyle，特效引擎与 Worker 调度共用本文件 */
 if (typeof window === "undefined") {
 /*
- * ShearPhoto 特效 Worker
+ * shearphoto 特效 Worker
  * 把 alloyimage 的像素处理移出主线程，避免切换特效时界面阻塞。
  */
 self.shearphoto = self.shearphoto || function() {};

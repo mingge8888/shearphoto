@@ -7,8 +7,8 @@
  * 环境变量：
  *   PHP_BIN / GO_BIN / PYTHON_BIN   指定可执行文件（优先于自动探测）
  *   JAVA_HOME                       指定 JDK 目录
- *   SHEARPHOTO_PORTABLE=1           忽略系统已装的运行时，统一使用 runtime/ 里的便携版
- *   SHEARPHOTO_NO_DOWNLOAD=1        禁用自动下载，没装运行时时直接报错
+ *   shearphoto_portable=1           忽略系统已装的运行时，统一使用 runtime/ 里的便携版
+ *   shearphoto_no_download=1        禁用自动下载，没装运行时时直接报错
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -417,10 +417,10 @@ function envHint(def) {
 	return def.env ? "，或用 " + def.env + " 指定" : "";
 }
 
-/*下载前检查：默认一律自动下载；SHEARPHOTO_NO_DOWNLOAD=1 时禁用下载并给出提示*/
+/*下载前检查：默认一律自动下载；shearphoto_no_download=1 时禁用下载并给出提示*/
 function confirmInstall(def, url) {
-	if (process.env.SHEARPHOTO_NO_DOWNLOAD) {
-		throw new Error("未找到 " + def.label + "，且已设置 SHEARPHOTO_NO_DOWNLOAD 禁用下载。请先安装 " + def.label + envHint(def) + "。");
+	if (process.env.shearphoto_no_download) {
+		throw new Error("未找到 " + def.label + "，且已设置 shearphoto_no_download 禁用下载。请先安装 " + def.label + envHint(def) + "。");
 	}
 	if (!url) {
 		throw new Error("未找到 " + def.label + "，且 SETTINGS.runtimeDownloads 没有配置当前平台（" + platformKey +
@@ -440,7 +440,7 @@ export async function ensureRuntime(name) {
 	const dir = path.join(runtimeRoot, key, name + "-" + def.version + "-" + platformKey);
 	const cached = reuse(dir, def.names, def.versionArgs);
 	if (cached) return cached;
-	if (!process.env.SHEARPHOTO_PORTABLE) {
+	if (!process.env.shearphoto_portable) {
 		const system = systemBinary(name, def);
 		if (system) return system;
 	}
@@ -458,7 +458,7 @@ export async function ensureJdk() {
 	const dir = path.join(runtimeRoot, "java", "jdk-" + JDK.version + "-" + platformKey);
 	const cached = reuse(dir, [javaName], JDK.versionArgs);
 	if (cached) return path.dirname(path.dirname(cached));
-	if (!process.env.SHEARPHOTO_PORTABLE) {
+	if (!process.env.shearphoto_portable) {
 		const system = findJavaHome();
 		if (system) return system;
 		if (canRun(javaName, JDK.versionArgs)) return "";
@@ -539,7 +539,7 @@ export async function ensureCargo() {
 		if (isWin) await useMingw(env);
 		return { path: portable, env };
 	}
-	if (!process.env.SHEARPHOTO_PORTABLE) {
+	if (!process.env.shearphoto_portable) {
 		const system = findSystemCargo();
 		/*系统 cargo 用它自己的工具链，环境变量原样透传*/
 		if (system) return { path: system, env: {} };
@@ -590,7 +590,7 @@ export async function ensureCargo() {
 
 /*IIS Express 官方只发 MSI：用管理安装（msiexec /a）解包到 runtime/aspx/iisexpress，
   不写注册表、不需要管理员，和 PHP / JDK 的便携运行时一个思路。
-  系统装了（Program Files）就用系统的；SHEARPHOTO_PORTABLE=1 强制用 runtime/ 里的解包版*/
+  系统装了（Program Files）就用系统的；shearphoto_portable=1 强制用 runtime/ 里的解包版*/
 const IIS_EXPRESS = { label: "IIS Express", version: "10.0.2001", env: "IIS_EXPRESS_BIN" };
 
 /*IIS Express 可执行文件：IIS_EXPRESS_BIN -> Program Files 下的安装目录*/
@@ -612,7 +612,7 @@ export async function ensureIisExpress() {
 	if (!isWin) {
 		throw new Error("ASPX 版只能在 Windows 上运行（需要 IIS Express + .NET Framework 4.8）");
 	}
-	const system = process.env.SHEARPHOTO_PORTABLE ? "" : findIisExpress();
+	const system = process.env.shearphoto_portable ? "" : findIisExpress();
 	if (system) return system;
 
 	const dir = path.join(runtimeRoot, "aspx", "iisexpress");

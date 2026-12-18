@@ -38,9 +38,9 @@ export const SETTINGS = {
 		  其它后端没有这个路由。仓库里已没有页面使用，不需要兼容旧地址时可以删掉这一项*/
 		legacyPath: "/shearphoto.php",
 
-		/*aspx-dev（SHEARPHOTO_ASPX=1）时 /api/shearphoto 重写到的页面：
+		/*aspx-dev（shearphoto_aspx=1）时 /api/shearphoto 重写到的页面：
 		  IIS Express 的站点根是 backendDir.aspx，WebForms 没有 /api/shearphoto 路由，真正接口就是页面文件*/
-		aspxPage: "/shearphotoUpload.aspx"
+		aspxPage: "/shearphotoupload.aspx"
 	},
 
 	/*各后端运行目录（相对仓库根目录）：既是启动目录，也是进程工作目录，后端配置里的相对 saveDir 以它为基准*/

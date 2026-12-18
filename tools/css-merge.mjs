@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * 核心样式合并：把 ShearPhoto.css 压成一行写进核心脚本的标记之间。
+ * 核心样式合并：把 shearphoto.css 压成一行写进核心脚本的标记之间。
  *
- * 唯一维护源是 shearphoto_common/static/css/ShearPhoto.css，改完样式执行：
+ * 唯一维护源是 shearphoto_common/static/css/shearphoto.css，改完样式执行：
  *   npm run css:merge
  * 核心在第一次 init 时用它注入 <style>，页面因此不再需要额外的 <link>。
  *
@@ -22,8 +22,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /*样式源文件由 SETTINGS.coreCssUrl 指定，按 urlMap 反查物理路径，改地址不用改脚本*/
 const cssFile = path.resolve(root, urlToFile(SETTINGS.coreCssUrl));
 const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");
-const START = "/*__SHEARPHOTO_CSS_START__*/";
-const END = "/*__SHEARPHOTO_CSS_END__*/";
+const START = "/*__shearphoto_css_start__*/";
+const END = "/*__shearphoto_css_end__*/";
 const checkOnly = process.argv.indexOf("--check") >= 0;
 const DATA_URL = /data:image\/(png|jpe?g|svg\+xml);base64,([A-Za-z0-9+/=]+)/g;
 
@@ -74,7 +74,7 @@ if (current === block) {
 	process.exit(0);
 }
 if (checkOnly) {
-	console.error("[css-merge] 核心样式与 ShearPhoto.css 不一致，请执行 npm run css:merge");
+	console.error("[css-merge] 核心样式与 shearphoto.css 不一致，请执行 npm run css:merge");
 	process.exit(1);
 }
 fs.writeFileSync(coreFile, next);

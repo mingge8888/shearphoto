@@ -1,4 +1,4 @@
-# ShearPhoto Go 后端
+# shearphoto Go 后端
 
 > ## 📌 业务逻辑写在 `shearphoto.go` 最底部、`shearphoto` 的两个方法
 >
@@ -61,7 +61,7 @@ func main() {
 npm run go-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Go 接口（59527），并在 `server/go` 目录执行 `go run .`；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。Go 工具链优先用 `runtime/` 里已装的便携版，其次按 `GO_BIN` → 常见安装目录 → `PATH` 找系统 Go；都没有时会询问是否下载便携版到 `runtime/`。`SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载。
+这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Go 接口（59527），并在 `server/go` 目录执行 `go run .`；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。Go 工具链优先用 `runtime/` 里已装的便携版，其次按 `GO_BIN` → 常见安装目录 → `PATH` 找系统 Go；都没有时会询问是否下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
 
 Go 的环境设置写在 `runtime/go/config/go.env`（与 `go env -w` 相同的 `KEY=VALUE` 格式，缺失时自动生成），启动时注入为环境变量，不会覆盖你已有的 `go env -w` 全局设置；默认只使用本机 Go 工具链、不自动下载其它版本。
 
@@ -103,7 +103,7 @@ shearphoto_common/server/go/shearphoto.config.json
 也可以用环境变量指定另一份配置：
 
 ```bash
-SHEARPHOTO_CONFIG=/path/to/custom.json go run .
+shearphoto_config=/path/to/custom.json go run .
 ```
 
 相对 `saveDir` 按 **进程工作目录** 解析（`npm run go-dev` 从 `server/go` 启动）；因此 `../../static/file/shearphoto_file` 实际落到 `shearphoto_common/static/file/shearphoto_file`。主程序原样使用，不做拼接。

@@ -14,7 +14,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(scriptDir, "..");
 const distDir = path.join(packageRoot, "dist");
 const distCss = path.join(distDir, "chunks/css/shearphoto.css");
-const srcCss = path.join(packageRoot, "../../shearphoto_common/static/css/ShearPhoto.css");
+const srcCss = path.join(packageRoot, "../../shearphoto_common/static/css/shearphoto.css");
 /*外置图片放在 CSS 同级 assets 下：CSS 里的 "assets/xxx" 相对路径按 CSS 所在目录解析*/
 const assetsDir = path.join(distDir, "chunks/css/assets");
 const dataUrlRe = /data:image\/(png|jpe?g|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)/g;

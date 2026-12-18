@@ -19,7 +19,7 @@ const SITE_NAME = "shearphotoaspx";
 /*监听端口一开 IIS Express 就能连上，但第一次请求 .aspx 时 ASP.NET 才动态编译页面（约 1 秒）。
   启动阶段先发一次 GET 预热，用户真正点截图时直接走热响应。*/
 export async function warmUpAspx(port) {
-	const url = "http://127.0.0.1:" + port + "/shearphotoUpload.aspx";
+	const url = "http://127.0.0.1:" + port + "/shearphotoupload.aspx";
 	const deadline = Date.now() + 60000;
 	while (Date.now() < deadline) {
 		try {

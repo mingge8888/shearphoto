@@ -20,7 +20,7 @@ const phpCacheDir = path.join(runtimeRoot, "php", "cache");
 function defaultPhpIni() {
 	const cachePath = phpCacheDir.replace(/\\/g, "/");
 	return [
-		"; ShearPhoto 演示用 php.ini（runtime/php/config 自动生成，可自行修改，重启后生效）",
+		"; shearphoto 演示用 php.ini（runtime/php/config 自动生成，可自行修改，重启后生效）",
 		"file_uploads = On",
 		"upload_max_filesize = 20M",
 		"post_max_size = 200M",

@@ -1,4 +1,4 @@
-# ShearPhoto Node.js 后端
+# shearphoto Node.js 后端
 
 > ## 📌 业务逻辑写在 `shearphoto.mjs` 类的最底部
 >
@@ -280,10 +280,10 @@ async afterSave({ fields, result }) {
 | --- | --- |
 | `true` / `undefined` / 无返回 | 继续保存（默认行为） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new shearphotoError("…")` | 整批拒绝，前端原样收到你写的文案 |
+| `throw new shearphotoerror("…")` | 整批拒绝，前端原样收到你写的文案 |
 | `throw` 其它错误 | 整批拒绝，前端收到通用失败文案，堆栈进日志 |
 
-`shearphotoError` 就在同一个 `shearphoto.mjs` 顶部，直接用。`afterSave` 没有返回值，抛错只记日志、不影响响应。
+`shearphotoerror` 就在同一个 `shearphoto.mjs` 顶部，直接用。`afterSave` 没有返回值，抛错只记日志、不影响响应。
 
 `beforeSave` 在落盘之前执行，所以鉴权、配额、审核这类判断不会留下任何文件；`afterSave` 适合入库、记账、发通知。
 

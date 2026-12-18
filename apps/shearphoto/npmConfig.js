@@ -17,7 +17,7 @@ export const NPM_CONFIG = {
 	/*核心样式文件的对外地址（URL 完整路径）：css:merge 按 urlMap 反查仓库内源码。
 	  注意：npm 包的 dist/chunks/css/shearphoto.css 由包内固定相对路径生成，不受这里影响；
 	  改了这个地址却没同步包内路径，会出现"核心内联样式"与"dist 样式文件"来源不一致*/
-	coreCssUrl: "/static/css/ShearPhoto.css",
+	coreCssUrl: "/static/css/shearphoto.css",
 
 	/*npm 包源码入口（相对仓库根目录）：dev 别名到它，改核心源码即时热更新*/
 	packageEntry: "packages/shearphoto/src/index.js",

@@ -88,7 +88,7 @@ struct ConfigFile {
 }
 
 pub fn load() -> Result<Config, String> {
-    let path = env::var("SHEARPHOTO_CONFIG")
+    let path = env::var("shearphoto_config")
         .ok()
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())

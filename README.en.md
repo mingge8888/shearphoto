@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="shearphoto_common/static/images/logo.png" alt="ShearPhoto" height="52" />
+<img src="shearphoto_common/static/images/logo.png" alt="shearphoto" height="52" />
 
-# ShearPhoto 3.0 Stable
+# shearphoto 3.0 Stable
 
 **Pure vanilla JavaScript image cropping / avatar picker plugin**
 
@@ -26,11 +26,11 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 
 ## Highlights
 
-ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
+shearphoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
 
 > **Plugin core source: `shearphoto_common/core/shearphoto.js`**
 >
-> **The entire ShearPhoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
+> **The entire shearphoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
 
 | Feature | Details |
 | --- | --- |
@@ -93,7 +93,7 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 | Category | Example | Description | Online | Local URL |
 | --- | --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `shearphoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| Native `<script>` | `index.html` | Includes `shearphoto.css` + `shearphoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
 | ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
@@ -162,7 +162,7 @@ First pick your integration style:
 Place the whole `shearphoto_common` directory somewhere the site can access. The examples below assume it sits in the site root:
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 <script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
@@ -222,7 +222,7 @@ photo.run("photo/1.jpg");
 The native `<script src>` and ESM entry share the same core, so options, callbacks and methods are identical.
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 
 <script type="module">
   import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
@@ -288,10 +288,10 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import shearphotoPlugin from "shearphoto";
+import shearphotoplugin from "shearphoto";
 import App from "./App.vue";
 
-createApp(App).use(shearphotoPlugin).mount("#app");
+createApp(App).use(shearphotoplugin).mount("#app");
 ```
 
 ### Use the component
@@ -324,7 +324,7 @@ function onComplete(serverdata) {
 }
 
 function onReady(instance) {
-  console.log("ShearPhoto instance:", instance);
+  console.log("shearphoto instance:", instance);
 }
 
 function fail(error) {
@@ -341,8 +341,8 @@ See [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue) f
 
 | Event | Arguments | Description |
 | --- | --- | --- |
-| `complete` | `array` (`shearphotoResult[]`) | Cropping finished; returns backend data |
-| `ready` | `object` (`shearphotoInstance`) | Component initialization finished |
+| `complete` | `array` (`shearphotoresult[]`) | Cropping finished; returns backend data |
+| `ready` | `object` (`shearphotoinstance`) | Component initialization finished |
 | `error` | `object` (`Error`) | Core loading or initialization failed |
 
 > Load failures, save failures, crop-box changes and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`. They are instance events, not the component events above; see [Events and hooks overview](#events-and-hooks-overview).
@@ -923,7 +923,7 @@ complete: function (serverdata) {
 
 - `complete` does not take over the built-in completion screen: the hook runs first, then the built-in result screen is shown by default;
 - Return `false` from the hook to skip the built-in screen; the editor and bottom toolbar stay available, and you can keep applying effects or save again;
-- `this` points to the current ShearPhoto instance;
+- `this` points to the current shearphoto instance;
 - It can also be assigned after initialization: `photo.complete = function (serverdata) {...}`;
 - `photo.on("complete", fn)` is an event subscription that can be used together with the `complete` hook; the built-in completion screen is shown by default;
 - Saving failures do not trigger it; failures go through `fail`.
@@ -1106,14 +1106,14 @@ window.shearphoto.MINGGE(function () {
 
 ## Callbacks and Events
 
-ShearPhoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. The table below lists argument shapes only; full usage is in [Options in detail](#options-in-detail).
+shearphoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. The table below lists argument shapes only; full usage is in [Options in detail](#options-in-detail).
 
 ### Events and hooks overview
 
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
 | `afterLoad` | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded, before entering cropping | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `ready` | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The ShearPhoto instance itself |
+| `ready` | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
 | `cropChange` | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag, resize, pinch zoom, image rotation, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { width: 1600, height: 1200, left: 320, top: 213, cropWidth: 347, cropHeight: 347, displayWidth: 600, displayHeight: 450, previewPackage: Blob, originalPackage: File } |
 | `beforeSubmit` | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `fail` | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
@@ -1725,7 +1725,7 @@ The backend-only commands skip every frontend step and never stop a frontend tha
 
 What all demo backends share:
 
-- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/shearphotoUpload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
+- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/shearphotoupload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
 - The same validation order: count → size → real format → width/height → ratio → save as-is; one rejected image rejects the whole batch and leaves no partial files.
 - Screenshots are saved to `shearphoto_common/static/file/shearphoto_file` by default; the Vite dev server maps that directory, so previews display directly.
 
@@ -1867,7 +1867,7 @@ photo.init({
 
 1. Does the element referenced by `container` exist?
 2. Does `pluginUrl` point to the directory containing effects / gif / heic / lang?
-3. Are the `shearphoto.js` and `ShearPhoto.css` paths correct?
+3. Are the `shearphoto.js` and `shearphoto.css` paths correct?
 4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
 
 </details>
@@ -2011,7 +2011,7 @@ Implementation details:
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: ShearPhoto 3.0.3
+- Version: shearphoto 3.0.3
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.
@@ -2022,12 +2022,12 @@ Implementation details:
 <table class="author-card">
 	<tr>
 		<td align="left" valign="middle">
-			<strong>ShearPhoto Author</strong><br />
+			<strong>shearphoto Author</strong><br />
 			<small>明哥（大头仔 / Mingge "Datouzi")</small>
 		</td>
 		<td align="right" valign="middle">
 			<strong>QQ: 399195513</strong><br />
-			<small>Copyright © 2026 ShearPhoto</small>
+			<small>Copyright © 2026 shearphoto</small>
 		</td>
 	</tr>
 </table>

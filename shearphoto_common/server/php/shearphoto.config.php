@@ -1,12 +1,12 @@
 <?php
 /*!
  * ========================================================================
- *  ShearPhoto 3.0 正式版 - PHP 后端配置
+ *  shearphoto 3.0 正式版 - PHP 后端配置
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件（PHP 演示接口）
  *
  *  作者：明哥（大头仔）
  *  联系QQ：399195513
- *  版权所有 © 2026 ShearPhoto. All Rights Reserved.
+ *  版权所有 © 2026 shearphoto. All Rights Reserved.
  *  许可证：MIT
  *
  *  二次开发请保留本版权与联系方式注释。

@@ -15,7 +15,7 @@
 	<artifactId>shearphoto-backend</artifactId>
 	<version>3.0.3</version>
 	<name>shearphoto-backend</name>
-	<description>ShearPhoto 3.0 截图接口 Java 版</description>
+	<description>shearphoto 3.0 截图接口 Java 版</description>
 
 	<properties>
 		<java.version>17</java.version>

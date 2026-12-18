@@ -2,7 +2,7 @@
 	"name": "shearphoto-workspace",
 	"version": "3.0.5",
 	"private": true,
-	"description": "ShearPhoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
+	"description": "shearphoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
 	"workspaces": [
 		"apps/*",
 		"packages/*"

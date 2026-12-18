@@ -24,7 +24,7 @@ const ENV_FILES = Object.keys(ENV_HOME).map(function (name) {
 });
 
 async function main() {
-	console.log("ShearPhoto 环境体检（只读）");
+	console.log("shearphoto 环境体检（只读）");
 	console.log("");
 
 	console.log("Node.js");

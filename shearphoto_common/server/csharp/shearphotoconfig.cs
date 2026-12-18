@@ -4,9 +4,9 @@ using Microsoft.Extensions.Configuration;
 namespace shearphoto.Api;
 
 /*Go/Java 之外的新后端配置入口：用户只改 appsettings.json。*/
-public sealed class shearphotoConfig
+public sealed class shearphotoconfig
 {
-    private shearphotoConfig()
+    private shearphotoconfig()
     {
     }
 
@@ -24,18 +24,18 @@ public sealed class shearphotoConfig
     public int UploadMaxSize { get; private set; }
     public string Cors { get; private set; } = "";
 
-    public static shearphotoConfig Load(int? portOverride = null)
+    public static shearphotoconfig Load(int? portOverride = null)
     {
         var projectDir = FindProjectDirectory();
         IConfigurationRoot configuration;
-        var custom = Environment.GetEnvironmentVariable("SHEARPHOTO_CONFIG");
+        var custom = Environment.GetEnvironmentVariable("shearphoto_config");
 
         if (!string.IsNullOrWhiteSpace(custom))
         {
             var full = Path.GetFullPath(custom);
             if (!File.Exists(full))
             {
-                throw new shearphotoException($"配置文件不存在：{full}");
+                throw new shearphotoexception($"配置文件不存在：{full}");
             }
             projectDir = Path.GetDirectoryName(full) ?? Directory.GetCurrentDirectory();
             configuration = new ConfigurationBuilder()
@@ -52,7 +52,7 @@ public sealed class shearphotoConfig
         }
 
         var shear = configuration.GetSection("shearphoto");
-        var config = new shearphotoConfig();
+        var config = new shearphotoconfig();
 
         /*默认参数只写在 appsettings.json 里，代码不兜底：缺哪项直接报错*/
         config.Host = RequireText(configuration, "host");
@@ -63,13 +63,13 @@ public sealed class shearphotoConfig
         }
         if (config.Port < 1 || config.Port > 65535)
         {
-            throw new shearphotoException("port 必须在 1 到 65535 之间");
+            throw new shearphotoexception("port 必须在 1 到 65535 之间");
         }
 
         config.PostMaxSize = RequireInt(configuration, "postMaxSize");
         if (config.PostMaxSize < 0)
         {
-            throw new shearphotoException("postMaxSize 不能为负数");
+            throw new shearphotoexception("postMaxSize 不能为负数");
         }
 
         config.SaveDirectoryFullPath = ResolveSaveDir(RequireText(shear, "saveDir"));
@@ -128,7 +128,7 @@ public sealed class shearphotoConfig
         config.UploadMaxSize = RequireInt(shear, "uploadMaxSize");
         if (config.UploadMaxSize < 0)
         {
-            throw new shearphotoException("uploadMaxSize 不能为负数");
+            throw new shearphotoexception("uploadMaxSize 不能为负数");
         }
         config.Cors = RequireText(shear, "cors");
         return config;
@@ -158,7 +158,7 @@ public sealed class shearphotoConfig
         var value = configuration[key];
         if (value == null)
         {
-            throw new shearphotoException($"请先在 appsettings.json 中配置 {key}");
+            throw new shearphotoexception($"请先在 appsettings.json 中配置 {key}");
         }
         return value.Trim();
     }
@@ -168,7 +168,7 @@ public sealed class shearphotoConfig
         var value = RequireText(configuration, key);
         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
         {
-            throw new shearphotoException($"配置项 {key} 不是整数：{value}");
+            throw new shearphotoexception($"配置项 {key} 不是整数：{value}");
         }
         return number;
     }
@@ -178,7 +178,7 @@ public sealed class shearphotoConfig
         var child = section.GetSection(key);
         if (!child.Exists())
         {
-            throw new shearphotoException($"请先在 appsettings.json 中配置 {key}");
+            throw new shearphotoexception($"请先在 appsettings.json 中配置 {key}");
         }
         var children = child.GetChildren().ToArray();
         if (children.Length > 0)
@@ -257,7 +257,7 @@ public sealed class shearphotoConfig
     {
         if (raw.Length == 0)
         {
-            throw new shearphotoException("请先配置 saveDir");
+            throw new shearphotoexception("请先配置 saveDir");
         }
         return raw;
     }
@@ -267,7 +267,7 @@ public sealed class shearphotoConfig
     {
         if (raw.Length == 0)
         {
-            throw new shearphotoException("请先配置 saveUrl");
+            throw new shearphotoexception("请先配置 saveUrl");
         }
         return raw;
     }

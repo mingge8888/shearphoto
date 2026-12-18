@@ -6,7 +6,7 @@
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 /*核心与样式只有一份源码：shearphoto_common，包内不再保留副本*/
-import "../../../shearphoto_common/static/css/ShearPhoto.css";
+import "../../../shearphoto_common/static/css/shearphoto.css";
 
 function loadCore() {
 	return import("../../../shearphoto_common/core/shearphoto.js").then(function(mod) {

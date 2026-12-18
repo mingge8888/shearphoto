@@ -2,7 +2,7 @@
 (function (g) {
 	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
+		console.warn("[shearphoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("de", {
@@ -101,12 +101,12 @@
 		"error.image.readRetry": "Bild konnte nicht gelesen werden, bitte erneut versuchen",
 		"error.image.typeDenied": "Erlaubte Formate: ",
 		"error.image.wrongFile": "Bitte eine gültige Bilddatei wählen",
-		"error.init.container": "ShearPhoto: gültigen container für init angeben",
-		"error.init.containerScope": "ShearPhoto: container oder scope fehlt",
-		"error.init.destroyed": "ShearPhoto: Instanz zerstört, bitte neu erzeugen",
-		"error.init.duplicated": "ShearPhoto: bereits initialisiert, zuerst destroy() aufrufen",
-		"error.init.invalid": "ShearPhoto: ungültige init-Parameter",
-		"error.init.outputSizes": "ShearPhoto: init benötigt outputSizes (z. B. [250, 100, 50])",
+		"error.init.container": "shearphoto: gültigen container für init angeben",
+		"error.init.containerScope": "shearphoto: container oder scope fehlt",
+		"error.init.destroyed": "shearphoto: Instanz zerstört, bitte neu erzeugen",
+		"error.init.duplicated": "shearphoto: bereits initialisiert, zuerst destroy() aufrufen",
+		"error.init.invalid": "shearphoto: ungültige init-Parameter",
+		"error.init.outputSizes": "shearphoto: init benötigt outputSizes (z. B. [250, 100, 50])",
 		"error.local.read": "Screenshot konnte nicht gelesen werden",
 		"error.local.sizeRead": "Screenshot-Größe konnte nicht gelesen werden",
 		"error.local.unsupported": "Dieser Browser unterstützt kein lokales Speichern",

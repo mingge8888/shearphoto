@@ -1,11 +1,11 @@
 /*
  * ========================================================================
- *  ShearPhoto 3.0 正式版 - Go 截图接口（单文件版）
+ *  shearphoto 3.0 正式版 - Go 截图接口（单文件版）
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件（Go 标准库演示接口）
  *
  *  作者：明哥（大头仔）
  *  联系QQ：399195513
- *  版权所有 © 2026 ShearPhoto. All Rights Reserved.
+ *  版权所有 © 2026 shearphoto. All Rights Reserved.
  *  许可证：MIT
  *
  *  二次开发请保留本版权与联系方式注释。
@@ -62,17 +62,17 @@ const (
 var pngSignature = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 var jpegSignature = []byte{0xff, 0xd8}
 
-/*shearphotoError 统一转成 HTTP 200 + {"erro":"..."}，与 PHP/Python/Node 一致。*/
-type shearphotoError struct {
+/*shearphotoerror 统一转成 HTTP 200 + {"erro":"..."}，与 PHP/Python/Node 一致。*/
+type shearphotoerror struct {
 	Message string
 }
 
-func (e *shearphotoError) Error() string {
+func (e *shearphotoerror) Error() string {
 	return e.Message
 }
 
 func (s *shearphoto) photoError(format string, args ...interface{}) error {
-	return &shearphotoError{Message: fmt.Sprintf(format, args...)}
+	return &shearphotoerror{Message: fmt.Sprintf(format, args...)}
 }
 
 func (s *shearphoto) fileError(index int, format string, args ...interface{}) error {
@@ -199,7 +199,7 @@ func (s *shearphoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	payload, err := s.handleRequest(w, r)
 	if err != nil {
-		var expected *shearphotoError
+		var expected *shearphotoerror
 		message := "服务器处理失败，请查看后端日志"
 		if errors.As(err, &expected) {
 			message = expected.Error()

@@ -2,10 +2,10 @@
 	<div class="shearphoto-demo">
 		<header class="shearphoto-demo-head">
 			<div class="shearphoto-demo-head-main">
-				<img class="shearphoto-demo-head-avatar" src="@img/avatar.png" alt="ShearPhoto 作者头像" width="56" height="56" />
+				<img class="shearphoto-demo-head-avatar" src="@img/avatar.png" alt="shearphoto 作者头像" width="56" height="56" />
 				<div>
-					<h1>ShearPhoto 3.0 正式版 · Vue 3 示例</h1>
-					<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
+					<h1>shearphoto 3.0 正式版 · Vue 3 示例</h1>
+					<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 shearphoto</p>
 					<p>本页为 Vite / Vue CLI 单文件组件示例：从 npm 包 <code>shearphoto</code> 引入 <code>&lt;shearphoto&gt;</code> 组件，样式由入口导入 <code>shearphoto/shearphoto.css</code>；组件参数、事件与方法见官方开发手册，其它示例见下方导航。</p>
 				</div>
 			</div>
@@ -168,14 +168,14 @@
 		</div>
 
 		<div class="author">
-			<img class="author-avatar" src="@img/avatar.png" alt="ShearPhoto 作者肖像" width="56" height="56" loading="lazy" decoding="async" />
+			<img class="author-avatar" src="@img/avatar.png" alt="shearphoto 作者肖像" width="56" height="56" loading="lazy" decoding="async" />
 			<div class="author-info">
-				<h3>ShearPhoto 作者</h3>
+				<h3>shearphoto 作者</h3>
 				<p class="author-name">明哥（大头仔）</p>
 			</div>
 			<div class="author-meta">
 				<p class="author-contact">联系QQ：399195513</p>
-				<p class="author-copyright">版权所有 © 2026 ShearPhoto</p>
+				<p class="author-copyright">版权所有 © 2026 shearphoto</p>
 			</div>
 		</div>
 	</div>
@@ -183,13 +183,13 @@
 
 <script setup>
 /*
- * ShearPhoto 3.0 Vue 3 单文件组件示例（Vite / Vue CLI）
+ * shearphoto 3.0 Vue 3 单文件组件示例（Vite / Vue CLI）
  * 1. 安装：npm install shearphoto
  * 2. 入口导入样式：import "shearphoto/shearphoto.css"
  * 3. 组件按需引入：import { shearphoto } from "shearphoto"
  * 参数、回调与方法说明请参考根目录下：官方开发手册.html
  * 作者：明哥（大头仔） · 联系QQ：399195513
- * 版权所有 © 2026 ShearPhoto
+ * 版权所有 © 2026 shearphoto
  * options 只在组件挂载时读取一次，挂载后修改不会自动重建
  */
 import { ref } from "vue";

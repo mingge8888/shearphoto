@@ -1,4 +1,4 @@
-# ShearPhoto C# 后端（ASP.NET Core 8）
+# shearphoto C# 后端（ASP.NET Core 8）
 
 ## 快速启动（先记这条）
 
@@ -26,7 +26,7 @@ npm run c#-dev
 ### 1.1 环境要求
 
 - .NET 8 SDK：优先用仓库根目录 `runtime/` 里已装的便携版（8.0.428），其次按 `DOTNET_BIN` → 常见安装目录 → `PATH` 找系统 SDK；都没有时 `npm run c#-dev` 会询问是否下载便携版到 `runtime/`（约 200 MB，需要联网）
-- `SHEARPHOTO_PORTABLE=1` 强制用便携版，`SHEARPHOTO_INSTALL=1` 非交互终端也直接下载，`SHEARPHOTO_NO_DOWNLOAD=1` 禁用下载
+- `shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载
 - Windows / macOS / Linux 均可运行
 
 ### 1.2 只启动 C# 接口
@@ -80,7 +80,7 @@ shearphoto_common/server/csharp/appsettings.json
 也可以用环境变量指定另一份 JSON：
 
 ```bash
-SHEARPHOTO_CONFIG=/path/to/custom.json dotnet run
+shearphoto_config=/path/to/custom.json dotnet run
 ```
 
 相对 `saveDir` 按进程工作目录解析（`npm run c#-dev` 从 `server/csharp` 启动）；默认 `../../static/file/shearphoto_file` 落到 `shearphoto_common/static/file/shearphoto_file`。主程序原样使用，不做拼接。
@@ -265,7 +265,7 @@ public bool BeforeSave(Dictionary<string, string> fields, List<BusinessImage> fi
     // fields: {"userid": "42", "token": "…"}
     // files:  [{ Index: 0, Size: 12823, Ext: "jpg", Width: 250, Height: 250 }]
     return true;   // false → 整批拒绝，前端收到「业务校验未通过」
-                   // throw new shearphotoException("请先登录") → 整批拒绝，前端看到你的文案
+                   // throw new shearphotoexception("请先登录") → 整批拒绝，前端看到你的文案
 }
 
 // 业务②：全部落盘成功之后调用；抛异常只记日志，不影响本次响应
@@ -281,7 +281,7 @@ public void AfterSave(Dictionary<string, string> fields, List<SavedImage> result
 | --- | --- |
 | `true` | 继续保存（默认行为） |
 | `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
-| `throw new shearphotoException("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
+| `throw new shearphotoexception("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
 
 两种拒绝都发生在写盘之前，磁盘上不会留下文件。`AfterSave` 抛异常时只打印 `[csharp] AfterSave 失败，图片已保存：…`，本次仍返回成功。
 

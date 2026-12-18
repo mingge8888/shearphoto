@@ -3,7 +3,7 @@
  * 兼容各终端：
  *   - 现代终端：真彩色半块字符头像 + 圆角边框；
  *   - 传统终端（旧 cmd / PowerShell 控制台）或不支持真彩色：自动退回 ASCII 边框 + 字符头像；
- *   - 需要强制纯 ASCII 可设置环境变量 SHEARPHOTO_ASCII=1；
+ *   - 需要强制纯 ASCII 可设置环境变量 shearphoto_ascii=1；
  *   - 卡片总宽 71 列，80 列 / 72 列终端都不会折行错位；
  *   - NO_COLOR / 非 TTY 自动去掉颜色，中英文按显示宽度对齐。
  */
@@ -22,7 +22,7 @@ const modernTerm = Boolean(
 	process.env.ConEmuANSI ||
 	process.env.ANSICON
 );
-const forceAscii = /^(1|true|yes)$/i.test(process.env.SHEARPHOTO_ASCII || "");
+const forceAscii = /^(1|true|yes)$/i.test(process.env.shearphoto_ascii || "");
 const locale = process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "";
 const utf8Locale = !locale || /utf-?8/i.test(locale);
 const colorEnabled = !process.env.NO_COLOR &&
@@ -162,10 +162,10 @@ function renderPortraitLine(portrait, parts, center) {
 /*版权横幅：左侧终端字符肖像，右侧标题 / 版权 / 联系信息*/
 function copyrightLines() {
 	const textRows = new Map([
-		[3, [{ text: " " }, { text: "ShearPhoto 3.0", color: "1;96" }]],
+		[3, [{ text: " " }, { text: "shearphoto 3.0", color: "1;96" }]],
 		[4, [{ text: " " }, { text: G.h.repeat(33), color: "36" }]],
 		[6, [{ text: " " }, { text: "明哥(大头仔) 版权所有", color: "1;93" }]],
-		[7, [{ text: " " }, { text: unicodeMode ? "© 2026 ShearPhoto" : "(C) 2026 ShearPhoto", color: "1;93" }]],
+		[7, [{ text: " " }, { text: unicodeMode ? "© 2026 shearphoto" : "(C) 2026 shearphoto", color: "1;93" }]],
 		[10, [{ text: " 联系QQ: ", color: "36" }, { text: "399195513", color: "1;97" }]],
 		[11, [{ text: " 认准肖像,用于商业保留版权信息", color: "1;90" }]]
 	]);
@@ -190,7 +190,7 @@ function runtimeInfoLines(info) {
 	const labelWidth = rows.reduce(function (max, row) {
 		return Math.max(max, displayWidth(row.label));
 	}, 0);
-	const title = "ShearPhoto " + (unicodeMode ? "·" : "-") + " 启动信息";
+	const title = "shearphoto " + (unicodeMode ? "·" : "-") + " 启动信息";
 	const lines = [
 		border(G.tl, G.tr),
 		renderLine([{ text: title, color: "1;96" }], true),

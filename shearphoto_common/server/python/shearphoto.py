@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-ShearPhoto 3.0 正式版 - Python 后端（单文件版）
-作者：明哥（大头仔）· 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto
+shearphoto 3.0 正式版 - Python 后端（单文件版）
+作者：明哥（大头仔）· 联系QQ：399195513 · 版权所有 © 2026 shearphoto
 许可证：MIT
 
 文件从上到下只有三块：
-  1. shearphotoError：业务异常，抛出后前端收到 {"erro": "..."} 文案
+  1. shearphotoerror：业务异常，抛出后前端收到 {"erro": "..."} 文案
   2. class shearphoto：HTTP、校验、保存 + 类底部的 before_save / after_save 业务方法
   3. 文件最后两行入口：if __name__ == "__main__" 创建实例并启动服务
 
@@ -57,7 +57,7 @@ UPLOAD_ERRORS = {3: "文件只有部分被上传"}
 NUMBERED_FIELD = re.compile(r"^upImg([1-9][0-9]*)$")
 
 
-class shearphotoError(Exception):
+class shearphotoerror(Exception):
     """业务错误：统一返回 HTTP 200 + {"erro": "..."}。"""
 
 
@@ -102,11 +102,11 @@ class shearphoto(object):
                 )
                 # 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
                 if not has_fields and body:
-                    raise shearphotoError(POST_MAX_MESSAGE)
+                    raise shearphotoerror(POST_MAX_MESSAGE)
 
                 result = service._process(uploads, fields)
                 self._send_json(result)
-            except shearphotoError as error:
+            except shearphotoerror as error:
                 self._send_json({"erro": str(error)})
             except Exception:
                 traceback.print_exc()
@@ -119,7 +119,7 @@ class shearphoto(object):
             length = self._content_length()
             if limit > 0 and length > limit:
                 self.close_connection = True
-                raise shearphotoError(POST_MAX_MESSAGE)
+                raise shearphotoerror(POST_MAX_MESSAGE)
             return self.rfile.read(length) if length > 0 else b""
 
         def _read_chunked(self, limit):
@@ -146,13 +146,13 @@ class shearphoto(object):
                     total += len(chunk)
                     if limit > 0 and total > limit:
                         self.close_connection = True
-                        raise shearphotoError(POST_MAX_MESSAGE)
+                        raise shearphotoerror(POST_MAX_MESSAGE)
                     chunks.append(chunk)
                     return b"".join(chunks)
                 total += size
                 if limit > 0 and total > limit:
                     self.close_connection = True
-                    raise shearphotoError(POST_MAX_MESSAGE)
+                    raise shearphotoerror(POST_MAX_MESSAGE)
                 chunks.append(chunk)
                 self.rfile.read(2)
 
@@ -221,7 +221,7 @@ class shearphoto(object):
             self._ensure_init()
             raw_port = sys.argv[1] if len(sys.argv) > 1 else self._config("port")
             port = self._php_int(raw_port)
-        except shearphotoError as error:
+        except shearphotoerror as error:
             print("[python] 启动失败：" + str(error))
             sys.exit(1)
 
@@ -246,9 +246,9 @@ class shearphoto(object):
         """完整流程：校验 → 业务前置 → 保存 → 业务后置。"""
         checked = self.validate(uploads)
 
-        # 业务前置：返回 False 或抛 shearphotoError 就整批拒绝，一张都不存
+        # 业务前置：返回 False 或抛 shearphotoerror 就整批拒绝，一张都不存
         if self.before_save(fields=fields, files=self.describe(checked)) is False:
-            raise shearphotoError("业务校验未通过")
+            raise shearphotoerror("业务校验未通过")
 
         result = self.save(checked)
 
@@ -265,18 +265,18 @@ class shearphoto(object):
         self._ensure_init()
         uploads, fields, has_fields = self._parse_form(body, content_type)
         if not has_fields and body:
-            raise shearphotoError(POST_MAX_MESSAGE)
+            raise shearphotoerror(POST_MAX_MESSAGE)
         return self._process(uploads, fields)
 
     def validate(self, uploads):
-        """校验全部上传；任意一张不合格抛 shearphotoError，不写任何文件。"""
+        """校验全部上传；任意一张不合格抛 shearphotoerror，不写任何文件。"""
         self._ensure_init()
         if not uploads:
-            raise shearphotoError("没有接收到上传文件，请至少上传 1 张图片")
+            raise shearphotoerror("没有接收到上传文件，请至少上传 1 张图片")
         total = len(uploads)
         max_count = self.rule["maxCount"]
         if max_count > 0 and total > max_count:
-            raise shearphotoError("最多只能上传 %d 张图片，本次上传了 %d 张" % (max_count, total))
+            raise shearphotoerror("最多只能上传 %d 张图片，本次上传了 %d 张" % (max_count, total))
         checked = []
         for upload in uploads:
             limit = self._limit_for(upload["index"])
@@ -316,7 +316,7 @@ class shearphoto(object):
         try:
             for item in checked:
                 result.append(self._save_file(item["upload"], item["info"], written))
-        except shearphotoError:
+        except shearphotoerror:
             # 任意一张写盘失败都清理本批已写文件，避免留下半批结果
             for target in written:
                 try:
@@ -328,7 +328,7 @@ class shearphoto(object):
 
     def _file_error(self, index, message):
         """统一输出单张图片错误：第 N 张图片：原因。"""
-        raise shearphotoError("第%d张图片：%s" % (index + 1, message))
+        raise shearphotoerror("第%d张图片：%s" % (index + 1, message))
 
     def _validate_file(self, upload, limit):
         """校验单张图片：上传状态 → 大小 → 真实格式 → 宽高 → 比例。"""
@@ -389,16 +389,16 @@ class shearphoto(object):
     def _prepare_dir(self):
         """目录不存在就递归创建；被文件占用、不可创建或不可写时给出明确原因。"""
         if os.path.exists(self.save_dir) and not os.path.isdir(self.save_dir):
-            raise shearphotoError("截图目录路径被文件占用，请检查 saveDir 配置")
+            raise shearphotoerror("截图目录路径被文件占用，请检查 saveDir 配置")
         if not os.path.isdir(self.save_dir):
             try:
                 os.makedirs(self.save_dir, 0o755, exist_ok=True)
             except OSError:
                 traceback.print_exc()
             if not os.path.isdir(self.save_dir):
-                raise shearphotoError("截图目录创建失败，请检查 saveDir 配置和目录权限")
+                raise shearphotoerror("截图目录创建失败，请检查 saveDir 配置和目录权限")
         if not os.access(self.save_dir, os.W_OK):
-            raise shearphotoError("截图目录不可写，请检查 saveDir 配置和目录权限")
+            raise shearphotoerror("截图目录不可写，请检查 saveDir 配置和目录权限")
 
     # ── multipart 解析：把请求体切成"文件段"和"普通字段" ──────────────────
 
@@ -643,7 +643,7 @@ class shearphoto(object):
     def _config(self, key):
         """读取配置项：默认参数只写在 shearphoto.config.py，代码不兜底，缺项直接报错。"""
         if key not in self.config:
-            raise shearphotoError("请先在 shearphoto.config.py 中配置 " + key)
+            raise shearphotoerror("请先在 shearphoto.config.py 中配置 " + key)
         return self.config[key]
 
     def _config_text(self, key):
@@ -655,7 +655,7 @@ class shearphoto(object):
         """读取必填文本配置；为空时抛出指定提示。"""
         value = self._config_text(key)
         if not value:
-            raise shearphotoError(message)
+            raise shearphotoerror(message)
         return value
 
     def _is_numeric(self, value):
@@ -750,7 +750,7 @@ class shearphoto(object):
         """读取允许的图片类型，仅以 imageTypes 列表为准；jpeg / jpe / jfif 统一成 jpg。"""
         value = self._config("imageTypes")
         if not isinstance(value, (list, tuple)):
-            raise shearphotoError("shearphoto.config.py 的 imageTypes 必须是列表")
+            raise shearphotoerror("shearphoto.config.py 的 imageTypes 必须是列表")
         allowed = set()
         for item in value:
             name = str(item).strip().lower().lstrip(".")
@@ -793,7 +793,7 @@ class shearphoto(object):
 
     def before_save(self, fields, files):
         """
-        写盘之前调用；返回 False 或抛出 shearphotoError 都会整批拒绝，且不产生任何文件。
+        写盘之前调用；返回 False 或抛出 shearphotoerror 都会整批拒绝，且不产生任何文件。
 
         fields：业务参数字典（userid、token 等）
         files ：每张图摘要列表 [{index, size, ext, width, height}, ...]
@@ -803,7 +803,7 @@ class shearphoto(object):
 
         # 例：未登录直接拒绝，前端看到自定义文案
         # if not fields.get("userid"):
-        #     raise shearphotoError("请先登录")
+        #     raise shearphotoerror("请先登录")
         #
         # 例：配额不够返回 False
         # if user["remaining"] < len(files):

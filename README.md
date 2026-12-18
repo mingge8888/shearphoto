@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="shearphoto_common/static/images/logo.png" alt="ShearPhoto" height="52" />
+<img src="shearphoto_common/static/images/logo.png" alt="shearphoto" height="52" />
 
-# ShearPhoto 3.0 正式版
+# shearphoto 3.0 正式版
 
 **纯原生 JavaScript 图片裁剪 / 头像截取插件**
 
@@ -26,11 +26,11 @@
 
 ## 核心特性
 
-ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
+shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
 
 > **插件核心源代码：`shearphoto_common/core/shearphoto.js`**
 >
-> **整个 ShearPhoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `shearphoto-effects.js`、GIF 编解码 `shearphoto-gif.js`、HEIC 解码器 `shearphoto-heic.js` 由它按需加载。
+> **整个 shearphoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `shearphoto-effects.js`、GIF 编解码 `shearphoto-gif.js`、HEIC 解码器 `shearphoto-heic.js` 由它按需加载。
 
 | 特性 | 说明 |
 | --- | --- |
@@ -93,7 +93,7 @@ npm install shearphoto
 
 | 分类 | 示例 | 说明 | 在线 | 本地地址 |
 | --- | --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
+| 原生 `<script>` | `index.html` | 直接引入 `shearphoto.css` + `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `shearphoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
@@ -162,7 +162,7 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 把整个 `shearphoto_common` 目录放到站点可访问的位置，下面以它位于站点根目录为例：
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 <script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
@@ -222,7 +222,7 @@ photo.run("photo/1.jpg");
 原生 `<script src>` 与 ESM 使用同一个核心，参数、回调和方法完全一致。
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
+<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 
 <script type="module">
   import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
@@ -288,10 +288,10 @@ const options = {
 
 ```js
 import { createApp } from "vue";
-import shearphotoPlugin from "shearphoto";
+import shearphotoplugin from "shearphoto";
 import App from "./App.vue";
 
-createApp(App).use(shearphotoPlugin).mount("#app");
+createApp(App).use(shearphotoplugin).mount("#app");
 ```
 
 ### 使用组件
@@ -324,7 +324,7 @@ function onComplete(serverdata) {
 }
 
 function onReady(instance) {
-  console.log("ShearPhoto 实例：", instance);
+  console.log("shearphoto 实例：", instance);
 }
 
 function fail(error) {
@@ -341,8 +341,8 @@ function fail(error) {
 
 | 事件 | 参数 | 说明 |
 | --- | --- | --- |
-| `complete` | `array`（`shearphotoResult[]`） | 截图完成，返回后端数据 |
-| `ready` | `object`（`shearphotoInstance`） | 组件初始化完成 |
+| `complete` | `array`（`shearphotoresult[]`） | 截图完成，返回后端数据 |
+| `ready` | `object`（`shearphotoinstance`） | 组件初始化完成 |
 | `error` | `object`（`Error`） | 核心加载或初始化失败 |
 
 > 载入失败、保存失败、截框变化和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`。它们是实例事件，不是上面的组件事件，详见[事件与钩子总览](#事件与钩子总览)。
@@ -923,7 +923,7 @@ complete: function (serverdata) {
 
 - `complete` 不会接管内置完成界面：钩子先执行，随后默认显示内置结果界面；
 - 在钩子里 `return false` 可跳过内置界面，编辑器和底部工具栏保持可用，可以继续用特效或再次保存；
-- `this` 指向当前 ShearPhoto 实例；
+- `this` 指向当前 shearphoto 实例；
 - 初始化后也可以赋值：`photo.complete = function (serverdata) {...}`；
 - `photo.on("complete", fn)` 是事件订阅，与 `complete` 钩子可以同时使用，内置完成界面默认显示；
 - 保存失败不会触发，失败走 `fail`。
@@ -1106,14 +1106,14 @@ window.shearphoto.MINGGE(function () {
 
 ## 回调与事件
 
-ShearPhoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`fail`、`complete`、`ready`），每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。下面只列参数结构，完整用法见[参数详解](#参数详解)。
+shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`fail`、`complete`、`ready`），每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。下面只列参数结构，完整用法见[参数详解](#参数详解)。
 
 ### 事件与钩子总览
 
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
 | `afterLoad` | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入完成，进入裁剪前 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `ready` | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | ShearPhoto 实例本身 |
+| `ready` | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | shearphoto 实例本身 |
 | `cropChange` | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、双指缩放、旋转图片、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { width: 1600, height: 1200, left: 320, top: 213, cropWidth: 347, cropHeight: 347, displayWidth: 600, displayHeight: 450, previewPackage: Blob, originalPackage: File } |
 | `beforeSubmit` | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前 | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `fail` | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
@@ -1725,7 +1725,7 @@ window.shearphoto.loadScript(url, {
 
 各演示后端一致的部分：
 
-- 统一接口 `POST /api/shearphoto`、默认端口 `59527`，换后端不用改前端 `uploadUrl`；同一时间只能启动一个后端。ASPX 版是例外：`npm run aspx-dev` 由 Vite 把 `/api/shearphoto` 重写到 `/shearphotoUpload.aspx`（端口仍是 59527），自己部署到 IIS 时接口地址和端口由站点决定。
+- 统一接口 `POST /api/shearphoto`、默认端口 `59527`，换后端不用改前端 `uploadUrl`；同一时间只能启动一个后端。ASPX 版是例外：`npm run aspx-dev` 由 Vite 把 `/api/shearphoto` 重写到 `/shearphotoupload.aspx`（端口仍是 59527），自己部署到 IIS 时接口地址和端口由站点决定。
 - 校验顺序都是 数量 → 大小 → 真实格式 → 宽高 → 比例 → 原样保存；任意一张不合格整批拒绝，不会留下部分文件。
 - 默认都把截图保存到 `shearphoto_common/static/file/shearphoto_file`；开发演示由 Vite 映射该目录，预览可以直接显示。
 
@@ -1867,7 +1867,7 @@ photo.init({
 
 1. `container` 对应的元素是否存在；
 2. `pluginUrl` 是否指向包含 effects / gif / heic / lang 的运行时模块目录；
-3. `shearphoto.js` 和 `ShearPhoto.css` 路径是否正确；
+3. `shearphoto.js` 和 `shearphoto.css` 路径是否正确；
 4. 是否在 DOM 加载完成后才调用 `init`（可用 `shearphoto.MINGGE`）。
 
 </details>
@@ -2011,7 +2011,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：ShearPhoto 3.0.3
+- 版本：shearphoto 3.0.3
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，
@@ -2022,12 +2022,12 @@ preview: false
 <table class="author-card">
 	<tr>
 		<td align="left" valign="middle">
-			<strong>ShearPhoto 作者</strong><br />
+			<strong>shearphoto 作者</strong><br />
 			<small>明哥（大头仔）</small>
 		</td>
 		<td align="right" valign="middle">
 			<strong>QQ：399195513</strong><br />
-			<small>版权所有 © 2026 ShearPhoto</small>
+			<small>版权所有 © 2026 shearphoto</small>
 		</td>
 	</tr>
 </table>

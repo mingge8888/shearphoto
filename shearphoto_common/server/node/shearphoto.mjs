@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /*!
  * ========================================================================
- *  ShearPhoto 3.0 正式版 - Node.js 截图接口（单文件版）
+ *  shearphoto 3.0 正式版 - Node.js 截图接口（单文件版）
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件（Node.js 演示接口）
  *
  *  作者：明哥（大头仔）
  *  联系QQ：399195513
- *  版权所有 © 2026 ShearPhoto. All Rights Reserved.
+ *  版权所有 © 2026 shearphoto. All Rights Reserved.
  *  许可证：MIT
  *
  *  二次开发请保留本版权与联系方式注释。
  * ========================================================================
  *
  *  文件从上到下只有三块：
- *    1. shearphotoError：业务异常，抛出后前端收到 {"erro": "..."} 文案
+ *    1. shearphotoerror：业务异常，抛出后前端收到 {"erro": "..."} 文案
  *    2. class shearphoto：HTTP、校验、保存 + 类底部的 beforeSave / afterSave
  *    3. 文件最后两行入口：new shearphoto(shearConfig) 再调用 handle()
  *
@@ -71,7 +71,7 @@ function headerParamPatterns(key) {
 }
 
 /** 业务错误：统一返回 HTTP 200 + {"erro": "..."} */
-class shearphotoError extends Error {}
+class shearphotoerror extends Error {}
 
 
 let shearphoto = class shearphoto {
@@ -86,7 +86,7 @@ let shearphoto = class shearphoto {
 
 	/**
 	 * 启动时把配置一次性解析完并缓存，请求过程中不再重复读配置、重复换算
-	 * @throws {shearphotoError} saveDir / saveUrl 未配置或 imageTypes 非法时
+	 * @throws {shearphotoerror} saveDir / saveUrl 未配置或 imageTypes 非法时
 	 */
 	_init() {
 		this.host = this._configText("host");
@@ -178,7 +178,7 @@ let shearphoto = class shearphoto {
 			const body = await this._readBody(req);
 			const parsed = this._parseUploads(req, body);
 			// 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
-			if (!parsed.hasFields && body.length) throw new shearphotoError(POST_MAX_MESSAGE);
+			if (!parsed.hasFields && body.length) throw new shearphotoerror(POST_MAX_MESSAGE);
 
 			// 1) 校验：任意一张不合格整批拒绝，此时磁盘上还没有本次的文件
 			const checked = this.validate(parsed.uploads);
@@ -188,7 +188,7 @@ let shearphoto = class shearphoto {
 				fields: parsed.fields,
 				files: this.describe(checked)
 			});
-			if (accepted === false) throw new shearphotoError("业务校验未通过");
+			if (accepted === false) throw new shearphotoerror("业务校验未通过");
 
 			// 3) 落盘：全部校验通过后才写文件，中途失败会回滚本批
 			const result = this.save(checked);
@@ -202,7 +202,7 @@ let shearphoto = class shearphoto {
 
 			reply.json(result);
 		} catch (error) {
-			if (error instanceof shearphotoError) {
+			if (error instanceof shearphotoerror) {
 				reply.json({ erro: error.message });
 			} else {
 				console.error(error);
@@ -265,9 +265,9 @@ let shearphoto = class shearphoto {
 			}
 		} catch {
 			// 请求体中途断开：按其它后端的行为当作数据被截断
-			throw new shearphotoError(POST_MAX_MESSAGE);
+			throw new shearphotoerror(POST_MAX_MESSAGE);
 		}
-		if (oversized) throw new shearphotoError(POST_MAX_MESSAGE);
+		if (oversized) throw new shearphotoerror(POST_MAX_MESSAGE);
 		return Buffer.concat(chunks);
 	}
 
@@ -292,15 +292,15 @@ let shearphoto = class shearphoto {
 	 * 第一轮只校验，不写文件。
 	 * @param {Array<{ index: number, data: Buffer, error: number }>} uploads
 	 * @returns {Array<{ upload: object, info: { width: number, height: number, ext: string } }>}
-	 * @throws {shearphotoError} 任意一张不合格
+	 * @throws {shearphotoerror} 任意一张不合格
 	 */
 	validate(uploads) {
 		this._ensureInit();
-		if (!uploads.length) throw new shearphotoError("没有接收到上传文件，请至少上传 1 张图片");
+		if (!uploads.length) throw new shearphotoerror("没有接收到上传文件，请至少上传 1 张图片");
 		const total = uploads.length;
 		const maxCount = this.rule.maxCount;
 		if (maxCount > 0 && total > maxCount) {
-			throw new shearphotoError("最多只能上传 " + maxCount + " 张图片，本次上传了 " + total + " 张");
+			throw new shearphotoerror("最多只能上传 " + maxCount + " 张图片，本次上传了 " + total + " 张");
 		}
 		const checked = [];
 		for (const upload of uploads) {
@@ -365,12 +365,12 @@ let shearphoto = class shearphoto {
 
 	/** 构造一条带"第几张图片"前缀的业务错误 */
 	_fileError(index, message) {
-		return new shearphotoError("第" + (index + 1) + "张图片：" + message);
+		return new shearphotoerror("第" + (index + 1) + "张图片：" + message);
 	}
 
 	/**
 	 * 校验单张图片：上传状态 -> 大小 -> 真实格式 -> 允许类型 -> 宽高 -> 比例。
-	 * @throws {shearphotoError}
+	 * @throws {shearphotoerror}
 	 */
 	_validateFile(upload, limit) {
 		const index = upload.index;
@@ -437,7 +437,7 @@ let shearphoto = class shearphoto {
 		const dir = this.saveDir;
 		let mkdirError = null;
 		if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) {
-			throw new shearphotoError("截图目录路径被文件占用，请检查 saveDir 配置");
+			throw new shearphotoerror("截图目录路径被文件占用，请检查 saveDir 配置");
 		}
 		if (!fs.existsSync(dir)) {
 			try {
@@ -448,12 +448,12 @@ let shearphoto = class shearphoto {
 		}
 		if (!fs.existsSync(dir)) {
 			if (mkdirError) console.error("[node] 创建目录失败：" + dir + " " + (mkdirError.code || mkdirError));
-			throw new shearphotoError("截图目录创建失败，请检查 saveDir 配置和目录权限");
+			throw new shearphotoerror("截图目录创建失败，请检查 saveDir 配置和目录权限");
 		}
 		try {
 			fs.accessSync(dir, fs.constants.W_OK);
 		} catch {
-			throw new shearphotoError("截图目录不可写，请检查 saveDir 配置和目录权限");
+			throw new shearphotoerror("截图目录不可写，请检查 saveDir 配置和目录权限");
 		}
 	}
 
@@ -715,7 +715,7 @@ let shearphoto = class shearphoto {
 	/** 读取配置项：默认参数只写在 shearphoto.config.mjs，代码不兜底，缺项直接报错 */
 	_config(key) {
 		if (!Object.prototype.hasOwnProperty.call(this.config, key)) {
-			throw new shearphotoError("请先在 shearphoto.config.mjs 中配置 " + key);
+			throw new shearphotoerror("请先在 shearphoto.config.mjs 中配置 " + key);
 		}
 		return this.config[key];
 	}
@@ -729,7 +729,7 @@ let shearphoto = class shearphoto {
 	/** 读取必填文本配置；为空时抛出指定提示 */
 	_requiredText(key, message) {
 		const value = this._configText(key);
-		if (!value) throw new shearphotoError(message);
+		if (!value) throw new shearphotoerror(message);
 		return value;
 	}
 
@@ -820,7 +820,7 @@ let shearphoto = class shearphoto {
 	_allowedImageTypes() {
 		const value = this._config("imageTypes");
 		if (!Array.isArray(value)) {
-			throw new shearphotoError("shearphoto.config.mjs 的 imageTypes 必须是数组");
+			throw new shearphotoerror("shearphoto.config.mjs 的 imageTypes 必须是数组");
 		}
 		const allowed = new Set();
 		for (const item of value) {
@@ -848,7 +848,7 @@ let shearphoto = class shearphoto {
 	 * ══════════════════════════════════════════════════════════════════ */
 
 	/**
-	 * 存图之前调用：返回 false 或抛出 shearphotoError 都会整批拒绝，磁盘上不会产生文件。
+	 * 存图之前调用：返回 false 或抛出 shearphotoerror 都会整批拒绝，磁盘上不会产生文件。
 	 * @param {{ fields: object, files: Array<{index:number, size:number, ext:string, width:number, height:number}> }} params
 	 * @returns {Promise<boolean|undefined>|boolean|undefined} true / undefined 继续；false 整批拒绝
 	 */
@@ -857,7 +857,7 @@ let shearphoto = class shearphoto {
 
 		// 例：未登录直接拒绝，前端看到自定义文案
 		// if (!fields.userid) {
-		//     throw new shearphotoError("请先登录");
+		//     throw new shearphotoerror("请先登录");
 		// }
 		//
 		// 例：配额不够返回 false

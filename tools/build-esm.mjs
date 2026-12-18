@@ -27,7 +27,7 @@ const IIFE_TAIL = "})(window);";
 const EXPORT_BLOCK = [
 	"",
 	"/* ESM 导出：默认导出核心构造器；具名导出与原薄封装保持一致 */",
-	"const Core = __ShearPhotoCore;",
+	"const Core = __shearphotocore;",
 	"export default Core;",
 	"export const Camera = Core.Camera;",
 	"export const MoveDiv = Core.MoveDiv;",
@@ -54,7 +54,7 @@ function build() {
 
 	let code = source.replace(MOUNT_LINE + "\n", "");
 	code = code.replace(/\bwindow\.shearphoto\b(?![\w$])/g, "shearphoto");
-	code = code.replace(IIFE_HEAD, "const __ShearPhotoCore = " + IIFE_HEAD);
+	code = code.replace(IIFE_HEAD, "const __shearphotocore = " + IIFE_HEAD);
 	/*IIFE 返回核心构造器，模块末尾统一导出，浏览器全局挂载在 ESM 里不再发生*/
 	code = code.slice(0, code.lastIndexOf(IIFE_TAIL)) + "\treturn shearphoto;\n" + code.slice(code.lastIndexOf(IIFE_TAIL));
 	/*自动生成标记插在版权注释之后，保持版权与联系方式仍然醒目*/
