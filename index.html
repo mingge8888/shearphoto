@@ -150,7 +150,7 @@ window.ShearPhoto.MINGGE(function () {
 /*实例一：实例在左、外部接口操作面板在右，两者作为整体左右居中*/
 .shearphoto-demo-card-instance1{padding:16px}
 .shearphoto-demo-split{display:flex;align-items:stretch;justify-content:center;gap:clamp(24px,2.5vw,48px)}
-.shearphoto-demo-panel-side{display:flex;flex-direction:column;order:2;flex:0 1 600px;width:600px;min-width:328px;max-width:600px;box-sizing:border-box;margin-bottom:0;padding:12px 16px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff}
+.shearphoto-demo-panel-side{display:flex;flex-direction:column;order:2;flex:0 1 600px;width:600px;min-width:328px;max-width:600px;box-sizing:border-box;margin-bottom:0;padding:12px 16px;background:linear-gradient(180deg,#fbfdff,#f7f9fc);border:1px solid #e5eaf1;border-radius:12px;box-shadow:inset 0 1px #fff;container-type:inline-size;container-name:shearphoto-demo-side}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head{flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:10px;padding:0 2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head strong{color:#1f2937;font-size:14px;letter-spacing:.2px}
 .shearphoto-demo-panel-side .shearphoto-demo-panel-head span{line-height:1.4;color:#8a95a5;font-size:12px}
@@ -183,6 +183,16 @@ window.ShearPhoto.MINGGE(function () {
 }
 @media (max-width:999px){
 	.shearphoto-demo-panel-side{padding:12px 10px}
+	.shearphoto-demo-row{gap:8px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}
+	.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 112px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group button,
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{height:44px;padding:0 5px;font-size:13px}
+	.shearphoto-demo-toolbar-side .shearphoto-demo-group select{padding:0 16px 0 4px;background-position:right 3px center;background-size:10px 10px}
+}
+/*插件导入图片或视口在断点附近时，右侧面板会被压窄；按面板自身宽度而非视口宽度收紧按钮，
+   避免 1124 等视口下按钮被压成细条走位*/
+@container shearphoto-demo-side (max-width: 400px){
 	.shearphoto-demo-row{gap:8px}
 	.shearphoto-demo-toolbar-side .shearphoto-demo-group{padding:14px 8px;gap:6px}
 	.shearphoto-demo-row-top .shearphoto-demo-group:first-child{flex:0 0 112px}
