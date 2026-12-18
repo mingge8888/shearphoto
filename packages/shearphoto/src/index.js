@@ -8,34 +8,44 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from 
 /*核心与样式只有一份源码：shearphoto_common，包内不再保留副本*/
 import "../../../shearphoto_common/static/css/shearphoto.css";
 
+/*核心只加载一次：多个组件挂载复用同一个 Promise；失败后清缓存允许下次重试*/
+var coreLoading = null;
 function loadCore() {
-	return import("../../../shearphoto_common/core/shearphoto.js").then(function(mod) {
-		installPluginLoader(window.shearphoto);
-		return mod;
-	});
+	if (!coreLoading) {
+		coreLoading = import("../../../shearphoto_common/core/shearphoto.js").then(function(mod) {
+			installPluginLoader(window.shearphoto);
+			return mod;
+		}).catch(function(error) {
+			coreLoading = null;
+			throw error;
+		});
+	}
+	return coreLoading;
 }
 
-/*运行时模块交给打包器：GIF 与截断修复同属 shearphoto-gif.js，其余按需 split*/
+/*运行时模块交给打包器按需 split：
+  gif 这里只放编解码库（主线程 GIF 编排已内置核心），支持 Worker 时由 Worker 源码内联提供，
+  只有 Worker 不可用或执行失败需要主线程兜底解码/编码时才会动态加载；
+  effects 同理只在主线程兜底特效时加载 psLib*/
 var pluginModules = {
 	"gif": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif.js"); },
 	"heic": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js"); },
 	"effects": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js"); }
 };
 
-/*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），首屏不下载：
-  组件初始化时预热，核心取地址时已就绪；还没就绪则返回空串，核心自动回退主线程*/
+/*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），不占首屏：
+  组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回空串，核心自动回退主线程*/
 var workerSource = "";
 var workerUrl = "";
-var workerLoading = false;
+var workerTask = null;
 
 function warmWorkerSource() {
-	if (workerSource || workerLoading) return;
-	workerLoading = true;
-	import("./worker-source.js").then(function(mod) {
+	if (workerSource || workerTask) return;
+	workerTask = import("./worker-source.js").then(function(mod) {
 		workerSource = mod.default;
-		workerLoading = false;
 	}, function() {
-		workerLoading = false;
+		/*加载失败清掉任务，后续仍可按需重试*/
+		workerTask = null;
 	});
 }
 
@@ -69,8 +79,8 @@ function installPluginLoader(Core) {
 	});
 }
 
-/*效果引擎按需加载：走核心默认实现，从 pluginUrl 指向的模块目录加载 shearphoto-effects.js。
-  不再内置 ESM 兜底：与 gif / heic 保持一致，三者都依赖同一个模块目录*/
+/*确保特效能力就绪：支持 Worker 时核心直接完成，主线程无需下载 effects 脚本；
+  只有浏览器不支持 Worker 或 Worker 失败时才按需加载 psLib 兜底*/
 export function loadEffects() {
 	var Core = typeof window !== "undefined" ? window.shearphoto : null;
 	if (!Core || typeof Core.loadEffects !== "function") {

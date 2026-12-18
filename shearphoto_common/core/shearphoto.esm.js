@@ -29,9 +29,8 @@ const CORE_BASE = (function() {
 	const src = script && typeof script.src === "string" ? script.src.split(/[?#]/)[0] : "";
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
-/*Worker 脚本版本号：Worker 脚本缓存非常顽固，改动 worker 内部逻辑后必须 bump，否则浏览器会继续跑旧代码。
-  改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步修改这个值。*/
-const WORKER_VERSION = "3.0.4-gifsplit1";
+/*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步升级*/
+const WORKER_VERSION = "3.0.4-workeropt1";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2608,11 +2607,10 @@ function isGifUrl(url) {
 
 /*--------------------------GIF 能力接口开始-------------------------------------------------------------------------------*/
 /*GIF 主线程编排已内置核心：解码、逐帧特效、重编码优先走 Worker；
-  编解码库 shearphoto-gif.js 只在 Worker 内或主线程兜底时才按需加载，支持 Worker 时主线程不再下载它。*/
+  shearphoto-gif.js 只含编解码库，支持 Worker 时由 Worker 加载，主线程仅在兜底时按需加载。*/
 let gifCodec = null;
-let gifCodecLoading = null;
 
-/*编解码库通过事件交接，不占用任何 window / self 变量；主线程与 Worker 各自监听所在全局*/
+/*编解码库通过事件交接，不占用任何 window / self 全局变量；主线程与 Worker 各自监听所在全局*/
 if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
 	document.addEventListener("shearphoto:gif", function(event) {
 		const detail = event && event.detail;
@@ -2621,130 +2619,30 @@ if (typeof document !== "undefined" && document && typeof document.addEventListe
 	});
 }
 
-/*按需加载编解码库：已在页面加载过直接用，否则按当前引入方式加载 shearphoto-gif.js*/
+/*主线程兜底才需要编解码库：支持 Worker 时不会调用；并发请求由 loadPluginResource 合并*/
 function loadGifCodec() {
-	if (gifCodec) return Promise.resolve(gifCodec);
-	if (gifCodecLoading) return gifCodecLoading;
-	const SP = shearphoto;
-	const loader = SP.pluginLoader;
-	const task = loader ?
-		loader.script("gif").then(function() {
-			if (!gifCodec) throw new Error(t("error.gif.libLoad"));
-			return gifCodec;
-		}) :
-		SP.loadScript(`${resolveUrl(pluginBase(), "shearphoto-gif.js")}?v=${WORKER_VERSION}`, {
-			key: "gif-lib",
-			id: "shearphoto-gif-lib",
-			timeout: 20000,
-			test: function() {
-				return !!gifCodec;
-			},
-			error: t("error.gif.libLoad")
-		}).then(function() {
-			if (!gifCodec) throw new Error(t("error.gif.libLoad"));
-			return gifCodec;
-		});
-	gifCodecLoading = task;
-	task.then(function() {
-		gifCodecLoading = null;
-	}, function() {
-		gifCodecLoading = null;
+	return loadPluginResource("gif", function() {
+		return gifCodec;
+	}, {
+		file: "shearphoto-gif.js",
+		key: "gif-lib",
+		id: "shearphoto-gif-lib",
+		timeout: 20000,
+		error: t("error.gif.libLoad")
 	});
-	return task;
 }
 
 const GifEngine = (function() {
 	"use strict";
+	/*GIF 主线程编排：状态全部存 WeakMap，不往实例挂字段；解码/编码优先走 Worker，主线程只做兜底。
+	  帧像素统一以 raw RGBA 在两端流转，避免重复编解码；编解码库只在兜底路径通过 loadGifCodec 加载。*/
 	var EFFECT_MAX_PIXELS = 3e7;
 	var EFFECT_MAX_FRAMES = 300;
 	var SAVE_MAX_PIXELS = 4e7;
 	var SAVE_MAX_FRAMES = 500;
 	var STATES = /* @__PURE__ */ new WeakMap();
 	var sourceSeq = 0;
-	/*截断 GIF 修复与上限校验：与 Worker 侧 gif-shared 同一口径*/
-	function salvageGifBuffer(buffer) {
-		const bytes = new Uint8Array(buffer);
-		const length = bytes.length;
-		let offset = 6;
-		let lastComplete = 0;
-		let packed;
-		let block;
-		let size;
-		if (length < 14 || bytes[0] !== 71 || bytes[1] !== 73 || bytes[2] !== 70)
-			return false;
-		packed = bytes[offset + 4];
-		offset += 7;
-		if (packed & 128)
-			offset += Math.pow(2, (packed & 7) + 1) * 3;
-		if (offset >= length)
-			return false;
-		while (offset < length) {
-			block = bytes[offset];
-			if (block === 59)
-				return false;
-			if (block === 33) {
-				offset++;
-				if (offset >= length)
-					break;
-				offset++;
-				while (true) {
-					if (offset >= length)
-						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
-					size = bytes[offset++];
-					if (size === 0)
-						break;
-					if (offset + size > length)
-						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
-					offset += size;
-				}
-				continue;
-			}
-			if (block === 44) {
-				offset++;
-				if (offset + 9 > length)
-					break;
-				packed = bytes[offset + 8];
-				offset += 9;
-				if (packed & 128)
-					offset += Math.pow(2, (packed & 7) + 1) * 3;
-				if (offset >= length)
-					break;
-				offset++;
-				while (true) {
-					if (offset >= length)
-						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
-					size = bytes[offset++];
-					if (size === 0) {
-						lastComplete = offset;
-						break;
-					}
-					if (offset + size > length)
-						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
-					offset += size;
-				}
-				continue;
-			}
-			break;
-		}
-		return lastComplete ? finishSalvage(bytes, lastComplete) : false;
-	}
-	function finishSalvage(bytes, lastComplete) {
-		if (!lastComplete || lastComplete >= bytes.length)
-			return false;
-		const result = new Uint8Array(lastComplete + 1);
-		result.set(bytes.subarray(0, lastComplete), 0);
-		result[lastComplete] = 59;
-		return result.buffer;
-	}
-	function validateGifLimits(meta, limits) {
-		const count = meta && meta.frames ? meta.frames.length : 0;
-		const pixels = count * ((meta && meta.width) || 0) * ((meta && meta.height) || 0);
-		if (limits && limits.maxFrames && count > limits.maxFrames)
-			return "frames";
-		if (limits && limits.maxPixels && pixels > limits.maxPixels)
-			return "pixels";
-		return "";
-	}
+	/*每个实例的 GIF 状态：源 ID、原始尺寸、特效缓存与令牌；WeakMap 随实例回收*/
 	function stateOf(instance) {
 		let state = STATES.get(instance);
 		if (!state) {
@@ -2762,6 +2660,7 @@ const GifEngine = (function() {
 		}
 		return state;
 	}
+	/*释放帧画布像素，避免大图常驻内存*/
 	function releaseFrames(frames) {
 		if (!frames)
 			return;
@@ -2771,6 +2670,7 @@ const GifEngine = (function() {
 				frame.canvas.width = frame.canvas.height = 0;
 		}
 	}
+	/*Blob 地址管理：统一通过 window.URL，兼容无 createObjectURL 的环境*/
 	function createUrl(blob) {
 		const urlApi = window.URL;
 		return urlApi && typeof urlApi.createObjectURL === "function" ? urlApi.createObjectURL(blob) : "";
@@ -2782,15 +2682,24 @@ const GifEngine = (function() {
 		if (urlApi && typeof urlApi.revokeObjectURL === "function")
 			urlApi.revokeObjectURL(url);
 	}
-	function validateMeta(meta, limits) {
+	/*帧数 / 总像素上限校验：口径由编解码库提供，与 Worker 侧一致*/
+	function validateMeta(codec, meta, limits) {
 		const count = meta && meta.frames ? meta.frames.length : 0;
-		const code = validateGifLimits(meta, limits);
+		const code = codec.validateGifLimits(meta, limits);
 		if (code === "frames")
 			throw new Error(t("error.gif.tooManyFrames", { frames: count, max: limits.maxFrames }));
 		if (code === "pixels")
 			throw new Error(t("error.gif.tooLarge"));
 	}
+	/*读取 Blob 为 ArrayBuffer：优先 Blob.arrayBuffer，旧环境退回 FileReader*/
 	function readBlobBuffer(blob, success, fail) {
+		/*现代浏览器直接用 Blob.arrayBuffer：少一次 FileReader 对象分配和事件封装*/
+		if (blob && typeof blob.arrayBuffer === "function") {
+			blob.arrayBuffer().then(success, function() {
+				fail(new Error(t("error.file.read")));
+			});
+			return;
+		}
 		if (typeof FileReader === "undefined") {
 			fail(new Error(t("error.file.unsupported")));
 			return;
@@ -2804,6 +2713,7 @@ const GifEngine = (function() {
 		};
 		reader.readAsArrayBuffer(blob);
 	}
+	/*读取原 GIF 字节：本地文件直接读，远程地址走 fetch*/
 	function readGifBuffer(instance, success, fail) {
 		if (instance._gifSource) {
 			readBlobBuffer(instance._gifSource, success, fail);
@@ -2823,6 +2733,7 @@ const GifEngine = (function() {
 		}
 		fail(new Error(t("error.gif.missing")));
 	}
+	/*源唯一 ID：换源时重新编号并清掉旧尺寸，Worker 据此复用解码缓存*/
 	function sourceIdOf(instance) {
 		const state = stateOf(instance);
 		const key = instance._gifSource || instance._gifRemoteUrl || null;
@@ -2833,6 +2744,7 @@ const GifEngine = (function() {
 		}
 		return state.sourceId;
 	}
+	/*Worker 返回的 raw RGBA 帧转主线程 canvas*/
 	function rawToCanvas(raw) {
 		const canvas = createCanvas(raw.width, raw.height);
 		canvas.getContext("2d").putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0);
@@ -2844,6 +2756,7 @@ const GifEngine = (function() {
 			frames.push({ canvas: rawToCanvas(rawFrames[i]), delay: rawFrames[i].delay });
 		return frames;
 	}
+	/*读取并解码 GIF 为帧列表：优先 Worker 解码，失败或不可用时退主线程*/
 	function readFrameList(instance, success, fail, limits) {
 		const worker = shearphoto.effectWorker;
 		if (worker && worker.supported()) {
@@ -2867,6 +2780,7 @@ const GifEngine = (function() {
 		}
 		readFrameListMain(instance, success, fail, limits);
 	}
+	/*主线程兜底解码：按需加载编解码库，截断 GIF 先修复再重解*/
 	function readFrameListMain(instance, success, fail, limits) {
 		readGifBuffer(instance, function(buffer) {
 			loadGifCodec().then(function(codec) {
@@ -2877,17 +2791,17 @@ const GifEngine = (function() {
 					let current = buffer;
 					try {
 						meta = codec.decode(current);
-						validateMeta(meta, limits);
+						validateMeta(codec, meta, limits);
 						frames = codec.decodeFrames(current, { gif: meta });
 						if (!frames || !frames.length)
 							throw new Error(t("error.gif.frameRead"));
 					} catch (firstError) {
-						const salvaged = salvageGifBuffer(current);
+						const salvaged = codec.salvageGifBuffer(current);
 						if (!salvaged)
 							throw firstError;
 						current = salvaged;
 						meta = codec.decode(current);
-						validateMeta(meta, limits);
+						validateMeta(codec, meta, limits);
 						frames = codec.decodeFrames(current, { gif: meta });
 						if (!frames || !frames.length)
 							throw new Error(t("error.gif.frameRead"));
@@ -2914,7 +2828,8 @@ const GifEngine = (function() {
 			}, fail);
 		}, fail);
 	}
-	function applyFramesEffect(instance, frames, name, tokenCheck, success, fail) {
+	/*主线程兜底逐帧特效：串行处理，令牌变化时立即停止并释放已处理帧*/
+	function applyFramesEffect(frames, name, tokenCheck, success, fail) {
 		let index = 0;
 		let finished = false;
 		function stop() {
@@ -2956,7 +2871,8 @@ const GifEngine = (function() {
 		}
 		next();
 	}
-	function encodeFrameList(instance, meta, frames, width, height, success, fail, maxColors) {
+	/*主线程兜底编码帧列表：按需加载编解码库*/
+	function encodeFrameList(meta, frames, width, height, success, fail, maxColors) {
 		let out = [];
 		const colors = maxColors > 0 ? Math.round(maxColors) : 255;
 		try {
@@ -2991,6 +2907,7 @@ const GifEngine = (function() {
 			fail(error);
 		});
 	}
+	/*导入压缩：超限 GIF 逐帧缩放重编码；优先 Worker，失败回退主线程，false 表示保留原文件*/
 	function compress(instance, maxEdge, maxColors, done) {
 		let finished = false;
 		function finish(blob) {
@@ -3064,7 +2981,7 @@ const GifEngine = (function() {
 					scaled.push({ canvas, delay: frame.delay });
 				}
 				releaseFrames(frames);
-				encodeFrameList(instance, meta, scaled, outW, outH, function(buffer) {
+				encodeFrameList(meta, scaled, outW, outH, function(buffer) {
 					releaseFrames(scaled);
 					finish(new Blob([buffer], { type: "image/gif" }));
 				}, function() {
@@ -3077,6 +2994,7 @@ const GifEngine = (function() {
 		}
 		encodeFrames();
 	}
+	/*画布缩放统一开启高质量插值*/
 	function useSmoothing(ctx) {
 		if (!ctx)
 			return;
@@ -3085,6 +3003,7 @@ const GifEngine = (function() {
 		if ("imageSmoothingQuality" in ctx)
 			ctx.imageSmoothingQuality = "high";
 	}
+	/*特效预览：优先 Worker，返回预览地址并缓存全分辨率处理后帧供保存复用*/
 	function preview(instance, name, success, fail) {
 		const state = stateOf(instance);
 		const token = state.effectToken = state.effectToken + 1;
@@ -3129,6 +3048,7 @@ const GifEngine = (function() {
 		}
 		previewMain(instance, name, token, success, fail);
 	}
+	/*写入预览缓存：先回收旧地址与帧，再登记新结果*/
 	function commit(state, name, blob, frames, meta, success) {
 		revokeUrl(state.effectUrl);
 		releaseFrames(state.effectFrames);
@@ -3139,6 +3059,7 @@ const GifEngine = (function() {
 		state.effectName = name;
 		success(url);
 	}
+	/*主线程兜底预览：解码、逐帧特效、编码全在本地完成*/
 	function previewMain(instance, name, token, success, fail) {
 		const state = stateOf(instance);
 		function alive() {
@@ -3173,12 +3094,12 @@ const GifEngine = (function() {
 				releaseFrames(frames);
 				return;
 			}
-			applyFramesEffect(instance, frames, name, alive, function(processed) {
+			applyFramesEffect(frames, name, alive, function(processed) {
 				if (!alive()) {
 					releaseFrames(processed);
 					return;
 				}
-				encodeFrameList(instance, meta, processed, width, height, function(buffer) {
+				encodeFrameList(meta, processed, width, height, function(buffer) {
 					if (!alive()) {
 						releaseFrames(processed);
 						return;
@@ -3191,10 +3112,12 @@ const GifEngine = (function() {
 			}, abort);
 		}, abort, { maxFrames: EFFECT_MAX_FRAMES, maxPixels: EFFECT_MAX_PIXELS });
 	}
+	/*取已缓存的特效预览地址*/
 	function cached(instance, name) {
 		const state = instance ? STATES.get(instance) : null;
 		return state && state.effectName === name && state.effectUrl ? state.effectUrl : false;
 	}
+	/*释放当前 GIF 特效缓存与 Blob 地址*/
 	function release(instance) {
 		if (!instance)
 			return;
@@ -3209,6 +3132,7 @@ const GifEngine = (function() {
 		state.effectMeta = null;
 		state.effectName = "";
 	}
+	/*取原图可加载地址：本地 Blob 按需建地址，远程直接用原 URL*/
 	function originalUrl(instance) {
 		if (instance._gifUrl)
 			return instance._gifUrl;
@@ -3219,10 +3143,12 @@ const GifEngine = (function() {
 			instance._gifUrl = instance._gifRemoteUrl;
 		return instance._gifUrl || false;
 	}
+	/*归一化旋转角度到 0 / 90 / 180 / 270*/
 	function parseRotation(value) {
 		const degrees = parseFloat(String(value === void 0 || value === null ? "" : value));
 		return (Math.round(degrees || 0) % 360 + 360) % 360;
 	}
+	/*GIF 保存：优先 Worker 一次完成裁剪/缩放/编码；失败或无 Worker 时退主线程*/
 	function save(html5, SendArry, instance, limits, success, fail) {
 		const sizes = limits && limits.length ? limits : [0];
 		const rotation = parseRotation(SendArry.R);
@@ -3315,6 +3241,7 @@ const GifEngine = (function() {
 			fallback();
 		});
 	}
+	/*主线程兜底保存：读取帧 → 逐帧特效/裁剪 → 分档缩放 → 编码输出*/
 	function saveOnMain(html5, SendArry, instance, sizes, success, fail) {
 		const state = stateOf(instance);
 		function start(data) {
@@ -3615,42 +3542,27 @@ function ensureGifUrl(instance) {
 
 /*--------------------------特效引擎接口开始-------------------------------------------------------------------------------*/
 /*Worker 优先、主线程 psLib 兜底、结果转画布都在核心内完成：
-  浏览器支持 Worker 时主线程不再下载 shearphoto-effects.js，只有需要主线程兜底时才按需加载 psLib。*/
-let effectsFallbackLoading = null;
+  支持 Worker 时主线程不下载 effects 脚本；只有 Worker 不可用或失败时才按需加载 psLib。*/
 
-/*加载主线程兜底引擎 psLib：已加载直接用，否则按当前引入方式加载 effects 脚本*/
-function loadEffectsFallback() {
+/*主线程 psLib 取用：优先当前核心，其次页面登记表（脚本被另一个核心按 URL 去重时零请求补挂）*/
+function mainThreadPsLib() {
 	const SP = shearphoto;
+	if (typeof SP.psLib === "function") return SP.psLib;
 	const store = window.shearphotos && window.shearphotos.psLib;
-	if (typeof SP.psLib === "function") return Promise.resolve(SP.psLib);
 	if (typeof store === "function") {
 		SP.psLib = store;
-		return Promise.resolve(store);
+		return store;
 	}
-	if (effectsFallbackLoading) return effectsFallbackLoading;
-	const loader = SP.pluginLoader;
-	const task = loader ?
-		loader.script("effects").then(function() {
-			if (typeof shearphoto.psLib !== "function") throw new Error(t("error.effect.noPsLib"));
-			return shearphoto.psLib;
-		}) :
-		SP.loadScript(resolveUrl(pluginBase(), `shearphoto-effects.js?v=${WORKER_VERSION}`), {
-			key: "effects",
-			test: function() {
-				const core = shearphoto;
-				return !!(core && typeof core.psLib === "function");
-			},
-			error: t("error.effect.noPsLib")
-		}).then(function() {
-			return shearphoto.psLib;
-		});
-	effectsFallbackLoading = task;
-	task.then(function() {
-		effectsFallbackLoading = null;
-	}, function() {
-		effectsFallbackLoading = null;
+	return null;
+}
+
+/*加载主线程特效兜底引擎：并发请求交给 loadPluginResource 合并*/
+function loadEffectsFallback() {
+	return loadPluginResource("effects", mainThreadPsLib, {
+		file: "shearphoto-effects.js",
+		key: "effects",
+		error: t("error.effect.noPsLib")
 	});
-	return task;
 }
 
 function isOriginalEffect(name) {
@@ -3703,61 +3615,63 @@ function effectResultToCanvas(result, width, height, success, fail) {
 	image.src = url;
 }
 
-/*主线程兜底：psLib 直接处理画布，返回 DataURL*/
+/*主线程兜底处理：psLib 直接处理画布，返回 DataURL*/
+function runEffectMain(source, name, type) {
+	const lib = mainThreadPsLib();
+	if (typeof lib !== "function") throw new Error(t("error.effect.engineLoad"));
+	let AP, result;
+	source.style.width = source.width + "px";
+	source.style.height = source.height + "px";
+	AP = lib(source);
+	result = isOriginalEffect(name) ? AP : AP.ps(name);
+	const data = result.save(false, type);
+	releaseCanvas(result.canvas);
+	return data;
+}
+
 function applyEffectMain(source, name, type) {
-	return loadEffectsFallback().then(function(lib) {
-		let AP, result, data;
-		source.style.width = source.width + "px";
-		source.style.height = source.height + "px";
-		AP = lib(source);
-		result = isOriginalEffect(name) ? AP : AP.ps(name);
-		data = result.save(false, type);
-		releaseCanvas(result.canvas);
-		return data;
+	return loadEffectsFallback().then(function() {
+		return runEffectMain(source, name, type);
 	});
 }
 
-/*主线程兜底：psLib 直接处理，结果交给 done*/
 function renderEffectMain(source, name, type, done, failOnce) {
-	loadEffectsFallback().then(function(lib) {
-		try {
-			let AP, result, data;
-			source.style.width = source.width + "px";
-			source.style.height = source.height + "px";
-			AP = lib(source);
-			result = isOriginalEffect(name) ? AP : AP.ps(name);
-			data = result.save(false, type);
-			releaseCanvas(result.canvas);
-			done(data);
-		} catch (error) {
-			failOnce(error);
-		}
-	}, failOnce);
+	loadEffectsFallback().then(function() {
+		done(runEffectMain(source, name, type));
+	}).then(null, failOnce);
+}
+
+/*向 Worker 提交特效任务；不支持、同步抛错或返回非 Promise 时返回 null，由调用方回退主线程*/
+function requestWorkerEffect(source, name, type, quality, raw) {
+	const manager = shearphoto.effectWorker;
+	if (!manager || typeof manager.supported !== "function" || !manager.supported()) return null;
+	try {
+		const task = manager.apply(source, name, type, quality, raw);
+		return task && typeof task.then === "function" ? task : null;
+	} catch (error) {
+		return null;
+	}
+}
+
+/*Worker 超时说明计算量已超出预期，继续回退主线程只会卡住界面*/
+function isEffectTimeout(error) {
+	return !!(error && error.code === "EFFECT_TIMEOUT");
 }
 
 /*把特效应用到图片/画布，返回 Blob 或 DataURL：Worker 优先，失败回退主线程*/
 function applyImageEffect(source, name, type, quality, success, fail) {
-	const manager = shearphoto.effectWorker;
-	let task = null;
-	if (manager && typeof manager.supported === "function" && manager.supported()) {
-		try {
-			task = manager.apply(source, name, type, quality);
-		} catch (error) {
-			task = null;
-		}
-	}
 	const fallback = function() {
 		applyEffectMain(source, name, type).then(success, function(error) {
 			fail(error || new Error(t("error.effect.failed")));
 		});
 	};
-	if (!task || typeof task.then !== "function") {
+	const task = requestWorkerEffect(source, name, type, quality, false);
+	if (!task) {
 		fallback();
 		return;
 	}
 	task.then(success, function(error) {
-		/*Worker 超时说明计算量已超出预期，回退主线程只会卡住界面，直接抛给调用方*/
-		if (error && error.code === "EFFECT_TIMEOUT") {
+		if (isEffectTimeout(error)) {
 			fail(error);
 			return;
 		}
@@ -3783,26 +3697,18 @@ function renderEffectCanvas(source, name, type, quality, success, fail) {
 		fail(error || new Error(t("error.effect.failed")));
 	}
 
-	const manager = shearphoto.effectWorker;
-	let task = null;
-	if (manager && typeof manager.supported === "function" && manager.supported()) {
-		try {
-			task = manager.apply(source, name, type, quality, true);
-		} catch (error) {
-			task = null;
-		}
-	}
-	if (task && typeof task.then === "function") {
-		task.then(done, function(error) {
-			if (error && error.code === "EFFECT_TIMEOUT") {
-				failOnce(error);
-				return;
-			}
-			renderEffectMain(source, name, type, done, failOnce);
-		}).then(null, failOnce);
-	} else {
+	const task = requestWorkerEffect(source, name, type, quality, true);
+	if (!task) {
 		renderEffectMain(source, name, type, done, failOnce);
+		return;
 	}
+	task.then(done, function(error) {
+		if (isEffectTimeout(error)) {
+			failOnce(error);
+			return;
+		}
+		renderEffectMain(source, name, type, done, failOnce);
+	}).then(null, failOnce);
 }
 
 /*把特效应用到整张图片：先画到画布，再走统一特效流程*/
@@ -11758,25 +11664,55 @@ shearphoto.loadScript = function(url, options) {
 	return task;
 };
 
+/*运行时依赖按需加载：已就绪直接复用；同一依赖并发只加载一次，失败后清掉任务允许重试。
+  loader 存在时交给打包器动态 import，否则按 pluginUrl 加载脚本；ready 返回依赖登记的对象。*/
+const pluginLoadTasks = Object.create(null);
+function loadPluginResource(name, ready, options) {
+	const current = ready();
+	if (current) return Promise.resolve(current);
+	if (pluginLoadTasks[name]) return pluginLoadTasks[name];
+	const loader = shearphoto.pluginLoader,
+		errorText = options.error,
+		read = function() {
+			const value = ready();
+			if (!value) throw new Error(errorText);
+			return value;
+		};
+	const task = loader ?
+		loader.script(name).then(read) :
+		shearphoto.loadScript(`${resolveUrl(pluginBase(), options.file)}?v=${WORKER_VERSION}`, {
+			key: options.key || name,
+			id: options.id,
+			timeout: options.timeout || 20000,
+			test: function() {
+				return !!ready();
+			},
+			error: errorText
+		}).then(read);
+	pluginLoadTasks[name] = task;
+	const clear = function() {
+		pluginLoadTasks[name] = null;
+	};
+	task.then(clear, clear);
+	return task;
+}
+
 /*--------------------------效果引擎按需加载（ES6 Promise）-------------------------------------------------------------------------------*/
 shearphoto.loadEffects = function() {
-	const SP = shearphoto,
-		store = window.shearphotos && window.shearphotos.psLib;
-	if (typeof SP.psLib === "function") return Promise.resolve(SP);
-	/*登记表已有引擎：效果脚本此前执行过，第二个核心或模块被按 URL 去重时补挂，不再请求*/
-	if (typeof store === "function") {
-		SP.psLib = store;
-		return Promise.resolve(SP);
-	}
-	/*浏览器支持 Worker 时特效在 Worker 内执行，主线程不下载 effects 脚本；仅不支持时加载 psLib 兜底*/
+	const SP = shearphoto;
+	/*主线程已有 psLib 或页面登记表可补挂时直接复用，不再请求*/
+	if (mainThreadPsLib()) return Promise.resolve(SP);
+	/*浏览器支持 Worker 时特效在 Worker 内执行，主线程无需下载 effects 脚本*/
 	const worker = SP.effectWorker;
 	if (worker && typeof worker.supported === "function" && worker.supported()) return Promise.resolve(SP);
 	return loadEffectsFallback().then(function() {
-		return shearphoto;
+		return SP;
 	});
 };
 
 /*--------------------------效果 Worker：把像素计算移出主线程-------------------------------------------------------------------------------*/
+/*能力检测只算一次：环境不会在运行期变化，避免每次特效/GIF 调用重复做类型判断*/
+let effectWorkerSupported = null;
 shearphoto.effectWorker = {
 	worker: false,
 	pending: {},
@@ -11785,7 +11721,10 @@ shearphoto.effectWorker = {
 	/*Worker 空闲多久后自动释放（毫秒），避免长页面一直占住线程和引擎内存；0 表示常驻*/
 	idleMs: 3e4,
 	supported: function() {
-		return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL);
+		if (effectWorkerSupported === null) {
+			effectWorkerSupported = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL);
+		}
+		return effectWorkerSupported;
 	},
 	/*没有排队任务时启动空闲计时；新任务进来会先清掉计时器*/
 	maybeIdle: function() {
