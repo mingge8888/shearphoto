@@ -1825,7 +1825,9 @@
 	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中；
 	  需要 !important 覆盖 JS 初始化写入的内联 margin-right: 0，否则预览显示时整条会往右偏*/
 	margin-right: var(--shearphoto-mobile-preview-offset, 0px) !important;
-	padding: 12px 0 0;
+	/*旋转按钮上下留白一致：行间距 12px + 缩放行内图标居中留出的 9px = 上方 21px，
+	  让左右旋转按钮到上方截图区与下方缩放图标的可见间隔相等*/
+	padding: 21px 0 0;
 	box-sizing: border-box;
 }
 
