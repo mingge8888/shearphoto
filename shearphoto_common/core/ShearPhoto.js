@@ -4330,14 +4330,11 @@ function layoutCompleteImages(instance) {
 	let areaH;
 	let fitW;
 	let box;
-	let imageLeft;
 	let imageTop;
-	let imageRight;
 	let imageBottom;
 	let cardLeft;
 	let cardTop;
 	let minLeft;
-	let maxLeft;
 	let maxTop;
 	let fit;
 	let prev;
@@ -4385,23 +4382,19 @@ function layoutCompleteImages(instance) {
 			fit = fitCompleteImages(sizes, fitW, areaH, COMPLETE_GAP, COMPLETE_MIN_SCALE);
 		}
 	}
-	/*完成卡片放在实际图片区域外的右下角：紧邻图片区下方并与图片右缘对齐，不遮挡图片，也不沉到完成大面板底部；
-	  图片区按内容包围盒计算，过矮/过窄时把卡片收回完成层内*/
+	/*完成卡片放在实际图片区域外的右上侧：紧邻图片区下方，右侧与图片列表右缘对齐，
+	  不遮挡图片，也不沉到完成大面板底部；图片区按内容包围盒计算，过矮时把卡片收回完成层内*/
 	box = completeItemsExtent(fit.items, fitW, COMPLETE_GAP);
 	listBottom = COMPLETE_TOP + listH;
-	imageLeft = COMPLETE_INSET + COMPLETE_SHADOW;
 	imageTop = COMPLETE_TOP + COMPLETE_SHADOW;
-	imageRight = imageLeft + box.width;
 	imageBottom = Math.min(imageTop + box.height, listBottom);
 	cardTop = imageBottom + COMPLETE_CARD_GAP;
 	maxTop = Math.max(0, completeH - cardH - COMPLETE_INSET);
 	if (cardTop > maxTop) cardTop = maxTop;
 	if (cardTop < 0) cardTop = 0;
 	minLeft = COMPLETE_INSET;
-	maxLeft = Math.max(minLeft, completeW - cardW - COMPLETE_INSET);
-	cardLeft = imageRight - cardW;
+	cardLeft = completeW - COMPLETE_INSET - cardW;
 	if (cardLeft < minLeft) cardLeft = minLeft;
-	if (cardLeft > maxLeft) cardLeft = maxLeft;
 	if (card.style.left !== Math.round(cardLeft) + "px") card.style.left = Math.round(cardLeft) + "px";
 	if (card.style.top !== Math.round(cardTop) + "px") card.style.top = Math.round(cardTop) + "px";
 	if (card.style.right !== "auto") card.style.right = "auto";
