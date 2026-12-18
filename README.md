@@ -415,7 +415,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `scopeWidth` | `number \| string` | `500` | PC 编辑区宽度；可写数字、百分比或 `"auto"`，百分比以挂载容器宽度为基准，`"auto"` 等同 `"100%"` |
-| `scopeHeight` | `number \| string` | `500` | PC 编辑区高度；数字为像素，百分比或 `"auto"` 以当前截框宽度为基准，`"auto"` 等同 `"100%"`（与截框同宽的正方形） |
+| `scopeHeight` | `number \| string` | `500` | PC 编辑区高度（sh）。百分比或 `"auto"` 直接取当前截框实际宽度的百分比（`"auto"` 等同 `"100%"`）；当 sh 与 `scopeWidth`（sw）都是固定数值时，按 `sh / sw` 的比例随当前截框实际宽度换算；当 sh 为固定数值而 `scopeWidth`（sw）为百分比 / `"auto"` 时，高度直接取 sh 的参数值，不做上限限制 |
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `min` | `number` | `50` | 截框允许的最小尺寸 |
 | `max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比缩放到能取到的最大尺寸，并随视口 / 截图区变化自动调整 |
@@ -477,14 +477,14 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | 强制设备：`"auto"` 按视口宽度自动判断；`"mobile"` 强制手机端布局；`"pc"` 强制 PC 布局；强制值优先于 `mobile: false`，视口变化不再切换布局 |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端；详细请看[移动端适配](#移动端适配) |
-| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑，百分比或 `"auto"` 以当前截框宽度为基准，默认 `100%` 即与截框同宽的正方形；只影响移动端；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑：百分比或 `"auto"` 取当前截框实际宽度的百分比，sh 与 `mobileScopeWidth` 都是固定数值时按 `sh / sw` 比例换算，sh 为固定数值而 sw 为百分比 / `"auto"` 时直接取 sh 参数值且不做上限限制；默认 `100%` 即与截框同宽的正方形；只影响移动端；详细请看[移动端适配](#移动端适配) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览配置：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 才跟随全局 `preview`；也可直接写数字、百分比、`[宽, 高]` 或数组，规则与 `preview` 完全一致；详细请看[移动端适配](#移动端适配) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
 | `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 
-> `scopeWidth` / `scopeHeight` 只作用于 PC，`mobileScopeWidth` / `mobileScopeHeight` 只作用于移动端。四个参数都可写数字、百分比或 `"auto"`：**宽度**的百分比与 `"auto"` 以挂载容器宽度（不是视口宽度）为基准，**高度**的百分比与 `"auto"` 以当前截框宽度为基准；`"auto"` 等同 `"100%"`。
+> `scopeWidth` / `scopeHeight` 只作用于 PC，`mobileScopeWidth` / `mobileScopeHeight` 只作用于移动端。四个参数都可写数字、百分比或 `"auto"`。**宽度（sw）**的百分比与 `"auto"` 以挂载容器宽度（不是视口宽度）为基准，`"auto"` 等同 `"100%"`；**高度（sh）**按三条规则解析：sh 为百分比或 `"auto"` 时直接取当前截框实际宽度的百分比；sh 与 sw 都是固定数值时按 `sh / sw` 的比例随当前截框宽度换算；sh 为固定数值而 sw 为百分比 / `"auto"` 时高度直接取 sh 的参数值，不做上限限制。
 >
 > 窗口尺寸变化时会自动重算布局并即时切换 PC / 移动端，已载入的图片、旋转和特效都会保留。
 >
@@ -1792,7 +1792,7 @@ window.ShearPhoto.loadScript(url, {
 | 区域 | 移动端表现 |
 | --- | --- |
 | 截图特效栏 | 固定在截图区左侧，宽度由 `effectsWidth` 决定（默认 `"auto"`，由内容自动撑开），高度与截图区一致；`HTML5Effects: false` 或特效栏关闭时不占宽度 |
-| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；宽度百分比与 `"auto"` 以容器宽度为基准，高度百分比与 `"auto"` 以当前截框宽度为基准 |
+| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；宽度百分比与 `"auto"` 以容器宽度为基准；高度百分比与 `"auto"` 以当前截框实际宽度为基准，sh 与 sw 都是固定数值时按 `sh / sw` 比例换算，sh 固定而 sw 为百分比 / `"auto"` 时直接取 sh 值且不限制高度 |
 | 操作工具条 | 占满整行，旋转、缩放、保存按钮自动换行 |
 | 即时预览 | 默认 `mobilePreview: false` 不显示移动端预览；设为 `"auto"` 跟随全局 `preview`，也可单独设置移动端尺寸 |
 | 选择入口 | 三个入口按剩余数量在选图区垂直居中排布；按钮 168×56，间距随屏幕宽度自适应（最大 40px），降低误触 |

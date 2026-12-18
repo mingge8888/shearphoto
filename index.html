@@ -9,7 +9,7 @@
 		<title>ShearPhoto3.0正式版_支持HTML5头像截取工具_JS截图_切图插件_数码照片压缩截图插件_商品图片编辑_在线拍照截图</title>
 		<link rel="icon" href="favicon.ico" sizes="any" />
 		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-		<script type="text/javascript" src="shearphoto_common/core/ShearPhoto.js?v=20261218height"></script>
+		<script type="text/javascript" src="shearphoto_common/core/ShearPhoto.js?v=20261218height2"></script>
 		<!-- 语言包不预加载：核心按 init 的 lang 或切换时的选择按需加载单个语言 -->
 
 		<!--
@@ -46,7 +46,7 @@ const baseOptions = {
 	uploadUrl: "/api/shearphoto",    // 后端保存接口；localSave: true 时不请求
 	extraParams: { userId: 1, token: "demo-token" }, // 额外提交参数
 	scopeWidth: 500,                 // 编辑区宽
-	scopeHeight: 500,                // 编辑区高（数字像素；百分比/auto 以当前截框宽度为基准）
+	scopeHeight: 500,                // 编辑区高（百分比/auto 取当前截框实际宽度百分比；sh、sw 都固定数值时按 sh/sw 比例；sh 固定而 sw 百分比/auto 时直接取 sh 值）
 	proportional: [1, "35%", "35%"], // [宽高比, 截框宽, 截框高]
 	outputSizes: [250, 100, 50],     // 输出尺寸上限（必填，数量=生成张数）
 	preview: ["12%"],                // 预览框尺寸
