@@ -29,7 +29,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-isolated2";
+const WORKER_VERSION = "3.0.4-isolated3";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -590,6 +590,48 @@ function resolveUrl(base, url) {
 		return url;
 	}
 	return base + url;
+}
+
+/*Worker 脚本统一走 Blob：原生部署也先取 xxx-worker.js 文本再包成 Blob 地址，
+  确保 Worker 只在 Blob 中执行、不会作为页面脚本加载；取过的地址复用同一个 Blob URL*/
+const workerBlobUrls = Object.create(null);
+function resolveWorkerBlob(url) {
+	const cached = workerBlobUrls[url];
+	if (cached) return Promise.resolve(cached);
+	return new Promise(function(resolve, reject) {
+		const create = function(text) {
+			try {
+				if (!text) throw new Error("Worker 脚本为空");
+				const blobUrl = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+				workerBlobUrls[url] = blobUrl;
+				resolve(blobUrl);
+			} catch (error) {
+				reject(error);
+			}
+		};
+		if (typeof fetch === "function") {
+			fetch(url, { credentials: "same-origin" }).then(function(response) {
+				if (!response.ok) throw new Error("Worker 脚本加载失败：" + response.status);
+				return response.text();
+			}).then(create, reject);
+			return;
+		}
+		/*没有 fetch 的旧环境退回 XHR*/
+		try {
+			const xhr = new XMLHttpRequest();
+			xhr.open("GET", url, true);
+			xhr.onload = function() {
+				if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) create(xhr.responseText);
+				else reject(new Error("Worker 脚本加载失败：" + xhr.status));
+			};
+			xhr.onerror = function() {
+				reject(new Error("Worker 脚本加载失败"));
+			};
+			xhr.send();
+		} catch (error) {
+			reject(error);
+		}
+	});
 }
 
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
@@ -2570,13 +2612,14 @@ function heicDecodeError(error) {
 	return err;
 }
 
-/*Worker 脚本地址：打包器接管时由适配层懒加载 HEIC 源码并返回 Blob 地址；原生用法直接指向插件文件*/
+/*Worker 脚本地址：打包器接管时由适配层懒加载 HEIC 源码并返回 Blob 地址；
+  原生用法同样取插件脚本文本后包成 Blob 地址，Worker 只执行 Blob 中的 xxx-worker.js*/
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
 	const loader = window.shearphoto.pluginLoader;
 	const task = loader && typeof loader.heicWorker === "function" ?
 		Promise.resolve(loader.heicWorker()) :
-		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
+		resolveWorkerBlob(resolveUrl(pluginBase(), `shearphoto-heic-worker.js?v=${WORKER_VERSION}`));
 	return task.then(function(url) {
 		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
 		heicWorkerUrl = url;
@@ -12031,7 +12074,9 @@ window.shearphoto.effectWorker = {
 			/*loader 返回 Promise 时交给 acquire 等待，避免源码未就绪就误回退主线程*/
 			if (url && typeof url.then === "function") return false;
 		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+			/*原生部署也走 Blob：仅复用已取好的 Blob 地址，取脚本是异步过程交给 acquire()*/
+			url = workerBlobUrls[resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`)] || "";
+			if (!url) return false;
 		}
 		return this.open(url);
 	},
@@ -12050,7 +12095,7 @@ window.shearphoto.effectWorker = {
 				return Promise.resolve(false);
 			}
 		} else {
-			url = resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`);
+			url = resolveWorkerBlob(resolveUrl(pluginBase(), `shearphoto-gif-effects-worker.js?v=${WORKER_VERSION}`));
 		}
 		if (url && typeof url.then === "function") {
 			return Promise.resolve(url).then(function(resolved) {

@@ -1,5 +1,4 @@
 import type { Frame, Gif } from './types'
-import { createWorker } from './create-worker'
 import { decode } from './decode'
 import { deinterlace } from './deinterlace'
 import { lzwDecode } from './lzw-decode'
@@ -17,22 +16,8 @@ export interface DecodeFramesOptions {
   range?: number[]
 }
 
-export interface DecodeFramesInWorkerOptions extends DecodeFramesOptions {
-  workerUrl: string
-}
-
-export function decodeFrames(source: BufferSource, options: DecodeFramesInWorkerOptions): Promise<DecodedFrame[]>
-export function decodeFrames(source: BufferSource, options?: DecodeFramesOptions): DecodedFrame[]
-export function decodeFrames(source: BufferSource, options?: DecodeFramesOptions | DecodeFramesInWorkerOptions): any {
+export function decodeFrames(source: BufferSource, options?: DecodeFramesOptions): DecodedFrame[] {
   const array = resovleSource(source, 'uint8Array')
-
-  if ((options as any)?.workerUrl) {
-    return createWorker({ workerUrl: (options as any).workerUrl }).call(
-      'frames:decode',
-      array,
-      [array.buffer],
-    )
-  }
 
   const {
     gif = decode(source),

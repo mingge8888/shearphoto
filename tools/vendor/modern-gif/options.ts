@@ -9,8 +9,6 @@ export interface EncoderOptions extends Partial<Omit<Gif, 'width' | 'height' | '
   frames?: Array<UnencodedFrame>
   /** Enable debug mode to view the execution time log */
   debug?: boolean
-  /** Worker script url */
-  workerUrl?: string
   /** Max colors count 2-255 */
   maxColors?: number
   /** Palette premultipliedAlpha */

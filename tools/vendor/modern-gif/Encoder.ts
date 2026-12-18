@@ -1,7 +1,6 @@
 import type { EncoderOptions } from './options'
 import type { EncodingFrame, UnencodedFrame } from './types'
 import { Palette } from 'modern-palette'
-import { createWorker } from './create-worker'
 import { Logger } from './Logger'
 import { CropIndexedFrame, EncodeGif, EncodeIndexdFrame, FrameToIndexedFrame } from './transformers'
 import { loadImage, resovleSource } from './utils'
@@ -20,7 +19,6 @@ export class Encoder {
   protected _config: EncoderConfig
   protected _encodingFrames: Array<EncodingFrame> = []
   protected _encodeUUID = 0
-  protected _worker?: ReturnType<typeof createWorker>
 
   constructor(options: EncoderOptions) {
     this._logger = new Logger(Boolean(options.debug))
@@ -30,13 +28,7 @@ export class Encoder {
       premultipliedAlpha: this._config.premultipliedAlpha,
       tint: this._config.tint,
     })
-    if (this._config.workerUrl) {
-      this._worker = createWorker({ workerUrl: this._config.workerUrl })
-      this._worker.call('encoder:init', options)
-    }
-    else {
-      this._config.frames?.forEach(frame => this.encode(frame))
-    }
+    this._config.frames?.forEach(frame => this.encode(frame))
   }
 
   protected _resolveOptions(options: EncoderOptions): EncoderConfig {
@@ -69,17 +61,6 @@ export class Encoder {
   }
 
   async encode(frame: UnencodedFrame): Promise<void> {
-    if (this._worker) {
-      let transfer: any | undefined
-      if (ArrayBuffer.isView(frame.data)) {
-        transfer = [frame.data.buffer]
-      }
-      else if (frame.data instanceof ArrayBuffer) {
-        transfer = [frame.data]
-      }
-      return this._worker.call('encoder:encode', frame, transfer)
-    }
-
     const id = this._encodeUUID
     this._encodeUUID++
 
@@ -118,10 +99,6 @@ export class Encoder {
   async flush(format: 'blob'): Promise<Blob>
   async flush(format?: 'arrayBuffer'): Promise<ArrayBuffer>
   async flush(format?: string): Promise<any> {
-    if (this._worker) {
-      return this._worker.call('encoder:flush', format)
-    }
-
     this._logger.time('palette:generate')
     const colors = await this._palette.generate()
     this._logger.timeEnd('palette:generate')

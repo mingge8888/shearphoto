@@ -1807,49 +1807,6 @@ self.onmessage = function(event) {
     return gif;
   }
 
-  // tools/vendor/modern-gif/create-worker.ts
-  function createWorker(options) {
-    const callbacks = /* @__PURE__ */ new Map();
-    const { workerUrl } = options;
-    let { workerNumber = 1 } = options;
-    const workers = [...Array.from({ length: workerUrl ? workerNumber : 0 })].map(() => {
-      try {
-        const worker = new Worker(workerUrl);
-        worker.onmessage = onMessage;
-        return worker;
-      } catch (err) {
-        console.warn(err);
-        return null;
-      }
-    }).filter(Boolean);
-    workerNumber = workers.length;
-    function onMessage(event) {
-      var _a;
-      const { id, data } = event.data;
-      (_a = callbacks.get(id)) == null ? void 0 : _a(data);
-      callbacks.delete(id);
-    }
-    const getWorker = /* @__PURE__ */ (function() {
-      let id = 0;
-      return (index) => workers[(index != null ? index : id++) % workerNumber];
-    })();
-    const call = /* @__PURE__ */ (function() {
-      let id = 0;
-      return (type, data, transfer, index) => {
-        return new Promise((resolve) => {
-          const worker = getWorker(index);
-          if (!worker)
-            return resolve(void 0);
-          callbacks.set(id, resolve);
-          worker.postMessage({ id: id++, type, data }, { transfer });
-        });
-      };
-    })();
-    return {
-      call
-    };
-  }
-
   // tools/vendor/modern-gif/deinterlace.ts
   function deinterlace(pixels, width) {
     const newPixels = new Uint8Array(pixels.length);
@@ -1951,13 +1908,6 @@ self.onmessage = function(event) {
   // tools/vendor/modern-gif/decode-frames.ts
   function decodeFrames(source, options) {
     const array = resovleSource(source, "uint8Array");
-    if (options == null ? void 0 : options.workerUrl) {
-      return createWorker({ workerUrl: options.workerUrl }).call(
-        "frames:decode",
-        array,
-        [array.buffer]
-      );
-    }
     const {
       gif = decode(source),
       range
@@ -4110,7 +4060,6 @@ self.onmessage = function(event) {
       __publicField(this, "_config");
       __publicField(this, "_encodingFrames", []);
       __publicField(this, "_encodeUUID", 0);
-      __publicField(this, "_worker");
       var _a;
       this._logger = new Logger(Boolean(options.debug));
       this._config = this._resolveOptions(options);
@@ -4119,12 +4068,7 @@ self.onmessage = function(event) {
         premultipliedAlpha: this._config.premultipliedAlpha,
         tint: this._config.tint
       });
-      if (this._config.workerUrl) {
-        this._worker = createWorker({ workerUrl: this._config.workerUrl });
-        this._worker.call("encoder:init", options);
-      } else {
-        (_a = this._config.frames) == null ? void 0 : _a.forEach((frame) => this.encode(frame));
-      }
+      (_a = this._config.frames) == null ? void 0 : _a.forEach((frame) => this.encode(frame));
     }
     _resolveOptions(options) {
       ["width", "height"].forEach((key) => {
@@ -4149,15 +4093,6 @@ self.onmessage = function(event) {
       });
     }
     async encode(frame) {
-      if (this._worker) {
-        let transfer;
-        if (ArrayBuffer.isView(frame.data)) {
-          transfer = [frame.data.buffer];
-        } else if (frame.data instanceof ArrayBuffer) {
-          transfer = [frame.data];
-        }
-        return this._worker.call("encoder:encode", frame, transfer);
-      }
       const id = this._encodeUUID;
       this._encodeUUID++;
       const {
@@ -4183,9 +4118,6 @@ self.onmessage = function(event) {
       }
     }
     async flush(format) {
-      if (this._worker) {
-        return this._worker.call("encoder:flush", format);
-      }
       this._logger.time("palette:generate");
       const colors = await this._palette.generate();
       this._logger.timeEnd("palette:generate");
