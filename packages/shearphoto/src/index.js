@@ -29,9 +29,63 @@ function loadCore() {
   effects 同理只在主线程兜底特效时加载 psLib*/
 var pluginModules = {
 	"gif": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif.js"); },
-	"heic": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js"); },
 	"effects": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js"); }
 };
+
+/*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
+  同一份源码供 Worker（Blob URL）和主线程兜底（Blob 脚本）复用，只下载一次*/
+var heicSource = "";
+var heicSourceTask = null;
+var heicWorkerUrl = "";
+function loadHeicSource() {
+	if (heicSource) return Promise.resolve(heicSource);
+	if (heicSourceTask) return heicSourceTask;
+	heicSourceTask = import("./heic-worker-source.js").then(function(mod) {
+		heicSource = mod.default || "";
+		heicSourceTask = null;
+		return heicSource;
+	}, function(error) {
+		heicSourceTask = null;
+		throw error;
+	});
+	return heicSourceTask;
+}
+
+function heicWorkerUrlReady() {
+	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
+	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return Promise.resolve("");
+	return loadHeicSource().then(function(source) {
+		if (!source) return "";
+		heicWorkerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+		return heicWorkerUrl;
+	}, function() {
+		return "";
+	});
+}
+
+function loadHeicScript() {
+	return loadHeicSource().then(function(source) {
+		if (!source) throw new Error("HEIC 解码器源码为空");
+		if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+			throw new Error("当前环境不支持 Blob 脚本");
+		}
+		var url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+		return new Promise(function(resolve, reject) {
+			var script = document.createElement("script");
+			script.async = true;
+			script.src = url;
+			script.onload = function() {
+				URL.revokeObjectURL(url);
+				resolve();
+			};
+			script.onerror = function() {
+				URL.revokeObjectURL(url);
+				reject(new Error("HEIC 解码器加载失败"));
+			};
+			(document.head || document.body).appendChild(script);
+		});
+	});
+}
 
 /*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），不占首屏：
   组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回空串，核心自动回退主线程*/
@@ -68,6 +122,7 @@ function installPluginLoader(Core) {
 	warmWorkerSource();
 	Core.setPluginLoader({
 		script: function(name) {
+			if (name === "heic") return loadHeicScript();
 			var load = pluginModules[name];
 			return load ? load() : Promise.reject(new Error("未知插件：" + name));
 		},
@@ -75,7 +130,9 @@ function installPluginLoader(Core) {
 			return import(`../../../shearphoto_common/core/shearphoto-plugin/lang/${code}.mjs`);
 		},
 		/*交给核心的 Worker 脚本地址：拿不到可用地址时核心退回主线程，不影响功能*/
-		worker: effectWorkerUrl
+		worker: effectWorkerUrl,
+		/*HEIC 专用 Worker：首次导入 HEIC 时才懒加载源码并生成 Blob 地址*/
+		heicWorker: heicWorkerUrlReady
 	});
 }
 

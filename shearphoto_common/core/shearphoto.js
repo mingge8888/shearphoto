@@ -29,7 +29,7 @@ const CORE_BASE = (function() {
 	return src ? src.slice(0, src.lastIndexOf("/") + 1) : "";
 })();
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步升级*/
-const WORKER_VERSION = "3.0.4-workeropt1";
+const WORKER_VERSION = "3.0.4-heicworker1";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -2534,9 +2534,201 @@ function isHeicUrl(url) {
 }
 
 /*--------------------------HEIC 能力接口开始-------------------------------------------------------------------------------*/
+/*支持 Worker 时：HEIC 解码在独立 Worker 内完成，主线程不下载、不执行 1.3MB 解码器；
+  浏览器不支持 Worker / 缺少 OffscreenCanvas / Worker 失败时才按需加载 shearphoto-heic.js 主线程兜底。*/
 let heicDecoderLoading = null;
+let heicWorker = null;
+let heicWorkerTask = null;
+let heicWorkerUrl = "";
+let heicWorkerSupportedCache = null;
+let heicWorkerSeq = 0;
+let heicWorkerPending = {};
+let heicWorkerIdleTimer = 0;
+const HEIC_WORKER_TIMEOUT = 60000;
+const HEIC_WORKER_IDLE_MS = 30000;
 
-/*按需加载 HEIC 解码器：只有第一次导入 HEIC 时才下载，普通图片不受影响*/
+/*能力检测只算一次：环境不会在运行期变化*/
+function heicWorkerSupported() {
+	if (heicWorkerSupportedCache === null) {
+		heicWorkerSupportedCache = !!(typeof Worker !== "undefined" && typeof Blob !== "undefined" &&
+			typeof OffscreenCanvas !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
+	}
+	return heicWorkerSupportedCache;
+}
+
+function heicFallbackError(error) {
+	const errorText = t("error.heic.decoderLoad");
+	const err = error instanceof Error ? error : new Error(error && error.message ? error.message : errorText);
+	err.heicFallback = true;
+	return err;
+}
+
+function heicDecodeError(error) {
+	const message = error && error.message ? error.message : (typeof error === "string" ? error : t("error.heic.convert"));
+	const err = new Error(message);
+	err.heicFallback = false;
+	return err;
+}
+
+/*Worker 脚本地址：打包器接管时由适配层懒加载 HEIC 源码并返回 Blob 地址；原生用法直接指向插件文件*/
+function heicWorkerUrlReady() {
+	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
+	const loader = window.shearphoto.pluginLoader;
+	const task = loader && typeof loader.heicWorker === "function" ?
+		Promise.resolve(loader.heicWorker()) :
+		Promise.resolve(resolveUrl(pluginBase(), `shearphoto-heic.js?v=${WORKER_VERSION}`));
+	return task.then(function(url) {
+		if (!url) throw heicFallbackError(new Error(t("error.heic.decoderLoad")));
+		heicWorkerUrl = url;
+		return url;
+	}, function(error) {
+		throw heicFallbackError(error);
+	});
+}
+
+function releaseHeicWorker() {
+	if (heicWorkerIdleTimer) {
+		clearTimeout(heicWorkerIdleTimer);
+		heicWorkerIdleTimer = 0;
+	}
+	const worker = heicWorker;
+	heicWorker = null;
+	if (!worker) return;
+	try {
+		worker.terminate();
+	} catch (error) {}
+}
+
+function heicWorkerFailAll(error) {
+	const pending = heicWorkerPending;
+	heicWorkerPending = {};
+	let key;
+	for (key in pending) {
+		if (!Object.prototype.hasOwnProperty.call(pending, key)) continue;
+		clearTimeout(pending[key].timer);
+		pending[key].reject(error);
+	}
+	releaseHeicWorker();
+}
+
+function heicWorkerMaybeIdle() {
+	const pending = heicWorkerPending;
+	let key;
+	for (key in pending) {
+		if (Object.prototype.hasOwnProperty.call(pending, key)) return;
+	}
+	if (heicWorkerIdleTimer) clearTimeout(heicWorkerIdleTimer);
+	heicWorkerIdleTimer = setTimeout(function() {
+		heicWorkerIdleTimer = 0;
+		releaseHeicWorker();
+	}, HEIC_WORKER_IDLE_MS);
+}
+
+function getHeicWorker() {
+	if (heicWorker) return Promise.resolve(heicWorker);
+	if (heicWorkerTask) return heicWorkerTask;
+	heicWorkerTask = heicWorkerUrlReady().then(function(url) {
+		let worker;
+		try {
+			worker = new Worker(url);
+		} catch (error) {
+			throw heicFallbackError(error);
+		}
+		worker.onmessage = function(event) {
+			const data = event.data || {};
+			const task = heicWorkerPending[data.id];
+			if (!task) return;
+			delete heicWorkerPending[data.id];
+			clearTimeout(task.timer);
+			if (data.error) {
+				/*ERR_CANVAS / ERR_DOM 属于 Worker 环境能力问题，交给主线程兜底；其余按解码失败处理*/
+				task.reject(/^(ERR_CANVAS|ERR_DOM)/.test(String(data.error)) ?
+					heicFallbackError(new Error(data.error)) : heicDecodeError(data.error));
+			} else if (data.blob) {
+				task.resolve(data.blob);
+			} else {
+				task.reject(heicDecodeError(t("error.heic.convert")));
+			}
+			heicWorkerMaybeIdle();
+		};
+		worker.onerror = function(event) {
+			heicWorkerTask = null;
+			heicWorkerFailAll(heicFallbackError(new Error(event && event.message ? event.message : t("error.heic.decoderLoad"))));
+		};
+		heicWorker = worker;
+		heicWorkerTask = null;
+		return worker;
+	}, function(error) {
+		heicWorkerTask = null;
+		throw error && error.heicFallback !== undefined ? error : heicFallbackError(error);
+	});
+	return heicWorkerTask;
+}
+
+/*读取 Blob 为可转移的 ArrayBuffer：优先 Blob.arrayBuffer，旧环境退回 FileReader*/
+function readHeicBuffer(blob, success, fail) {
+	if (blob && typeof blob.arrayBuffer === "function") {
+		blob.arrayBuffer().then(success, fail);
+		return;
+	}
+	if (typeof FileReader === "undefined") {
+		fail(new Error(t("error.heic.read")));
+		return;
+	}
+	const reader = new FileReader();
+	reader.onload = function() {
+		success(reader.result);
+	};
+	reader.onerror = function() {
+		fail(new Error(t("error.heic.read")));
+	};
+	reader.readAsArrayBuffer(blob);
+}
+
+function decodeHeicWithWorker(blob) {
+	return new Promise(function(resolve, reject) {
+		if (!heicWorkerSupported()) {
+			reject(heicFallbackError(new Error(t("error.heic.unsupported"))));
+			return;
+		}
+		readHeicBuffer(blob, function(buffer) {
+			getHeicWorker().then(function(worker) {
+				if (heicWorkerIdleTimer) {
+					clearTimeout(heicWorkerIdleTimer);
+					heicWorkerIdleTimer = 0;
+				}
+				const id = ++heicWorkerSeq;
+				const timer = setTimeout(function() {
+					const task = heicWorkerPending[id];
+					if (!task) return;
+					delete heicWorkerPending[id];
+					task.reject(heicFallbackError(new Error(t("error.heic.convert"))));
+					heicWorkerFailAll(heicFallbackError(new Error(t("error.heic.convert"))));
+				}, HEIC_WORKER_TIMEOUT);
+				heicWorkerPending[id] = {
+					resolve: resolve,
+					reject: reject,
+					timer: timer
+				};
+				try {
+					worker.postMessage({ id: id, buffer: buffer }, [buffer]);
+				} catch (error) {
+					const task = heicWorkerPending[id];
+					delete heicWorkerPending[id];
+					if (task) clearTimeout(task.timer);
+					reject(heicFallbackError(error));
+					heicWorkerMaybeIdle();
+				}
+			}, function(error) {
+				reject(error && error.heicFallback !== undefined ? error : heicFallbackError(error));
+			});
+		}, function(error) {
+			reject(heicFallbackError(error));
+		});
+	});
+}
+
+/*按需加载 HEIC 主线程兜底解码器：只有 Worker 不可用或失败时才下载 shearphoto-heic.js*/
 function loadHeicDecoder(success, fail) {
 	if (window.shearphotos && typeof window.shearphotos.heic2any === "function") {
 		success();
@@ -2570,8 +2762,7 @@ function loadHeicDecoder(success, fail) {
 	});
 }
 
-/*HEIC 转码（调用解码器、结果归一、错误兜底）全部在 shearphoto-heic.js 的「HEIC 引擎」段里，
-  核心只保留按需加载与本次转发。*/
+/*主线程 HEIC 引擎：解码器由 shearphoto-heic.js 的「HEIC 引擎」段登记，核心只保留加载与转发*/
 let heicEngine = null;
 
 /*HEIC 引擎登记在页面命名空间：解码器被另一个核心按 URL 去重加载时，这里零请求取回同一个引擎*/
@@ -2579,8 +2770,7 @@ const HEIC_HOST = {
 	t: t
 };
 
-/*把 HEIC / HEIF 转成 PNG Blob，避免先转 JPEG 再截图造成二次有损压缩*/
-function convertHeic(blob, success, fail) {
+function convertHeicMain(blob, success, fail) {
 	loadHeicDecoder(function() {
 		const engine = heicEngine || (window.shearphotos && window.shearphotos.heicEngine);
 		if (!engine) {
@@ -2594,7 +2784,17 @@ function convertHeic(blob, success, fail) {
 		});
 	}, fail);
 }
-/*--------------------------HEIC 能力接口结束-------------------------------------------------------------------------------*/
+
+/*把 HEIC / HEIF 转成 PNG Blob：Worker 优先，失败或环境不支持时走主线程兜底*/
+function convertHeic(blob, success, fail) {
+	decodeHeicWithWorker(blob).then(success, function(error) {
+		if (error && error.heicFallback === false) {
+			fail(error);
+			return;
+		}
+		convertHeicMain(blob, success, fail);
+	});
+}
 
 function isGifType(type) {
 	return String(type || "").toLowerCase() === "image/gif";
