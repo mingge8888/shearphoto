@@ -52,7 +52,7 @@ const baseOptions = {
 	preview: ["12%"],                            // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
 	previewRound: true,                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
 	roundCrop: true,                             // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
-	loadTip: false,                              // 导入图片后是否显示“可以拖动或拉伸蓝边框进行截图”的顶部提示
+	loadTip: false,                              // 外部接口操作时是否显示顶部 tip 提示（默认 false）
 	HTML5Effects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 	HTML5ZIP: [1200, 1],                         // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
 	translate3d: true,                           // 是否使用 translate3d 移动大图（GPU 加速）

@@ -195,7 +195,7 @@ import "shearphoto/shearphoto.css";
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
 | `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
-| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示 |
+| `loadTip` | `boolean` | `false` | 外部接口操作时是否显示顶部 tip 提示；`false` 时不显示 |
 | `traverse` | `boolean` | `true` | 拖动截框时大图是否跟随移动 |
 | `translate3d` | `boolean` | `false` | 是否使用 `translate3d` 移动 |
 | `album` | `array \| { list, text, title, show } \| false` | `false` | 相册数据，格式 `[{ src, url }]`；也可用 `{ list, text, title, show }` 把相册数据、按钮文案、弹窗标题和显隐放在同一个参数里；默认关闭，需要时传入 |

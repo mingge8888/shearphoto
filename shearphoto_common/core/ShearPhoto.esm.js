@@ -4793,8 +4793,8 @@ const ShearPhotoDefaults = {
 	roundCrop: false,
 	/*移动端截框是否圆形；默认 "auto" 跟随 roundCrop，显式 true/false 时移动端优先*/
 	mobileRoundCrop: "auto",
-	/*导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示*/
-	loadTip: true,
+	/*外部接口操作时是否显示顶部 tip 提示；默认 false*/
+	loadTip: false,
 	traverse: true,
 	translate3d: false,
 	/*移动端自适应：默认开启，按容器宽度收缩编辑区；forceDevice 可强制布局*/
@@ -6057,7 +6057,7 @@ function normalizeInitOptions(arg) {
 	arg.allowResize = arg.allowResize !== false;
 	arg.mobileAllowResize = followsGlobal(arg.mobileAllowResize) ? "auto" : arg.mobileAllowResize !== false;
 	arg.mobilePinch = arg.mobilePinch !== false;
-	arg.loadTip = arg.loadTip !== false;
+	arg.loadTip = !!arg.loadTip;
 	arg.roundCrop = !!arg.roundCrop;
 	if (arg.mobileRoundCrop !== true && arg.mobileRoundCrop !== false && arg.mobileRoundCrop !== "auto") {
 		arg.mobileRoundCrop = defaults.mobileRoundCrop;

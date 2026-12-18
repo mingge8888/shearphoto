@@ -423,7 +423,7 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
 | `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
-| `loadTip` | `boolean` | `true` | 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；`false` 时不显示，并同时收起加载中的提示 |
+| `loadTip` | `boolean` | `false` | 外部接口操作时是否显示顶部 tip 提示；`false` 时不显示，并同时收起加载中的提示 |
 
 ### 预览与外观
 

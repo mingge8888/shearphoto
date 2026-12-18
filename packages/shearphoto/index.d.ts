@@ -192,7 +192,7 @@ export interface ShearPhotoOptions {
 	allowResize?: boolean;
 	/** 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，比例非 1:1 时为椭圆；默认 false */
 	roundCrop?: boolean;
-	/** 导入图片成功后是否显示“可以拖动或拉伸蓝边框进行截图”提示；默认 true */
+	/** 外部接口操作时是否显示顶部 tip 提示；默认 false */
 	loadTip?: boolean;
 	traverse?: boolean;
 	translate3d?: boolean;

@@ -496,7 +496,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
 | `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
-| `loadTip` | `boolean` | `true` | Whether to show the “可以拖动或拉伸蓝边框进行截图” tip after an image loads; when `false`, the tip is skipped and any loading tip is dismissed as well |
+| `loadTip` | `boolean` | `false` | Whether to show the top tip during external API operations; when `false`, the tip is not shown and any loading tip is dismissed as well |
 
 ### Preview and appearance
 
