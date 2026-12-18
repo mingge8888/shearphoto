@@ -2011,7 +2011,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：shearphoto 3.0.6
+- 版本：shearphoto 3.0.7
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，
