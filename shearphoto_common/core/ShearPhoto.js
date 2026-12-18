@@ -4277,6 +4277,34 @@ function bindCompleteImageSize(instance, node, entry) {
 	};
 }
 
+/*计算图片流式排版后的实际内容包围尺寸（宽/高），用于把完成卡片贴到图片区域外的右下角*/
+function completeItemsExtent(items, areaW, gap) {
+	let rowW = 0;
+	let rowH = 0;
+	let top = 0;
+	let maxRight = 0;
+	let maxBottom = 0;
+	let w;
+	let h;
+	let x;
+	let i;
+	for (i = 0; i < items.length; i++) {
+		w = items[i][0];
+		h = items[i][1];
+		if (rowW > 0 && rowW + gap + w > areaW) {
+			top += rowH + gap;
+			rowW = 0;
+			rowH = 0;
+		}
+		x = rowW > 0 ? rowW + gap : 0;
+		if (x + w > maxRight) maxRight = x + w;
+		if (top + h > maxBottom) maxBottom = top + h;
+		rowW = x + w;
+		if (h > rowH) rowH = h;
+	}
+	return { width: maxRight, height: maxBottom };
+}
+
 /*
  * 完成界面图片排版：所有输出共用同一个缩放系数，先按实测卡片高预留底部区域，
  * 图片在剩余区域里从左到右流式摆放；图多又大时按可读下限缩放并允许纵向滚动，原图不裁剪。
@@ -4293,13 +4321,24 @@ function layoutCompleteImages(instance) {
 	let completeH;
 	let compact;
 	let cardH;
-	let cardRight;
-	let cardBottom;
+	let cardW;
 	let reserve;
 	let listW;
 	let listH;
+	let listBottom;
 	let areaW;
 	let areaH;
+	let fitW;
+	let box;
+	let imageLeft;
+	let imageTop;
+	let imageRight;
+	let imageBottom;
+	let cardLeft;
+	let cardTop;
+	let minLeft;
+	let maxLeft;
+	let maxTop;
 	let fit;
 	let prev;
 	let same;
@@ -4315,30 +4354,26 @@ function layoutCompleteImages(instance) {
 		instance._completeCompact = compact;
 		compact ? addClass(complete, "shearphoto-complete-compact") : removeClass(complete, "shearphoto-complete-compact");
 	}
-	/*卡片高度随宽度、语言、紧凑样式变化：三者都没变就复用上一次测量值*/
+	/*卡片尺寸随宽度、语言、紧凑样式变化：三者都没变就复用上一次测量值*/
 	if (instance._completeCardW !== completeW || instance._completeCardLang !== lang || instance._completeCardCompact !== compact) {
 		instance._completeCardW = completeW;
 		instance._completeCardLang = lang;
 		instance._completeCardCompact = compact;
 		instance._completeCardH = card.offsetHeight || 0;
+		instance._completeCardWidth = card.offsetWidth || 0;
 	}
 	cardH = instance._completeCardH || 0;
+	cardW = instance._completeCardWidth || card.offsetWidth || Math.min(280, Math.max(0, completeW - COMPLETE_INSET * 2));
 	/*卡片底距 + 与图片区间距预留给卡片，图片不会压到卡片；容器太矮时图片区保底 COMPLETE_MIN_AREA*/
 	reserve = Math.min(cardH + COMPLETE_CARD_BOTTOM + COMPLETE_CARD_GAP,
 		Math.max(0, completeH - COMPLETE_TOP - COMPLETE_MIN_AREA));
 	listW = Math.max(1, completeW - COMPLETE_INSET * 2);
 	listH = Math.max(COMPLETE_MIN_AREA, completeH - COMPLETE_TOP - reserve);
-	/*完成卡片放在图片列表区域外的右下角：右侧与图片列表右缘对齐，纵向落在图片区下方预留带内，不遮挡图片；
-	  容器过矮会超出顶部时贴顶显示*/
-	cardRight = COMPLETE_INSET;
-	cardBottom = COMPLETE_CARD_BOTTOM;
-	if (cardBottom > completeH - cardH) cardBottom = Math.max(0, completeH - cardH);
-	if (card.style.right !== cardRight + "px") card.style.right = cardRight + "px";
-	if (card.style.bottom !== cardBottom + "px") card.style.bottom = cardBottom + "px";
 	/*列表内边距留给图片外发光：排版可用区要把这圈阴影扣掉，顶部阴影才不会被裁*/
 	areaW = Math.max(1, listW - COMPLETE_SHADOW * 2);
 	areaH = Math.max(COMPLETE_MIN_AREA, listH - COMPLETE_SHADOW * 2);
-	fit = fitCompleteImages(sizes, areaW, areaH, COMPLETE_GAP, COMPLETE_MIN_SCALE);
+	fitW = areaW;
+	fit = fitCompleteImages(sizes, fitW, areaH, COMPLETE_GAP, COMPLETE_MIN_SCALE);
 	if (fit.scroll) {
 		/*要出滚动条时先量一次滚动条实际占用宽度（叠加式滚动条是 0），可用宽度扣掉它，图片才不会被压住*/
 		if (!(instance._completeScrollbar >= 0)) {
@@ -4346,13 +4381,35 @@ function layoutCompleteImages(instance) {
 			instance._completeScrollbar = Math.max(0, list.offsetWidth - list.clientWidth);
 		}
 		if (instance._completeScrollbar > 0) {
-			fit = fitCompleteImages(sizes, Math.max(1, areaW - instance._completeScrollbar), areaH, COMPLETE_GAP, COMPLETE_MIN_SCALE);
+			fitW = Math.max(1, areaW - instance._completeScrollbar);
+			fit = fitCompleteImages(sizes, fitW, areaH, COMPLETE_GAP, COMPLETE_MIN_SCALE);
 		}
 	}
+	/*完成卡片放在实际图片区域外的右下角：紧邻图片区下方并与图片右缘对齐，不遮挡图片，也不沉到完成大面板底部；
+	  图片区按内容包围盒计算，过矮/过窄时把卡片收回完成层内*/
+	box = completeItemsExtent(fit.items, fitW, COMPLETE_GAP);
+	listBottom = COMPLETE_TOP + listH;
+	imageLeft = COMPLETE_INSET + COMPLETE_SHADOW;
+	imageTop = COMPLETE_TOP + COMPLETE_SHADOW;
+	imageRight = imageLeft + box.width;
+	imageBottom = Math.min(imageTop + box.height, listBottom);
+	cardTop = imageBottom + COMPLETE_CARD_GAP;
+	maxTop = Math.max(0, completeH - cardH - COMPLETE_INSET);
+	if (cardTop > maxTop) cardTop = maxTop;
+	if (cardTop < 0) cardTop = 0;
+	minLeft = COMPLETE_INSET;
+	maxLeft = Math.max(minLeft, completeW - cardW - COMPLETE_INSET);
+	cardLeft = imageRight - cardW;
+	if (cardLeft < minLeft) cardLeft = minLeft;
+	if (cardLeft > maxLeft) cardLeft = maxLeft;
+	if (card.style.left !== Math.round(cardLeft) + "px") card.style.left = Math.round(cardLeft) + "px";
+	if (card.style.top !== Math.round(cardTop) + "px") card.style.top = Math.round(cardTop) + "px";
+	if (card.style.right !== "auto") card.style.right = "auto";
+	if (card.style.bottom !== "auto") card.style.bottom = "auto";
 	/*签名一样就不写 DOM：视口拖动时每帧都会走到这里*/
 	prev = instance._completeKey;
 	same = !!prev && prev.w === completeW && prev.h === completeH && prev.cardH === cardH &&
-		prev.scroll === fit.scroll && prev.items.length === fit.items.length;
+		prev.cardW === cardW && prev.scroll === fit.scroll && prev.items.length === fit.items.length;
 	if (same) {
 		for (i = 0; i < fit.items.length; i++) {
 			if (prev.items[i][0] !== fit.items[i][0] || prev.items[i][1] !== fit.items[i][1]) {
@@ -4362,7 +4419,7 @@ function layoutCompleteImages(instance) {
 		}
 	}
 	if (same) return;
-	instance._completeKey = { w: completeW, h: completeH, cardH: cardH, scroll: fit.scroll, items: fit.items };
+	instance._completeKey = { w: completeW, h: completeH, cardH: cardH, cardW: cardW, scroll: fit.scroll, items: fit.items };
 	for (i = 0; i < imgs.length && i < fit.items.length; i++) {
 		style = imgs[i].style;
 		if (style.width !== fit.items[i][0] + "px") style.width = fit.items[i][0] + "px";
@@ -9136,6 +9193,7 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		this._completeCard = false;
 		this._completeSizes = false;
 		this._completeCardW = 0;
+		this._completeCardWidth = 0;
 		this._completeCardLang = "";
 		this._completeCardCompact = false;
 		this._completeCardH = 0;
