@@ -42,10 +42,10 @@ async fn main() {
 npm run rust-dev
 ```
 
-等价于 `node tools/start.mjs rust`：先停掉本项目已有服务，再启动 Vite（9527）和 `cargo run`（后端 59527）。
-`cargo` 按 `CARGO_BIN` → `~/.cargo/bin/cargo` → `PATH` 的顺序查找；都没有会先询问，确认后下载官方 `rustup-init`，
+等价于 `node tools/start.mjs rust`：先停掉本项目已有服务、缺少依赖时自动执行 `npm ci`、准备 Rust 工具链，再启动 Vite（9527）和 `cargo run`（后端 59527）。
+优先用 `runtime/rust/rustup` 里已装的便携版；没有时按 `CARGO_BIN` → `~/.cargo/bin/cargo` → `PATH` 查找系统 `cargo`；都没有时会自动下载官方 `rustup-init`，
 把 stable 工具链以 minimal profile 装进仓库根目录的 `runtime/rust/rustup`（`RUSTUP_HOME` / `CARGO_HOME` 都在里面，不写用户目录）。
-`shearphoto_portable=1` 强制用 `runtime/` 里的版本，`shearphoto_no_download=1` 禁用下载，`shearphoto_install=1` 非交互终端也直接下载。
+`shearphoto_portable=1` 强制用 `runtime/` 里的版本，`shearphoto_no_download=1` 禁用自动下载。
 
 只想起后端、不要前端时，在本目录直接运行：
 
@@ -98,11 +98,11 @@ cargo run -- 8081
 ```bash
 cd shearphoto_common/server/rust
 cargo build --release
-./target/release/shearphoto
-./target/release/shearphoto 8081
+../../../runtime/rust/cache/target/release/shearphoto
+../../../runtime/rust/cache/target/release/shearphoto 8081
 ```
 
-`target/` 是生成目录，不要提交。
+`.cargo/config.toml` 把 `target-dir` 指向仓库根目录的 `runtime/rust/cache/target`，所以不会在 `server/rust` 下生成 `target/`；直接运行二进制时也请从 `server/rust` 目录执行，`saveDir` 相对路径才按预期解析。
 
 ### 1.4 停止服务
 
@@ -154,8 +154,8 @@ shearphoto_config=/path/to/custom.json cargo run
 ```
 
 - `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
-- `port` 可用 `cargo run -- 8081` 临时覆盖，命令行参数优先级高于配置文件。
-- Vite 当前把 `/api/shearphoto` 代理到 `127.0.0.1:59527`，保持默认端口最省事；改端口后要直连新地址，或自行调整代理配置。
+- `port` 可用 `cargo run -- 8081` 临时覆盖（仅影响手动直连），命令行参数优先级高于配置文件。
+- 要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.json` 的 `port`；默认代理目标是 `127.0.0.1:59527`。
 
 #### `postMaxSize`：请求体积上限
 
@@ -196,7 +196,7 @@ shearphoto_config=/path/to/custom.json cargo run
 ```
 
 - 逗号分隔；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`3/4` 等写法。
+- 支持 `1`、`0.75`、`3/4` 等写法（小数或 `/` 分数均可，不支持冒号写法）。
 - 留空 `""` 表示不校验比例。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里写 `1,0.75` 即可匹配。
 
@@ -206,7 +206,7 @@ shearphoto_config=/path/to/custom.json cargo run
 "proportionalTolerance": "auto"
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `"0"`：严格比例，100×99 也会被拒绝。
 - 数字字符串：固定像素容差，例如 `"1"`、`"2"`。
 - 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
@@ -261,7 +261,7 @@ shearphoto_config=/path/to/custom.json cargo run
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 ## 3. 请求与响应
 
@@ -337,7 +337,7 @@ fn afterSave(
 ## 5. 注意事项
 
 1. **一键启动已接好**：`npm run rust-dev` 会启动 Vite + `cargo run`；单独跑后端仍是 `cd` 到本目录 `cargo run`。
-2. **已编译验证**：Rust 1.100.1（stable）下 `cargo build` 无警告通过，接口在 macOS x86_64 上用 curl 全量验证（成功、超宽高、比例不符、非图片、超张数、编号字段、伪装扩展名、超大小、405/OPTIONS）。
+2. **已编译验证**：`cargo build` 无警告通过，接口已验证上传成功、超宽高、比例不符、非图片、超张数、编号字段、伪装扩展名、超大小、405/OPTIONS 等场景。
 3. **端口互斥**：Rust 默认 59527，和 PHP / Java / Python / Node.js / Go / C# ASP.NET Core 默认端口一致，同一时间只能启动一个；ASPX 端口由 IIS 决定。
 4. **工作目录**：`shearphoto.config.json` 按当前目录解析，请从 `server/rust` 启动；相对 `saveDir` 按进程工作目录解析。
 5. **首次构建需要联网**：`cargo` 会下载四个依赖；内网环境需配置私有 crates.io 镜像。

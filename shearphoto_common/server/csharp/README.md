@@ -8,7 +8,7 @@
 npm run c#-dev
 ```
 
-运行时会自动准备：优先用仓库根目录 `runtime/` 里的便携版 .NET SDK，其次是系统 SDK；都没有时会询问是否下载便携版到 `runtime/`（约 200 MB，需要联网），确认后自动装好并启动。只启动接口、改端口和配置参数的方法见下文。
+运行时会自动准备：优先用仓库根目录 `runtime/` 里的便携版 .NET SDK，其次是系统 SDK；都没有时会自动下载便携版到 `runtime/`（约 200 MB，需要联网），装好并启动。只启动接口、改端口和配置参数的方法见下文。
 
 > 注意：`npm run dev` **只启动前端 Vite（9527）**，不会准备运行时、也不会启动 C# 接口；要连后端请用 `npm run c#-dev`。
 
@@ -25,8 +25,8 @@ npm run c#-dev
 
 ### 1.1 环境要求
 
-- .NET 8 SDK：优先用仓库根目录 `runtime/` 里已装的便携版（8.0.428），其次按 `DOTNET_BIN` → 常见安装目录 → `PATH` 找系统 SDK；都没有时 `npm run c#-dev` 会询问是否下载便携版到 `runtime/`（约 200 MB，需要联网）
-- `shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载
+- .NET 8 SDK：优先用仓库根目录 `runtime/` 里已装的便携版（8.0.428），其次按 `DOTNET_BIN` → 常见安装目录 → `PATH` 找系统 SDK；都没有时 `npm run c#-dev` 会自动下载便携版到 `runtime/`（约 200 MB，需要联网）
+- `shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载
 - Windows / macOS / Linux 均可运行
 
 ### 1.2 只启动 C# 接口
@@ -47,9 +47,9 @@ dotnet run -- 8081   # 用命令行参数覆盖 appsettings.json 的 port
 npm run c#-dev
 ```
 
-这条命令会准备运行时（见 1.1）、先同步核心代码到 npm 包源码，再启动前端 Vite（9527）和 C# 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 .NET 运行时（见 1.1），再启动前端 Vite（9527）和 C# 接口（59527）；退出时按 `Ctrl+C` 一起结束。
 
-.NET 没有 ini 配置文件：SDK 的环境变量写在 `runtime/dotnet/config/dotnet.env`（缺失时自动生成，默认关闭遥测和首次运行提示），启动时自动注入。
+.NET 没有 ini 配置文件：SDK 的环境变量写在 `runtime/csharp/config/csharp.env`（缺失时自动生成，默认关闭遥测和首次运行提示），启动时自动注入。`npm run c#-dev` 会把构建产物、NuGet 包缓存与临时文件统一收在 `runtime/csharp/cache`；手动 `dotnet run` 时构建产物默认输出到系统临时目录（项目通过 `Directory.Build.props` 开启 `UseArtifactsOutput`，避免在源码目录生成 `bin/`、`obj/`）。
 
 Vite 已把 `/api/shearphoto` 代理到 `127.0.0.1:59527`，不需要改前端配置。
 
@@ -62,7 +62,7 @@ dotnet publish -c Release -o ./publish
 cd publish && dotnet shearphoto.Api.dll
 ```
 
-`bin/`、`obj/`、`publish/` 都是生成目录，不要提交。
+`dotnet build` 默认输出到系统临时目录（`npm run c#-dev` 时在 `runtime/csharp/cache`），不会在源码目录生成 `bin/`、`obj/`；上面的 `./publish` 是手动指定的发布输出目录，用完可删除，不要提交。
 
 ### 1.5 停止服务
 
@@ -114,8 +114,8 @@ shearphoto_config=/path/to/custom.json dotnet run
 ```
 
 - `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
-- `port` 可用 `dotnet run -- 8081` 临时覆盖；命令行参数优先级高于配置文件。
-- 端口必须在 1–65535 之间；改端口后前端 `uploadUrl` 也要改，或自行调整 Vite 代理。
+- `port` 可用 `dotnet run -- 8081` 临时覆盖（仅影响手动直连，`npm run c#-dev` 仍按配置文件端口启动）；命令行参数优先级高于配置文件。
+- 端口必须在 1–65535 之间；要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `appsettings.json` 的 `port`。
 
 #### `postMaxSize`：请求体积上限
 
@@ -157,7 +157,7 @@ shearphoto_config=/path/to/custom.json dotnet run
 ```
 
 - 数组中的每一项都是一种允许比例；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`"3/4"` 等写法。
+- 支持 `1`、`0.75`、`"3/4"` 等写法（小数或 `/` 分数均可，不支持冒号写法）。
 - 空数组 `[]` 表示不校验比例。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里保持默认值即可匹配。
 
@@ -167,7 +167,7 @@ shearphoto_config=/path/to/custom.json dotnet run
 "proportionalTolerance": "auto"
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `"0"` 或 `0`：严格比例，100×99 也会被拒绝。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
@@ -221,7 +221,7 @@ shearphoto_config=/path/to/custom.json dotnet run
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 ## 3. 请求与响应
 
@@ -291,7 +291,7 @@ public void AfterSave(Dictionary<string, string> fields, List<SavedImage> result
 
 1. **端口互斥**：ASP.NET Core 版默认 59527，和 PHP / Java / Python / Node.js / Go 冲突，同时只能启动一个；ASPX 版端口由 IIS 决定。
 2. **脚本名带 `#`**：`npm run c#-dev` 手敲没问题；写进脚本、CI 或 Makefile 时记得加引号（如 `npm run "c#-dev"`），避免 `#` 被当成注释。
-3. **生成目录**：`bin/`、`obj/`、`publish/` 以及仓库里的 `.dotnet/` 便携 SDK 都已被 `.gitignore` 忽略，不要提交。
+3. **生成目录**：项目通过 `Directory.Build.props` 开启 `UseArtifactsOutput`，源码目录不会生成 `bin/`、`obj/`；`npm run c#-dev` 的产物在 `runtime/csharp/cache`（手动 `dotnet run` 在系统临时目录），手动 `dotnet publish -o ./publish` 的输出目录也不要提交。
 4. **路径基准**：`saveDir` 原样使用、不做拼接，相对路径按进程工作目录（默认 `server/csharp`）解析；`saveUrl` 原样使用、不补斜杠，要与之匹配。
 5. **预览依赖静态映射**：接口只返回 `ImgUrl`；开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 6. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。

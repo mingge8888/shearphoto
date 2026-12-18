@@ -18,7 +18,8 @@ npm run aspx-dev
 
 > 注意：`npm run dev` **只启动前端 Vite（9527）**，不会启动 ASPX 后端。要连后端请用上面的 `npm run aspx-dev`，或按下文手动部署。
 
-> 限制：ASPX 是 WebForms，需要 Windows + IIS Express（通常随 Visual Studio 安装，可用 `IIS_EXPRESS_BIN` 指定）+ .NET Framework 4.8；macOS / Linux 执行这条命令只会提示并退出，不会启动任何服务。
+> 限制：ASPX 是 WebForms，只能在 Windows 上跑（需要 IIS Express + .NET Framework 4.8，macOS / Linux 执行只会提示并退出）。
+> 系统装了 IIS Express 就直接用；没装会自动把官方 MSI 解包到 `runtime/aspx/iisexpress`（只解包，不写注册表、不需要管理员），也可用 `IIS_EXPRESS_BIN` 指定。`shearphoto_portable=1` 强制用 `runtime/` 里的解包版，`shearphoto_no_download=1` 禁止自动下载。
 > 要部署到自己的 IIS 站点，按本文“部署与运行命令”操作，前端 `uploadUrl` 指向 `/shearphotoupload.aspx`。
 
 经典 ASP.NET WebForms 上传接口，面向已有 `.aspx` 站点部署，目标框架为 **.NET Framework 4.8**，只依赖 `System.Web`，不需要 NuGet 包。
@@ -39,7 +40,9 @@ npm run aspx-dev
 | `shearphotoupload.aspx.cs` | 一个文件：`class shearphoto`（请求处理、校验、存图）+ 类底部的 `BeforeSave` / `AfterSave`，最底下是页面入口 |
 | `web.config` | 业务参数与请求体积限制 |
 
-> `npm run aspx-dev` 会把 IIS Express 进程的临时目录指到 `runtime/aspx/cache`，运行环境文件是 `runtime/aspx/config/aspx.env`（缺失时自动生成，启动时注入）；`shearphoto_common/server/aspx` 只放页面、代码与 `web.config`，跑起来不会多出缓存文件。
+> `npm run aspx-dev` 会把 IIS Express 进程的临时目录指到 `runtime/aspx/cache`，运行环境文件是 `runtime/aspx/config/aspx.env`（缺失时自动生成，启动时注入）；
+> IIS Express 站点配置与用户目录生成在 `runtime/aspx/config/site`（绑定 `127.0.0.1` 与 `localhost`，并放开 OPTIONS 供 CORS 预检），运行日志输出到 `runtime/aspx/cache/logs`；
+> `shearphoto_common/server/aspx` 只放页面、代码与 `web.config`，跑起来不会多出缓存文件。
 
 ## 2. 部署与运行命令
 
@@ -181,7 +184,7 @@ shearphoto_common/server/aspx/web.config
 ```
 
 - 逗号分隔；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`3/4` 等写法。
+- 支持 `1`、`0.75`、`3/4` 等写法（小数或 `/` 分数均可，不支持 `a:b` 冒号写法）。
 - 留空表示不校验比例。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里保持默认值即可匹配。
 
@@ -191,7 +194,7 @@ shearphoto_common/server/aspx/web.config
 <add key="shearphoto.proportionalTolerance" value="auto" />
 ```
 
-- `auto`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `auto`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `0`：严格比例，100×99 也会被拒绝。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
@@ -245,7 +248,7 @@ shearphoto_common/server/aspx/web.config
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 预检 `OPTIONS` 请求由后端直接返回，不会进入保存流程。
+- 预检 `OPTIONS` 请求由后端直接返回，不会进入保存流程；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 #### IIS 请求体积限制
 

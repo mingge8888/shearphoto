@@ -2,7 +2,7 @@
 
 > ## 📌 业务逻辑写在 `shearphoto.php` 里 class shearphoto 的两个方法
 >
-> 整个后端只有一个文件：`shearphoto.php`。往下滚到「业 务 逻 辑 ①」的框注释，就是你要改的地方：
+> 整个后端只有一个文件：`shearphoto.php`。往下滚到「业 务 逻 辑 区」的框注释，就是你要改的地方：
 >
 > - `beforeSave($fields, $files)` —— 存图之前；返回 `false` 或抛 `shearphotoexception` 就整批拒绝，磁盘上不会产生文件。
 > - `afterSave($fields, $result)` —— 全部存好之后；抛错只写 `error_log`，不影响本次响应。
@@ -42,8 +42,8 @@ npm run php-dev
 
 ### 1.1 环境要求
 
-- 运行时优先用仓库根目录 `runtime/` 里已装的便携版 PHP 8.5.7，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP（建议 8.x）；都没有时 `npm run php-dev` 会询问是否下载便携版到 `runtime/`（约 15 MB，需要联网）
-- `shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载
+- 运行时优先用仓库根目录 `runtime/` 里已装的便携版 PHP 8.5.7，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP（建议 8.x）；都没有时 `npm run php-dev` 会自动下载便携版到 `runtime/`（约 15 MB，需要联网）
+- `shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载
 - 依赖 `getimagesize` 识别真实格式；`fileinfo` 存在时会做交叉校验，不是必需扩展（便携版已自带）
 - `runtime/php/config/php.ini` 缺失时（`npm run php-dev` / `npm run php` 启动时）会自动补回一份演示用配置（`upload_max_filesize=20M`、`post_max_size=200M`、`max_file_uploads=20`、`display_errors=Off` 等）；已存在则不覆盖，可自行修改，重启后生效。便携版 PHP 用 `-c` 指定加载这份 ini，系统 PHP 仍用它自己的配置
 
@@ -55,20 +55,21 @@ npm run php-dev
 npm run php-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 PHP 内置服务器（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。PHP 可执行文件优先用 `runtime/` 里已装的便携版，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP；都没有时会询问是否下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 PHP 运行时（见 1.1），再启动前端 Vite（9527）和 PHP 内置服务器（59527）；退出时按 `Ctrl+C` 一起结束。PHP 可执行文件优先用 `runtime/` 里已装的便携版，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP；都没有时会自动下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。
 
-> `npm run php-dev` 不接受端口参数，端口固定为 59527（与其它后端一致，同一时间只能启动一个后端）。
+> `npm run php-dev` 的后端端口来自 `apps/shearphoto/appConfig.js` 的 `backend.port`（默认 59527，同一时间只能启动一个后端）；`--port` 只临时改前端端口，不改后端端口。
 
 ### 1.3 只启动 PHP 接口
 
 在项目根目录执行：
 
 ```bash
-npm run php             # 默认 59527
-npm run php -- 9000     # 改端口
+npm run php             # 只启动 PHP 接口，默认端口 59527
 ```
 
-`npm run php` 直接调用系统 PHP 或 `PHP_BIN`，不会自动下载运行时。内置服务器的文档根目录固定为 `shearphoto_common/server/php`，并由同目录的 `router.php` 把 `/api/shearphoto` 转发给 `shearphoto.php`；直接访问 `/shearphoto.php` 仍然可用。
+`npm run php` 与 `npm run php-dev` 使用同一套准备流程：停止已有服务、缺少依赖时自动 `npm ci`，PHP 运行时优先用 `runtime/` 已装便携版，其次是系统 PHP / `PHP_BIN`，都没有时自动下载便携版到 `runtime/`，区别只是不启动前端。内置服务器的文档根目录固定为 `shearphoto_common/server/php`，并由同目录的 `router.php` 把 `/api/shearphoto` 转发给 `shearphoto.php`；直接访问 `/shearphoto.php` 仍然可用。
+
+修改后端端口：编辑 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理和启动脚本共用它）并重启；手动执行 `php -S` 时自行指定端口，并让它与代理目标保持一致。
 
 等价的原生命令：
 
@@ -152,7 +153,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 ```
 
 - 数组每一项都是一种允许比例；每张图符合其中任意一种即可。
-- `1 / 1` 写成 `1` 也可以；`3 / 4` 等于 `0.75`。
+- `1 / 1` 写成 `1` 也可以；`3 / 4` 等于 `0.75`（不支持 `a:b` 冒号写法）。
 - `false` 或 `0` 表示不校验比例。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里保持默认值即可匹配。
 
@@ -162,7 +163,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 "proportionalTolerance" => "auto",
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `0`：严格比例，100×99 也会被判为不一致。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
@@ -226,7 +227,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 #### PHP 请求体积参数
 
@@ -276,7 +277,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 
 1. **端口互斥**：PHP 与 Java / Python / Node.js / Go / C# ASP.NET Core 都默认 59527，同时只能启动一个。
 2. **文档根目录与路由**：`-t shearphoto_common/server/php` 加上 `router.php` 才有 `/api/shearphoto`；用其他目录启动时接口会 404。
-3. **`npm run php` 不会自动下载 PHP**：它只用系统 PHP 或 `PHP_BIN`；需要自动下载时用 `npm run php-dev`。
+3. **只启动后端也走同一套准备流程**：`npm run php` 与 `npm run php-dev` 都会停掉已有服务、按需执行 `npm ci` 并准备 PHP 运行时（优先 `runtime/` 已装便携版，其次系统 PHP / `PHP_BIN`，都没有时自动下载便携版到 `runtime/`），区别只是不启动前端。
 4. **不要提交运行时**：仓库不附带便携 PHP；程序输出缓存也不要放进版本控制。
 5. **整批失败**：校验在写盘前完成，任意一张不合格都不会留下部分文件。
 6. **错误不混进 JSON**：`handle()` 里已关闭 `display_errors`；业务里也不要用 `var_dump` / `echo` 输出调试内容。
@@ -394,14 +395,18 @@ class MyBusinessPhoto extends shearphoto {
 控制器里：
 
 ```php
+// 直接复制 shearphoto.config.php 里的完整 $shearConfig，再改 saveDir / saveUrl
+// 代码不设兜底默认值，下面所有键都必须保留
 $config = array(
 	"saveDir" => "/var/www/uploads/shearphoto",   // 写绝对路径
 	"saveUrl" => "/uploads/shearphoto/",
 	"proportional" => array(1, 0.75),
+	"proportionalTolerance" => "auto",
 	"imageTypes" => array("jpg", "png", "gif"),
 	"upMaxWH" => 250,
 	"upMaxCount" => 3,
-	"uploadMaxSize" => 5
+	"uploadMaxSize" => 5,
+	"cors" => ""
 );
 
 $photo = new MyBusinessPhoto($config);

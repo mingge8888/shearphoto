@@ -53,7 +53,7 @@ shearphoto.handle();
 npm run node-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Node.js 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。Node.js 后端直接使用当前 `node` 进程，不需要额外环境。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，再启动前端 Vite（9527）和 Node.js 接口（59527）；退出时按 `Ctrl+C` 一起结束。Node.js 后端直接使用当前 `node` 进程（要求 Node.js 22.12+），不需要额外下载运行时。
 
 Node.js 没有 ini 配置文件：运行环境变量写在 `runtime/node/config/node.env`（缺失时自动生成），启动时自动注入，去掉注释即可生效。
 
@@ -62,7 +62,7 @@ Node.js 没有 ini 配置文件：运行环境变量写在 `runtime/node/config/
 ```bash
 cd shearphoto_common/server/node
 node shearphoto.mjs
-node shearphoto.mjs 59527   # 用命令行参数覆盖 shearphoto.config.mjs 里的 port
+node shearphoto.mjs 8081    # 临时覆盖端口（默认 59527）
 ```
 
 脚本会在 `server/node` 目录读取 `shearphoto.config.mjs`。命令行参数只覆盖端口，其他参数都以配置文件为准。
@@ -130,12 +130,11 @@ saveUrl: "/static/file/shearphoto_file/",
 #### `proportional`：允许比例
 
 ```js
-proportional: [1, 0.75],
-proportional: ["3/4", "1"],
+proportional: [1, 0.75],          // 也可以写分数字符串：["3/4", "1"]
 ```
 
 - 数组中的每一项都是一种允许比例；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验比例。
+- 支持 `1`、`0.75`、`"3/4"` 等写法；`false` 或 `0` 表示不校验比例（不支持冒号写法）。
 - 前端配了 `[1, 1]`、`[3, 4]` 时，这里写 `[1, 0.75]` 即可匹配。
 
 #### `proportionalTolerance`：比例容差
@@ -144,7 +143,7 @@ proportional: ["3/4", "1"],
 proportionalTolerance: "auto",
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `0`：严格比例，100×99 也会被判为不一致。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 浏览器缩放、设备像素比、图片解码都可能带来 1px 误差，生产环境建议保留 `auto`。
@@ -208,7 +207,7 @@ cors: "https://www.example.com",
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 #### `host`、`port`、`postMaxSize`：服务级参数
 
@@ -219,7 +218,7 @@ postMaxSize: 50,
 ```
 
 - `host` 改成 `"0.0.0.0"` 后手机或局域网设备可直接访问接口；默认只监听本机。
-- `port` 可用 `node shearphoto.mjs 8081` 临时覆盖；改了端口后前端 `uploadUrl` 也要改。
+- `port` 可用 `node shearphoto.mjs 8081` 临时覆盖（仅影响手动直连，`npm run node-dev` 仍按配置文件端口启动）；要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.mjs` 的 `port`。
 - `postMaxSize` 相当于 PHP 的 `post_max_size`，`0` 表示不限制；超出时返回体积相关错误。
 - Java / Python / Node.js / Go / C# ASP.NET Core 默认共用 59527，同一时间只能启动一个。
 

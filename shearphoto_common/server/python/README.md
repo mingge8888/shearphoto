@@ -43,11 +43,17 @@ if __name__ == "__main__":
     shearphoto.handle()
 ```
 
-导入时不会启动服务（有 `__main__` 保护），所以可以放心 `import shearphoto` 拿类来用。
+导入时不会启动服务（有 `__main__` 保护）；在代码里取类用 `from shearphoto import shearphoto`。
 
 ## 1. 运行命令
 
-### 1.1 一键启动（前端 + 后端）
+### 1.1 环境要求
+
+- Python 3.8+，只需要标准库，不需要安装第三方包
+- 运行时优先用仓库根目录 `runtime/` 里已装的便携版，其次按 `PYTHON_BIN` → 常见安装目录 → `PATH` 找系统 Python；都没有时 `npm run py-dev` 会自动下载便携版到 `runtime/`（约 22 MB，需要联网）
+- `shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载
+
+### 1.2 一键启动（前端 + 后端）
 
 在项目根目录执行：
 
@@ -55,21 +61,21 @@ if __name__ == "__main__":
 npm run py-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Python 接口（59527）；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。运行时优先用仓库根目录 `runtime/` 里已装的便携版，其次按 `PYTHON_BIN` → 常见安装目录 → `PATH` 找系统 Python；都没有时会询问是否下载便携版到 `runtime/`（约 22 MB，需要联网）。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 Python 运行时（见 1.1），再启动前端 Vite（9527）和 Python 接口（59527）；退出时按 `Ctrl+C` 一起结束。
 
-运行环境变量写在 `runtime/python/config/python.env`（缺失时自动生成），启动时自动注入；同目录的 `sitecustomize.py` 会统一标准输出为 UTF-8，避免 Windows 控制台中文乱码。
+运行环境变量写在 `runtime/python/config/python.env`（缺失时自动生成），启动时自动注入；同目录的 `sitecustomize.py`（即 `runtime/python/config/sitecustomize.py`）会统一标准输出为 UTF-8，避免 Windows 控制台中文乱码。
 
-### 1.2 只启动 Python 接口
+### 1.3 只启动 Python 接口
 
 ```bash
 cd shearphoto_common/server/python
 python3 shearphoto.py
-python3 shearphoto.py 59527   # 用命令行参数覆盖 shearphoto.config.py 里的 port
+python3 shearphoto.py 8081    # 临时覆盖端口（默认 59527）
 ```
 
 脚本会在 `server/python` 目录读取 `shearphoto.config.py`。命令行参数只覆盖端口，其他参数都以配置文件为准。
 
-### 1.3 停止服务
+### 1.4 停止服务
 
 - 前台运行：按 `Ctrl+C`
 - 一键启动：按 `Ctrl+C` 会同时结束前端和后端
@@ -132,12 +138,11 @@ shearphoto_common/server/python/shearphoto.config.py
 #### `proportional`：允许比例
 
 ```python
-"proportional": [1, 0.75],
-"proportional": ["3/4", "1"],
+"proportional": [1, 0.75],        # 也可以写分数字符串：["3/4", "1"]
 ```
 
 - 列表中的每一项都是一种允许比例；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`"3/4"` 等写法；`False` 或 `0` 表示不校验比例。
+- 支持 `1`、`0.75`、`"3/4"` 等写法；`False` 或 `0` 表示不校验比例（不支持冒号写法）。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里写 `[1, 0.75]` 即可匹配。
 
 #### `proportionalTolerance`：比例容差
@@ -146,7 +151,7 @@ shearphoto_common/server/python/shearphoto.config.py
 "proportionalTolerance": "auto",
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `0`：严格比例，100×99 也会被判为不一致。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 浏览器缩放、设备像素比、图片解码都可能带来 1px 误差，生产环境建议保留 `auto`。
@@ -210,7 +215,7 @@ shearphoto_common/server/python/shearphoto.config.py
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 #### `host`、`port`、`postMaxSize`：服务级参数
 
@@ -221,7 +226,7 @@ shearphoto_common/server/python/shearphoto.config.py
 ```
 
 - `host` 改成 `"0.0.0.0"` 后手机或局域网设备可直接访问接口；默认只监听本机。
-- `port` 可用 `python3 shearphoto.py 8081` 临时覆盖；改了端口后前端 `uploadUrl` 也要改。
+- `port` 可用 `python3 shearphoto.py 8081` 临时覆盖（仅影响手动直连，`npm run py-dev` 仍按配置文件端口启动）；要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.py` 的 `port`。
 - `postMaxSize` 相当于 PHP 的 `post_max_size`，`0` 表示不限制；超出时返回体积相关错误。
 - Java / Python / Node.js / Go / C# ASP.NET Core 默认共用 59527，同一时间只能启动一个。
 
@@ -343,7 +348,22 @@ class MyPhoto(shearphoto):
 ```python
 from shearphoto import shearphoto, shearphotoerror
 
-CONFIG = {"saveDir": "/abs/path", "saveUrl": "/uploads/"}  # 或你自己的配置字典
+# 直接复制 shearphoto.config.py 里的完整 CONFIG，再改 saveDir / saveUrl
+# 代码不设兜底默认值，下面所有键都必须保留
+CONFIG = {
+    "saveDir": "/abs/path",
+    "saveUrl": "/uploads/",
+    "proportional": [1, 0.75],
+    "proportionalTolerance": "auto",
+    "imageTypes": ["jpg", "png", "gif"],
+    "upMaxWH": 250,
+    "upMaxCount": 3,
+    "uploadMaxSize": 5,
+    "cors": "",
+    "port": 59527,
+    "host": "127.0.0.1",
+    "postMaxSize": 50
+}
 
 class MyPhoto(shearphoto):
     def before_save(self, fields, files):

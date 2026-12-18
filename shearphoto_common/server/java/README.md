@@ -24,9 +24,9 @@ npm run java-dev
 
 ### 1.1 环境要求
 
-- JDK 17+：优先用仓库根目录 `runtime/` 里的便携版 JDK 21，其次是系统 JDK；都没有时 `npm run java-dev` 会询问是否下载便携版到 `runtime/`（约 190 MB，需要联网）
+- JDK 17+：优先用仓库根目录 `runtime/` 里的便携版 JDK 21，其次是系统 JDK；都没有时 `npm run java-dev` 会自动下载便携版到 `runtime/`（约 190 MB，需要联网）
 - Maven 可选：工程自带 Maven Wrapper（`mvnw` / `mvnw.cmd`，固定 Maven 3.9.9）
-- 首次运行需要联网下载 Spring Boot 依赖到本地 `~/.m2`，之后可离线运行
+- 首次运行需要联网下载 Spring Boot 依赖；`npm run java-dev` / `npm run java` 会把 Maven 本地仓库放在 `runtime/java/cache/m2/repository`，手动执行 `./mvnw` 时使用 Maven 默认本地仓库（通常是 `~/.m2`），之后可离线运行
 
 ### 1.2 一键启动（前端 + 后端）
 
@@ -36,9 +36,9 @@ npm run java-dev
 npm run java-dev
 ```
 
-这条命令会按 `MVN_BIN` → `MAVEN_HOME` → 常见安装目录 → `PATH` 的顺序找 Maven，都没装时自动改用 `mvnw`；同时启动前端 Vite（9527）和 Java 接口（59527）。启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 JDK（见 1.1），再启动前端 Vite（9527）和 Java 接口（59527）；退出时按 `Ctrl+C` 一起结束。macOS / Linux 按 `MVN_BIN` → `MAVEN_HOME` → 常见安装目录 → `PATH` 查找 Maven，都没有时使用工程自带 `mvnw`；Windows 没有 Maven 时会自动下载便携版到 `runtime/java/`。
 
-可用 `JAVA_HOME` 指定 JDK 安装目录；`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。端口固定按 `application.yml` 的 `server.port` 启动；修改端口后，前端直连地址要同步修改。
+可用 `JAVA_HOME` 指定 JDK 安装目录；`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。端口来自 `shearphoto.config.yml` 的 `server.port`（默认 59527）；改端口时还要同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理与启动脚本都读它）。
 
 ### 1.3 只启动 Java 接口
 
@@ -68,11 +68,11 @@ mvn spring-boot:run
 
 ```bash
 cd shearphoto_common/server/java
-./mvnw clean package
-java -jar target/shearphoto-backend-3.0.3.jar
+./mvnw clean package                 # Windows 换成 mvnw.cmd clean package
+java -jar ../../../runtime/java/cache/target/shearphoto.jar
 ```
 
-> 用 `java -jar` 启动时，工作目录决定相对路径的解析结果。建议仍在 `server/java` 目录执行，或把 `save-dir` 改成绝对路径。
+> 构建产物目录和 jar 名由 `pom.xml` 固定为 `runtime/java/cache/target/shearphoto.jar`（不会在 `server/java/target` 生成）。用 `java -jar` 启动时，工作目录决定 `save-dir` 相对路径的解析结果，建议仍在 `server/java` 目录执行，或把 `save-dir` 改成绝对路径。
 
 ### 1.5 停止服务
 
@@ -85,10 +85,10 @@ java -jar target/shearphoto-backend-3.0.3.jar
 唯一需要修改的配置文件：
 
 ```text
-shearphoto_common/server/java/src/main/resources/application.yml
+shearphoto_common/server/java/src/main/resources/shearphoto.config.yml
 ```
 
-`shearphotoproperties.java` 只是配置绑定类和缺省兜底，不是日常配置入口。
+配置由 `shearphoto.java` 里的 `loadConfig()` 在启动时一次解析并缓存；代码不设兜底默认值，缺项或非法值会直接启动失败。
 
 ### 2.1 参数总表
 
@@ -141,7 +141,7 @@ shearphoto:
 ```
 
 - 逗号分隔，每张图只要符合其中一种比例即可。
-- 支持 `1`、`0.75`、`3/4` 等写法；`1:1` 可写成 `1`。
+- 支持 `1`、`0.75`、`3/4` 等写法（小数或 `/` 分数均可，不支持冒号写法）。
 - 留空 `proportional: ""` 表示不校验比例。
 - 前端 `proportional` 的数组项要与这里一致，例如前端 `[1, 1]`、`[3, 4]` 对应后端 `1,0.75`。
 
@@ -152,7 +152,7 @@ shearphoto:
   proportional-tolerance: auto
 ```
 
-- `auto`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `auto`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `0`：严格比例，例如 100×99 也会被拒绝。
 - 数字：固定像素容差，例如 `1`、`2`。
 - 截图尺寸受浏览器缩放和设备像素比影响，通常不要设 `0`。
@@ -223,7 +223,7 @@ shearphoto:
 
 - 留空时不输出 CORS 响应头。
 - 前端与接口不同源时填写具体来源；字符串必须与浏览器 `Origin` 完全一致，不需要带尾斜杠。
-- 预检 `OPTIONS` 请求由后端直接返回，业务参数不会进入保存流程。
+- 预检 `OPTIONS` 请求由后端直接返回，业务参数不会进入保存流程；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 #### `server.port` 与 multipart 限制
 
@@ -238,7 +238,7 @@ spring:
       max-request-size: 200MB
 ```
 
-- `server.port` 改了以后，前端 `uploadUrl` 和 Vite 代理目标都要同步改；本项目默认代理目标是 59527。
+- `server.port` 改了以后，要同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理目标和启动脚本的端口检查都使用它）；只改一处会导致前端请求不到接口。
 - `max-file-size` 必须 ≥ `upload-max-size`，否则请求还没进业务逻辑就被 Spring 拒绝。
 - `max-request-size` 要能容纳多张图加表单字段；多图场景建议按 `单张上限 × 张数` 留余量。
 
@@ -280,10 +280,41 @@ spring:
 3. **静态预览**：接口只返回 `ImgUrl`，图片能否显示取决于前端静态资源是否映射到该路径。开发演示由 Vite 映射 `shearphoto_common`，生产环境需自行配置静态目录或 CDN。
 4. **整批失败**：校验在写文件之前完成，任意一张不合格不会留下半成品；浏览器 Network 里看到的 `erro` 会直接显示在插件界面。
 5. **格式差异**：Java 版没有内置 WebP 解码器，需要 WebP 时请额外安装 ImageIO 插件，或改用 Python / Node.js / PHP / Go / C# 后端。
-6. **不要改绑定类**：默认值写在 `application.yml`，不要修改 `shearphotoproperties.java` 里的兜底值。
-7. **业务扩展**：在上传成功分支中读取已校验的文件信息和业务参数，再输出 JSON；不要在输出前 `System.out.print` 或写其他内容，否则会破坏 JSON 响应。
+6. **配置只改 `shearphoto.config.yml`**：所有参数只从该文件读取，代码不设兜底默认值；不要修改 `shearphoto.java` 里的校验/保存机器方法。
+7. **业务扩展**：写在 `shearphoto.java` 里 `class shearphoto` 底部的 `beforeSave` / `afterSave` 两个方法，详见下方“业务扩展”。不要在业务里直接向 `HttpServletResponse` 写内容，否则会破坏 JSON 响应。
 
-## 5. 相关文档
+## 5. 业务扩展
+
+业务代码只写 `shearphoto.java` 里 `class shearphoto` 底部的两个方法，机器方法一律不动。两个钩子都有默认空实现，不写也能跑：
+
+```java
+// 业务①：落盘之前调用，此时磁盘上还没有本次的任何文件
+public boolean beforeSave(Map<String, String> fields, List<BusinessImage> files) {
+    // fields: {"userid": "42", "token": "…"}
+    // files:  [{ index: 0, size: 12823, ext: "jpg", width: 250, height: 250 }]
+    return true;   // false → 整批拒绝，前端收到「业务校验未通过」
+                   // throw new shearphotoexception("请先登录") → 整批拒绝，前端看到你的文案
+}
+
+// 业务②：全部落盘成功之后调用；抛异常只记日志，不影响本次响应
+public void afterSave(Map<String, String> fields, List<SavedImage> result) {
+    // result: [{ ImgUrl, ImgName, ImgWidth, ImgHeight }]
+}
+```
+
+`beforeSave` 的返回值：
+
+| 返回 / 行为 | 结果 |
+| --- | --- |
+| `true` | 继续保存（默认行为） |
+| `false` | 整批拒绝，前端收到 `{"erro":"业务校验未通过"}` |
+| `throw new shearphotoexception("文案")` | 整批拒绝，前端收到 `{"erro":"文案"}` |
+
+两种拒绝都发生在写盘之前，磁盘上不会留下文件。`afterSave` 抛异常时只打印 `[java] afterSave 失败，图片已保存：…`，本次仍返回成功。
+
+前端的业务参数（`extraParams` / `SendServer(postData)`）会进入 `fields`，同名取最后一个，与 PHP 的 `$_POST` 一致；`BusinessImage` 的取值方法是 `index()`、`size()`、`ext()`、`width()`、`height()`，`SavedImage` 的 JSON 字段是 `ImgUrl` / `ImgName` / `ImgWidth` / `ImgHeight`。
+
+## 6. 相关文档
 
 - [根参数手册](../../../README.md)
 - [根官方开发手册](../../../官方开发手册.html)

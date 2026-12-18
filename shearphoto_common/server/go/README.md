@@ -51,7 +51,7 @@ func main() {
 
 - Go 1.20+（`go.mod` 声明的版本）
 - 只依赖标准库，不需要执行 `go mod tidy`
-- 没有系统 Go 时，`npm run go-dev` 会询问是否下载便携版到仓库根目录的 `runtime/`（约 70 MB，需要联网）
+- `runtime/` 里没有便携版、系统也没装 Go 时，`npm run go-dev` 会自动下载便携版到仓库根目录的 `runtime/`（约 70 MB，需要联网）
 
 ### 1.2 一键启动（前端 + 后端）
 
@@ -61,7 +61,7 @@ func main() {
 npm run go-dev
 ```
 
-这条命令会先同步核心代码，然后启动前端 Vite（9527）和 Go 接口（59527），并在 `server/go` 目录执行 `go run .`；启动前会停止本项目已有的开发服务，退出时按 `Ctrl+C` 一起结束。Go 工具链优先用 `runtime/` 里已装的便携版，其次按 `GO_BIN` → 常见安装目录 → `PATH` 找系统 Go；都没有时会询问是否下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_install=1` 非交互终端也直接下载，`shearphoto_no_download=1` 禁用下载。
+这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 Go 工具链（见 1.1），再启动前端 Vite（9527）和 Go 接口（59527），并在 `server/go` 目录执行 `go run .`；退出时按 `Ctrl+C` 一起结束。Go 工具链优先用 `runtime/` 里已装的便携版，其次按 `GO_BIN` → 常见安装目录 → `PATH` 找系统 Go；都没有时会自动下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。
 
 Go 的环境设置写在 `runtime/go/config/go.env`（与 `go env -w` 相同的 `KEY=VALUE` 格式，缺失时自动生成），启动时注入为环境变量，不会覆盖你已有的 `go env -w` 全局设置；默认只使用本机 Go 工具链、不自动下载其它版本。
 
@@ -139,8 +139,8 @@ shearphoto_config=/path/to/custom.json go run .
 ```
 
 - `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
-- `port` 可用 `go run . 8081` 临时覆盖，命令行参数优先级高于配置文件。
-- Vite 当前把 `/api/shearphoto` 代理到 `127.0.0.1:59527`，保持 59527 最省事；改端口后要直连新地址，或自行调整代理配置。
+- `port` 可用 `go run . 8081` 临时覆盖（仅影响手动直连），命令行参数优先级高于配置文件。
+- 要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.json` 的 `port`；默认代理目标是 `127.0.0.1:59527`。
 
 #### `postMaxSize`：请求体积上限
 
@@ -181,7 +181,7 @@ shearphoto_config=/path/to/custom.json go run .
 ```
 
 - 逗号分隔；每张图符合其中任意一种即可。
-- 支持 `1`、`0.75`、`3/4` 等写法。
+- 支持 `1`、`0.75`、`3/4` 等写法（小数或 `/` 分数均可，不支持冒号写法）。
 - 留空 `""` 表示不校验比例。
 - 前端 `proportional` 配了 `[1, 1]`、`[3, 4]` 时，这里写 `1,0.75` 即可匹配。
 
@@ -191,7 +191,7 @@ shearphoto_config=/path/to/custom.json go run .
 "proportionalTolerance": "auto"
 ```
 
-- `"auto"`（推荐）：按像素取整自动容差，至少 0.5px；宽高 ≥ 50px 时约 1px，大图约 1%。
+- `"auto"`（推荐）：基础容差 `max(0.5px, 高度 × 1%)`；宽或高 ≥ 50px 时至少 1px。
 - `"0"`：严格比例，100×99 也会被拒绝。
 - 数字字符串：固定像素容差，例如 `"1"`、`"2"`。
 - 浏览器缩放和设备像素比会带来误差，生产环境建议保留 `auto`。
@@ -246,7 +246,7 @@ shearphoto_config=/path/to/custom.json go run .
 
 - 留空不输出 CORS 响应头。
 - 填写时要与浏览器 `Origin` 完全一致，不要带尾斜杠。
-- 后端会处理 `OPTIONS` 预检，并输出 `Vary: Origin`。
+- 后端会处理 `OPTIONS` 预检；填具体域名时额外输出 `Vary: Origin`，填 `*` 时不输出。
 
 ## 3. 请求与响应
 
