@@ -1859,8 +1859,9 @@
 .shearphoto-mobile .shearphoto-psava .shearphoto-saveshear {
 	position: relative;
 	flex: 0 1 auto;
-	min-width: 0;
-	padding: 0 12px;
+	/*移动端按钮加宽，点击更轻松：与桌面端保持同样的最小宽度，文案更长时按内容撑开*/
+	min-width: 112px;
+	padding: 0 16px;
 	/*移动端宽度有限：文案过长时换行，不撑破工具条*/
 	white-space: normal;
 	touch-action: manipulation;
