@@ -30,7 +30,7 @@ const CORE_BASE = (function() {
 })();
 /*Worker 脚本版本号：Worker 脚本缓存非常顽固，改动 worker 内部逻辑后必须 bump，否则浏览器会继续跑旧代码。
   改动 shearphoto-effects.js / shearphoto-gif.js / shearphoto-heic.js 时同步修改这个值。*/
-const WORKER_VERSION = "3.0.4-effectmerge2";
+const WORKER_VERSION = "3.0.4-gifsplit1";
 /*编辑区最小宽度：特效栏 + 预览占位把截图区压缩到极限时保留的可操作宽度*/
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
@@ -1563,14 +1563,12 @@ const EffectsApi = {
 
 /*
  * Exporter：导出对外接口封装。
- * GIF 交给 shearphoto-gif.js 里的引擎；静态图与坐标仍由原型方法生成。
+ * GIF 交给核心内置 GifEngine；静态图与坐标仍由原型方法生成。
  */
 const Exporter = {
-	/*GIF 导出：引擎内 Worker 优先，主线程兜底*/
+	/*GIF 导出：Worker 优先，主线程兜底*/
 	gif: function(html5, sendArray, instance, sizes, success, fail) {
-		withGifEngine(function(engine) {
-			engine.save(html5, sendArray, instance, sizes, success, fail);
-		}, fail);
+		return GifEngine.save(html5, sendArray, instance, sizes, success, fail);
 	},
 	/*静态图导出*/
 	static: function(html5, sendArray, instance, sizes, success, fail) {
@@ -2608,79 +2606,964 @@ function isGifUrl(url) {
 }
 
 /*--------------------------GIF 能力接口开始-------------------------------------------------------------------------------*/
-/*GIF 的解码、逐帧特效、重编码、导入压缩、保存编排全部在 shearphoto-gif.js 里实现
-  （源码：tools/vendor/gif-engine.ts，与编解码库同一个产物），核心只保留这层接口：
-  加载脚本 → 注入画布/特效原语 → 在需要的位置调用 compress / preview / cached / release / originalUrl / save。
-  GIF 专属状态（帧缓存、特效令牌、源 ID、原始尺寸）都留在引擎内部，不往实例上挂临时字段。*/
-let gifEngine = null;
-let gifEngineLoading = null;
+/*GIF 主线程编排已内置核心：解码、逐帧特效、重编码优先走 Worker；
+  编解码库 shearphoto-gif.js 只在 Worker 内或主线程兜底时才按需加载，支持 Worker 时主线程不再下载它。*/
+let gifCodec = null;
+let gifCodecLoading = null;
 
-/*注入给引擎的原语：引擎不读核心作用域，也不直接摸 window / document*/
-const GIF_HOST = {
-	t: t,
-	createCanvas: createCanvas,
-	releaseCanvas: releaseCanvas,
-	cropBaseCanvas: cropBaseCanvas,
-	renderEffectCanvas: renderEffectCanvas,
-	runOutputLimits: runOutputLimits,
-	getBaseLimit: getBaseLimit,
-	getOutputSize: getOutputSize,
-	worker: function() { return window.shearphoto.effectWorker; },
-	urlApi: function() { return window.URL; }
-};
-
-/*GIF 库通过事件交接，不占用任何 window / self 变量；主线程与 Worker 各自监听所在全局*/
+/*编解码库通过事件交接，不占用任何 window / self 变量；主线程与 Worker 各自监听所在全局*/
 if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
 	document.addEventListener("shearphoto:gif", function(event) {
 		const detail = event && event.detail;
-		if (!detail || !detail.engine || typeof detail.encode !== "function") return;
-		gifEngine = detail.engine;
-		gifEngine.attach(GIF_HOST);
+		if (!detail || typeof detail.encode !== "function" || typeof detail.decode !== "function") return;
+		gifCodec = detail;
 	});
 }
 
-/*按需加载 GIF 引擎：截断修复与上限校验已随 GIF 库一起打包，不再单独加载共享模块*/
-function loadGifEngine(success, fail) {
-	if (gifEngine) {
-		success();
-		return;
-	}
-	if (!gifEngineLoading) {
-		const loader = window.shearphoto.pluginLoader;
-		gifEngineLoading = (loader ?
-			loader.script("gif").then(function() {
-				if (!gifEngine) throw new Error(t("error.gif.libLoad"));
-			}) :
-			window.shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-gif.js")}?v=${WORKER_VERSION}`, {
-				key: "gif-lib",
-				id: "shearphoto-gif-lib",
-				timeout: 20000,
-				test: function() {
-					return !!gifEngine;
-				},
-				error: t("error.gif.libLoad")
-			}));
-	}
-	gifEngineLoading.then(function() {
-		gifEngineLoading = null;
-		success();
-	}, function(error) {
-		gifEngineLoading = null;
-		fail(error);
+/*按需加载编解码库：已在页面加载过直接用，否则按当前引入方式加载 shearphoto-gif.js*/
+function loadGifCodec() {
+	if (gifCodec) return Promise.resolve(gifCodec);
+	if (gifCodecLoading) return gifCodecLoading;
+	const SP = window.shearphoto;
+	const loader = SP.pluginLoader;
+	const task = loader ?
+		loader.script("gif").then(function() {
+			if (!gifCodec) throw new Error(t("error.gif.libLoad"));
+			return gifCodec;
+		}) :
+		SP.loadScript(`${resolveUrl(pluginBase(), "shearphoto-gif.js")}?v=${WORKER_VERSION}`, {
+			key: "gif-lib",
+			id: "shearphoto-gif-lib",
+			timeout: 20000,
+			test: function() {
+				return !!gifCodec;
+			},
+			error: t("error.gif.libLoad")
+		}).then(function() {
+			if (!gifCodec) throw new Error(t("error.gif.libLoad"));
+			return gifCodec;
+		});
+	gifCodecLoading = task;
+	task.then(function() {
+		gifCodecLoading = null;
+	}, function() {
+		gifCodecLoading = null;
 	});
+	return task;
 }
 
-/*取 GIF 引擎：没加载过就先加载，加载失败按保存/预览失败处理*/
-function withGifEngine(success, fail) {
-	if (gifEngine) {
-		success(gifEngine);
-		return;
+const GifEngine = (function() {
+	"use strict";
+	var EFFECT_MAX_PIXELS = 3e7;
+	var EFFECT_MAX_FRAMES = 300;
+	var SAVE_MAX_PIXELS = 4e7;
+	var SAVE_MAX_FRAMES = 500;
+	var STATES = /* @__PURE__ */ new WeakMap();
+	var sourceSeq = 0;
+	/*截断 GIF 修复与上限校验：与 Worker 侧 gif-shared 同一口径*/
+	function salvageGifBuffer(buffer) {
+		const bytes = new Uint8Array(buffer);
+		const length = bytes.length;
+		let offset = 6;
+		let lastComplete = 0;
+		let packed;
+		let block;
+		let size;
+		if (length < 14 || bytes[0] !== 71 || bytes[1] !== 73 || bytes[2] !== 70)
+			return false;
+		packed = bytes[offset + 4];
+		offset += 7;
+		if (packed & 128)
+			offset += Math.pow(2, (packed & 7) + 1) * 3;
+		if (offset >= length)
+			return false;
+		while (offset < length) {
+			block = bytes[offset];
+			if (block === 59)
+				return false;
+			if (block === 33) {
+				offset++;
+				if (offset >= length)
+					break;
+				offset++;
+				while (true) {
+					if (offset >= length)
+						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+					size = bytes[offset++];
+					if (size === 0)
+						break;
+					if (offset + size > length)
+						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+					offset += size;
+				}
+				continue;
+			}
+			if (block === 44) {
+				offset++;
+				if (offset + 9 > length)
+					break;
+				packed = bytes[offset + 8];
+				offset += 9;
+				if (packed & 128)
+					offset += Math.pow(2, (packed & 7) + 1) * 3;
+				if (offset >= length)
+					break;
+				offset++;
+				while (true) {
+					if (offset >= length)
+						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+					size = bytes[offset++];
+					if (size === 0) {
+						lastComplete = offset;
+						break;
+					}
+					if (offset + size > length)
+						return lastComplete ? finishSalvage(bytes, lastComplete) : false;
+					offset += size;
+				}
+				continue;
+			}
+			break;
+		}
+		return lastComplete ? finishSalvage(bytes, lastComplete) : false;
 	}
-	loadGifEngine(function() {
-		if (gifEngine) success(gifEngine);
-		else fail(new Error(t("error.gif.libLoad")));
-	}, fail);
-}
+	function finishSalvage(bytes, lastComplete) {
+		if (!lastComplete || lastComplete >= bytes.length)
+			return false;
+		const result = new Uint8Array(lastComplete + 1);
+		result.set(bytes.subarray(0, lastComplete), 0);
+		result[lastComplete] = 59;
+		return result.buffer;
+	}
+	function validateGifLimits(meta, limits) {
+		const count = meta && meta.frames ? meta.frames.length : 0;
+		const pixels = count * ((meta && meta.width) || 0) * ((meta && meta.height) || 0);
+		if (limits && limits.maxFrames && count > limits.maxFrames)
+			return "frames";
+		if (limits && limits.maxPixels && pixels > limits.maxPixels)
+			return "pixels";
+		return "";
+	}
+	function stateOf(instance) {
+		let state = STATES.get(instance);
+		if (!state) {
+			state = {
+				sourceKey: null,
+				sourceId: 0,
+				meta: null,
+				effectName: "",
+				effectToken: 0,
+				effectUrl: false,
+				effectFrames: null,
+				effectMeta: null
+			};
+			STATES.set(instance, state);
+		}
+		return state;
+	}
+	function releaseFrames(frames) {
+		if (!frames)
+			return;
+		for (let i = 0; i < frames.length; i++) {
+			const frame = frames[i];
+			if (frame && frame.canvas)
+				frame.canvas.width = frame.canvas.height = 0;
+		}
+	}
+	function createUrl(blob) {
+		const urlApi = window.URL;
+		return urlApi && typeof urlApi.createObjectURL === "function" ? urlApi.createObjectURL(blob) : "";
+	}
+	function revokeUrl(url) {
+		if (!url)
+			return;
+		const urlApi = window.URL;
+		if (urlApi && typeof urlApi.revokeObjectURL === "function")
+			urlApi.revokeObjectURL(url);
+	}
+	function validateMeta(meta, limits) {
+		const count = meta && meta.frames ? meta.frames.length : 0;
+		const code = validateGifLimits(meta, limits);
+		if (code === "frames")
+			throw new Error(t("error.gif.tooManyFrames", { frames: count, max: limits.maxFrames }));
+		if (code === "pixels")
+			throw new Error(t("error.gif.tooLarge"));
+	}
+	function readBlobBuffer(blob, success, fail) {
+		if (typeof FileReader === "undefined") {
+			fail(new Error(t("error.file.unsupported")));
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = function() {
+			success(reader.result);
+		};
+		reader.onerror = function() {
+			fail(new Error(t("error.file.read")));
+		};
+		reader.readAsArrayBuffer(blob);
+	}
+	function readGifBuffer(instance, success, fail) {
+		if (instance._gifSource) {
+			readBlobBuffer(instance._gifSource, success, fail);
+			return;
+		}
+		if (instance._gifRemoteUrl) {
+			if (typeof fetch !== "function") {
+				fail(new Error(t("error.gif.unsupported")));
+				return;
+			}
+			fetch(instance._gifRemoteUrl).then(function(response) {
+				if (!response || !response.ok)
+					throw new Error(t("error.gif.download"));
+				return response.arrayBuffer();
+			}).then(success, fail);
+			return;
+		}
+		fail(new Error(t("error.gif.missing")));
+	}
+	function sourceIdOf(instance) {
+		const state = stateOf(instance);
+		const key = instance._gifSource || instance._gifRemoteUrl || null;
+		if (state.sourceKey !== key) {
+			state.sourceKey = key;
+			state.sourceId = ++sourceSeq;
+			state.meta = null;
+		}
+		return state.sourceId;
+	}
+	function rawToCanvas(raw) {
+		const canvas = createCanvas(raw.width, raw.height);
+		canvas.getContext("2d").putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0);
+		return canvas;
+	}
+	function framesFromRaw(rawFrames) {
+		const frames = [];
+		for (let i = 0; i < rawFrames.length; i++)
+			frames.push({ canvas: rawToCanvas(rawFrames[i]), delay: rawFrames[i].delay });
+		return frames;
+	}
+	function readFrameList(instance, success, fail, limits) {
+		const worker = window.shearphoto.effectWorker;
+		if (worker && worker.supported()) {
+			readGifBuffer(instance, function(buffer) {
+				worker.gifDecode({
+					sourceId: sourceIdOf(instance),
+					buffer,
+					limits
+				}).then(function(res) {
+					stateOf(instance).meta = res.meta || { width: res.width, height: res.height };
+					success({ meta: res.meta, frames: framesFromRaw(res.frames) });
+				}, function(error) {
+					if (error && error.limit) {
+						fail(error);
+						return;
+					}
+					readFrameListMain(instance, success, fail, limits);
+				});
+			}, fail);
+			return;
+		}
+		readFrameListMain(instance, success, fail, limits);
+	}
+	function readFrameListMain(instance, success, fail, limits) {
+		readGifBuffer(instance, function(buffer) {
+			loadGifCodec().then(function(codec) {
+				const frameList = [];
+				try {
+					let meta;
+					let frames;
+					let current = buffer;
+					try {
+						meta = codec.decode(current);
+						validateMeta(meta, limits);
+						frames = codec.decodeFrames(current, { gif: meta });
+						if (!frames || !frames.length)
+							throw new Error(t("error.gif.frameRead"));
+					} catch (firstError) {
+						const salvaged = salvageGifBuffer(current);
+						if (!salvaged)
+							throw firstError;
+						current = salvaged;
+						meta = codec.decode(current);
+						validateMeta(meta, limits);
+						frames = codec.decodeFrames(current, { gif: meta });
+						if (!frames || !frames.length)
+							throw new Error(t("error.gif.frameRead"));
+					}
+					for (let i = 0; i < frames.length; i++) {
+						const frame = frames[i];
+						const canvas = createCanvas(frame.width, frame.height);
+						const ctx = canvas.getContext("2d");
+						const imageData = ctx.createImageData(frame.width, frame.height);
+						imageData.data.set(frame.data);
+						ctx.putImageData(imageData, 0, 0);
+						frameList.push({
+							canvas,
+							delay: typeof frame.delay === "number" && isFinite(frame.delay) ? frame.delay : 50
+						});
+						frames[i] = null;
+					}
+					stateOf(instance).meta = meta;
+					success({ meta, frames: frameList });
+				} catch (error) {
+					releaseFrames(frameList);
+					fail(/^GIF (帧数|尺寸)/.test(error && error.message || "") ? error : new Error(t("error.gif.corrupt")));
+				}
+			}, fail);
+		}, fail);
+	}
+	function applyFramesEffect(instance, frames, name, tokenCheck, success, fail) {
+		let index = 0;
+		let finished = false;
+		function stop() {
+			finished = true;
+			releaseFrames(frames);
+		}
+		function next() {
+			if (finished)
+				return;
+			if (tokenCheck && !tokenCheck()) {
+				stop();
+				return;
+			}
+			if (index >= frames.length) {
+				finished = true;
+				success(frames);
+				return;
+			}
+			const item = frames[index];
+			renderEffectCanvas(item.canvas, name, "image/png", 1, function(canvas) {
+				if (finished) {
+					canvas.width = canvas.height = 0;
+					return;
+				}
+				if (tokenCheck && !tokenCheck()) {
+					canvas.width = canvas.height = 0;
+					stop();
+					return;
+				}
+				if (item.canvas)
+					item.canvas.width = item.canvas.height = 0;
+				item.canvas = canvas;
+				index++;
+				next();
+			}, function(error) {
+				stop();
+				fail(error);
+			});
+		}
+		next();
+	}
+	function encodeFrameList(instance, meta, frames, width, height, success, fail, maxColors) {
+		let out = [];
+		const colors = maxColors > 0 ? Math.round(maxColors) : 255;
+		try {
+			for (let i = 0; i < frames.length; i++) {
+				const item = frames[i];
+				const ctx = item.canvas.getContext("2d");
+				out.push({
+					data: ctx.getImageData(0, 0, width, height).data,
+					delay: item.delay
+				});
+			}
+		} catch (error) {
+			out = null;
+			fail(error);
+			return;
+		}
+		loadGifCodec().then(function(codec) {
+			return codec.encode({
+				width,
+				height,
+				frames: out,
+				looped: meta.looped !== false,
+				loopCount: meta.loopCount || 0,
+				/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
+				maxColors: Math.min(255, Math.max(2, colors))
+			});
+		}).then(function(arrayBuffer) {
+			out = null;
+			success(arrayBuffer);
+		}, function(error) {
+			out = null;
+			fail(error);
+		});
+	}
+	function compress(instance, maxEdge, maxColors, done) {
+		let finished = false;
+		function finish(blob) {
+			if (finished)
+				return;
+			finished = true;
+			done(blob || false);
+		}
+		function encodeFrames() {
+			const worker = window.shearphoto.effectWorker;
+			if (worker && worker.supported()) {
+				readGifBuffer(instance, function(buffer) {
+					worker.gif({
+						sourceId: sourceIdOf(instance),
+						buffer,
+						name: "",
+						maxColors,
+						scaleMaxEdge: maxEdge,
+						wantFrames: false,
+						limits: { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS }
+					}).then(function(res) {
+						if (res.skipped) {
+							finish(false);
+							return;
+						}
+						finish(new Blob([res.gif], { type: "image/gif" }));
+					}, function(error) {
+						if (error && error.limit) {
+							finish(false);
+							return;
+						}
+						encodeFramesMain();
+					});
+				}, function() {
+					finish(false);
+				});
+				return;
+			}
+			encodeFramesMain();
+		}
+		function encodeFramesMain() {
+			readFrameList(instance, function(data) {
+				const meta = data.meta || {};
+				const frames = data.frames || [];
+				const sourceW = meta.width || frames[0] && frames[0].canvas.width || 0;
+				const sourceH = meta.height || frames[0] && frames[0].canvas.height || 0;
+				if (!sourceW || !sourceH || !frames.length) {
+					releaseFrames(frames);
+					finish(false);
+					return;
+				}
+				if (sourceW <= maxEdge && sourceH <= maxEdge) {
+					releaseFrames(frames);
+					finish(false);
+					return;
+				}
+				const ratio = sourceW / sourceH;
+				let outW = maxEdge;
+				let outH = Math.max(1, Math.round(outW / ratio));
+				if (outH > maxEdge) {
+					outH = maxEdge;
+					outW = Math.max(1, Math.round(outH * ratio));
+				}
+				const scaled = [];
+				for (let i = 0; i < frames.length; i++) {
+					const frame = frames[i];
+					const canvas = createCanvas(outW, outH);
+					const ctx = canvas.getContext("2d");
+					useSmoothing(ctx);
+					ctx.drawImage(frame.canvas, 0, 0, frame.canvas.width, frame.canvas.height, 0, 0, outW, outH);
+					scaled.push({ canvas, delay: frame.delay });
+				}
+				releaseFrames(frames);
+				encodeFrameList(instance, meta, scaled, outW, outH, function(buffer) {
+					releaseFrames(scaled);
+					finish(new Blob([buffer], { type: "image/gif" }));
+				}, function() {
+					releaseFrames(scaled);
+					finish(false);
+				}, maxColors);
+			}, function() {
+				finish(false);
+			}, { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS });
+		}
+		encodeFrames();
+	}
+	function useSmoothing(ctx) {
+		if (!ctx)
+			return;
+		if ("imageSmoothingEnabled" in ctx)
+			ctx.imageSmoothingEnabled = true;
+		if ("imageSmoothingQuality" in ctx)
+			ctx.imageSmoothingQuality = "high";
+	}
+	function preview(instance, name, success, fail) {
+		const state = stateOf(instance);
+		const token = state.effectToken = state.effectToken + 1;
+		function alive() {
+			return token === state.effectToken && !instance._destroyed;
+		}
+		function abort(error) {
+			if (alive())
+				fail(error);
+		}
+		const worker = window.shearphoto.effectWorker;
+		if (worker && worker.supported()) {
+			readGifBuffer(instance, function(buffer) {
+				worker.gif({
+					sourceId: sourceIdOf(instance),
+					buffer,
+					name,
+					maxColors: 255,
+					/*预览清晰度/色数：默认 0 表示不降采样、不降色，保证编辑画面质量；
+						需要更快切换可配 gifPreviewMaxEdge（如 240）与 gifPreviewColors（如 216）*/
+					previewMaxEdge: instance.arg.gifPreviewMaxEdge > 0 ? Math.round(instance.arg.gifPreviewMaxEdge) : 0,
+					previewMaxColors: instance.arg.gifPreviewColors > 0 ? Math.round(instance.arg.gifPreviewColors) : 0,
+					/*预览只编码缩小版：LZW 成本随像素量线性下降；全分辨率帧仍带回给保存复用*/
+					wantFrames: true,
+					limits: { maxFrames: EFFECT_MAX_FRAMES, maxPixels: EFFECT_MAX_PIXELS }
+				}).then(function(res) {
+					if (!alive())
+						return;
+					const frames = res.frames && res.frames.length ? framesFromRaw(res.frames) : [];
+					commit(state, name, new Blob([res.gif], { type: "image/gif" }), frames, res.meta, success);
+				}, function(error) {
+					if (!alive())
+						return;
+					if (error && error.limit) {
+						fail(error);
+						return;
+					}
+					previewMain(instance, name, token, success, fail);
+				});
+			}, abort);
+			return;
+		}
+		previewMain(instance, name, token, success, fail);
+	}
+	function commit(state, name, blob, frames, meta, success) {
+		revokeUrl(state.effectUrl);
+		releaseFrames(state.effectFrames);
+		const url = createUrl(blob);
+		state.effectUrl = url;
+		state.effectFrames = frames;
+		state.effectMeta = meta;
+		state.effectName = name;
+		success(url);
+	}
+	function previewMain(instance, name, token, success, fail) {
+		const state = stateOf(instance);
+		function alive() {
+			return token === state.effectToken && !instance._destroyed;
+		}
+		function abort(error) {
+			if (alive())
+				fail(error);
+		}
+		readFrameList(instance, function(data) {
+			const meta = data.meta;
+			const frames = data.frames;
+			const width = meta.width || frames[0] && frames[0].canvas.width || 0;
+			const height = meta.height || frames[0] && frames[0].canvas.height || 0;
+			const pixels = frames.length * width * height;
+			if (!width || !height) {
+				releaseFrames(frames);
+				abort(new Error(t("error.gif.invalidSize")));
+				return;
+			}
+			if (frames.length > EFFECT_MAX_FRAMES) {
+				releaseFrames(frames);
+				abort(new Error(t("error.gif.tooManyFramesForEffect")));
+				return;
+			}
+			if (pixels > EFFECT_MAX_PIXELS) {
+				releaseFrames(frames);
+				abort(new Error(t("error.gif.tooLargeForEffect")));
+				return;
+			}
+			if (!alive()) {
+				releaseFrames(frames);
+				return;
+			}
+			applyFramesEffect(instance, frames, name, alive, function(processed) {
+				if (!alive()) {
+					releaseFrames(processed);
+					return;
+				}
+				encodeFrameList(instance, meta, processed, width, height, function(buffer) {
+					if (!alive()) {
+						releaseFrames(processed);
+						return;
+					}
+					commit(state, name, new Blob([buffer], { type: "image/gif" }), processed, meta, success);
+				}, function(error) {
+					releaseFrames(processed);
+					abort(error);
+				});
+			}, abort);
+		}, abort, { maxFrames: EFFECT_MAX_FRAMES, maxPixels: EFFECT_MAX_PIXELS });
+	}
+	function cached(instance, name) {
+		const state = instance ? STATES.get(instance) : null;
+		return state && state.effectName === name && state.effectUrl ? state.effectUrl : false;
+	}
+	function release(instance) {
+		if (!instance)
+			return;
+		const state = STATES.get(instance);
+		if (!state)
+			return;
+		state.effectToken = state.effectToken + 1;
+		revokeUrl(state.effectUrl);
+		releaseFrames(state.effectFrames);
+		state.effectUrl = false;
+		state.effectFrames = null;
+		state.effectMeta = null;
+		state.effectName = "";
+	}
+	function originalUrl(instance) {
+		if (instance._gifUrl)
+			return instance._gifUrl;
+		const urlApi = window.URL;
+		if (instance._gifSource && urlApi && typeof urlApi.createObjectURL === "function")
+			instance._gifUrl = urlApi.createObjectURL(instance._gifSource);
+		else if (instance._gifRemoteUrl)
+			instance._gifUrl = instance._gifRemoteUrl;
+		return instance._gifUrl || false;
+	}
+	function parseRotation(value) {
+		const degrees = parseFloat(String(value === void 0 || value === null ? "" : value));
+		return (Math.round(degrees || 0) % 360 + 360) % 360;
+	}
+	function save(html5, SendArry, instance, limits, success, fail) {
+		const sizes = limits && limits.length ? limits : [0];
+		const rotation = parseRotation(SendArry.R);
+		let finished = false;
+		function finish(outputs) {
+			if (finished)
+				return;
+			finished = true;
+			success(outputs);
+		}
+		function fallback() {
+			if (finished)
+				return;
+			finished = true;
+			saveOnMain(html5, SendArry, instance, sizes, success, fail);
+		}
+		const readBuffer = function() {
+			return new Promise(function(resolve, reject) {
+				readGifBuffer(instance, resolve, reject);
+			});
+		};
+		(async function() {
+			const worker = window.shearphoto.effectWorker;
+			if (!worker || !worker.supported()) {
+				fallback();
+				return;
+			}
+			async function saveWithWorker(meta) {
+				const previewW = instance.ImgOWidth || 0;
+				const coordScale = previewW > 0 ? meta.width / previewW : 1;
+				const cropX = Math.max(0, Math.round(SendArry.X * coordScale));
+				const cropY = Math.max(0, Math.round(SendArry.Y * coordScale));
+				const cropW = Math.max(1, Math.round(SendArry.IW * coordScale));
+				const cropH = Math.max(1, Math.round(SendArry.IH * coordScale));
+				const baseSize = getOutputSize(cropW, cropH, getBaseLimit(instance.arg, sizes), SendArry.P);
+				const tiers = [];
+				for (let i = 0; i < sizes.length; i++)
+					tiers.push(getOutputSize(baseSize.width, baseSize.height, sizes[i], SendArry.P));
+				const buffer = await readBuffer();
+				const res = await worker.gifSave({
+					sourceId: sourceIdOf(instance),
+					buffer,
+					crop: { X: cropX, Y: cropY, IW: cropW, IH: cropH },
+					rotation,
+					tiers,
+					name: stateOf(instance).effectName || "",
+					maxColors: 255,
+					limits: { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS }
+				});
+				let outputs;
+				try {
+					outputs = (res.outputs || []).map(function(item) {
+						return {
+							blob: new Blob([item.gif], { type: "image/gif" }),
+							width: item.width,
+							height: item.height,
+							reused: false
+						};
+					});
+					if (!outputs.length)
+						throw new Error(t("error.gif.emptyOutput"));
+				} catch (error) {
+					fallback();
+					return;
+				}
+				finish(outputs);
+			}
+			try {
+				const state = stateOf(instance);
+				sourceIdOf(instance);
+				let meta = state.meta;
+				if (!meta || !(meta.width > 0)) {
+					const buffer = await readBuffer();
+					const decoded = await worker.gifDecode({
+						sourceId: sourceIdOf(instance),
+						buffer,
+						limits: { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS }
+					});
+					meta = state.meta = decoded.meta || { width: decoded.width, height: decoded.height };
+				}
+				if (!meta || !(meta.width > 0)) {
+					fallback();
+					return;
+				}
+				await saveWithWorker(meta);
+			} catch (error) {
+				fallback();
+			}
+		})().catch(function() {
+			fallback();
+		});
+	}
+	function saveOnMain(html5, SendArry, instance, sizes, success, fail) {
+		const state = stateOf(instance);
+		function start(data) {
+			const meta = data.meta || {};
+			let sourceFrames = data.frames;
+			const ownsSource = data.ownsFrames !== false;
+			const effectBaked = !!data.effectBaked;
+			const effectName = state.effectName || "";
+			const baseLimit = getBaseLimit(instance.arg, sizes);
+			let baseFrames = [];
+			const sourceW = meta.width || sourceFrames[0] && sourceFrames[0].canvas.width || 0;
+			const sourceH = meta.height || sourceFrames[0] && sourceFrames[0].canvas.height || 0;
+			const previewW = instance.ImgOWidth || 0;
+			const coordScale = sourceW > 0 && previewW > 0 ? sourceW / previewW : 1;
+			let cropW = SendArry.IW;
+			let cropH = SendArry.IH;
+			const cropSend = {};
+			for (const key in SendArry) {
+				if (Object.prototype.hasOwnProperty.call(SendArry, key))
+					cropSend[key] = SendArry[key];
+			}
+			let baseWidth = 0;
+			let baseHeight = 0;
+			let targetCanvas = null;
+			let targetCtx = null;
+			if (coordScale !== 1) {
+				cropW = Math.max(1, Math.round(SendArry.IW * coordScale));
+				cropH = Math.max(1, Math.round(SendArry.IH * coordScale));
+				cropSend.X = Math.round(SendArry.X * coordScale);
+				cropSend.Y = Math.round(SendArry.Y * coordScale);
+				cropSend.IW = cropW;
+				cropSend.IH = cropH;
+			}
+			function cleanup() {
+				releaseFrames(baseFrames);
+				baseFrames = [];
+				if (ownsSource)
+					releaseFrames(sourceFrames);
+				sourceFrames = [];
+				releaseCanvas(targetCanvas);
+				targetCanvas = targetCtx = null;
+			}
+			function cropFrame(sourceCanvas, delay) {
+				cropSend.IW = cropW;
+				cropSend.IH = cropH;
+				let baseCanvas;
+				try {
+					baseCanvas = cropBaseCanvas(html5, instance, cropSend, sourceCanvas, sourceW, sourceH, true, baseLimit);
+				} catch (error) {
+					cleanup();
+					fail(error);
+					return false;
+				}
+				if (!baseWidth) {
+					baseWidth = baseCanvas.width;
+					baseHeight = baseCanvas.height;
+					if (!(baseWidth > 0 && baseHeight > 0)) {
+						releaseCanvas(baseCanvas);
+						cleanup();
+						fail(new Error(t("error.gif.invalidOutputSize")));
+						return false;
+					}
+				}
+				baseFrames.push({ canvas: baseCanvas, delay });
+				return true;
+			}
+			const renderEffectAsync = function(canvas) {
+				return new Promise(function(resolve, reject) {
+					renderEffectCanvas(canvas, effectName, "image/png", 1, resolve, reject);
+				});
+			};
+			async function prepareFrame(frameIndex) {
+				while (frameIndex < sourceFrames.length) {
+					const item = sourceFrames[frameIndex];
+					if (!effectName || effectBaked) {
+						if (!cropFrame(item.canvas, item.delay))
+							return;
+						frameIndex++;
+						continue;
+					}
+					let effectFrame;
+					try {
+						effectFrame = await renderEffectAsync(item.canvas);
+					} catch (error) {
+						cleanup();
+						fail(error);
+						return;
+					}
+					if (!cropFrame(effectFrame, item.delay)) {
+						releaseCanvas(effectFrame);
+						return;
+					}
+					releaseCanvas(effectFrame);
+					frameIndex++;
+				}
+				encodeTiers();
+			}
+			function encodeTiers() {
+				runOutputLimits(sizes, baseWidth, baseHeight, SendArry.P, function(target, done) {
+					const width = target.width;
+					const height = target.height;
+					function buildOut() {
+						const out = [];
+						let frameIndex = 0;
+						while (frameIndex < baseFrames.length) {
+							const item = baseFrames[frameIndex];
+							if (width === baseWidth && height === baseHeight) {
+								out.push({
+									data: item.canvas.getContext("2d").getImageData(0, 0, width, height).data,
+									delay: item.delay
+								});
+								frameIndex++;
+								continue;
+							}
+							if (!targetCanvas) {
+								targetCanvas = createCanvas(baseWidth, baseHeight);
+								targetCtx = targetCanvas.getContext("2d");
+							}
+							const send = { X: 0, Y: 0, IW: baseWidth, IH: baseHeight, R: 0, P: SendArry.P };
+							html5.CtxDrawImage(targetCtx, send, targetCanvas, instance, item.canvas, true, target.limit, baseWidth, baseHeight);
+							out.push({
+								data: targetCtx.getImageData(0, 0, width, height).data,
+								delay: item.delay
+							});
+							frameIndex++;
+						}
+						return out;
+					}
+					function releaseTarget() {
+						releaseCanvas(targetCanvas);
+						targetCanvas = targetCtx = null;
+					}
+					function failEncode(error) {
+						releaseTarget();
+						cleanup();
+						fail(error);
+					}
+					function finishEncode(buffer) {
+						releaseTarget();
+						done({
+							blob: new Blob([buffer], { type: "image/gif" }),
+							width,
+							height,
+							reused: false
+						});
+					}
+					async function encodeOnMain(out) {
+					const codec = await loadGifCodec();
+					const task = codec.encode({
+						width,
+						height,
+						frames: out,
+						looped: meta.looped !== false,
+						loopCount: meta.loopCount || 0,
+						/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
+						maxColors: 255
+					});
+					if (!task || typeof task.then !== "function")
+						throw new TypeError();
+					return task;
+				}
+
+				async function encodeWithWorker() {
+						const out = buildOut();
+						const buffers = out.map(function(frame) {
+							return frame.data.buffer;
+						});
+						const task = window.shearphoto.effectWorker.gifEncode({
+							width,
+							height,
+							looped: meta.looped !== false,
+							loopCount: meta.loopCount || 0,
+							maxColors: 255,
+							frames: out.map(function(frame) {
+								return { buffer: frame.data.buffer, delay: frame.delay };
+							})
+						}, buffers);
+						if (!task || typeof task.then !== "function")
+							throw new TypeError();
+						const res = await task;
+						return res.gif;
+					}
+					async function encodeWithBitmaps() {
+						if (typeof createImageBitmap !== "function")
+							return encodeWithWorker();
+						const bitmaps = await Promise.all(baseFrames.map(function(frame) {
+							return createImageBitmap(frame.canvas);
+						}));
+						const task = window.shearphoto.effectWorker.gifEncodeBitmaps({
+							width,
+							height,
+							baseWidth,
+							baseHeight,
+							looped: meta.looped !== false,
+							loopCount: meta.loopCount || 0,
+							maxColors: 255,
+							frames: bitmaps.map(function(bitmap, i) {
+								return { bitmap, delay: baseFrames[i].delay };
+							})
+						}, bitmaps);
+						if (!task || typeof task.then !== "function")
+							throw new TypeError();
+						const res = await task;
+						return res.gif;
+					}
+					;
+					(async function() {
+						try {
+							let gif;
+							const worker = window.shearphoto.effectWorker;
+							if (worker && worker.supported()) {
+								try {
+									gif = await encodeWithBitmaps();
+								} catch (error) {
+									if (error && (error.limit || error.code === "EFFECT_TIMEOUT"))
+										throw error;
+									gif = await encodeOnMain(buildOut());
+								}
+							} else {
+								gif = await encodeOnMain(buildOut());
+							}
+							finishEncode(gif);
+						} catch (error) {
+							failEncode(error);
+						}
+					})();
+				}, function(results) {
+					cleanup();
+					success(results);
+				});
+			}
+			prepareFrame(0).catch(function(error) {
+				cleanup();
+				fail(error);
+			});
+		}
+		if (state.effectName && state.effectFrames && state.effectFrames.length) {
+			start({
+				meta: state.effectMeta,
+				frames: state.effectFrames,
+				ownsFrames: false,
+				effectBaked: true
+			});
+			return;
+		}
+		readFrameList(instance, start, fail, { maxFrames: SAVE_MAX_FRAMES, maxPixels: SAVE_MAX_PIXELS });
+	}
+	return { compress: compress, preview: preview, cached: cached, release: release, originalUrl: originalUrl, save: save };
+})();
+
 
 /*导入压缩：先用图片尺寸做快速判断，超限才交给引擎逐帧缩放重编码；已在限制内直接用原文件*/
 function compressGifSource(instance, zip, done) {
@@ -2701,11 +3584,7 @@ function compressGifSource(instance, zip, done) {
 			done(false);
 			return;
 		}
-		withGifEngine(function(engine) {
-			engine.compress(instance, maxEdge, maxColors, done);
-		}, function() {
-			done(false);
-		});
+		GifEngine.compress(instance, maxEdge, maxColors, done);
 	};
 	probe.onerror = function() {
 		probe = null;
@@ -2714,19 +3593,20 @@ function compressGifSource(instance, zip, done) {
 	probe.src = sourceUrl;
 }
 
-/*释放 GIF 特效预览：引擎未加载时没有缓存，直接返回*/
+/*释放 GIF 特效预览*/
 function releaseGifEffect(instance) {
-	if (gifEngine && instance) gifEngine.release(instance);
+	if (instance) GifEngine.release(instance);
 }
 
 /*取已缓存的 GIF 特效预览地址；没有缓存返回 false*/
 function cachedGifEffect(instance, name) {
-	return gifEngine ? gifEngine.cached(instance, name) : false;
+	return GifEngine.cached(instance, name);
 }
 
-/*GIF 原图可加载地址：引擎就绪后由引擎补建，未就绪时用导入时记录的值*/
+/*GIF 原图可加载地址*/
 function ensureGifUrl(instance) {
-	if (gifEngine) return gifEngine.originalUrl(instance);
+	const url = GifEngine.originalUrl(instance);
+	if (url) return url;
 	if (instance._gifUrl) return instance._gifUrl;
 	return instance._gifRemoteUrl || false;
 }
@@ -3072,9 +3952,7 @@ function applyGifEffectPipeline(instance, name, options) {
 
 	instance.pointhandle(0, 1, instanceT(instance, "effect.applying", { effect: instanceEffectName(instance, name) }), 1, TIP_COLORS.wait, "#fff");
 	markPointLang(instance, "effect.applying", name);
-	withGifEngine(function(engine) {
-		engine.preview(instance, name, applyUrl, fail);
-	}, fail);
+	GifEngine.preview(instance, name, applyUrl, fail);
 	return true;
 }
 /*--------------------------特效落地与管线结束-------------------------------------------------------------------------------*/

@@ -1,13 +1,12 @@
 /*
- * GIF 库构建入口：打包插件实际用到的 decode / decodeFrames / encode（Worker 用），
- * 以及主线程侧的 GIF 引擎（下载、特效、保存编排）。
- * 打包完成后通过一次 shearphoto:gif 事件把 API 交给核心（主线程）或 Worker，
+ * GIF 编解码库构建入口：只打包 decode / decodeFrames / encode 与截断修复、上限校验。
+ * 主线程侧的 GIF 编排已内置核心；本产物只在 Worker 内或主线程兜底解码/编码时按需加载。
+ * 打包完成后通过一次 shearphoto:gif 事件把 API 交给核心或 Worker，
  * 不写任何 window / self 全局变量。
  */
 import { decode } from './modern-gif/decode'
 import { decodeFrames } from './modern-gif/decode-frames'
 import { encode } from './modern-gif/encode'
-import { attach, compress, preview, cached, release, originalUrl, save } from './gif-engine'
 import { salvageGifBuffer, validateGifLimits } from './gif-shared'
 
 interface GifApi {
@@ -16,15 +15,6 @@ interface GifApi {
   encode: typeof encode
   salvageGifBuffer: typeof salvageGifBuffer
   validateGifLimits: typeof validateGifLimits
-  engine: {
-    attach: typeof attach
-    compress: typeof compress
-    preview: typeof preview
-    cached: typeof cached
-    release: typeof release
-    originalUrl: typeof originalUrl
-    save: typeof save
-  }
 }
 
 const api: GifApi = {
@@ -32,8 +22,7 @@ const api: GifApi = {
   decodeFrames,
   encode,
   salvageGifBuffer,
-  validateGifLimits,
-  engine: { attach, compress, preview, cached, release, originalUrl, save }
+  validateGifLimits
 }
 
 function deliver(payload: GifApi): void {
