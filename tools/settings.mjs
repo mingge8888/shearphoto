@@ -6,6 +6,11 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
+
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /*所有后端运行环境的根目录：runtime/<后端>/{config,cache,绿色运行时}*/
 export const runtimeRoot = path.join(projectRoot, "runtime");
@@ -23,7 +28,7 @@ function urlMapEntries() {
 	if (!urlEntries) {
 		urlEntries = Object.keys(SETTINGS.urlMap).map(function(dir) {
 			const target = SETTINGS.urlMap[dir];
-			const value = typeof target === "string" ? target : target && target.url;
+			const value = isString(target) ? target : target && target.url;
 			return { dir: dir, prefix: String(value || "").replace(/\/$/, "") };
 		}).sort(function(a, b) {
 			return b.prefix.length - a.prefix.length;

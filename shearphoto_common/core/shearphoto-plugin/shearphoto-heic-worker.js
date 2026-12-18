@@ -2,10 +2,18 @@
  * shearphoto HEIC Worker 脚本：自包含 heic2any/libheif 解码库与 Worker 消息入口，只在 Worker 内运行。
  * 解码在当前 Worker 内直接完成，不创建子 Worker；主线程兜底使用独立的 shearphoto-heic.js，两边互不依赖。
  */
+/*jQuery 风格类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
+const isObject = function(value) { return value !== null && typeof value === "object"; };
+const isNumber = function(value) { return typeof value === "number"; };
+const isString = function(value) { return typeof value === "string"; };
+const isFunction = function(value) { return typeof value === "function"; };
+const isBoolean = function(value) { return typeof value === "boolean"; };
+const isUndefined = function(value) { return typeof value === "undefined"; };
+const isArray = Array.isArray;
 /* Worker 环境引导：提供 window 与最小 document / OffscreenCanvas 画布 shim */
-if (typeof importScripts === "function") {
+if (isFunction(self.importScripts)) {
 	self.window = self;
-	const hasOffscreenCanvas = typeof OffscreenCanvas === "function";
+	const hasOffscreenCanvas = isFunction(self.OffscreenCanvas);
 	self.document = {
 		title: "",
 		createElement: function(tag) {
@@ -34,8 +42,8 @@ if (typeof importScripts === "function") {
 	var ERROR_PREFIXES = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
 
 	function formatError(raw) {
-		if (raw && typeof raw === "object" && typeof raw.code === "number" && typeof raw.message === "string") return raw;
-		var text = raw ? (typeof raw === "string" ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
+		if (raw && isObject(raw) && isNumber(raw.code) && isString(raw.message)) return raw;
+		var text = raw ? (isString(raw) ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
 		for (var i = 0; i < ERROR_PREFIXES.length; i++) {
 			if (text.indexOf(ERROR_PREFIXES[i]) === 0) return { code: i + 1, message: text };
 		}
@@ -43,9 +51,9 @@ if (typeof importScripts === "function") {
 	}
 
 	function readBlobArrayBuffer(blob) {
-		if (blob && typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+		if (blob && isFunction(blob.arrayBuffer)) return blob.arrayBuffer();
 		return new Promise(function(resolve, reject) {
-			if (typeof FileReader === "undefined") {
+			if (isUndefined(global.FileReader)) {
 				reject("ERR_DOM FileReader unavailable");
 				return;
 			}
@@ -145,7 +153,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 		cachedDecoder = function decode(buffer) {
 			return new Promise(function(resolve, reject) {
 				try {
-					if (!libheif || typeof libheif.HeifDecoder !== "function") {
+					if (!libheif || !isFunction(libheif.HeifDecoder)) {
 						throw "ERR_LIBHEIF decoder unavailable";
 					}
 					var heifDecoder = new libheif.HeifDecoder();
@@ -184,10 +192,10 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 		if (!(blob instanceof Blob) && !(buffer instanceof ArrayBuffer)) {
 			return Promise.reject(formatError("ERR_USER library only accepts BLOBs as input"));
 		}
-		if (multiple !== undefined && typeof multiple !== "boolean") {
+		if (multiple !== undefined && !isBoolean(multiple)) {
 			return Promise.reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
 		}
-		if (typeof quality !== "number") {
+		if (!isNumber(quality)) {
 			return Promise.reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
 		}
 		if (quality > 1 || quality < 0) quality = 0.92;
@@ -210,15 +218,15 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 
 	var namespace = global.shearphotos || (global.shearphotos = {});
 	namespace.heic2any = heic2any;
-})(typeof window !== "undefined" ? window : self);
+})(self);
 /*--------------------------HEIC 解码库结束---------------------------------------------------------------------------*/
 
 /*--------------------------HEIC Worker 消息处理（仅 Worker 环境执行）--------------------------*/
 function postHeicError(id, error) {
-	const text = !error ? "HEIC 转换失败" : typeof error === "string" ? error : (error.message || error.code || String(error));
+	const text = !error ? "HEIC 转换失败" : isString(error) ? error : (error.message || error.code || String(error));
 	self.postMessage({ id: id, error: text });
 }
-if (typeof importScripts === "function") {
+if (isFunction(self.importScripts)) {
 	/*库在消息入口之前同步注册完成，缓存函数引用，避免每条消息重复查找命名空间*/
 	const heic2any = self.shearphotos.heic2any;
 	self.addEventListener("message", function(event) {
@@ -228,7 +236,7 @@ if (typeof importScripts === "function") {
 			/*直接传 ArrayBuffer，解码库内部不再创建 HEIC 输入 Blob*/
 			heic2any({ buffer: data.buffer, toType: "image/png", quality: 1 }).then(function(result) {
 				/*多帧 HEIC 只取首帧，与主线程引擎口径一致*/
-				if (Array.isArray(result)) result = result[0];
+				if (isArray(result)) result = result[0];
 				if (!result) {
 					postHeicError(id, "HEIC 转换失败");
 					return;

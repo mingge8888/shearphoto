@@ -19,15 +19,23 @@ import { pipeline } from "node:stream/promises";
 import { projectRoot, runtimeRoot, SETTINGS } from "./settings.mjs";
 import { canRun, isFile, isWin, listDirs, platformKey, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
+function isObject(value) {
+	return value !== null && typeof value === "object";
+}
+
 /*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/appConfig.js 设置底部）：
   支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
 export function runtimeUrl(name) {
 	const table = SETTINGS.runtimeDownloads || {};
 	const entry = table[name];
-	if (typeof entry === "string" && entry.trim()) return entry.trim();
-	if (entry && typeof entry === "object") {
+	if (isString(entry) && entry.trim()) return entry.trim();
+	if (isObject(entry)) {
 		const value = entry[platformKey];
-		if (typeof value === "string" && value.trim()) return value.trim();
+		if (isString(value) && value.trim()) return value.trim();
 	}
 	return "";
 }

@@ -65,6 +65,11 @@ import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
+
 /*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendDir 的键*/
 const BACKEND_ALIASES = { py: "python", "c#": "csharp" };
 
@@ -125,7 +130,7 @@ function resolveViteBin() {
 	try {
 		const pkgPath = requireFromApp.resolve("vite/package.json");
 		const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-		const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin && pkg.bin.vite;
+		const bin = isString(pkg.bin) ? pkg.bin : pkg.bin && pkg.bin.vite;
 		if (bin) return path.resolve(path.dirname(pkgPath), bin);
 	} catch {}
 	throw new Error("找不到 Vite 可执行文件，请先执行 npm ci 重新安装依赖");

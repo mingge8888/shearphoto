@@ -9,6 +9,15 @@ import { ENV_HOME } from "./runtime-env.mjs";
 import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { portOpen } from "./util.mjs";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
+function isObject(value) {
+	return value !== null && typeof value === "object";
+}
+const isArray = Array.isArray;
+
 function row(label, value) {
 	console.log("  " + label.padEnd(18, " ") + value);
 }
@@ -65,15 +74,15 @@ async function main() {
 	/*urlMap 逐条打印：物理路径 → 对外 URL（含可选后缀限制），第一条决定构建产物与截图地址*/
 	for (const dir of Object.keys(SETTINGS.urlMap)) {
 		const target = SETTINGS.urlMap[dir];
-		const url = typeof target === "string" ? target : target && target.url;
-		const ext = target && typeof target === "object" && Array.isArray(target.ext) && target.ext.length ?
+		const url = isString(target) ? target : target && target.url;
+		const ext = isObject(target) && isArray(target.ext) && target.ext.length ?
 			"（仅 " + target.ext.join(", ") + "）" : "";
 		row("urlMap", dir + " → " + url + ext);
 	}
 	row("coreJsUrl", SETTINGS.coreJsUrl);
 	row("pluginPath", SETTINGS.pluginPath);
 	row("copyPaths", [].concat(SETTINGS.copyPaths || []).map(function(item) {
-		return typeof item === "string" ? item : (item.from + (item.to ? " → " + item.to : ""));
+		return isString(item) ? item : (item.from + (item.to ? " → " + item.to : ""));
 	}).join(", "));
 	row("coreCssUrl", SETTINGS.coreCssUrl);
 	row("packageEntry", SETTINGS.packageEntry);

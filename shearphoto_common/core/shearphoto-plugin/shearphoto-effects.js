@@ -4,6 +4,22 @@
  */
 /*特效引擎独立作用域，避免向页面泄漏变量或修改原生原型*/
 (function() {
+/*jQuery 风格类型判断工具：与核心同名同语义*/
+function isFunction(value) {
+	return typeof value === "function";
+}
+function isUndefined(value) {
+	return typeof value === "undefined";
+}
+function isString(value) {
+	return typeof value === "string";
+}
+function isNumber(value) {
+	return typeof value === "number";
+}
+function isBoolean(value) {
+	return typeof value === "boolean";
+}
 try {
 	void 0,
 	function(a) {
@@ -40,7 +56,7 @@ try {
 				} else {
 					e.width = b;
 					e.height = c;
-					if (skipInit && typeof ImageData === "function") {
+					if (skipInit && isFunction(window.ImageData)) {
 						this.imgData = new ImageData(e.width, e.height);
 					} else {
 						f.fillStyle = d || "#fff";
@@ -92,17 +108,15 @@ try {
 				add: function() {
 					var a, c, d, e, f, g = [];
 					for (d = 0; d < arguments.length; d++)
-						if (d) switch (typeof arguments[d]) {
-							case "string":
-								/\d+%/.test(arguments[d]) ? c = arguments[d].replace("%", "") : /[RGB]+/.test(arguments[d]) ? f = arguments[d] : a = arguments[d];
-								break;
-
-							case "number":
-								g.push(arguments[d]);
-								break;
-
-							case "boolean":
-								e = arguments[d];
+						if (d) {
+							var arg = arguments[d];
+							if (isString(arg)) {
+								/\d+%/.test(arg) ? c = arg.replace("%", "") : /[RGB]+/.test(arg) ? f = arg : a = arg;
+							} else if (isNumber(arg)) {
+								g.push(arg);
+							} else if (isBoolean(arg)) {
+								e = arg;
+							}
 						}
 					return d = g[0] || 0, g = g[1] || 0, this.imgData = b.add(this.imgData, arguments[0].imgData, a || "正常", c / 100 || 1, d, g, e || !1, f || "RGB"),
 						this;
@@ -916,7 +930,7 @@ try {
 } catch (e) {}
 /*页面级登记：引擎挂在核心构造器上；第二个核心或模块被浏览器按 URL 去重时，
   核心可以从这里零请求补挂，不会出现“脚本执行过但当前核心没有 psLib”*/
-if (typeof window !== "undefined" && window.shearphoto && window.shearphoto.psLib) {
+if (!isUndefined(window) && window.shearphoto && window.shearphoto.psLib) {
 	const namespace = window.shearphotos || (window.shearphotos = {});
 	namespace.psLib = window.shearphoto.psLib;
 }

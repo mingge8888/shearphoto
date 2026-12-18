@@ -6,12 +6,19 @@
 
 /*--------------------------HEIC 解码库（当前上下文直接解码，不创建子 Worker）--------------------------*/
 (function(global) {
+	/*jQuery 风格类型判断工具*/
+	function isObject(value) { return value !== null && typeof value === "object"; }
+	function isNumber(value) { return typeof value === "number"; }
+	function isString(value) { return typeof value === "string"; }
+	function isFunction(value) { return typeof value === "function"; }
+	function isBoolean(value) { return typeof value === "boolean"; }
+	function isUndefined(value) { return typeof value === "undefined"; }
 	var cachedDecoder = null;
 	var ERROR_PREFIXES = ["ERR_USER", "ERR_LIBHEIF", "ERR_DOM", "ERR_CANVAS"];
 
 	function formatError(raw) {
-		if (raw && typeof raw === "object" && typeof raw.code === "number" && typeof raw.message === "string") return raw;
-		var text = raw ? (typeof raw === "string" ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
+		if (raw && isObject(raw) && isNumber(raw.code) && isString(raw.message)) return raw;
+		var text = raw ? (isString(raw) ? raw : (raw.message ? String(raw.message) : String(raw))) : "ERR_UNKNOWN";
 		for (var i = 0; i < ERROR_PREFIXES.length; i++) {
 			if (text.indexOf(ERROR_PREFIXES[i]) === 0) return { code: i + 1, message: text };
 		}
@@ -19,9 +26,9 @@
 	}
 
 	function readBlobArrayBuffer(blob) {
-		if (blob && typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+		if (blob && isFunction(blob.arrayBuffer)) return blob.arrayBuffer();
 		return new Promise(function(resolve, reject) {
-			if (typeof FileReader === "undefined") {
+			if (isUndefined(global.FileReader)) {
 				reject("ERR_DOM FileReader unavailable");
 				return;
 			}
@@ -120,7 +127,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 		cachedDecoder = function decode(buffer) {
 			return new Promise(function(resolve, reject) {
 				try {
-					if (!libheif || typeof libheif.HeifDecoder !== "function") {
+					if (!libheif || !isFunction(libheif.HeifDecoder)) {
 						throw "ERR_LIBHEIF decoder unavailable";
 					}
 					var heifDecoder = new libheif.HeifDecoder();
@@ -159,10 +166,10 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 		if (!(blob instanceof Blob) && !(buffer instanceof ArrayBuffer)) {
 			return Promise.reject(formatError("ERR_USER library only accepts BLOBs as input"));
 		}
-		if (multiple !== undefined && typeof multiple !== "boolean") {
+		if (multiple !== undefined && !isBoolean(multiple)) {
 			return Promise.reject(formatError('ERR_USER "multiple" parameter should be of type "boolean"'));
 		}
-		if (typeof quality !== "number") {
+		if (!isNumber(quality)) {
 			return Promise.reject(formatError('ERR_USER "quality" parameter should be of type "number"'));
 		}
 		if (quality > 1 || quality < 0) quality = 0.92;
@@ -185,7 +192,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 
 	var namespace = global.shearphotos || (global.shearphotos = {});
 	namespace.heic2any = heic2any;
-})(typeof window !== "undefined" ? window : self);
+})(self);
 /*--------------------------HEIC 解码库结束---------------------------------------------------------------------------*/
 
 /*--------------------------HEIC 引擎（页面侧编排）开始-------------------------------------------------------------------------------
@@ -195,6 +202,9 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
  */
 (function(global) {
 	"use strict";
+	/*jQuery 风格类型判断工具*/
+	function isFunction(value) { return typeof value === "function"; }
+	const isArray = Array.isArray;
 	let HOST = null;
 
 	/*核心注入的原语：引擎不读核心作用域*/
@@ -205,7 +215,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 
 	function decoder() {
 		const namespace = global.shearphotos;
-		return namespace && typeof namespace.heic2any === "function" ? namespace.heic2any : null;
+		return namespace && isFunction(namespace.heic2any) ? namespace.heic2any : null;
 	}
 
 	/*HEIC / HEIF → PNG Blob：多图 HEIC 取第一张，空结果按转换失败处理*/
@@ -217,7 +227,7 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 			return Promise.reject(error);
 		}
 		const heic2any = decoder();
-		if (typeof heic2any !== "function") return Promise.reject(new Error(t("error.heic.decoderBroken")));
+		if (!isFunction(heic2any)) return Promise.reject(new Error(t("error.heic.decoderBroken")));
 		let task;
 		try {
 			task = heic2any({
@@ -228,10 +238,10 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 		} catch (error) {
 			return Promise.reject(error);
 		}
-		if (!task || typeof task.then !== "function") return Promise.reject(new Error(t("error.heic.decoderBroken")));
+		if (!task || !isFunction(task.then)) return Promise.reject(new Error(t("error.heic.decoderBroken")));
 		return task.then(function(result) {
 			/*多帧 HEIC 会返回数组，编辑器只需要首帧*/
-			if (Array.isArray(result)) result = result[0];
+			if (isArray(result)) result = result[0];
 			if (!result) throw new Error(t("error.heic.convert"));
 			return result;
 		}, function(error) {
@@ -244,19 +254,19 @@ for(Sr in d.print||(d.print=function(){}),d.printErr||(d.printErr=d.print),d.arg
 	}
 
 	function available() {
-		return typeof decoder() === "function";
+		return isFunction(decoder());
 	}
 
 	/*交接：登记到 shearphoto 命名空间，由核心加载解码器后取回。
 	  这里不用事件：解码器已被另一个核心加载时本文件不会再执行，事件无法补发；
 	  命名空间登记能保证第二个核心零请求取回同一个引擎。*/
-	if (typeof window !== "undefined") {
-		const namespace = window.shearphotos || (window.shearphotos = {});
+	if (global.window) {
+		const namespace = global.window.shearphotos || (global.window.shearphotos = {});
 		namespace.heicEngine = {
 			attach: attach,
 			available: available,
 			decode: decode
 		};
 	}
-})(typeof self !== "undefined" ? self : this);
+})(self);
 /*--------------------------HEIC 引擎（页面侧编排）结束-------------------------------------------------------------------------------*/

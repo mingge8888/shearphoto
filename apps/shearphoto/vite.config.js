@@ -23,6 +23,14 @@ import {
 /*保持既有引用路径：脚本与文档里从 vite.config.js 取 SETTINGS 的写法仍然有效*/
 export { SETTINGS };
 
+/*jQuery 风格类型判断工具*/
+function isObject(value) {
+	return value !== null && typeof value === "object";
+}
+function isString(value) {
+	return typeof value === "string";
+}
+
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
@@ -32,9 +40,9 @@ const urlMapRoot = path.resolve(appRoot, SETTINGS.urlMapRoot || "../../");
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	const target = SETTINGS.urlMap[source];
-	const isObject = !!target && typeof target === "object";
-	const urlPrefix = isObject ? target.url : target;
-	if (typeof urlPrefix !== "string") {
+	const targetIsObject = isObject(target);
+	const urlPrefix = targetIsObject ? target.url : target;
+	if (!isString(urlPrefix)) {
 		throw new Error("SETTINGS.urlMap 的值必须是 URL 字符串或 { url, ext }：" + source);
 	}
 	const root = path.resolve(urlMapRoot, source);
@@ -118,13 +126,13 @@ const pluginOutName = path.basename(SETTINGS.pluginPath);
   可写字符串、{ from, to, isZip } 或数组，省略 to 时按来源同名放置，isZip 默认 false 不压缩*/
 const distRoot = path.join(appRoot, "dist");
 const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
-	const isObject = !!item && typeof item === "object";
-	const from = isObject ? item.from : item;
-	const to = (isObject && item.to) || path.basename(from);
+	const itemIsObject = isObject(item);
+	const from = itemIsObject ? item.from : item;
+	const to = (itemIsObject && item.to) || path.basename(from);
 	return {
 		source: path.resolve(repoRoot, from),
 		target: path.join(distRoot, to),
-		isZip: isObject && item.isZip === true
+		isZip: itemIsObject && item.isZip === true
 	};
 });
 const packageEntry = path.resolve(repoRoot, SETTINGS.packageEntry);

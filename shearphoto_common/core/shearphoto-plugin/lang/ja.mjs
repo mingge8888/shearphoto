@@ -1,4 +1,6 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
+/*jQuery 风格类型判断工具*/
+const isFunction = function(value) { return typeof value === "function"; };
 const dict = {
 	"effect.applied": "すでに{effect}効果です",
 	"effect.applying": "{effect}効果を適用中…",
@@ -167,7 +169,7 @@ if (typeof window !== "undefined") {
 	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["ja"] = dict;
-	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+	if (window.shearphoto && isFunction(window.shearphoto.addLang)) {
 		window.shearphoto.addLang("ja", dict);
 	}
 }

@@ -7,7 +7,13 @@
  * 特效与 GIF 的 Worker 处理全部在本文件完成：GIF 编解码库由 tools/build-gif-lib.mjs
  * 注入到文件末尾的标记之间，原生部署与 npm 包都只加载这一份 Worker 脚本。
  */
-if (typeof window === "undefined" && typeof importScripts === "function") {
+/*jQuery 风格类型判断工具：与核心同名同语义（Worker 内独立作用域）*/
+const isFunction = function(value) { return typeof value === "function"; };
+const isNumber = function(value) { return typeof value === "number"; };
+const isString = function(value) { return typeof value === "string"; };
+const isBoolean = function(value) { return typeof value === "boolean"; };
+const isUndefined = function(value) { return typeof value === "undefined"; };
+if (isUndefined(self.window) && isFunction(self.importScripts)) {
 /* Worker 没有 document / getComputedStyle，psLib 只依赖这两个最小 shim */
 self.shearphoto = self.shearphoto || function() {};
 
@@ -71,7 +77,7 @@ try {
 				} else {
 					e.width = b;
 					e.height = c;
-					if (skipInit && typeof ImageData === "function") {
+					if (skipInit && isFunction(self.ImageData)) {
 						this.imgData = new ImageData(e.width, e.height);
 					} else {
 						f.fillStyle = d || "#fff";
@@ -123,17 +129,15 @@ try {
 				add: function() {
 					var a, c, d, e, f, g = [];
 					for (d = 0; d < arguments.length; d++)
-						if (d) switch (typeof arguments[d]) {
-							case "string":
-								/\d+%/.test(arguments[d]) ? c = arguments[d].replace("%", "") : /[RGB]+/.test(arguments[d]) ? f = arguments[d] : a = arguments[d];
-								break;
-
-							case "number":
-								g.push(arguments[d]);
-								break;
-
-							case "boolean":
-								e = arguments[d];
+						if (d) {
+							var arg = arguments[d];
+							if (isString(arg)) {
+								/\d+%/.test(arg) ? c = arg.replace("%", "") : /[RGB]+/.test(arg) ? f = arg : a = arg;
+							} else if (isNumber(arg)) {
+								g.push(arg);
+							} else if (isBoolean(arg)) {
+								e = arg;
+							}
 						}
 					return d = g[0] || 0, g = g[1] || 0, this.imgData = b.add(this.imgData, arguments[0].imgData, a || "正常", c / 100 || 1, d, g, e || !1, f || "RGB"),
 						this;
@@ -955,7 +959,7 @@ const psLib = self.shearphoto.psLib;
 let gifLib = null;
 self.addEventListener("shearphoto:gif", function(event) {
 	const detail = event && event.detail;
-	if (detail && typeof detail.encode === "function") gifLib = detail;
+	if (detail && isFunction(detail.encode)) gifLib = detail;
 });
 
 /*--------------------------GIF 管线：解码缓存 + 批量帧特效 + 编码--------------------------*/
@@ -1034,7 +1038,7 @@ function gifDecode(sourceId, buffer, limits) {
 			data: f.data,
 			width: f.width,
 			height: f.height,
-			delay: typeof f.delay === "number" && isFinite(f.delay) ? f.delay : 50
+			delay: isNumber(f.delay) && isFinite(f.delay) ? f.delay : 50
 		};
 	}
 	/*换源时清掉上一个 GIF 的编码结果缓存，避免占住内存*/
@@ -1155,7 +1159,7 @@ function handleGifEncodeBitmaps(data) {
 			d = ctx.getImageData(0, 0, w, h).data;
 		} finally {
 			/*位图无论成功失败都释放，避免异常时占住像素内存*/
-			if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
+			if (f.bitmap && isFunction(f.bitmap.close)) f.bitmap.close();
 		}
 		return { data: d, width: w, height: h, delay: f.delay };
 	});
@@ -1202,7 +1206,7 @@ function gifPoolWorkers() {
 		n = Math.max(1, Math.min(3, hc - 1));
 	let i;
 	try {
-		if (typeof Worker !== "function" || !self.location || !self.location.href) throw new Error("no nested worker");
+		if (!isFunction(self.Worker) || !self.location || !self.location.href) throw new Error("no nested worker");
 		for (i = 0; i < n; i++) list.push(new Worker(self.location.href));
 	} catch (error) {
 		/*创建到一半失败时销毁已建 Worker，避免残留线程*/
@@ -1488,7 +1492,7 @@ function processEffect(data) {
 		AP = psLib(data.bitmap);
 	} finally {
 		/*位图已经绘制到离屏 canvas，及时释放，避免连续切换特效时堆积内存*/
-		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();
+		if (data.bitmap && isFunction(data.bitmap.close)) data.bitmap.close();
 	}
 	const result = data.name === "原图" ? AP : AP.ps(data.name),
 		width = result.imgData.width,
@@ -1513,7 +1517,7 @@ function processEffect(data) {
 	imgData = null;
 	return canvas.convertToBlob({
 		type: data.type || "image/jpeg",
-		quality: typeof data.quality === "number" ? data.quality : 0.9
+		quality: isNumber(data.quality) ? data.quality : 0.9
 	}).then(function(blob) {
 		return {
 			id: data.id,

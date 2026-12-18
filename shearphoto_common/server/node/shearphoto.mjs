@@ -28,6 +28,18 @@ import path from "node:path";
 
 import { CONFIG as shearConfig } from "./shearphoto.config.mjs";
 
+/*jQuery 风格类型判断工具*/
+function isBoolean(value) {
+	return typeof value === "boolean";
+}
+function isNumber(value) {
+	return typeof value === "number";
+}
+function isString(value) {
+	return typeof value === "string";
+}
+const isArray = Array.isArray;
+
 // 接口路径：与其它后端保持一致
 const API_PATH = "/api/shearphoto";
 
@@ -735,9 +747,9 @@ let shearphoto = class shearphoto {
 
 	/** 对应 PHP 的 is_numeric：数字或纯数字字符串 */
 	_isNumeric(value) {
-		if (typeof value === "boolean") return false;
-		if (typeof value === "number") return Number.isFinite(value);
-		if (typeof value !== "string") return false;
+		if (isBoolean(value)) return false;
+		if (isNumber(value)) return Number.isFinite(value);
+		if (!isString(value)) return false;
 		const text = value.trim();
 		if (text === "") return false;
 		return Number.isFinite(Number(text));
@@ -745,15 +757,15 @@ let shearphoto = class shearphoto {
 
 	/** 对应 PHP 的 (int) 转换：数字字符串截断取整，非法值返回 0 */
 	_toInt(value) {
-		if (typeof value === "boolean") return value ? 1 : 0;
+		if (isBoolean(value)) return value ? 1 : 0;
 		const text = value === null || value === undefined ? "" : String(value).trim();
-		const number = typeof value === "number" ? value : Number(text);
+		const number = isNumber(value) ? value : Number(text);
 		return Number.isFinite(number) ? Math.trunc(number) : 0;
 	}
 
 	/** 解析单个比例：数字或分数字符串（如 "1/1"、"3/4"），非法值返回 null */
 	_parseProportion(value) {
-		if (typeof value !== "string" && typeof value !== "number") return null;
+		if (!isString(value) && !isNumber(value)) return null;
 		const text = String(value).trim();
 		const slash = text.indexOf("/");
 		let number;
@@ -780,7 +792,7 @@ let shearphoto = class shearphoto {
 	 */
 	_uploadRule() {
 		const value = this._config("upMaxWH");
-		if (Array.isArray(value)) {
+		if (isArray(value)) {
 			const limits = value.map((item) => Math.max(0, this._toInt(item)));
 			return { uniform: false, limit: 0, limits: limits, maxCount: limits.length };
 		}
@@ -795,7 +807,7 @@ let shearphoto = class shearphoto {
 	/** 比例列表：支持单值或数组；非法项跳过并去重；空列表表示不校验比例 */
 	_proportions() {
 		const value = this._config("proportional");
-		const items = Array.isArray(value) ? value : [value];
+		const items = isArray(value) ? value : [value];
 		const list = [];
 		for (const item of items) {
 			const number = this._parseProportion(item);
@@ -819,7 +831,7 @@ let shearphoto = class shearphoto {
 	/** 读取允许的图片类型，仅以 imageTypes 数组为准；jpeg / jpe / jfif 统一成 jpg */
 	_allowedImageTypes() {
 		const value = this._config("imageTypes");
-		if (!Array.isArray(value)) {
+		if (!isArray(value)) {
 			throw new shearphotoerror("shearphoto.config.mjs 的 imageTypes 必须是数组");
 		}
 		const allowed = new Set();

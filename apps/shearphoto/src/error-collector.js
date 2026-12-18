@@ -5,6 +5,10 @@
  * stage 取值：load / render / effect / export / upload，判断不出来写 unknown。
  */
 (function() {
+	/*jQuery 风格类型判断工具*/
+	function isFunction(value) {
+		return typeof value === "function";
+	}
 	var STAGES = [
 		["upload", /上传|接口|服务器|请求|网络|HTTP|fetch|status|upload/i],
 		["export", /保存|导出|编码|截图|GIF|toBlob|toDataURL|canvas\.to/i],
@@ -50,7 +54,7 @@
 
 	/*worker 的报错不会冒泡到 window，这里包一层构造器补 error 事件监听*/
 	var NativeWorker = window.Worker;
-	if (typeof NativeWorker === "function") {
+	if (isFunction(NativeWorker)) {
 		window.Worker = function(url, options) {
 			var worker = new NativeWorker(url, options);
 			worker.addEventListener("error", function(event) {

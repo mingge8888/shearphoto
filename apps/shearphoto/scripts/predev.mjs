@@ -11,6 +11,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
 const mode = process.argv[2] === "preview" ? "preview" : "dev";
 const tag = mode === "preview" ? "[prepreview]" : "[predev]";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,7 +73,7 @@ for (const file of files) {
 	} catch {
 		continue;
 	}
-	if (typeof record.root !== "string" || !record.pid) continue;
+	if (!isString(record.root) || !record.pid) continue;
 	const sameRoot = process.platform === "win32"
 		? record.root.toLowerCase() === root.toLowerCase()
 		: record.root === root;

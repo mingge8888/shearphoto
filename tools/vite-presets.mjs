@@ -11,6 +11,15 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 
+/*jQuery 风格类型判断工具*/
+function isString(value) {
+	return typeof value === "string";
+}
+function isFunction(value) {
+	return typeof value === "function";
+}
+const isArray = Array.isArray;
+
 /*产物语法锁定 ES2017：与源码基线一致，避免依赖里混入 ?. / ?? 后悄悄抬高浏览器下限*/
 export const BUILD_TARGET = "es2017";
 
@@ -83,7 +92,7 @@ const INLINE_SCAN_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 
 /*URL 前缀统一成 /xxx 形式，去掉首尾多余斜杠；空值回退默认前缀*/
 export function normalizeUrlPrefix(value, fallback) {
-	const prefix = typeof value === "string" && value.trim() ? value.trim() : fallback;
+	const prefix = isString(value) && value.trim() ? value.trim() : fallback;
 	return ("/" + prefix.replace(/^\/+/, "")).replace(/\/+$/, "");
 }
 
@@ -154,7 +163,7 @@ function sendStaticFile(file, immutable, query, req, res, next) {
 
 /*允许访问的后缀：统一转成带点的小写 Set；空值不限制*/
 export function normalizeExtensions(value) {
-	if (!value || (!(value instanceof Set) && !Array.isArray(value))) return null;
+	if (!value || (!(value instanceof Set) && !isArray(value))) return null;
 	const normalized = new Set();
 	for (const item of value) {
 		const ext = String(item || "").trim().toLowerCase();
@@ -407,7 +416,7 @@ export function shearphotoserver(options) {
 	const routes = {};
 	if (!config || !config.target) return {};
 	target = { target: config.target, changeOrigin: true };
-	api = typeof opts.rewrite === "function" ? Object.assign({}, target, { rewrite: opts.rewrite }) : target;
+	api = isFunction(opts.rewrite) ? Object.assign({}, target, { rewrite: opts.rewrite }) : target;
 	if (config.legacyPath !== false) routes[config.legacyPath] = target;
 	routes[config.apiPath] = api;
 	return { proxy: routes };

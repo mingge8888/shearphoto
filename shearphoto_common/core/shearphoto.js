@@ -23,11 +23,11 @@ const LIVE_INSTANCES = new Set();
 /*__shearphoto_esm_base_start__*/
 /*核心自身地址：pluginUrl 固定以 shearphoto.js 所在目录为参照（ESM 由 tools/build-esm.mjs 换成 import.meta.url 基准）*/
 const CORE_BASE = (function() {
-	if (typeof document !== "undefined" && document) {
-		const script = document.currentScript;
-		const src = script && typeof script.src === "string" ? script.src.split(/[?#]/)[0] : "";
+	if (window.document) {
+		const script = window.document.currentScript;
+		const src = script && isString(script.src) ? script.src.split(/[?#]/)[0] : "";
 		if (src) return src.slice(0, src.lastIndexOf("/") + 1);
-		if (document.baseURI) return document.baseURI;
+		if (window.document.baseURI) return window.document.baseURI;
 	}
 	return "";
 })();
@@ -88,6 +88,59 @@ function replaceFirstMatch(text, pattern, value) {
 	const match = pattern.exec(text);
 	return match ? text.slice(0, match.index) + value + text.slice(match.index + match[0].length) : null;
 }
+/*jQuery 风格类型判断工具：统一收口 typeof / Array.isArray 判断，业务代码只调用 isXxx 方法*/
+const class2type = {};
+const objectToString = Object.prototype.toString;
+const hasOwn = Object.prototype.hasOwnProperty;
+const functionToString = Function.prototype.toString;
+const objectFunctionString = functionToString.call(Object);
+const TYPE_NAMES = "Boolean Number String Function Array Date RegExp Object Error Symbol".split(" ");
+for (let i = 0; i < TYPE_NAMES.length; i++) {
+	class2type["[object " + TYPE_NAMES[i] + "]"] = TYPE_NAMES[i].toLowerCase();
+}
+/*jQuery.type：区分 array/date/regexp/object 等，基础类型直接返回 typeof 结果*/
+function type(value) {
+	if (value == null) return value + "";
+	return typeof value === "object" || typeof value === "function" ?
+		class2type[objectToString.call(value)] || "object" : typeof value;
+}
+/*jQuery.isFunction：排除带 nodeType 的可调用宿主对象*/
+function isFunction(value) {
+	return typeof value === "function" && typeof value.nodeType !== "number";
+}
+function isNumber(value) {
+	return typeof value === "number";
+}
+function isString(value) {
+	return typeof value === "string";
+}
+function isBoolean(value) {
+	return typeof value === "boolean";
+}
+function isUndefined(value) {
+	return typeof value === "undefined";
+}
+function isSymbol(value) {
+	return typeof value === "symbol";
+}
+/*jQuery.isArray 直接复用原生 Array.isArray*/
+const isArray = Array.isArray;
+function isObject(value) {
+	return value !== null && typeof value === "object";
+}
+/*jQuery.isPlainObject：排除数组、Date、自定义类实例等非纯对象*/
+function isPlainObject(value) {
+	if (!isObject(value) || type(value) !== "object") return false;
+	const proto = Object.getPrototypeOf(value);
+	if (!proto) return true;
+	const Ctor = hasOwn.call(proto, "constructor") && proto.constructor;
+	return isFunction(Ctor) && functionToString.call(Ctor) === objectFunctionString;
+}
+/*jQuery.isNumeric：数字或可完整转数字的字符串*/
+function isNumeric(value) {
+	const valueType = type(value);
+	return (valueType === "number" || valueType === "string") && !isNaN(value - parseFloat(value));
+}
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/shearphoto.css，改完执行 npm run css:merge；标记之间由脚本生成，勿手改*/
 /*__shearphoto_css_start__*/
@@ -97,9 +150,9 @@ let cssInjected = false;
 /*注入一次即可：多实例、多次 init 共用同一份样式*/
 function injectCss() {
 	if (cssInjected || !CORE_CSS) return;
-	if (typeof document === "undefined" || !document || typeof document.createElement !== "function") return;
+	if (!window.document || !isFunction(window.document.createElement)) return;
 	const root = document.head || document.documentElement;
-	if (!root || typeof root.appendChild !== "function") return;
+	if (!root || !isFunction(root.appendChild)) return;
 	cssInjected = true;
 	const style = document.createElement("style");
 	style.id = "shearphoto-style";
@@ -357,7 +410,7 @@ function unlockPageGesture() {
 
 /*判断是否为触摸事件：部分安卓 WebView 的 touchstart 也会带 button=0，不能只看 button*/
 function isTouchEvent(event) {
-	return !!(event && event.touches && typeof event.touches.length === "number");
+	return !!(event && event.touches && isNumber(event.touches.length));
 }
 
 /*取消可取消事件的浏览器默认行为，多处事件拦截共用*/
@@ -369,7 +422,7 @@ function preventDefaultEvent(event) {
 function firstTouchPoint(event, clientXY) {
 	let touch = event && event.touches && event.touches[0];
 	if (!touch && event && event.changedTouches) touch = event.changedTouches[0];
-	if (!touch) return event && typeof event[clientXY] === "number" ? event[clientXY] : 0;
+	if (!touch) return event && isNumber(event[clientXY]) ? event[clientXY] : 0;
 	return touch[clientXY];
 }
 
@@ -438,14 +491,14 @@ class DragMoveHandler {
 			eve.cancelable && eve.preventDefault && eve.preventDefault();
 			this._pendingEve = eve;
 			if (this._rafId) return false;
-			if (typeof window.requestAnimationFrame === "function") {
+			if (isFunction(window.requestAnimationFrame)) {
 				this._rafId = window.requestAnimationFrame(this._frame);
 			} else {
 				this.flush();
 			}
 			return false;
 		}
-		if (typeof this_.selectionempty === "function") this_.selectionempty();
+		if (isFunction(this_.selectionempty)) this_.selectionempty();
 		this._apply(this._state, eve);
 		return false;
 	}
@@ -556,12 +609,12 @@ function unbindDrag(this_) {
 
 /*事件监听器判定：支持函数与带 handleEvent 的监听对象（class 处理器实例）*/
 function isEventListener(handler) {
-	return typeof handler === "function" || !!(handler && typeof handler.handleEvent === "function");
+	return isFunction(handler) || !!(handler && isFunction(handler.handleEvent));
 }
 
 /*监听选项归一成捕获标记：on/off 与登记表清理三处共用同一套判断*/
 function eventCapture(options) {
-	return typeof options === "boolean" ? options : !!(options && options.capture);
+	return isBoolean(options) ? options : !!(options && options.capture);
 }
 
 /*DOM 事件工具：类似 jQuery 的 on/off，支持单事件与事件映射，统一走 addEventListener/removeEventListener：
@@ -572,8 +625,8 @@ function eventCapture(options) {
   records 为实例监听登记表：传入时统一记录/清理，避免 addEvent/delEvent 再重复遍历事件映射。
   触摸事件未显式传 options 时默认 passive:false，避免 iOS 拖动页面跟着滚动*/
 function on(target, type, handler, options, records) {
-	if (!target || typeof target.addEventListener !== "function") return false;
-	if (type && typeof type === "object") {
+	if (!target || !isFunction(target.addEventListener)) return false;
+	if (isObject(type)) {
 		const baseOptions = handler;
 		const keys = Object.keys(type);
 		let bound = false;
@@ -581,7 +634,7 @@ function on(target, type, handler, options, records) {
 			const event = keys[i], value = type[event];
 			if (isEventListener(value)) {
 				bound = on(target, event, value, baseOptions, records) || bound;
-			} else if (Array.isArray(value) && isEventListener(value[0])) {
+			} else if (isArray(value) && isEventListener(value[0])) {
 				bound = on(target, event, value[0], value.length > 1 ? value[1] : baseOptions, records) || bound;
 			}
 		}
@@ -592,7 +645,7 @@ function on(target, type, handler, options, records) {
 		try {
 			target.addEventListener(type, handler, options);
 		} catch (e) {
-			if (typeof options !== "object" || !options) return false;
+			if (!isObject(options)) return false;
 			target.addEventListener(type, handler, !!options.capture);
 		}
 	} else if (type === "touchstart" || type === "touchmove") {
@@ -609,19 +662,19 @@ function on(target, type, handler, options, records) {
 }
 
 function off(target, type, handler, options, records) {
-	if (type && typeof type === "object") {
+	if (isObject(type)) {
 		const baseOptions = handler;
 		const keys = Object.keys(type);
 		for (let i = 0; i < keys.length; i++) {
 			const event = keys[i], value = type[event];
 			if (isEventListener(value)) off(target, event, value, baseOptions, records);
-			else if (Array.isArray(value) && isEventListener(value[0])) off(target, event, value[0], value.length > 1 ? value[1] : baseOptions, records);
+			else if (isArray(value) && isEventListener(value[0])) off(target, event, value[0], value.length > 1 ? value[1] : baseOptions, records);
 		}
 		return;
 	}
 	if (!isEventListener(handler)) return;
 	const capture = eventCapture(options);
-	if (target && typeof target.removeEventListener === "function") {
+	if (target && isFunction(target.removeEventListener)) {
 		target.removeEventListener(type, handler, capture);
 	}
 	if (!records || !records.length) return;
@@ -635,7 +688,7 @@ function off(target, type, handler, options, records) {
 
 /*一次性 load / error 双监听：任一事件触发后自动解绑两个监听，临时对象与回调不长期相互持有*/
 function bindLoadError(obj, onLoad, onError) {
-	if (!obj || typeof obj.addEventListener !== "function") return;
+	if (!obj || !isFunction(obj.addEventListener)) return;
 	const handleLoad = function(event) {
 		off(obj, "load", handleLoad);
 		off(obj, "error", handleError);
@@ -671,7 +724,7 @@ function dragGestureStart(this_, event) {
 /*拖拽结束处理器：先补最后一帧，再执行可选清理，最后解绑；document/window 双绑只生效一次。
   done 状态与实例每次拖动独立，不能提升为模块级函数，按 D3 用 class 承载；DOM 监听直接注册该对象（handleEvent）*/
 function afterCropDragEnd(this_) {
-	if (typeof this_.arg.UpFun === "function") this_.arg.UpFun();
+	if (isFunction(this_.arg.UpFun)) this_.arg.UpFun();
 	this_.DelPointerShape();
 }
 
@@ -767,19 +820,14 @@ function shearClone(source) {
 
 /*数值解析：Symbol 等无法隐式转成字符串的输入统一回退 NaN，避免 parseFloat 抛异常*/
 function safeParseFloat(value) {
-	if (typeof value === "symbol") return NaN;
+	if (isSymbol(value)) return NaN;
 	return parseFloat(String(value));
 }
 
 /*相册项地址：字符串直接用，对象取 src / url；只去首尾空白，不拼任何前缀*/
 function albumAddress(item, key) {
-	const value = typeof item === "string" ? item : item && item[key];
-	return typeof value === "string" ? value.replace(RE_TRIM, "") : "";
-}
-
-/*普通对象判断：跨 realm 也成立，收敛散落在各处的 toString 长判断（数组请直接用 Array.isArray）*/
-function isPlainObject(value) {
-	return Object.prototype.toString.call(value) === "[object Object]";
+	const value = isString(item) ? item : item && item[key];
+	return isString(value) ? value.replace(RE_TRIM, "") : "";
 }
 
 /*创建离屏 canvas 并一次设好尺寸：宽高必须在取上下文前赋值，避免画布被重置*/
@@ -885,8 +933,8 @@ function normalizeImageTypes(value) {
 	let i;
 	let item;
 	if (value === false || value === null || value === undefined || value === "") return false;
-	if (typeof value === "string") list = value.split(",");
-	else if (Array.isArray(value)) list = value;
+	if (isString(value)) list = value.split(",");
+	else if (isArray(value)) list = value;
 	else return false;
 	for (i = 0; i < list.length; i++) {
 		item = String(list[i] === null || list[i] === undefined ? "" : list[i]).toLowerCase().replace(RE_TRIM, "").replace(/^\./, "");
@@ -929,10 +977,10 @@ function normalizeOutputSizes(value) {
 	const result = [];
 	let i;
 	let item;
-	if (typeof value === "number") {
+	if (isNumber(value)) {
 		return isFinite(value) && value > 0 ? [Math.round(value)] : [0];
 	}
-	list = typeof value === "string" ? value.split(",") : value;
+	list = isString(value) ? value.split(",") : value;
 	for (i = 0; i < list.length; i++) {
 		item = safeParseFloat(list[i]);
 		if (!isFinite(item) || item < 0) item = 0;
@@ -1002,7 +1050,7 @@ function outputKey(width, height) {
 
 /*保存地址解析：外部调用可传 uploadUrl 临时覆盖 init 配置；localSave 模式不需要地址*/
 function resolveSaveUrl(arg, uploadUrl) {
-	const url = typeof uploadUrl === "string" ? uploadUrl.replace(RE_TRIM, "") : "";
+	const url = isString(uploadUrl) ? uploadUrl.replace(RE_TRIM, "") : "";
 	return url || arg.uploadUrl;
 }
 
@@ -1091,7 +1139,7 @@ function normalizeSaveImgType(value) {
 	let key;
 	let target;
 	let has = false;
-	if (typeof value === "string") return normalizeSaveImgTarget(value) || false;
+	if (isString(value)) return normalizeSaveImgTarget(value) || false;
 	if (!isPlainObject(value)) return false;
 	for (key in value) {
 		if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
@@ -1105,7 +1153,7 @@ function normalizeSaveImgType(value) {
 
 /*saveImgType 的目标值：只认 jpg / png / auto，"jpeg" 等同 jpg*/
 function normalizeSaveImgTarget(value) {
-	let text = typeof value === "string" ? value.toLowerCase().replace(RE_TRIM, "") : "";
+	let text = isString(value) ? value.toLowerCase().replace(RE_TRIM, "") : "";
 	if (text === "jpeg") text = "jpg";
 	return text === "jpg" || text === "png" || text === "auto" ? text : false;
 }
@@ -1124,7 +1172,7 @@ function resolveForcedSaveType(arg, sourceType) {
 	let key;
 	let target;
 	if (!rule || rule === "auto") return false;
-	if (typeof rule === "string") return rule === "jpg" || rule === "png" ? rule : false;
+	if (isString(rule)) return rule === "jpg" || rule === "png" ? rule : false;
 	key = saveImgSourceKey(sourceType);
 	target = key && Object.prototype.hasOwnProperty.call(rule, key) ? rule[key] : rule["*"];
 	return target === "jpg" || target === "png" ? target : false;
@@ -1255,9 +1303,9 @@ function setOriginalSource(html5, blob, width, height, fallbackSource) {
 	releaseOriginalSource(html5);
 	let source = false,
 		objectUrl = false;
-	if (typeof blob === "string") {
+	if (isString(blob)) {
 		source = blob;
-	} else if (html5.URL && typeof html5.URL.createObjectURL === "function") {
+	} else if (html5.URL && isFunction(html5.URL.createObjectURL)) {
 		try {
 			source = html5.URL.createObjectURL(blob);
 			objectUrl = true;
@@ -1265,7 +1313,7 @@ function setOriginalSource(html5, blob, width, height, fallbackSource) {
 			source = false;
 		}
 	}
-	if (!source && typeof fallbackSource === "string") source = fallbackSource;
+	if (!source && isString(fallbackSource)) source = fallbackSource;
 	html5.originalSource = source || false;
 	html5.originalObjectUrl = objectUrl;
 	/*原图包：保留压缩前的原始引用（Blob / File / base64 / URL），钩子直接原样取用，不做任何转换*/
@@ -1277,7 +1325,7 @@ function setOriginalSource(html5, blob, width, height, fallbackSource) {
 /*截图完成或换图后释放原图引用和 Blob 地址，避免大图长期占用内存*/
 function releaseOriginalSource(html5) {
 	if (!html5) return;
-	if (html5.originalObjectUrl && html5.originalSource && html5.URL && typeof html5.URL.revokeObjectURL === "function") {
+	if (html5.originalObjectUrl && html5.originalSource && html5.URL && isFunction(html5.URL.revokeObjectURL)) {
 		try {
 			html5.URL.revokeObjectURL(html5.originalSource);
 		} catch (error) {}
@@ -1293,13 +1341,13 @@ function releaseOriginalSource(html5) {
 /*释放主图 Blob 地址：撤销后立刻清空引用，避免同一地址被重复撤销或长期占内存*/
 function releaseBlobUrl(html5) {
 	if (!html5 || !html5.BOLBID) return;
-	if (html5.URL && typeof html5.URL.revokeObjectURL === "function") html5.URL.revokeObjectURL(html5.BOLBID);
+	if (html5.URL && isFunction(html5.URL.revokeObjectURL)) html5.URL.revokeObjectURL(html5.BOLBID);
 	html5.BOLBID = false;
 }
 
 /*主图换 Blob 地址：先释放上一张，再按 Blob 生成新地址记进 BOLBID；浏览器不支持 Blob 地址时返回 false*/
 function setMainImageSource(html5, blob) {
-	if (!html5 || !html5.URL || typeof html5.URL.createObjectURL !== "function") return false;
+	if (!html5 || !html5.URL || !isFunction(html5.URL.createObjectURL)) return false;
 	releaseBlobUrl(html5);
 	html5.BOLBID = html5.URL.createObjectURL(blob);
 	return html5.BOLBID;
@@ -1319,16 +1367,16 @@ const openImageSource = async function(options) {
 	let settled = false;
 	/*内部失败标记：只带 reason，不生成用户可见文案，避免被错误文案快照采集*/
 	const reasonError = (reason) => { const error = new Error(); error.reason = reason; return error; };
-	function blocked() { return typeof options.guard === "function" && !options.guard(); }
+	function blocked() { return isFunction(options.guard) && !options.guard(); }
 	function fail(reason, detail) {
 		if (blocked()) return;
 		settled = true;
-		if (typeof options.fail === "function") options.fail(reason, detail);
+		if (isFunction(options.fail)) options.fail(reason, detail);
 	}
 	function done(previewUrl, original) {
 		if (blocked()) return;
 		settled = true;
-		if (typeof options.success === "function") options.success(previewUrl, original);
+		if (isFunction(options.success)) options.success(previewUrl, original);
 	}
 	const readAsDataUrl = function(target) {
 		return new Promise(function(resolve, reject) {
@@ -1361,9 +1409,9 @@ const openImageSource = async function(options) {
 	};
 	/*DataURL 直接进压缩；Blob/File 先读成 DataURL，两条路共用同一段基准写入*/
 	async function preview(target, type, originalBlob) {
-		if (!html5 || typeof html5.zipImg !== "function") { fail("zip"); return; }
+		if (!html5 || !isFunction(html5.zipImg)) { fail("zip"); return; }
 		let dataUrl;
-		if (typeof target === "string") {
+		if (isString(target)) {
 			dataUrl = target;
 		} else {
 			if (!window.FileReader) { fail("read"); return; }
@@ -1400,7 +1448,7 @@ const openImageSource = async function(options) {
 	async function gif(file) {
 		const URLFun = html5 && (html5.URL || window.URL);
 		let objectUrl;
-		if (!URLFun || typeof URLFun.createObjectURL !== "function" || !instance) { fail(REASON_GIF); return; }
+		if (!URLFun || !isFunction(URLFun.createObjectURL) || !instance) { fail(REASON_GIF); return; }
 		GifEngine.release(instance);
 		/*GIF 的原图就是源文件本身，清掉上一张图残留的压缩原图基准，避免保存时误用旧图*/
 		releaseOriginalSource(html5);
@@ -1438,7 +1486,7 @@ const openImageSource = async function(options) {
 		}
 		if (info.kind === "url") {
 			/*远端静态图：按 HTML5ZIP 决定是否先下载压缩；不压缩时上层直接用原地址*/
-			if (!zip || typeof window.fetch !== "function" || !window.FileReader) { done(source, false); return; }
+			if (!zip || !isFunction(window.fetch) || !window.FileReader) { done(source, false); return; }
 			let blob;
 			try { blob = await fetchBlob(source); } catch (error) { fail(REASON_FETCH, error); return; }
 			if (blocked()) return;
@@ -1477,7 +1525,7 @@ const openImageSource = async function(options) {
 const ImageSource = {
 	/*识别来源类别与格式：kind 为 file / blob / data / url*/
 	detect: function(source, mime) {
-		const text = typeof source === "string" ? source : "";
+		const text = isString(source) ? source : "";
 		let kind = text ? "url" : "file";
 		let name = "";
 		let dataType = null;
@@ -1625,7 +1673,7 @@ const StageSource = {
 				if (!alive()) return;
 				if (blob) {
 					URLFun = html5.URL || window.URL;
-					if (URLFun && typeof URLFun.createObjectURL === "function") {
+					if (URLFun && isFunction(URLFun.createObjectURL)) {
 						objectUrl = URLFun.createObjectURL(blob);
 						/*压缩图只用于编辑预览；_gifRemoteUrl 保留原地址，保存时仍读取原 GIF*/
 						instance._gifUrl = objectUrl;
@@ -1641,7 +1689,7 @@ const StageSource = {
 		}
 		/*普通 URL 图片按 HTML5ZIP 压缩；blob/data 预览、GIF、HEIC 直接解码*/
 		if (arg.HTML5ZIP && !isGifUrl(relatImgUrl) && !isHeicUrl(relatImgUrl) &&
-			!/^(blob|data):/i.test(String(relatImgUrl)) && typeof window.fetch === "function") {
+			!/^(blob|data):/i.test(String(relatImgUrl)) && isFunction(window.fetch)) {
 			let urlType = instance.getImageType(relatImgUrl);
 			if (urlType !== "image/png" && urlType !== "image/webp") urlType = "image/jpeg";
 			/*saveImgType 强制时，压缩预览也直接用目标格式，保证所见即所得*/
@@ -1836,7 +1884,7 @@ const Uploader = {
 				notifySaveError(this_, "SAVE_BACKEND_ERROR", serverdata["erro"], serverdata);
 				return;
 			}
-			if (!Array.isArray(serverdata)) {
+			if (!isArray(serverdata)) {
 				notifySaveError(this_, "SAVE_BAD_RESPONSE", t("error.save.notArray"), serverdata);
 				return;
 			}
@@ -1845,7 +1893,7 @@ const Uploader = {
 				responseItem;
 			for (responseIndex = 0; responseIndex < serverdata.length; responseIndex++) {
 				responseItem = serverdata[responseIndex];
-				if (!responseItem || typeof responseItem !== "object") {
+				if (!isObject(responseItem)) {
 					responseValid = false;
 					break;
 				}
@@ -1875,7 +1923,7 @@ function normalizeHTML5ZIP(value) {
 	let quality;
 	const fallback = window.shearphoto.defaults.HTML5ZIP;
 	if (value === false) return false;
-	if (Array.isArray(value) && value.length) {
+	if (isArray(value) && value.length) {
 		maxEdge = safeParseFloat(value[0]);
 		if (isFinite(maxEdge) && maxEdge > 0) {
 			quality = value.length > 1 ? safeParseFloat(value[1]) : fallback[1];
@@ -1903,7 +1951,7 @@ function normalizePositiveNumber(value, name) {
 
 /*max 配置：正数表示工作图最长边上限；"auto" 表示跟随截图区宽高；非法值回退 defaults.max*/
 function normalizeMaxValue(value) {
-	if (typeof value === "string" && value.toLowerCase().replace(/\s+/g, "") === "auto") return "auto";
+	if (isString(value) && value.toLowerCase().replace(/\s+/g, "") === "auto") return "auto";
 	const number = safeParseFloat(value);
 	return isFinite(number) && number > 0 ? Math.round(number) : window.shearphoto.defaults.max;
 }
@@ -1924,7 +1972,7 @@ function setPreviewWH(instance, width, height) {
 	let wh;
 	if (!preview) return;
 	wh = preview.WH;
-	if (!Array.isArray(wh)) {
+	if (!isArray(wh)) {
 		preview.WH = [width, height];
 		return;
 	}
@@ -2016,7 +2064,7 @@ function applyMaxWorkingSize(instance, naturalW, naturalH, preserveScale) {
 	if (preserveScale && w === oldW && h === oldH) return false;
 	/*旋转 90 / 270 时，旋转补偿位移跟工作图尺寸绑定；重算尺寸后必须按新尺寸更新，
 	  否则从小视口切回 PC 时大图会偏离截图区正中*/
-	if (rotate && typeof instance.ImgRotateFun === "function") {
+	if (rotate && isFunction(instance.ImgRotateFun)) {
 		size = instance.ImgRotateFun(dw, dh);
 		w = size[0];
 		h = size[1];
@@ -2058,7 +2106,7 @@ function setFormPosition(instance, left, top) {
 	instance.formTop = top;
 	instance.saveL = left + (instance.relatL || 0);
 	instance.saveT = top + (instance.relatT || 0);
-	if (instance.HTML5 && typeof instance.HTML5.setLT === "function") {
+	if (instance.HTML5 && isFunction(instance.HTML5.setLT)) {
 		instance.HTML5.setLT(instance.formParent || (arg && arg.form), left + "px", top + "px");
 	}
 }
@@ -2088,7 +2136,7 @@ function previewSize(entry) {
 	let width;
 	let height;
 	let number;
-	if (Array.isArray(entry)) {
+	if (isArray(entry)) {
 		width = entry[0];
 		height = entry.length > 1 ? entry[1] : width;
 	} else {
@@ -2110,14 +2158,14 @@ function previewBaseFor(arg, mobileLayout) {
 	if (arg.mobilePreview === false) return false;
 	if (arg.mobilePreview === "auto" || arg.mobilePreview === true) return globalBase;
 	/*初始化时已归一成数组；兼容运行期直接改参数（未归一）的写法*/
-	return Array.isArray(arg.mobilePreview) ?
+	return isArray(arg.mobilePreview) ?
 		arg.mobilePreview : normalizePreview(arg.mobilePreview);
 }
 
 /*当前布局是否有可用的预览配置*/
 function previewEnabled(arg, mobileLayout) {
 	const base = previewBaseFor(arg, mobileLayout);
-	return Array.isArray(base) && base.length > 0;
+	return isArray(base) && base.length > 0;
 }
 
 /*即时预览配置：统一成原始尺寸 pair 数组，非法项跳过，false 保留；非数组视为一张正方形预览*/
@@ -2126,7 +2174,7 @@ function normalizePreview(value) {
 	let pair;
 	let i;
 	if (value === false) return false;
-	if (!Array.isArray(value)) {
+	if (!isArray(value)) {
 		pair = previewSize(value);
 		return pair ? [pair] : [];
 	}
@@ -2141,9 +2189,9 @@ function normalizePreview(value) {
 function clonePreview(value) {
 	const list = [];
 	let i;
-	if (!Array.isArray(value)) return value;
+	if (!isArray(value)) return value;
 	for (i = 0; i < value.length; i++) {
-		list.push(Array.isArray(value[i]) ? value[i].slice(0) : value[i]);
+		list.push(isArray(value[i]) ? value[i].slice(0) : value[i]);
 	}
 	return list;
 }
@@ -2152,7 +2200,7 @@ function clonePreview(value) {
 function resolvePreviewSize(entry, containerWidth) {
 	const pair = previewSize(entry);
 	const resolve = function(value) {
-		const text = typeof value === "string" ? value.replace(RE_TRIM, "") : value;
+		const text = isString(value) ? value.replace(RE_TRIM, "") : value;
 		const number = safeParseFloat(text);
 		if (!isFinite(number) || number <= 0) return 0;
 		if (RE_PERCENT.test(String(text))) return Math.round((containerWidth || 0) * number / 100);
@@ -2217,7 +2265,7 @@ function resolvePreviewList(preview, baseWidth) {
 	const sizes = [];
 	let pair;
 	let i;
-	if (!Array.isArray(preview)) return sizes;
+	if (!isArray(preview)) return sizes;
 	for (i = 0; i < preview.length; i++) {
 		pair = resolvePreviewSize(preview[i], baseWidth);
 		if (pair) sizes.push(pair);
@@ -2277,7 +2325,7 @@ function previewLayout(arg, baseWidth, maxHeight) {
 /*预览单格宽高上限：超过上限的按上限裁掉（预览上限为 (容器宽度 - 特效区宽度) × 0.3）*/
 function capPreviewSizes(sizes, maxSize) {
 	let i;
-	if (!(maxSize > 0) || !Array.isArray(sizes)) return sizes;
+	if (!(maxSize > 0) || !isArray(sizes)) return sizes;
 	for (i = 0; i < sizes.length; i++) {
 		if (sizes[i][0] > maxSize) sizes[i][0] = Math.max(1, Math.round(maxSize));
 		if (sizes[i][1] > maxSize) sizes[i][1] = Math.max(1, Math.round(maxSize));
@@ -2387,7 +2435,7 @@ function applyPreviewLayout(preview, arg, baseWidth) {
 function syncPreviewDom(instance, arg) {
 	const preview = instance.preview;
 	const base = previewBaseFor(arg, !!arg.mobileUI);
-	const enabled = Array.isArray(base) && base.length > 0;
+	const enabled = isArray(base) && base.length > 0;
 	let source = false;
 	let image;
 	let state;
@@ -2412,7 +2460,7 @@ function syncPreviewDom(instance, arg) {
 		instance._previewBase = base;
 		return;
 	}
-	if (preview.dom || !arg.preview.length || typeof preview.run !== "function") return;
+	if (preview.dom || !arg.preview.length || !isFunction(preview.run)) return;
 	preview.run(arg, instance);
 	instance._previewBase = base;
 	state = instance._previewArg;
@@ -2444,8 +2492,8 @@ function currentPreviewPackage(instance) {
 	const list = instance && instance.runImgUrl;
 	const img = instance && instance.arg && instance.arg.ImgMain;
 	const pack = instance && instance.HTML5 && instance.HTML5.previewPackage;
-	const url = (list && typeof list[0] === "string" && list[0]) ||
-		(img && typeof img.src === "string" && img.src) || false;
+	const url = (list && isString(list[0]) && list[0]) ||
+		(img && isString(img.src) && img.src) || false;
 	if (pack) {
 		if (pack.url === url) return pack.source;
 		/*压缩后的预览地址可能只写在 ImgMain.src 上（如远端 GIF），同样按地址匹配*/
@@ -2478,7 +2526,7 @@ function notifyCropChange(instance) {
 	let crop;
 	let image;
 	if (!instance || !arg) return;
-	if (typeof arg.cropChange !== "function" && !hasEventListener(instance, "cropChange")) return;
+	if (!isFunction(arg.cropChange) && !hasEventListener(instance, "cropChange")) return;
 	/*整段布局（如 resizeLayout）会多次写截框，这里只在最终状态统一触发一次*/
 	if (instance._cropQuiet) return;
 	if (!(instance.ImgWidth > 0) || !(instance.ImgHeight > 0) || !(instance.formAllW > 0) || !(instance.formAllH > 0)) return;
@@ -2518,7 +2566,7 @@ function notifyCropChange(instance) {
 		originalPackage: currentOriginalPackage(instance)
 	};
 	try {
-		if (typeof arg.cropChange === "function") arg.cropChange.call(instance, crop, image);
+		if (isFunction(arg.cropChange)) arg.cropChange.call(instance, crop, image);
 	} catch (error) {
 		/*钩子异常不影响截框流程*/
 	}
@@ -2541,14 +2589,14 @@ function normalizeOpacity(value, name) {
 
 /*强制设备：auto 按视口宽度自动判断；mobile 强制手机端；pc 强制 PC 端；非法值回退 auto*/
 function normalizeForceDevice(value) {
-	const mode = typeof value === "string" ? value.replace(RE_TRIM, "").toLowerCase() : "";
+	const mode = isString(value) ? value.replace(RE_TRIM, "").toLowerCase() : "";
 	return mode === "mobile" || mode === "pc" ? mode : "auto";
 }
 
 /*编辑区尺寸：正数或正百分比字符串保留；四个尺寸参数都支持 "auto"（等价 100%）。
   0、负数与非法值回退 defaults；这是唯一的参数兜底点，后续布局不再重复判断有效性*/
 function normalizeScopeSize(value, name, allowAuto) {
-	const text = typeof value === "string" ? value.replace(RE_TRIM, "").toLowerCase() : value;
+	const text = isString(value) ? value.replace(RE_TRIM, "").toLowerCase() : value;
 	if (allowAuto && text === "auto") return "auto";
 	const number = safeParseFloat(text);
 	if (!isFinite(number) || number <= 0) return window.shearphoto.defaults[name];
@@ -2578,9 +2626,9 @@ function normalizeProportional(value, fallback) {
 	const base = fallback || DEFAULT_PROPORTIONAL;
 	const result = [base[0], base[1], base[2]];
 	let i;
-	if (!Array.isArray(value)) {
+	if (!isArray(value)) {
 		/*初始化只认纯数字比例；动态修改还兼容 "1.5" 这类字符串数字*/
-		if (!fallback && typeof value !== "number") return result;
+		if (!fallback && !isNumber(value)) return result;
 		readProportionalItem(value, 0, result);
 		return result;
 	}
@@ -2590,7 +2638,7 @@ function normalizeProportional(value, fallback) {
 
 /*宽/高配置项是否为百分比字符串：只认末尾的 %，避免 "37%foo" 被误判*/
 function isPercentSize(value) {
-	return typeof value === "string" && RE_PERCENT.test(value);
+	return isString(value) && RE_PERCENT.test(value);
 }
 
 /*单个宽/高配置项换算成像素：百分比以截图区宽度为基准，数字保持原值*/
@@ -2710,7 +2758,7 @@ function cancelHeicIdle() {
 /*能力检测只算一次：环境不会在运行期变化*/
 function heicWorkerSupported() {
 	if (heicWorkerSupportedCache === null) {
-		heicWorkerSupportedCache = !!(typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined");
+		heicWorkerSupportedCache = !!(!isUndefined(window.Worker) && !isUndefined(window.OffscreenCanvas));
 	}
 	return heicWorkerSupportedCache;
 }
@@ -2727,7 +2775,7 @@ function ensureHeicFallbackError(error) {
 }
 
 function heicDecodeError(error) {
-	const message = error && error.message ? error.message : (typeof error === "string" ? error : t("error.heic.convert"));
+	const message = error && error.message ? error.message : (isString(error) ? error : t("error.heic.convert"));
 	const err = new Error(message);
 	err.heicFallback = false;
 	return err;
@@ -2742,7 +2790,7 @@ function heicWorkerUrlReady() {
 	const loader = window.shearphoto.pluginLoader;
 	let source;
 	try {
-		source = loader && typeof loader.heicWorker === "function" ?
+		source = loader && isFunction(loader.heicWorker) ?
 			loader.heicWorker() :
 			pluginUrlOf(PLUGIN_FILES.heicWorker);
 	} catch (error) {
@@ -2848,8 +2896,8 @@ function getHeicWorker() {
 
 /*读取 Blob 为可转移的 ArrayBuffer：优先 Blob.arrayBuffer，旧环境退回 FileReader*/
 function readHeicBuffer(blob) {
-	if (blob && typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
-	if (typeof FileReader === "undefined") return Promise.reject(new Error(t("error.heic.read")));
+	if (blob && isFunction(blob.arrayBuffer)) return blob.arrayBuffer();
+	if (isUndefined(window.FileReader)) return Promise.reject(new Error(t("error.heic.read")));
 	return new Promise(function(resolve, reject) {
 		const reader = new FileReader();
 		bindLoadError(reader, function(fileReader) {
@@ -2901,7 +2949,7 @@ function decodeHeicWithWorker(blob) {
 /*主线程兜底就绪：解码库与页面引擎都已登记*/
 function heicMainReady() {
 	const ns = window.shearphotos;
-	return !!(ns && typeof ns.heic2any === "function" && ns.heicEngine);
+	return !!(ns && isFunction(ns.heic2any) && ns.heicEngine);
 }
 
 /*按需加载 HEIC 主线程兜底：只加载自包含的 shearphoto-heic.js（解码库 + 主线程引擎），
@@ -2968,10 +3016,10 @@ function isGifUrl(url) {
 let gifCodec = null;
 
 /*编解码库通过事件交接，不占用任何 window / self 全局变量；主线程与 Worker 各自监听所在全局*/
-if (typeof document !== "undefined" && document) {
-	on(document, "shearphoto:gif", function(event) {
+if (window.document) {
+	on(window.document, "shearphoto:gif", function(event) {
 		const detail = event && event.detail;
-		if (!detail || typeof detail.encode !== "function" || typeof detail.decode !== "function") return;
+		if (!detail || !isFunction(detail.encode) || !isFunction(detail.decode)) return;
 		gifCodec = detail;
 	});
 }
@@ -3030,13 +3078,13 @@ const GifEngine = (function() {
 	/*Blob 地址管理：统一通过 window.URL，兼容无 createObjectURL 的环境*/
 	function createUrl(blob) {
 		const urlApi = window.URL;
-		return urlApi && typeof urlApi.createObjectURL === "function" ? urlApi.createObjectURL(blob) : "";
+		return urlApi && isFunction(urlApi.createObjectURL) ? urlApi.createObjectURL(blob) : "";
 	}
 	function revokeUrl(url) {
 		if (!url)
 			return;
 		const urlApi = window.URL;
-		if (urlApi && typeof urlApi.revokeObjectURL === "function")
+		if (urlApi && isFunction(urlApi.revokeObjectURL))
 			urlApi.revokeObjectURL(url);
 	}
 	/*帧数 / 总像素上限校验：口径由编解码库提供，与 Worker 侧一致*/
@@ -3051,13 +3099,13 @@ const GifEngine = (function() {
 	/*读取 Blob 为 ArrayBuffer：优先 Blob.arrayBuffer，旧环境退回 FileReader*/
 	function readBlobBuffer(blob, success, fail) {
 		/*现代浏览器直接用 Blob.arrayBuffer：少一次 FileReader 对象分配和事件封装*/
-		if (blob && typeof blob.arrayBuffer === "function") {
+		if (blob && isFunction(blob.arrayBuffer)) {
 			blob.arrayBuffer().then(success, function() {
 				fail(new Error(t("error.file.read")));
 			});
 			return;
 		}
-		if (typeof FileReader === "undefined") {
+		if (isUndefined(window.FileReader)) {
 			fail(new Error(t("error.file.unsupported")));
 			return;
 		}
@@ -3076,7 +3124,7 @@ const GifEngine = (function() {
 			return;
 		}
 		if (instance._gifRemoteUrl) {
-			if (typeof fetch !== "function") {
+			if (!isFunction(fetch)) {
 				fail(new Error(t("error.gif.unsupported")));
 				return;
 			}
@@ -3171,7 +3219,7 @@ const GifEngine = (function() {
 						ctx.putImageData(imageData, 0, 0);
 						frameList.push({
 							canvas,
-							delay: typeof frame.delay === "number" && isFinite(frame.delay) ? frame.delay : 50
+							delay: isNumber(frame.delay) && isFinite(frame.delay) ? frame.delay : 50
 						});
 						frames[i] = null;
 					}
@@ -3493,7 +3541,7 @@ const GifEngine = (function() {
 		if (instance._gifUrl)
 			return instance._gifUrl;
 		const urlApi = window.URL;
-		if (instance._gifSource && urlApi && typeof urlApi.createObjectURL === "function")
+		if (instance._gifSource && urlApi && isFunction(urlApi.createObjectURL))
 			instance._gifUrl = urlApi.createObjectURL(instance._gifSource);
 		else if (instance._gifRemoteUrl)
 			instance._gifUrl = instance._gifRemoteUrl;
@@ -3754,7 +3802,7 @@ const GifEngine = (function() {
 						/*必须留 1 个透明索引，256 会把某个颜色映射成透明像素*/
 						maxColors: 255
 					});
-					if (!task || typeof task.then !== "function")
+					if (!task || !isFunction(task.then))
 						throw new TypeError();
 					return task;
 				}
@@ -3774,13 +3822,13 @@ const GifEngine = (function() {
 								return { buffer: frame.data.buffer, delay: frame.delay };
 							})
 						}, buffers);
-						if (!task || typeof task.then !== "function")
+						if (!task || !isFunction(task.then))
 							throw new TypeError();
 						const res = await task;
 						return res.gif;
 					}
 					async function encodeWithBitmaps() {
-						if (typeof createImageBitmap !== "function")
+						if (!isFunction(window.createImageBitmap))
 							return encodeWithWorker();
 						const bitmaps = await Promise.all(baseFrames.map(function(frame) {
 							return createImageBitmap(frame.canvas);
@@ -3797,7 +3845,7 @@ const GifEngine = (function() {
 								return { bitmap, delay: baseFrames[i].delay };
 							})
 						}, bitmaps);
-						if (!task || typeof task.then !== "function")
+						if (!task || !isFunction(task.then))
 							throw new TypeError();
 						const res = await task;
 						return res.gif;
@@ -3854,7 +3902,7 @@ function compressGifSource(instance, zip, done) {
 	const maxColors = zip && zip[1] < 1 ? 255 * zip[1] : 255;
 	const sourceUrl = instance._gifUrl || instance._gifRemoteUrl;
 	let probe;
-	if (!(maxEdge > 0) || !sourceUrl || typeof Image !== "function") {
+	if (!(maxEdge > 0) || !sourceUrl || !isFunction(window.Image)) {
 		done(false);
 		return;
 	}
@@ -3891,9 +3939,9 @@ function ensureGifUrl(instance) {
 /*主线程 psLib 取用：优先当前核心，其次页面登记表（脚本被另一个核心按 URL 去重时零请求补挂）*/
 function mainThreadPsLib() {
 	const SP = window.shearphoto;
-	if (typeof SP.psLib === "function") return SP.psLib;
+	if (isFunction(SP.psLib)) return SP.psLib;
 	const store = window.shearphotos && window.shearphotos.psLib;
-	if (typeof store === "function") {
+	if (isFunction(store)) {
 		SP.psLib = store;
 		return store;
 	}
@@ -3929,15 +3977,15 @@ function effectResultToCanvas(result, width, height, success, fail) {
 		success(canvas);
 		return;
 	}
-	blob = typeof result === "string" ? result : (result.blob || result);
+	blob = isString(result) ? result : (result.blob || result);
 	if (!blob) {
 		fail(new Error(t("error.effect.failed")));
 		return;
 	}
-	if (typeof blob === "string") {
+	if (isString(blob)) {
 		url = blob;
 	} else {
-		if (!window.URL || typeof window.URL.createObjectURL !== "function") {
+		if (!window.URL || !isFunction(window.URL.createObjectURL)) {
 			fail(new Error(t("error.effect.unsupported")));
 			return;
 		}
@@ -3947,11 +3995,11 @@ function effectResultToCanvas(result, width, height, success, fail) {
 	bindLoadError(image, function(img) {
 		canvas = createCanvas(width, height);
 		canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
+		if (!isString(blob)) window.URL.revokeObjectURL(url);
 		image = null;
 		success(canvas);
 	}, function() {
-		if (typeof blob !== "string") window.URL.revokeObjectURL(url);
+		if (!isString(blob)) window.URL.revokeObjectURL(url);
 		image = null;
 		fail(new Error(t("error.effect.read")));
 	});
@@ -3961,7 +4009,7 @@ function effectResultToCanvas(result, width, height, success, fail) {
 /*主线程兜底处理：psLib 直接处理画布，返回 DataURL*/
 function runEffectMain(source, name, type) {
 	const lib = mainThreadPsLib();
-	if (typeof lib !== "function") throw new Error(t("error.effect.engineLoad"));
+	if (!isFunction(lib)) throw new Error(t("error.effect.engineLoad"));
 	let AP, result;
 	source.style.width = source.width + "px";
 	source.style.height = source.height + "px";
@@ -3987,10 +4035,10 @@ function renderEffectMain(source, name, type, done, failOnce) {
 /*向 Worker 提交特效任务；不支持、同步抛错或返回非 Promise 时返回 null，由调用方回退主线程*/
 function requestWorkerEffect(source, name, type, quality, raw) {
 	const manager = window.shearphoto.effectWorker;
-	if (!manager || typeof manager.supported !== "function" || !manager.supported()) return null;
+	if (!manager || !isFunction(manager.supported) || !manager.supported()) return null;
 	try {
 		const task = manager.apply(source, name, type, quality, raw);
-		return task && typeof task.then === "function" ? task : null;
+		return task && isFunction(task.then) ? task : null;
 	} catch (error) {
 		return null;
 	}
@@ -4089,7 +4137,7 @@ function showEffectUrl(instance, url) {
 function commitEffectResult(instance, result, name) {
 	const HTML5 = instance.HTML5;
 	const cache = HTML5.effectCache || (HTML5.effectCache = {});
-	const isBlob = result && typeof result !== "string";
+	const isBlob = result && !isString(result);
 	let url = result;
 	cache[name] = result;
 	if (HTML5.URL) {
@@ -4255,7 +4303,7 @@ function createLocalSaveResults(instance, blobs, outputs, success, fail) {
 	let failed = false;
 	const timestamp = Date.now();
 
-	if (!blobs.length || !window.URL || typeof window.URL.createObjectURL !== "function") {
+	if (!blobs.length || !window.URL || !isFunction(window.URL.createObjectURL)) {
 		fail(new Error(t("error.local.unsupported")));
 		return;
 	}
@@ -4330,7 +4378,7 @@ function createLocalSaveResults(instance, blobs, outputs, success, fail) {
 function resolveContainerElement(container) {
 	let el = container;
 	let selector;
-	if (typeof el === "string") {
+	if (isString(el)) {
 		selector = el;
 		el = document.getElementById ? document.getElementById(selector) : null;
 		if (!el && document.querySelector) {
@@ -4364,7 +4412,7 @@ function readElementContentWidth(el, cs) {
 	width = el.clientWidth || 0;
 	if (width > 0) {
 		width -= padding;
-		if (typeof el.getBoundingClientRect === "function") {
+		if (isFunction(el.getBoundingClientRect)) {
 			correction = el.getBoundingClientRect().width - (el.offsetWidth || 0);
 			if (Math.abs(correction) <= 1) width += correction;
 		}
@@ -4391,7 +4439,7 @@ function elementHorizontalInsets(el, cs) {
 /*解析 CSS 长度（px / %）为像素值；auto、none 等返回 fallback*/
 function resolveCssLength(text, base, fallback) {
 	let value;
-	if (typeof text !== "string") return fallback;
+	if (!isString(text)) return fallback;
 	text = text.replace(RE_TRIM, "");
 	if (!text || text === "auto" || text === "content" || text === "none" || text === "normal") return fallback;
 	value = safeParseFloat(text);
@@ -4439,7 +4487,7 @@ function flexSiblingMetrics(el, parentContent, cs) {
 		if (width > 0 && boxSizing !== "border-box") width += borderPadding;
 	}
 	if (!(width > 0)) {
-		width = el.offsetWidth || (typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().width : 0);
+		width = el.offsetWidth || (isFunction(el.getBoundingClientRect) ? el.getBoundingClientRect().width : 0);
 	}
 	minText = cs.minWidth || "";
 	minWidth = resolveCssLength(minText, parentContent, NaN);
@@ -4497,7 +4545,7 @@ function siblingHorizontalUsage(parent, child, flexRow, parentContent) {
 			basis += metrics.preferred;
 			min += metrics.min;
 		} else {
-			rect = typeof node.getBoundingClientRect === "function" ? node.getBoundingClientRect() : null;
+			rect = isFunction(node.getBoundingClientRect) ? node.getBoundingClientRect() : null;
 			preferred = rect ? rect.width : (node.offsetWidth || 0);
 			if (ncs) preferred += positiveCssNumber(ncs.marginLeft) + positiveCssNumber(ncs.marginRight);
 			basis += preferred;
@@ -4534,7 +4582,7 @@ function isStableWidthBox(el, widgetOuter, content, cs) {
 	if (!cs) return false;
 	equalsWidget = false;
 	if (widgetOuter > 0) {
-		boxWidth = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect().width : content;
+		boxWidth = isFunction(el.getBoundingClientRect) ? el.getBoundingClientRect().width : content;
 		equalsWidget = Math.abs(boxWidth - widgetOuter) <= 2;
 	}
 	position = cs.position;
@@ -4648,7 +4696,7 @@ function capElementMaxWidth(el, width, cs) {
   返回 width（容器内容宽）、maxWidth（可收缩兄弟让出空间上限）与 auto（是否内容撑开型）*/
 function measureContainerLayoutWidth(container, widget) {
 	const el = resolveContainerElement(container);
-	const widgetOuter = widget ? (typeof widget.getBoundingClientRect === "function" ?
+	const widgetOuter = widget ? (isFunction(widget.getBoundingClientRect) ?
 		widget.getBoundingClientRect().width : (widget.offsetWidth || 0)) : 0;
 	let cs;
 	let direct;
@@ -4696,7 +4744,7 @@ function measureLayoutWidth(container, widget, mobileLayout) {
 function getScopeContainerWidth(arg, widget, mobileLayout) {
 	const setting = mobileLayout ? arg.mobileScopeWidth : (arg._spBaseWidth !== undefined ? arg._spBaseWidth : arg.scopeWidth);
 	let width;
-	if (typeof setting === "string") {
+	if (isString(setting)) {
 		width = measureLayoutWidth(arg.container, widget, mobileLayout);
 		if (width > 0) return width;
 	}
@@ -4706,8 +4754,8 @@ function getScopeContainerWidth(arg, widget, mobileLayout) {
 /*预览配置里是否包含百分比项：百分比预览要用不随组件外框变化的外部可用宽度作基准，避免撑大容器后来回迭代*/
 function previewHasPercent(value) {
 	let i;
-	if (typeof value === "string") return RE_PERCENT.test(value.replace(RE_TRIM, ""));
-	if (!Array.isArray(value)) return false;
+	if (isString(value)) return RE_PERCENT.test(value.replace(RE_TRIM, ""));
+	if (!isArray(value)) return false;
 	for (i = 0; i < value.length; i++) {
 		if (previewHasPercent(value[i])) return true;
 	}
@@ -4716,11 +4764,11 @@ function previewHasPercent(value) {
 
 /*className 判读与增删，统一维护移动端/完成态的状态类名*/
 function hasClass(el, name) {
-	return !!el && typeof el.className === "string" && ` ${el.className} `.includes(` ${name} `);
+	return !!el && isString(el.className) && ` ${el.className} `.includes(` ${name} `);
 }
 
 function addClass(el, name) {
-	if (el && typeof el.className === "string" && !hasClass(el, name)) {
+	if (el && isString(el.className) && !hasClass(el, name)) {
 		el.className = el.className ? `${el.className} ${name}` : name;
 	}
 }
@@ -4781,7 +4829,7 @@ function finishSaveSuccess(instance, session, serverdata) {
 		completedRunImgUrl = instance.runImgUrl;
 	/*自定义 complete 默认只做通知，内置完成界面照常显示；钩子返回 false 可跳过*/
 	let showComplete = true;
-	if (typeof instance.complete === "function") {
+	if (isFunction(instance.complete)) {
 		try {
 			showComplete = instance.complete(serverdata) !== false;
 		} catch (completeError) {
@@ -4814,7 +4862,7 @@ function buildSubmitPayload(instance, session, outputs) {
 		session.submitData = instance.ExtendSubmitData(session.postArgs, outputs);
 		/*beforeSubmit 事件先通知，监听器可直接修改提交内容；取消提交仍由 init 钩子返回 false*/
 		instance.emit("beforeSubmit", session.submitData, instance);
-		if (typeof instance.arg.beforeSubmit === "function") {
+		if (isFunction(instance.arg.beforeSubmit)) {
 			session.stage = "hook";
 			const hookResult = instance.arg.beforeSubmit(session.submitData, instance);
 			if (hookResult === false) {
@@ -4981,7 +5029,7 @@ function isMobileLayout(arg, viewportSize) {
   且 matchMedia 只读媒体查询结果，不触发样式或布局计算*/
 function isCoarsePointer(view) {
 	try {
-		return !!view && typeof view.matchMedia === "function" && view.matchMedia("(pointer: coarse)").matches;
+		return !!view && isFunction(view.matchMedia) && view.matchMedia("(pointer: coarse)").matches;
 	} catch (error) {
 		return false;
 	}
@@ -4997,7 +5045,7 @@ function syncBusyLocks(instance) {
 		effects = arg && arg.Effects;
 	if (instance._busyLocked === locked) return;
 	instance._busyLocked = locked;
-	if (typeof instance.setToolbarDisabled === "function") instance.setToolbarDisabled(locked);
+	if (isFunction(instance.setToolbarDisabled)) instance.setToolbarDisabled(locked);
 	if (shearbar) {
 		if (locked) addClass(shearbar, "shearphoto-toolbar-locked");
 		else removeClass(shearbar, "shearphoto-toolbar-locked");
@@ -5014,7 +5062,7 @@ function dataUrlToObjectUrl(instance, source) {
 	const URLFun = HTML5 && HTML5.URL;
 	let blob;
 	let url;
-	if (!URLFun || typeof URLFun.createObjectURL !== "function" || typeof HTML5.FormBlob !== "function") return false;
+	if (!URLFun || !isFunction(URLFun.createObjectURL) || !isFunction(HTML5.FormBlob)) return false;
 	try {
 		blob = HTML5.FormBlob(source);
 		url = blob ? URLFun.createObjectURL(blob) : false;
@@ -5030,7 +5078,7 @@ function dataUrlToObjectUrl(instance, source) {
 function releaseImportBlob(instance) {
 	const URLFun = instance && instance.HTML5 && instance.HTML5.URL;
 	if (!(instance && instance._importBlobUrl)) return;
-	if (URLFun && typeof URLFun.revokeObjectURL === "function") URLFun.revokeObjectURL(instance._importBlobUrl);
+	if (URLFun && isFunction(URLFun.revokeObjectURL)) URLFun.revokeObjectURL(instance._importBlobUrl);
 	instance._importBlobUrl = false;
 }
 
@@ -5318,7 +5366,7 @@ function syncMobileMetrics(arg, widget, visible) {
 function resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, editing, containerWidth) {
 	let info = null;
 	let layoutWidth = 0;
-	if (typeof baseWidth === "string") {
+	if (isString(baseWidth)) {
 		info = measureContainerLayoutWidth(arg.container, widget);
 		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
 		containerWidth = layoutWidth > 0 ? layoutWidth : getContainerWidth(arg.container);
@@ -5327,10 +5375,10 @@ function resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, e
 		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
 		if (info.auto && info.maxWidth > 0) {
 			containerWidth = mobileLayout ? info.maxWidth : Math.floor(info.maxWidth);
-		} else if (typeof containerWidth !== "number") {
+		} else if (!isNumber(containerWidth)) {
 			containerWidth = getContainerWidth(arg.container);
 		}
-	} else if (typeof containerWidth !== "number") {
+	} else if (!isNumber(containerWidth)) {
 		containerWidth = getContainerWidth(arg.container);
 	}
 	if (!(containerWidth > 0)) containerWidth = readLayoutViewportWidth();
@@ -5379,7 +5427,7 @@ function probeDesktopAutoWidth(instance, arg, widget, containerWidth) {
 	let prevWidgetMaxWidth;
 	let probedWidth;
 	if (!root || !widget) return containerWidth;
-	targetOuter = typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
+	targetOuter = isNumber(arg._spBaseWidth) && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
 	if (instance._spDesktopOuter > targetOuter) targetOuter = instance._spDesktopOuter;
 	if (!(targetOuter > containerWidth)) return containerWidth;
 	rootStyle = root.style;
@@ -5461,7 +5509,7 @@ function syncEffectsWidth(arg, widget, visible) {
 /*工具条列间距：从 CSS 实时读取，读不到按 0*/
 function shearbarGap(bar) {
 	let style;
-	if (typeof window.getComputedStyle !== "function") return 0;
+	if (!isFunction(window.getComputedStyle)) return 0;
 	style = window.getComputedStyle(bar, null);
 	return style ? Math.max(0, safeParseFloat(style.columnGap) || 0) : 0;
 }
@@ -5469,11 +5517,11 @@ function shearbarGap(bar) {
 /*工具条首行（左旋转 + 缩放条 + 右旋转）放不下时切换成三段式紧凑布局，避免右侧旋转按钮被单独挤到下一行；
    判据是量出来的按钮宽度，不按固定阈值猜：语言切换后按钮文字变长也能正确切换。移动端自带网格布局，不参与判定*/
 function syncShearbarCompact(bar, width) {
-	const widget = bar && typeof bar.closest === "function" ? bar.closest(".shearphoto-widget") : null;
+	const widget = bar && isFunction(bar.closest) ? bar.closest(".shearphoto-widget") : null;
 	let left;
 	let zoom;
 	let right;
-	if (!bar || typeof bar.querySelector !== "function") return;
+	if (!bar || !isFunction(bar.querySelector)) return;
 	removeClass(bar, "shearphoto-shearbar-compact");
 	/*移动端工具条固定用断点网格排版，PC 紧凑类不参与，避免两套网格叠加*/
 	if (widget && hasClass(widget, "shearphoto-mobile")) return;
@@ -5560,7 +5608,7 @@ function measureEffectsWidth(arg, effectsShown) {
 	if (!effectsShown || !effects) return 0;
 	if (effects.offsetWidth > 0) return effects.offsetWidth;
 	if (effects.clientWidth > 0) return effects.clientWidth;
-	if (typeof effects.getBoundingClientRect !== "function") return 0;
+	if (!isFunction(effects.getBoundingClientRect)) return 0;
 	rect = effects.getBoundingClientRect();
 	return rect && rect.width > 0 ? Math.round(rect.width) : 0;
 }
@@ -5570,7 +5618,7 @@ function elementGaps(element) {
 	let style;
 	let left;
 	let right;
-	if (!element || typeof window.getComputedStyle !== "function") return 0;
+	if (!element || !isFunction(window.getComputedStyle)) return 0;
 	style = window.getComputedStyle(element, null);
 	if (!style) return 0;
 	left = safeParseFloat(style.marginLeft) || 0;
@@ -5605,7 +5653,7 @@ function scopeBorderWidth(scope, cachedBorders) {
 /*宽度/其它横向尺寸共用：数字为像素，百分比与 auto 都以挂载容器宽度为基准（auto 等价 100%）*/
 function resolveScopeValue(value, containerWidth) {
 	if (value === "auto") return containerWidth;
-	return typeof value === "string" ? containerWidth * safeParseFloat(value) / 100 : safeParseFloat(value);
+	return isString(value) ? containerWidth * safeParseFloat(value) / 100 : safeParseFloat(value);
 }
 
 /*截框高度规则（heightSetting 即 sh，widthSetting 即 sw，scopeWidth 为当前截框实际宽度）：
@@ -5613,8 +5661,8 @@ function resolveScopeValue(value, containerWidth) {
    2. sh 与 sw 都是固定数值：按 sh / sw 的比例随当前截框宽度换算（等同把 sh 变回百分比）；
    3. sh 为固定数值、sw 为百分比 / auto：高度直接取 sh 的参数值，不做任何限制*/
 function resolveScopeHeightValue(heightSetting, widthSetting, scopeWidth) {
-	if (typeof heightSetting === "number") {
-		if (typeof widthSetting === "number") return Math.max(1, Math.round(scopeWidth * heightSetting / widthSetting));
+	if (isNumber(heightSetting)) {
+		if (isNumber(widthSetting)) return Math.max(1, Math.round(scopeWidth * heightSetting / widthSetting));
 		return heightSetting;
 	}
 	if (heightSetting === "auto") return Math.max(1, Math.round(scopeWidth));
@@ -5636,7 +5684,7 @@ function resolveScopeSize(widthSetting, heightSetting, containerWidth, maxWidth)
 /*初始选图 / 完成界面宽度上限：桌面百分比/auto 宽度为 content-box 截框，
   左右边框同样占容器宽度，先扣掉边框避免外框撑出容器引发回流*/
 function initialScopeMaxWidth(widthSetting, containerWidth, mobileLayout, borderWidth) {
-	if (typeof widthSetting === "string" && !mobileLayout) {
+	if (isString(widthSetting) && !mobileLayout) {
 		return Math.max(0, Math.floor(containerWidth - (borderWidth || 2)));
 	}
 	return containerWidth;
@@ -5801,7 +5849,7 @@ function layoutCompleteImages(instance) {
 	let same;
 	let style;
 	let i;
-	if (!arg || !complete || !list || !card || !imgs || !Array.isArray(sizes) || !sizes.length) return;
+	if (!arg || !complete || !list || !card || !imgs || !isArray(sizes) || !sizes.length) return;
 	completeW = complete.clientWidth;
 	completeH = complete.clientHeight;
 	if (!(completeW > 0) || !(completeH > 0)) return;
@@ -5881,18 +5929,18 @@ function layoutCompleteImages(instance) {
 
 /*移动端参数为 "auto"（兼容旧写法 null 与未设置）时跟随全局配置*/
 function followsGlobal(value) {
-	return value === "auto" || value === null || typeof value === "undefined";
+	return value === "auto" || value === null || isUndefined(value);
 }
 
 /*入口按钮配置：兼容 true/false、纯文案字符串和 { show, text }，统一返回 { show, text }。
   文案与显隐放在同一个参数里，不另外新增一堆文字参数*/
 function normalizeEntryConfig(value, defaultText) {
 	const config = { show: true, text: defaultText };
-	if (typeof value === "string") {
+	if (isString(value)) {
 		config.text = value;
-	} else if (value && typeof value === "object") {
+	} else if (isObject(value)) {
 		config.show = value.show !== false;
-		if (typeof value.text === "string") config.text = value.text;
+		if (isString(value.text)) config.text = value.text;
 	} else {
 		config.show = value !== false;
 	}
@@ -5903,13 +5951,13 @@ function normalizeEntryConfig(value, defaultText) {
   把弹窗标题、按钮文案、显隐和相册数据都放在 album 一个参数里*/
 function normalizeAlbumConfig(value, defaultText, defaultTitle) {
 	const config = { show: true, text: defaultText, title: defaultTitle, list: [] };
-	if (Array.isArray(value)) {
+	if (isArray(value)) {
 		config.list = value;
-	} else if (value && typeof value === "object") {
+	} else if (isObject(value)) {
 		config.show = value.show !== false;
-		if (typeof value.text === "string") config.text = value.text;
-		if (typeof value.title === "string") config.title = value.title;
-		if (Array.isArray(value.list)) config.list = value.list;
+		if (isString(value.text)) config.text = value.text;
+		if (isString(value.title)) config.title = value.title;
+		if (isArray(value.list)) config.list = value.list;
 	}
 	return config;
 }
@@ -5939,7 +5987,7 @@ function bindAlbumItem(this_, li, item) {
 		let serveUrl, pending;
 		this_.dom.photoalbum.style.display = "none";
 		/*url 是函数 / thenable：用到哪张才去取哪张的地址，解析完成再载入*/
-		if (typeof target === "function" || (target && typeof target.then === "function")) {
+		if (isFunction(target) || (target && isFunction(target.then))) {
 			if (li._spAlbumBusy) return;
 			li._spAlbumBusy = true;
 			const fail = function() {
@@ -5948,7 +5996,7 @@ function bindAlbumItem(this_, li, item) {
 				this_.emitError("load", "ALBUM_LOAD_FAILED", t("error.album.load"), "");
 			};
 			const ok = function(url) {
-				if (typeof url !== "string" || url === "") {
+				if (!isString(url) || url === "") {
 					fail();
 					return;
 				}
@@ -5957,12 +6005,12 @@ function bindAlbumItem(this_, li, item) {
 			};
 			tipWithLang(this_, "tip.albumLoading", { duration: 2000, speed: 1, color: TIP_COLORS.wait });
 			try {
-				pending = typeof target === "function" ? target() : target;
+				pending = isFunction(target) ? target() : target;
 			} catch (error) {
 				fail();
 				return;
 			}
-			if (pending && typeof pending.then === "function") pending.then(ok, fail);
+			if (pending && isFunction(pending.then)) pending.then(ok, fail);
 			else ok(pending);
 			return;
 		}
@@ -6031,7 +6079,7 @@ function syncResizeHandleState(instance) {
 	const arg = instance && instance.arg,
 		form = arg && arg.form,
 		box = form && form.parentNode;
-	if (!box || typeof box.className !== "string") return;
+	if (!box || !isString(box.className)) return;
 	if (resolveAllowResize(arg)) removeClass(box, "shearphoto-no-resize");
 	else addClass(box, "shearphoto-no-resize");
 }
@@ -6040,7 +6088,7 @@ function syncResizeHandleState(instance) {
 function syncPreviewRoundState(instance) {
 	const arg = instance && instance.arg,
 		dom = instance && instance.preview && instance.preview.dom;
-	if (!arg || !dom || typeof dom.className !== "string") return;
+	if (!arg || !dom || !isString(dom.className)) return;
 	dom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
 }
 
@@ -6049,7 +6097,7 @@ function syncRoundCropState(instance) {
 	const arg = instance && instance.arg,
 		form = arg && arg.form,
 		box = form && form.parentNode;
-	if (!box || typeof box.className !== "string") return;
+	if (!box || !isString(box.className)) return;
 	if (CropBox.round(arg)) addClass(box, "shearphoto-crop-round");
 	else removeClass(box, "shearphoto-crop-round");
 	syncCropMaskGeometry(instance);
@@ -6452,7 +6500,7 @@ const shearphotohtml5 = {
 				const noResize = !maxs || (width <= maxs[0] && height <= maxs[0]);
 				let originalInfo = false;
 				const done = function(value, original) {
-						typeof functions === "function" && functions(value, original);
+						isFunction(functions) && functions(value, original);
 						/*释放画布位图，避免大图压缩后长时间占用内存*/
 						newcanvas.width = newcanvas.height = 0;
 						Image64 = null;
@@ -6476,7 +6524,7 @@ const shearphotohtml5 = {
 					newcanvas.width = newcanvas.height = 0;
 					Image64 = null;
 					/*预览图就是原图，不需要额外保留副本*/
-					typeof functions === "function" && functions(originalDataUrl, false);
+					isFunction(functions) && functions(originalDataUrl, false);
 					originalDataUrl = null;
 					return;
 				}
@@ -6527,7 +6575,7 @@ const shearphotohtml5 = {
 				Image64 = null;
 				DataUrl = null;
 				originalDataUrl = null;
-				typeof error === "function" && error();
+				isFunction(error) && error();
 			});
 			Image64.src = DataUrl;
 			DataUrl = null;
@@ -6685,8 +6733,8 @@ const shearphotohtml5 = {
 			/*从指定源逐档生成输出 Blob；makeSend 提供该档裁剪参数，复用逻辑由 runOutputLimits 处理*/
 			function buildOutputBlobs(source, baseW, baseH, makeSend, ownsSource, sourceW, sourceH) {
 				/*sourceW / sourceH 用于旋转换算；未传时按 base 尺寸处理*/
-				const drawSourceW = typeof sourceW === "number" ? sourceW : baseW;
-				const drawSourceH = typeof sourceH === "number" ? sourceH : baseH;
+				const drawSourceW = isNumber(sourceW) ? sourceW : baseW;
+				const drawSourceH = isNumber(sourceH) ? sourceH : baseH;
 				/*同一时间只有一张图在编码，画布可以反复复用，减少创建和回收*/
 				let canvas = null;
 				let ctx = null;
@@ -6822,8 +6870,8 @@ const shearphotohtml5 = {
 					shearphotop: 1,
 					upImg: 1
 				};
-			const isObject = isPlainObject(postArgs);
-			let list = Array.isArray(blobs) ? blobs : (blobs ? [blobs] : []);
+			const plainPostArgs = isPlainObject(postArgs);
+			let list = isArray(blobs) ? blobs : (blobs ? [blobs] : []);
 			let key;
 			let i;
 			let ext;
@@ -6831,7 +6879,7 @@ const shearphotohtml5 = {
 				list = [this.CanvasBlob(SendArry, this_, 0)];
 			}
 			const readerForm = new FormData();
-			if (isObject) {
+			if (plainPostArgs) {
 				for (key in postArgs) {
 					if (Object.prototype.hasOwnProperty.call(postArgs, key) && !builtin[key]) {
 						readerForm.append(key, postArgs[key]);
@@ -6891,7 +6939,7 @@ const shearphotopreview = {
 		isW: new Array(),
 		isH: new Array(),
 		run: function(arg, thisMain) {
-			if (!Array.isArray(arg.preview) || !arg.preview.length) return;
+			if (!isArray(arg.preview) || !arg.preview.length) return;
 			const leng = arg.preview.length,
 				srcDefault = BLANK_IMAGE;
 			const previewDom = document.createElement("div");
@@ -6940,7 +6988,7 @@ const shearphotopreview = {
 			const leng = this.domimg[1];
 			const left = argarr.left;
 			const top = argarr.top;
-			const hasLeft = typeof left !== "boolean";
+			const hasLeft = !isBoolean(left);
 			const formAllW = argarr.formAllW;
 			const formAllH = argarr.formAllH;
 			const imgUrl = argarr.imgUrl;
@@ -6948,8 +6996,8 @@ const shearphotopreview = {
 			const styleR = argarr.styleR;
 			const R = argarr.R;
 			const HTML3D = argarr.HTML3D;
-			const setSrc = typeof imgUrl !== "boolean";
-			const setRotate = typeof R !== "boolean";
+			const setSrc = !isBoolean(imgUrl);
+			const setRotate = !isBoolean(R);
 			const leftBorder = hasLeft ? left + arg.Border : 0;
 			const topBorder = hasLeft ? top + arg.Border : 0;
 			for (let i = 0; i < leng; i++) {
@@ -7099,13 +7147,13 @@ function queryDom(p) {
 const applyLangText = function(node, key, isDefault, value, lang) {
 	if (!node) return;
 	const args = lang ? { lang: lang } : null;
-	if (isDefault && typeof node.setAttribute === "function") {
+	if (isDefault && isFunction(node.setAttribute)) {
 		node.setAttribute("data-shearphoto-lang", key);
 		const text = t(key, args);
 		if (node.textContent !== text) node.textContent = text;
 		return;
 	}
-	if (typeof node.getAttribute === "function" && node.getAttribute("data-shearphoto-lang")) {
+	if (isFunction(node.getAttribute) && node.getAttribute("data-shearphoto-lang")) {
 		node.removeAttribute("data-shearphoto-lang");
 	}
 	if (node.textContent !== value) node.textContent = value;
@@ -7114,7 +7162,7 @@ const applyLangText = function(node, key, isDefault, value, lang) {
 /*等待型提示：标上语言 key（特效提示再记特效标识），切换语言时同步刷新*/
 const markPointLang = function(instance, key, effectSource) {
 	const node = instance && instance._pointTextNode;
-	if (!node || typeof node.setAttribute !== "function") return;
+	if (!node || !isFunction(node.setAttribute)) return;
 	node.setAttribute("data-shearphoto-lang", key);
 	if (effectSource) node.setAttribute("data-shearphoto-lang-effect", effectSource);
 };
@@ -7315,7 +7363,7 @@ function applyInitLang(arg) {
 	const code = arg.lang;
 	if (!code || hasLang(code)) return;
 	const result = applyLang(code);
-	if (result && typeof result.then === "function") {
+	if (result && isFunction(result.then)) {
 		result.catch(function() {
 			/*语言包加载失败不阻断 init，语言保持当前值*/
 		});
@@ -7325,7 +7373,7 @@ function applyInitLang(arg) {
 /*插件加载完毕：先触发 ready 事件，再执行 init 里的 ready 回调，参数都是实例本身；回调异常不影响初始化*/
 function fireReady(instance, arg) {
 	instance.emit("ready", instance);
-	if (typeof arg.ready === "function") {
+	if (isFunction(arg.ready)) {
 		try {
 			arg.ready(instance);
 		} catch (readyError) {
@@ -7352,7 +7400,7 @@ function normalizeInitOptions(arg) {
 	  这里必须保留空数组语义，否则 imageTypes: [] 会反向放开所有类型*/
 	rawImageTypes = arg.imageTypes;
 	arg.imageTypes = normalizeImageTypes(arg.imageTypes);
-	if (Array.isArray(rawImageTypes) && rawImageTypes.length === 0) {
+	if (isArray(rawImageTypes) && rawImageTypes.length === 0) {
 		arg.imageTypes = [];
 	}
 	arg.excludeImageTypes = normalizeImageTypes(arg.excludeImageTypes);
@@ -7361,10 +7409,10 @@ function normalizeInitOptions(arg) {
 	}
 	/*outputSizes 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
 	if (arg.outputSizes === undefined || arg.outputSizes === null || arg.outputSizes === false ||
-		(typeof arg.outputSizes === "number" && (!isFinite(arg.outputSizes) || arg.outputSizes < 0)) ||
-		(typeof arg.outputSizes === "string" && arg.outputSizes.replace(RE_TRIM, "") === "") ||
-		(Array.isArray(arg.outputSizes) && arg.outputSizes.length === 0) ||
-		(typeof arg.outputSizes !== "number" && typeof arg.outputSizes !== "string" && !Array.isArray(arg.outputSizes))) {
+		(isNumber(arg.outputSizes) && (!isFinite(arg.outputSizes) || arg.outputSizes < 0)) ||
+		(isString(arg.outputSizes) && arg.outputSizes.replace(RE_TRIM, "") === "") ||
+		(isArray(arg.outputSizes) && arg.outputSizes.length === 0) ||
+		(!isNumber(arg.outputSizes) && !isString(arg.outputSizes) && !isArray(arg.outputSizes))) {
 		throw new Error(t("error.init.outputSizes"));
 	}
 	arg.outputSizes = normalizeOutputSizes(arg.outputSizes);
@@ -7378,21 +7426,21 @@ function normalizeInitOptions(arg) {
 	/*mobilePreview：auto / true 跟随全局 preview；未设置时用 defaults（默认 false，关闭移动端预览）；其它值按移动端自己的预览配置解析*/
 	if (arg.mobilePreview === "auto" || arg.mobilePreview === true) {
 		arg.mobilePreview = "auto";
-	} else if (arg.mobilePreview === null || typeof arg.mobilePreview === "undefined") {
+	} else if (arg.mobilePreview === null || isUndefined(arg.mobilePreview)) {
 		arg.mobilePreview = defaults.mobilePreview;
 	} else if (arg.mobilePreview !== false) {
 		arg.mobilePreview = normalizePreview(arg.mobilePreview);
 	}
 	arg.min = normalizePositiveNumber(arg.min, "min");
 	arg.max = normalizeMaxValue(arg.max);
-	if (typeof arg.max === "number" && arg.max < arg.min) arg.max = arg.min;
+	if (isNumber(arg.max) && arg.max < arg.min) arg.max = arg.min;
 	arg.mobileBreakpoint = normalizePositiveNumber(arg.mobileBreakpoint, "mobileBreakpoint");
 	arg.forceDevice = normalizeForceDevice(arg.forceDevice);
 	arg.Border = normalizeNonNegativeNumber(arg.Border, "Border");
 	arg.backgroundOpacity = normalizeOpacity(arg.backgroundOpacity, "backgroundOpacity");
-	if (typeof arg.backgroundColor !== "string") arg.backgroundColor = defaults.backgroundColor;
-	if (typeof arg.BorderStyle !== "string") arg.BorderStyle = defaults.BorderStyle;
-	if (typeof arg.BorderColor !== "string") arg.BorderColor = defaults.BorderColor;
+	if (!isString(arg.backgroundColor)) arg.backgroundColor = defaults.backgroundColor;
+	if (!isString(arg.BorderStyle)) arg.BorderStyle = defaults.BorderStyle;
+	if (!isString(arg.BorderColor)) arg.BorderColor = defaults.BorderColor;
 	/*编辑区尺寸只归一化一次；PC / 移动端四参数共用同一套 auto / 百分比 / 数字规则*/
 	arg.scopeWidth = normalizeScopeSize(arg.scopeWidth, "scopeWidth", true);
 	arg.scopeHeight = normalizeScopeSize(arg.scopeHeight, "scopeHeight", true);
@@ -7428,9 +7476,9 @@ function normalizeInitOptions(arg) {
 	arg.mobileUI = mobileUI;
 	/*界面语言：已注册（含 zh）同步切换；未注册的非中文语言包等 init 完成后再加载*/
 	if (arg.lang && hasLang(arg.lang)) shearphoto.setLang(arg.lang);
-	if (typeof arg.uploadUrl !== "string") arg.uploadUrl = defaults.uploadUrl;
+	if (!isString(arg.uploadUrl)) arg.uploadUrl = defaults.uploadUrl;
 	arg.uploadUrl = arg.uploadUrl.replace(RE_TRIM, "");
-	if (typeof arg.pluginUrl !== "string" || !arg.pluginUrl) arg.pluginUrl = defaults.pluginUrl;
+	if (!isString(arg.pluginUrl) || !arg.pluginUrl) arg.pluginUrl = defaults.pluginUrl;
 	arg.localSave = !!arg.localSave;
 	arg.saveImgType = normalizeSaveImgType(arg.saveImgType) || defaults.saveImgType;
 	/*三个入口的文案与显隐：文案就写在原来的显隐参数里，保持参数数量不变*/
@@ -7570,7 +7618,7 @@ function createUploader(instance) {
 /*拍照弹窗优先进入顶层：dialog.showModal 不受父级 z-index / transform 影响，确保不会被页面内容盖住*/
 function showCameraBox(box) {
 	if (!box) return;
-	if (typeof box.showModal === "function") {
+	if (isFunction(box.showModal)) {
 		if (!box.open) box.showModal();
 		return;
 	}
@@ -7582,7 +7630,7 @@ function showCameraBox(box) {
 /*关闭拍照弹窗：dialog 走原生 close，降级模式恢复隐藏*/
 function hideCameraBox(box) {
 	if (!box) return;
-	if (typeof box.close === "function") {
+	if (isFunction(box.close)) {
 		if (box.open) box.close();
 		return;
 	}
@@ -7858,7 +7906,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		/*不显示导入成功提示时，顺手收起“正在创建截图环境”的加载提示*/
 		instance.pointhandle(-1, 0, "");
 	}
-	if (typeof done === "function") done(image);
+	if (isFunction(done)) done(image);
 }
 
 /*载图失败：清掉上一轮残留的冻结标记与原图包，提示并回调 done(false)*/
@@ -7871,7 +7919,7 @@ function handleRunError(instance, relatImgUrl, done) {
 	instance.emitError("load", "LOAD_ERROR", t("error.image.readDetail"), {
 		url: errorUrlText(relatImgUrl)
 	});
-	if (typeof done === "function") done(false);
+	if (isFunction(done)) done(false);
 }
 
 /*载图解码完成后的钩子与 GIF 首帧冻结：返回本轮可用的图片地址。
@@ -8111,7 +8159,7 @@ class shearphoto {
 			widget = this.dom && this.dom.root && this.dom.root.parentNode;
 		/*同步定位已经发生：取消排队中的逐帧对齐，避免同一帧重复摆一次提示*/
 		if (this._pointAlignRaf) {
-			if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(this._pointAlignRaf);
+			if (isFunction(window.cancelAnimationFrame)) window.cancelAnimationFrame(this._pointAlignRaf);
 			this._pointAlignRaf = 0;
 		}
 		if (!arg || !arg.scope || !widget) return;
@@ -8153,7 +8201,7 @@ class shearphoto {
 			this_._pointAlignRaf = 0;
 			this_.positionPoint();
 		};
-		if (typeof window.requestAnimationFrame === "function") {
+		if (isFunction(window.requestAnimationFrame)) {
 			this._pointAlignRaf = window.requestAnimationFrame(align);
 		} else {
 			align();
@@ -8172,7 +8220,7 @@ class shearphoto {
 			this_._responsivePendingWidth = null;
 			this_.ResponsiveLayout(width);
 		};
-		if (typeof window.requestAnimationFrame === "function") {
+		if (isFunction(window.requestAnimationFrame)) {
 			this._responsiveRaf = window.requestAnimationFrame(run);
 		} else {
 			run();
@@ -8188,12 +8236,12 @@ class shearphoto {
 		let pointClip = this._pointClip;
 		let point = this._pointNode;
 		if (pointClip && pointClip.parentNode) pointClip.parentNode.removeChild(pointClip);
-		else if (widget && typeof widget.querySelector === "function") {
+		else if (widget && isFunction(widget.querySelector)) {
 			pointClip = widget.querySelector(".shearphoto-point-clip");
 			if (pointClip && pointClip.parentNode) pointClip.parentNode.removeChild(pointClip);
 		}
 		if (point && point.parentNode) point.parentNode.removeChild(point);
-		else if (widget && typeof widget.querySelector === "function") {
+		else if (widget && isFunction(widget.querySelector)) {
 			point = widget.querySelector(".point");
 			if (point && point.className === "point" && point.parentNode) point.parentNode.removeChild(point);
 		} else if (this.arg.scope && this.arg.scope.children) {
@@ -8315,17 +8363,17 @@ class shearphoto {
 			if (this_._destroyed || !this_.arg) return;
 			if (token !== this_._pointToken) {
 				/*提示被新的提示替换或收起，只影响外观；未执行的业务回调仍要补跑一次*/
-				if (typeof functions === "function") functions();
+				if (isFunction(functions)) functions();
 				return;
 			}
 			if (residencetime) {
 				holdTimer = setTimeout(function() {
 					delete pointTimers[holdTimer];
 					if (this_._destroyed || !this_.arg || token !== this_._pointToken) return;
-					if (typeof this_._pointHide === "function") this_._pointHide();
+					if (isFunction(this_._pointHide)) this_._pointHide();
 				}, residencetime);
 				pointTimers[holdTimer] = holdTimer;
-			} else if (typeof functions === "function") {
+			} else if (isFunction(functions)) {
 				functions();
 			}
 		}, pointInDuration + 20);
@@ -8432,8 +8480,8 @@ class shearphoto {
 			this.formTop = this.saveT - this.relatT;
 		} else {
 			LT3D = HTML53D.getLT(this.formParent);
-			typeof this.formLeft === "boolean" && (this.formLeft = safeParseFloat(LT3D[0]));
-			typeof this.formTop === "boolean" && (this.formTop = safeParseFloat(LT3D[1]));
+			isBoolean(this.formLeft) && (this.formLeft = safeParseFloat(LT3D[0]));
+			isBoolean(this.formTop) && (this.formTop = safeParseFloat(LT3D[1]));
 			this.formLeft -= this.relatL;
 			this.formTop -= this.relatT;
 		}
@@ -8572,13 +8620,13 @@ class shearphoto {
 			setFormSize(this, this.formW, this.formH);
 		}
 		/*配置已经生效：预览按新比例重算，大图原地不动，避免反复切换比例时页面抖动*/
-		if (this.preview && typeof this.preview.SetPreview === "function") this.preview.SetPreview(ratio);
+		if (this.preview && isFunction(this.preview.SetPreview)) this.preview.SetPreview(ratio);
 		movePhotoStill(this);
-		if (size && this.MoveDiv && typeof this.MoveDiv.DivWHFun === "function") this.MoveDiv.DivWHFun();
+		if (size && this.MoveDiv && isFunction(this.MoveDiv.DivWHFun)) this.MoveDiv.DivWHFun();
 		return true;
 	}
 	SetProportional(pro) {
-		const explicitSize = Array.isArray(pro);
+		const explicitSize = isArray(pro);
 		let current;
 		let next;
 		let changed = false;
@@ -8636,16 +8684,16 @@ class shearphoto {
 				break;
 			}
 		}
-		if (effects && typeof effects.getElementsByTagName === "function") {
+		if (effects && isFunction(effects.getElementsByTagName)) {
 			links = effects.getElementsByTagName("a");
 			for (i = 0; i < links.length; i++) {
 				link = links[i];
 				eventName = link.getAttribute("StrEvent") || "";
 				label = String(link.textContent || "").replace(RE_TRIM, "");
 				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase())) {
-					if (typeof link.click === "function") {
+					if (isFunction(link.click)) {
 						link.click();
-					} else if (typeof link.dispatchEvent === "function") {
+					} else if (isFunction(link.dispatchEvent)) {
 						const clickEvent = document.createEvent("MouseEvents");
 						clickEvent.initEvent("click", true, true);
 						link.dispatchEvent(clickEvent);
@@ -8762,13 +8810,13 @@ class shearphoto {
 	applyAfterLoad(image, url, skip) {
 		if (skip) return false;
 		this.emit("afterLoad", image, this);
-		if (!this.arg || typeof this.arg.afterLoad !== "function") return false;
+		if (!this.arg || !isFunction(this.arg.afterLoad)) return false;
 		let result, src, type, URL;
 		try {
 			result = this.arg.afterLoad.call(this, image, this);
 			if (!result) return false;
 			type = Object.prototype.toString.call(result);
-			if (typeof result === "string") {
+			if (isString(result)) {
 				src = result;
 			} else if (type === "[object Blob]" || type === "[object File]") {
 				URL = this.HTML5.URL || window.URL;
@@ -8789,15 +8837,15 @@ class shearphoto {
 						this.HTML5.ImagesType = "image/gif";
 					}
 				}
-			} else if (result.src && typeof result.src === "string") {
+			} else if (result.src && isString(result.src)) {
 				src = result.src;
 			}
 			if (!src || src === image.src || src === url) return false;
 			/*替换成新图后释放旧图的原图基准，避免保存时按旧原图裁剪*/
 			releaseOriginalSource(this.HTML5);
 			/*钩子返回的新图就是后续预览与原图：包按返回值原样记录（Blob / File / base64 / URL）*/
-			setPreviewPackage(this.HTML5, typeof result === "string" ? result :
-				(typeof result.src === "string" && result.src ? result.src : result), src);
+			setPreviewPackage(this.HTML5, isString(result) ? result :
+				(isString(result.src) && result.src ? result.src : result), src);
 			return src;
 		} catch (error) {
 			/*afterLoad 钩子异常时保持原图*/
@@ -8808,10 +8856,10 @@ class shearphoto {
 	run(ImgUrl, done, SetPro, skipAfterLoad) {
 		if (!this.arg || this._destroyed) return false;
 		releaseLocalResults(this);
-		if (typeof ImgUrl !== "string" || ImgUrl === "") {
+		if (!isString(ImgUrl) || ImgUrl === "") {
 			tipWithLang(this, "error.image.badUrl", { duration: 2000 });
 			this.emitError("load", "INVALID_URL", t("error.image.badUrl"), ImgUrl);
-			if (typeof done === "function") done(false);
+			if (isFunction(done)) done(false);
 			return false;
 		}
 		if (this.arg.imageTypes && !/^(data|blob):/i.test(ImgUrl)) {
@@ -8823,7 +8871,7 @@ class shearphoto {
 					url: ImgUrl,
 					allowed: this.arg.imageTypes
 				});
-				if (typeof done === "function") done(false);
+				if (isFunction(done)) done(false);
 				return false;
 			}
 		}
@@ -8909,7 +8957,7 @@ class shearphoto {
 			if (this_._importBlobUrl && relatImgUrl !== this_._importBlobUrl) releaseImportBlob(this_);
 			if (!(this.width = Math.round(this.width)) > 0 || !(this.height = Math.round(this.height)) > 0) {
 				this_.pointhandle(3e3, 10, t("error.image.wrongFile"), 0, TIP_COLORS.error, "#fff");
-				if (typeof done === "function") done(false);
+				if (isFunction(done)) done(false);
 				return;
 			}
 			/*载入图片后的钩子与冻结首帧：返回本轮可用的地址，钩子换源或令牌失效时返回 null*/
@@ -8970,7 +9018,7 @@ class shearphoto {
 	}
 	/*普通 URL 图片按 HTML5ZIP：下载 → Blob → DataURL → zipImg；失败交给调用方回退直连*/
 	zipRemoteImage(url, type, success, fail) {
-		if (typeof window.fetch !== "function" || !window.FileReader) {
+		if (!isFunction(window.fetch) || !window.FileReader) {
 			fail();
 			return;
 		}
@@ -8988,12 +9036,12 @@ class shearphoto {
 	/*按地址导入 HEIC / HEIF：下载与转码都交给统一入口，转出的 PNG 再按普通图片走裁剪流程*/
 	loadHeicUrl(url, loadToken, SetPro, skipAfterLoad, done) {
 		const this_ = this;
-		if (typeof window.fetch !== "function") {
+		if (!isFunction(window.fetch)) {
 			tipWithLang(this, "error.heic.unsupported");
 			this.emitError("load", "HEIC_UNSUPPORTED", t("error.heic.unsupported"), {
 				url: url
 			});
-			if (typeof done === "function") done(false);
+			if (isFunction(done)) done(false);
 			return;
 		}
 		tipWithLang(this, "tip.heicConverting", { duration: 0, speed: 1, color: TIP_COLORS.wait, hideBar: true, mark: true });
@@ -9021,7 +9069,7 @@ class shearphoto {
 					tipWithLang(this_, "error.heic.convertHint");
 					this_.emitError("load", "HEIC_DECODE_ERROR", t("error.heic.convertHint"));
 				}
-				if (typeof done === "function") done(false);
+				if (isFunction(done)) done(false);
 			}
 		});
 	}
@@ -9037,7 +9085,7 @@ class shearphoto {
 		const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/jxl", "image/apng", "image/bmp"];
 		let maxSize;
 		if (!this.arg || this._destroyed) {
-			if (typeof callback === "function") callback(false);
+			if (isFunction(callback)) callback(false);
 			return false;
 		}
 		releaseLocalResults(this);
@@ -9047,7 +9095,7 @@ class shearphoto {
 		function fail(message, code, detail) {
 			this_.SendUserMsg(message, 5e3, 0, TIP_COLORS.error, "#fff", false);
 			this_.emitError("load", code || "LOAD_ERROR", message, detail);
-			if (typeof callback === "function") callback(false);
+			if (isFunction(callback)) callback(false);
 			return false;
 		}
 
@@ -9086,7 +9134,7 @@ class shearphoto {
 			});
 		}
 
-		if (!file || typeof file.size !== "number" || !isFinite(file.size)) {
+		if (!file || !isNumber(file.size) || !isFinite(file.size)) {
 			return fail(t("error.file.choose"), "INVALID_FILE", file || null);
 		}
 		/*先按真实 MIME 排除明确的非图片类型（text/plain 等），避免被误报成“白名单不允许”；
@@ -9137,7 +9185,7 @@ class shearphoto {
 		return true;
 	}
 	on(name, fun) {
-		if (typeof fun === "function") {
+		if (isFunction(fun)) {
 			const key = `ev:${String(name)}`;
 			(this._events[key] || (this._events[key] = [])).push(fun);
 		}
@@ -9147,7 +9195,7 @@ class shearphoto {
 		let list = this._events[`ev:${String(name)}`],
 			i;
 		const args = Array.prototype.slice.call(arguments, 1);
-		if (Array.isArray(list)) {
+		if (isArray(list)) {
 			/*复制一份再遍历：监听器内部新增/移除监听不会影响本次触发*/
 			list = list.slice();
 			for (i = 0; i < list.length; i++) {
@@ -9179,7 +9227,7 @@ class shearphoto {
 		let albumHTML;
 		const albumItems = [];
 		container = resolveContainerElement(container);
-		if (!container || typeof container.appendChild !== "function") throw new Error(t("error.init.container"));
+		if (!container || !isFunction(container.appendChild)) throw new Error(t("error.init.container"));
 		arg.container = container;
 		const effectsHTML = buildEffectsMarkup();
 		albumHTML = buildAlbumMarkup(arg.album, albumItems);
@@ -9204,7 +9252,7 @@ class shearphoto {
 
 	init(arg) {
 		let selectBoxRoot;
-		if (typeof arg !== "object" || arg === null) throw new Error(t("error.init.invalid"));
+		if (!isObject(arg)) throw new Error(t("error.init.invalid"));
 		if (this.arg) throw new Error(t("error.init.duplicated"));
 		if (this._destroyed) throw new Error(t("error.init.destroyed"));
 		normalizeInitOptions(arg);
@@ -9244,7 +9292,7 @@ class shearphoto {
 		arg._spInstance = this;
 		LIVE_INSTANCES.add(this);
 		/*支持在 init 里直接传 complete 回调；也保留 photo.complete = fn 的写法*/
-		if (typeof arg.complete === "function") this.complete = arg.complete;
+		if (isFunction(arg.complete)) this.complete = arg.complete;
 		arg.Shearbar.style.display = "none";
 		arg.scope.style.width = arg.SelectBox.style.width = arg.scopeWidth + "px";
 		arg.scope.style.height = arg.SelectBox.style.height = arg.scopeHeight + "px";
@@ -9330,7 +9378,7 @@ class shearphoto {
 		this._responsiveHandler = handleChange;
 		/*记录初始尺寸，跳过 ResizeObserver 对初始布局的重复通知*/
 		if (this.arg && this.arg.container) this.updateResponsiveBaseline(readViewportSize());
-		if (typeof window.ResizeObserver === "function" && this.arg && this.arg.container) {
+		if (isFunction(window.ResizeObserver) && this.arg && this.arg.container) {
 			this._resizeObserver = new window.ResizeObserver(handleChange);
 			this._resizeObserver.observe(this.arg.container);
 		}
@@ -9425,7 +9473,7 @@ class shearphoto {
 		const previewBorder = previewBorderWidth(mobileLayout);
 		/*当前布局没有预览配置时，预览不占布局宽度，也不做排列计算*/
 		previewBase = editing ? previewBaseFor(arg, mobileLayout) : false;
-		hasPreview = editing && Array.isArray(previewBase) && previewBase.length > 0;
+		hasPreview = editing && isArray(previewBase) && previewBase.length > 0;
 		/*特效区宽、两侧栏间隔、截图区边框都实时占容器宽度；关闭的侧栏对应部分为 0*/
 		effectsWidth = effectsShown ? (arg._spEffectsWidth || 0) : 0;
 		/*预览百分比使用稳定布局宽度作基准；否则固定 scopeWidth 的内容撑开型容器会被预览撑大后反复迭代*/
@@ -9509,7 +9557,7 @@ class shearphoto {
 		arg._spPreviewAreaWidth = previewAreaWidth;
 		/*视口宽度变化时百分比预览会重新解析，尺寸没变也要同步预览格子；预览关闭时跳过*/
 		if (hasPreview) {
-			if (Array.isArray(preview) && Array.isArray(arg.preview) && preview.length === arg.preview.length) {
+			if (isArray(preview) && isArray(arg.preview) && preview.length === arg.preview.length) {
 				for (let i = 0; i < preview.length; i++) {
 					if (preview[i][0] !== arg.preview[i][0] || preview[i][1] !== arg.preview[i][1]) {
 						previewSame = false;
@@ -9526,7 +9574,7 @@ class shearphoto {
 				arg.preview = preview;
 				this.syncPreviewSize(arg);
 				if (this.preview.dom && this.preview.dom.style.display !== "none") {
-					if (typeof this.preview.open_ === "function") this.preview.open_(arg);
+					if (isFunction(this.preview.open_)) this.preview.open_(arg);
 					if (this._previewArg) this.preview.handle(this._previewArg);
 				}
 			}
@@ -9646,7 +9694,7 @@ class shearphoto {
 		this.syncPreviewSize(arg);
 		/*没载入图片、已点“重新选择”，或当前布局没有预览配置时，预览处于隐藏状态，resize 不能把它重新显示出来*/
 		previewShown = this.preview.dom && this.preview.dom.style.display !== "none";
-		if (previewShown && typeof this.preview.open_ === "function") {
+		if (previewShown && isFunction(this.preview.open_)) {
 			this.preview.open_(arg);
 		} else {
 			primary = scope.parentNode;
@@ -9776,7 +9824,7 @@ class shearphoto {
 		let nodes;
 		let pair;
 		let i;
-		if (!preview.dom || !Array.isArray(sizes)) return;
+		if (!preview.dom || !isArray(sizes)) return;
 		nodes = preview.tileNodes || preview.dom.getElementsByTagName("a");
 		if (!nodes.length) return;
 		for (i = 0; i < nodes.length && i < sizes.length; i++) {
@@ -9799,7 +9847,7 @@ class shearphoto {
 		let state;
 		if (!arg || !preview || !preview.dom || preview.dom.style.display === "none") return;
 		if (!(this.formAllW > 0) || !(this.formAllH > 0)) return;
-		if (typeof this.ImgDomL !== "number" || typeof this.ImgDomT !== "number") return;
+		if (!isNumber(this.ImgDomL) || !isNumber(this.ImgDomT)) return;
 		/*预览图按主图当前显示宽度映射：工作图可能被压缩/缩放，用原图尺寸会让预览画面和截框对不上*/
 		width = style ? safeParseFloat(style.width) : 0;
 		if (width > 0 && this.ImgScales > 0) {
@@ -9834,7 +9882,7 @@ class shearphoto {
 		/*与 zoomMoveFun 的比例映射保持一致：0.1~1 对应左半段，1~3 对应右半段*/
 		L = scale <= 1 ? (scale * 100 - 10) * bisect / 90 : (scale + 1) * bisect / 2;
 		L = clampRange(L, 0, maxL);
-		top = typeof this._zoomBarTop === "number" ? this._zoomBarTop : Math.max(0, Math.round((track.clientHeight - bar.offsetHeight) / 2));
+		top = isNumber(this._zoomBarTop) ? this._zoomBarTop : Math.max(0, Math.round((track.clientHeight - bar.offsetHeight) / 2));
 		this.HTML5.setLT(bar, L + "px", top + "px");
 	}
 	zoom() {
@@ -9843,7 +9891,7 @@ class shearphoto {
 		let zoomMoveFun;
 		if (!this_.arg || !this_.arg.ZoomDist || !this_.arg.ZoomBar) return;
 		/*重建前先清理上一轮缩放条拖动与轨道监听，避免重复绑定泄漏*/
-		if (typeof this_.zoomEve === "function") {
+		if (isFunction(this_.zoomEve)) {
 			this_.zoomEve();
 			this_.zoomEve = false;
 		}
@@ -9950,7 +9998,7 @@ class shearphoto {
 		function endTrackDrag(event) {
 			if (trackDrag && event) {
 				const point = event.changedTouches && event.changedTouches[0] ? event.changedTouches[0] : event;
-				if (point && typeof point.clientX === "number") applyTrackPoint(point);
+				if (point && isNumber(point.clientX)) applyTrackPoint(point);
 			}
 			stopTrackDrag();
 		}
@@ -10179,7 +10227,7 @@ class shearphoto {
 			state.p1.clientY = e.touches[1].clientY;
 			state.last = state.lastArr;
 			if (state.raf) return;
-			if (typeof window.requestAnimationFrame !== "function") {
+			if (!isFunction(window.requestAnimationFrame)) {
 				apply(state.last);
 				state.last = null;
 				return;
@@ -10212,7 +10260,7 @@ class shearphoto {
 			const hadDrag = !!this_.DomMoveEve;
 			if (this_.DomMoveEve) finishDrag(this_);
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) finishDrag(this_.MoveDiv);
-			if (!hadDrag && typeof this_.arg.UpFun === "function") this_.arg.UpFun();
+			if (!hadDrag && isFunction(this_.arg.UpFun)) this_.arg.UpFun();
 		}
 		/*触摸开始必须捕获且非被动，双指才能抢在页面缩放前拦截；touchmove 必须 passive:false，否则 iOS 会忽略 preventDefault*/
 		this_.addEvent(scope, {
@@ -10343,11 +10391,11 @@ class shearphoto {
 		this.arg.Shearbar.style.display = "none";
 		if (this.eveMold) unbindDrag(this);
 		if (this.MoveDiv && this.MoveDiv.eveMold) unbindDrag(this.MoveDiv);
-		if (typeof this.MoveDivEve === "function") {
+		if (isFunction(this.MoveDivEve)) {
 			this.MoveDivEve();
 			this.MoveDivEve = false;
 		}
-		if (typeof this.zoomEve === "function") {
+		if (isFunction(this.zoomEve)) {
 			this.zoomEve();
 			this.zoomEve = false;
 		}
@@ -10365,7 +10413,7 @@ class shearphoto {
 			message: message,
 			detail: detail === undefined ? null : detail
 		};
-		if (this.arg && typeof this.arg.fail === "function") {
+		if (this.arg && isFunction(this.arg.fail)) {
 			try {
 				this.arg.fail.call(this, info, this);
 			} catch (error) {
@@ -10390,7 +10438,7 @@ class shearphoto {
 	cancelSave() {
 		this._saveToken = (this._saveToken || 0) + 1;
 		this.endSaving();
-		if (this.MyAjax && typeof this.MyAjax.abort === "function") {
+		if (this.MyAjax && isFunction(this.MyAjax.abort)) {
 			this.MyAjax.abort();
 		}
 	}
@@ -10402,7 +10450,7 @@ class shearphoto {
 		if (widget) {
 			addClass(widget, "shearphoto-saving");
 			/*把焦点移出插件，避免键盘 Enter 继续触发已禁用的按钮*/
-			if (active && widget.contains && widget.contains(active) && typeof active.blur === "function") active.blur();
+			if (active && widget.contains && widget.contains(active) && isFunction(active.blur)) active.blur();
 			if (!this._savingBlock) {
 				this._savingBlock = function(event) {
 					event.cancelable && event.preventDefault && event.preventDefault();
@@ -10451,7 +10499,7 @@ class shearphoto {
 		let oldTab;
 		for (i = 0; i < nodes.length; i++) {
 			node = nodes[i];
-			if (!node || typeof node.setAttribute !== "function") continue;
+			if (!node || !isFunction(node.setAttribute)) continue;
 			if (disabled) {
 				if (node.getAttribute("aria-disabled") === "true") continue;
 				oldTab = node.getAttribute("tabindex");
@@ -10487,11 +10535,11 @@ class shearphoto {
 		if (config.title !== arg.albumTitle) arg._albumTitleIsDefault = false;
 		/*options 里的文案 / 标题 / 显隐优先，方便直接 ImportAlbum(list, { text, title, show }) 调用*/
 		if (options) {
-			if (typeof options.text === "string") {
+			if (isString(options.text)) {
 				config.text = options.text;
 				arg._albumTextIsDefault = false;
 			}
-			if (typeof options.title === "string") {
+			if (isString(options.title)) {
 				config.title = options.title;
 				arg._albumTitleIsDefault = false;
 			}
@@ -10550,7 +10598,7 @@ class shearphoto {
 		this.cancelSave();
 		this.clearComplete();
 		/*与插件内置“重新选择”保持一致：关闭预览、重置特效栏、释放旧图片地址*/
-		if (this.preview && typeof this.preview.close_ === "function") {
+		if (this.preview && isFunction(this.preview.close_)) {
 			this.preview.close_();
 		}
 		this.HTML5.EffectsReturn();
@@ -10587,11 +10635,11 @@ class shearphoto {
 		if (!arg || !arg.scope || this._destroyed) return false;
 		text = text === null || text === undefined ? "" : String(text);
 		if (!text.replace(RE_TRIM, "")) return false;
-		if (typeof options === "number") options = { duration: options };
-		options = options && typeof options === "object" ? options : {};
+		if (isNumber(options)) options = { duration: options };
+		options = isObject(options) ? options : {};
 		duration = safeParseFloat(options.duration);
 		if (!isFinite(duration) || duration < 0) duration = 0;
-		type = typeof options.type === "string" ? options.type.toLowerCase().replace(RE_TRIM, "") : "";
+		type = isString(options.type) ? options.type.toLowerCase().replace(RE_TRIM, "") : "";
 		if (type === "warn" || type === "warning") type = "wait";
 		visible = !!(this._tipNode && this._tipTextNode && tipNodeInDom(this, this._tipNode));
 
@@ -10603,8 +10651,8 @@ class shearphoto {
 		} else {
 			preset = getTipStyle("info");
 		}
-		customBackground = typeof options.background === "string" ? options.background.replace(RE_TRIM, "") : "";
-		customColor = typeof options.color === "string" ? options.color.replace(RE_TRIM, "") : "";
+		customBackground = isString(options.background) ? options.background.replace(RE_TRIM, "") : "";
+		customColor = isString(options.color) ? options.color.replace(RE_TRIM, "") : "";
 		background = customBackground || preset.background;
 		color = customColor || preset.color;
 		const previousStyle = this._tipStyle,
@@ -10622,12 +10670,12 @@ class shearphoto {
 			const contentChanged = this._tipTextNode.textContent !== text || styleChanged;
 			if (this._tipTextNode.textContent !== text) this._tipTextNode.textContent = text;
 			/*自定义提示不再跟随语言包，去掉等待提示留下的语言标记*/
-			if (typeof this._tipTextNode.removeAttribute === "function") {
+			if (isFunction(this._tipTextNode.removeAttribute)) {
 				this._tipTextNode.removeAttribute("data-shearphoto-lang");
 				this._tipTextNode.removeAttribute("data-shearphoto-lang-effect");
 			}
 			if (styleChanged) setPointStyle(this._tipNode, preset.position, background, color);
-			if (contentChanged && typeof this._pointSwitch === "function") this._pointSwitch();
+			if (contentChanged && isFunction(this._pointSwitch)) this._pointSwitch();
 		} else {
 			/*直接复用原有提示渲染，不额外改变遮罩层级或工具条显示状态*/
 			this.pointhandle(0, 5, text, preset.position, background, color);
@@ -10672,7 +10720,7 @@ class shearphoto {
 			this._pointTextNode = false;
 			this._pointHide = false;
 		}
-		if (typeof hide === "function") {
+		if (isFunction(hide)) {
 			hide();
 		} else {
 			this._pointToken = (this._pointToken || 0) + 1;
@@ -10689,11 +10737,11 @@ class shearphoto {
 		this.cancelPinch();
 		if (this.eveMold) unbindDrag(this);
 		if (this.MoveDiv && this.MoveDiv.eveMold) unbindDrag(this.MoveDiv);
-		if (typeof this.MoveDivEve === "function") {
+		if (isFunction(this.MoveDivEve)) {
 			this.MoveDivEve();
 			this.MoveDivEve = false;
 		}
-		if (typeof this.zoomEve === "function") {
+		if (isFunction(this.zoomEve)) {
 			this.zoomEve();
 			this.zoomEve = false;
 		}
@@ -10757,10 +10805,10 @@ class shearphoto {
 		const root = this.dom && this.dom.root;
 		let wrap;
 		this.cancelPinch();
-		if (this.preview && typeof this.preview.close_ === "function") {
+		if (this.preview && isFunction(this.preview.close_)) {
 			this.preview.close_();
 		}
-		if (typeof this.closeCamera === "function") {
+		if (isFunction(this.closeCamera)) {
 			this.closeCamera();
 		}
 		/*让未完成的特效任务失效，防止结果写回已销毁的实例*/
@@ -10779,22 +10827,22 @@ class shearphoto {
 		this._responsiveHandler = false;
 		this._responsiveBound = false;
 		if (this._pointAlignRaf) {
-			if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(this._pointAlignRaf);
+			if (isFunction(window.cancelAnimationFrame)) window.cancelAnimationFrame(this._pointAlignRaf);
 			this._pointAlignRaf = 0;
 		}
 		if (this._responsiveRaf) {
-			if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(this._responsiveRaf);
+			if (isFunction(window.cancelAnimationFrame)) window.cancelAnimationFrame(this._responsiveRaf);
 			this._responsiveRaf = 0;
 		}
 		if (this._syncTimer) {
 			clearTimeout(this._syncTimer);
 			this._syncTimer = null;
 		}
-		if (typeof this.MoveDivEve === "function") {
+		if (isFunction(this.MoveDivEve)) {
 			this.MoveDivEve();
 			this.MoveDivEve = false;
 		}
-		if (typeof this.zoomEve === "function") {
+		if (isFunction(this.zoomEve)) {
 			this.zoomEve();
 			this.zoomEve = false;
 		}
@@ -10844,7 +10892,7 @@ class shearphoto {
 		if (this.HTML5) this.HTML5.Images = false;
 		if (this.HTML5) this.HTML5.previewPackage = false;
 		this.runImgUrl = false;
-		if (this.up && typeof this.up.destroy === "function") this.up.destroy();
+		if (this.up && isFunction(this.up.destroy)) this.up.destroy();
 		this.up = false;
 		if (this.arg) this.arg._spInstance = false;
 		this.MoveDiv = false;
@@ -10858,7 +10906,7 @@ class shearphoto {
 	}
 	renderComplete(serverdata) {
 		if (!this.arg || this._destroyed) return;
-		if (!Array.isArray(serverdata)) return;
+		if (!isArray(serverdata)) return;
 		const scope = this.arg.scope;
 		const point = this._pointNode || scope.childNodes[0];
 		const pointClip = this._pointClip;
@@ -10872,7 +10920,7 @@ class shearphoto {
 		let i;
 		for (i = 0; i < serverdata.length; i++) {
 			item = serverdata[i];
-			if (item && typeof item === "object") list.push(item);
+			if (isObject(item)) list.push(item);
 		}
 		length = list.length;
 		if (point && point.className === "point" && (point.parentNode || pointClip)) {
@@ -11031,7 +11079,7 @@ class shearphoto {
 			/*Object.assign 只拷贝自有可枚举属性，等价于原来的 for...in + hasOwnProperty*/
 			Object.assign(data, postArgs);
 		}
-		if (Array.isArray(outputs)) {
+		if (isArray(outputs)) {
 			list = outputs;
 		} else if (outputs && outputs.blob) {
 			list = [outputs];
@@ -11124,7 +11172,7 @@ class shearphoto {
 			});
 		};
 		/*保存流程不依赖提示动画回调：提示被其他消息替换时也必须继续执行*/
-		if (typeof window.requestAnimationFrame === "function") {
+		if (isFunction(window.requestAnimationFrame)) {
 			window.requestAnimationFrame(function() {
 				window.requestAnimationFrame(startSave);
 			});
@@ -11147,12 +11195,12 @@ const LANG_CODE_RE = /^[A-Za-z0-9_-]+$/;
 
 /*只认自己注册的 key：LANG["toString"] 这类原型属性不算语言*/
 function hasLang(code) {
-	return typeof code === "string" && Object.prototype.hasOwnProperty.call(LANG, code);
+	return isString(code) && Object.prototype.hasOwnProperty.call(LANG, code);
 }
 
 /*注册语言包：同 key 覆盖；参数不合法直接忽略*/
 shearphoto.addLang = function(code, dict) {
-	if (typeof code !== "string" || !code || !dict || typeof dict !== "object" || Array.isArray(dict)) {
+	if (!isString(code) || !code || !isObject(dict) || isArray(dict)) {
 		return shearphoto;
 	}
 	LANG[code] = Object.assign({}, LANG[code] || {}, dict);
@@ -11162,7 +11210,7 @@ shearphoto.addLang = function(code, dict) {
 /*语言切换后特效名长度会变：通知所有存活实例按新文案重算布局，避免特效区变宽后挤出截图区*/
 function relayoutInstances() {
 	LIVE_INSTANCES.forEach(function(instance) {
-		if (instance && !instance._destroyed && instance.arg && typeof instance.ResponsiveLayout === "function") {
+		if (instance && !instance._destroyed && instance.arg && isFunction(instance.ResponsiveLayout)) {
 			instance.ResponsiveLayout();
 		}
 	});
@@ -11200,11 +11248,11 @@ function refreshLangNodes(root, lang) {
 /*scope 可以是实例或 DOM；实例取整个插件节点（root 的父节点，含工具条 / 选图框 / 弹窗）*/
 function langScopeRoot(scope) {
 	if (!scope) return null;
-	if (typeof scope.querySelectorAll === "function") return scope;
+	if (isFunction(scope.querySelectorAll)) return scope;
 	const dom = scope.dom;
 	if (!dom || !dom.root) return null;
 	const root = dom.root.parentNode || dom.root;
-	return typeof root.querySelectorAll === "function" ? root : null;
+	return isFunction(root.querySelectorAll) ? root : null;
 }
 
 /*切换语言：没有该包返回 false；不带 scope 时全局切换（原有行为），带 scope 时只刷新该范围、不改全局语言*/
@@ -11227,7 +11275,7 @@ shearphoto.setLang = function(code, scope) {
 	/*只重排这一个实例，其它实例不受影响；记下实例语言，后续导入默认文案按它重刷*/
 	if (scope.arg && !scope._destroyed) {
 		scope._lang = code;
-		if (typeof scope.ResponsiveLayout === "function") scope.ResponsiveLayout();
+		if (isFunction(scope.ResponsiveLayout)) scope.ResponsiveLayout();
 	}
 	return true;
 };
@@ -11247,9 +11295,9 @@ function registerStoredLang(code) {
 	const store = window.shearphotos && window.shearphotos[LANG_PACK_STORE];
 	let dict;
 	if (hasLang(code)) return true;
-	if (!store || typeof store !== "object" || !Object.prototype.hasOwnProperty.call(store, code)) return false;
+	if (!isObject(store) || !Object.prototype.hasOwnProperty.call(store, code)) return false;
 	dict = store[code];
-	if (!dict || typeof dict !== "object" || Array.isArray(dict)) return false;
+	if (!isObject(dict) || isArray(dict)) return false;
 	shearphoto.addLang(code, dict);
 	return hasLang(code);
 }
@@ -11257,7 +11305,7 @@ function registerStoredLang(code) {
 /*注入一个语言模块脚本；onload 后确认注册结果，不再重复请求语言包*/
 function loadLangScript(code) {
 	const loader = window.shearphoto.pluginLoader;
-	const task = loader && typeof loader.lang === "function" ?
+	const task = loader && isFunction(loader.lang) ?
 		loader.lang(code) :
 		shearphoto.loadScript(pluginUrlOf(PLUGIN_FILES.langDir + code + ".mjs"), {
 			type: "module",
@@ -11274,7 +11322,7 @@ function loadLangScript(code) {
 }
 
 shearphoto.loadLang = function(code) {
-	if (typeof code !== "string" || !LANG_CODE_RE.test(code)) {
+	if (!isString(code) || !LANG_CODE_RE.test(code)) {
 		return Promise.reject(new Error("语言代码无效：" + code));
 	}
 	if (hasLang(code)) return Promise.resolve(shearphoto);
@@ -11310,7 +11358,7 @@ shearphoto.prototype.setLang = function(code) {
 
 
 window.shearphoto.MINGGE = function(a) {
-	if (typeof a !== "function") return;
+	if (!isFunction(a)) return;
 	if (document.readyState !== "loading") {
 		a();
 		return;
@@ -11344,7 +11392,7 @@ class MoveDivDownHandler {
 				disX = gesture.clientX - formLeft,
 				disY = gesture.clientY - formTop;
 
-			typeof this_.arg.DivDownFun === "function" && this_.arg.DivDownFun(this_);
+			isFunction(this_.arg.DivDownFun) && this_.arg.DivDownFun(this_);
 			/*上一轮手势若未正常结束，先取消残留帧再解绑，避免旧坐标写回*/
 			cancelDragMove(this_);
 			this_.DomMoveEve = this_.DomMove(this_, disX, disY);
@@ -11397,7 +11445,7 @@ class MoveDiv {
 		const DivW = this_.DivW;
 		const DivH = this_.DivH;
 		let MoveFun = noop;
-		const shifting = this_.arg.shifting = Array.isArray(this_.arg.shifting) && this_.arg.shifting.length > 1 ? this_.arg.shifting : new Array(0, 0);
+		const shifting = this_.arg.shifting = isArray(this_.arg.shifting) && this_.arg.shifting.length > 1 ? this_.arg.shifting : new Array(0, 0);
 		const argMoveWidth = this_.arg.MoveWidth - shifting[0];
 		const argMoveHeight = this_.arg.MoveHeight - shifting[1];
 		bindDragEnd(this_);
@@ -11406,7 +11454,7 @@ class MoveDiv {
 		/*截框比可移动区域还大时，不允许出现负坐标，避免整框被拖出图片*/
 		maxL < 0 && (maxL = 0);
 		maxT < 0 && (maxT = 0);
-		typeof this_.arg.MoveFun === "function" && (MoveFun = this_.arg.MoveFun);
+		isFunction(this_.arg.MoveFun) && (MoveFun = this_.arg.MoveFun);
 		const state = {
 			this_: this_,
 			disX: disX,
@@ -11440,7 +11488,7 @@ class MoveDiv {
 		}
 	}
 	setdiv(argform, CW, CH, arg) {
-		if (typeof arg.centerFront === "function") {
+		if (isFunction(arg.centerFront)) {
 			const CWCH = arg.centerFront();
 			CW = CWCH[0];
 			CH = CWCH[1];
@@ -11450,7 +11498,7 @@ class MoveDiv {
 		let DivL = Math.round((CW - this.DivW) * .5);
 		DivL = DivL < 0 ? 0 : DivL;
 		this.HTML5.setLT(argform, DivL + "px", DivT + "px");
-		typeof arg.centerfun === "function" && arg.centerfun(DivL, DivT, this);
+		isFunction(arg.centerfun) && arg.centerfun(DivL, DivT, this);
 	}
 	SetCenter(arg) {
 		/*保持原变量语义：两个分支各赋一次，声明提到分支外*/
@@ -11472,7 +11520,7 @@ class MoveDiv {
 		this.DivW = arg.form.offsetWidth;
 		this.DivH = arg.form.offsetHeight;
 		this.SetCenter(arg);
-		typeof arg.zIndex === "number" && (arg.form.style.zIndex = arg.zIndex);
+		isNumber(arg.zIndex) && (arg.form.style.zIndex = arg.zIndex);
 		this.et();
 	}
 }
@@ -11488,12 +11536,12 @@ window.shearphoto.MoveDiv = MoveDiv;
 
 window.shearphoto.JsonString = {
 	StringToJson: function(arrtxt) {
-		if (typeof arrtxt !== "string") return false;
+		if (!isString(arrtxt)) return false;
 		try {
 			/*只接受标准 JSON；禁止用 new Function 执行后端返回内容，避免不可信数据被当成脚本执行*/
-			if (!window.JSON || typeof window.JSON.parse !== "function") return false;
+			if (!window.JSON || !isFunction(window.JSON.parse)) return false;
 			const array = window.JSON.parse(arrtxt);
-			if (!isPlainObject(array) && !Array.isArray(array)) return false;
+			if (!isPlainObject(array) && !isArray(array)) return false;
 			return array;
 		} catch (e) {
 			return false;
@@ -11531,13 +11579,13 @@ class MyAjax {
   success 只接收 2xx 响应并去掉首尾空白；error 接收状态码与原始响应文本：
   0 = 完全没收到响应（连不上/断网），504 = 超时，505 = 请求创建/发送失败*/
 	carry(arg) {
-	if (!arg || !arg.url || typeof XMLHttpRequest === "undefined") return false;
+	if (!arg || !arg.url || isUndefined(window.XMLHttpRequest)) return false;
 	if (arg.lock && !this.transit) return false;
 	const self = this;
 	const isFormData = Object.prototype.toString.call(arg.data) === "[object FormData]";
 	let method = String(arg.type || "GET").toUpperCase();
 	const async = arg.async !== false;
-	let data = isFormData ? arg.data : (typeof arg.data === "string" ? arg.data.replace(RE_TRIM, "") : "");
+	let data = isFormData ? arg.data : (isString(arg.data) ? arg.data.replace(RE_TRIM, "") : "");
 	let url = arg.url;
 	const xmlhttp = new XMLHttpRequest();
 	let timer = false;
@@ -11571,12 +11619,12 @@ class MyAjax {
 		if (code >= 200 && code < 300) {
 			self.erromsg = false;
 			self.serverdata = String(text == null ? "" : text).replace(RE_TRIM, "");
-			if (typeof arg.success === "function") arg.success(self.serverdata);
+			if (isFunction(arg.success)) arg.success(self.serverdata);
 			return;
 		}
 		self.erromsg = code;
 		/*错误回调带上原始响应文本：保存等场景据此区分「服务端没返回任何数据」和「后端明确报错」*/
-		if (typeof arg.error === "function") arg.error(code, String(text == null ? "" : text));
+		if (isFunction(arg.error)) arg.error(code, String(text == null ? "" : text));
 	}
 
 	if (isFormData) method = "POST";
@@ -11600,7 +11648,7 @@ class MyAjax {
 		}
 	};
 	on(xmlhttp, "readystatechange", readyHandler);
-	if (typeof arg.progress === "function" && xmlhttp.upload) {
+	if (isFunction(arg.progress) && xmlhttp.upload) {
 		progressHandler = arg.progress;
 		on(xmlhttp.upload, "progress", progressHandler);
 	}
@@ -11621,7 +11669,7 @@ class MyAjax {
 				} catch (error) {}
 			}, arg.timeout);
 		}
-		typeof arg.complete === "function" && arg.complete();
+		isFunction(arg.complete) && arg.complete();
 		xmlhttp.send(method === "GET" ? null : data || null);
 	} catch (error) {
 		finish(505, "");
@@ -11659,7 +11707,7 @@ class frameUpImg {
 		this._changeHandler = null;
 		this._clickHandler = null;
 		this._clickBlocked = false;
-		typeof options.erro !== "function" && (options.erro = noop);
+		!isFunction(options.erro) && (options.erro = noop);
 		this.parentNodes = this.upfile && this.upfile.parentNode;
 	}
 	inArray(elem, array) {
@@ -11695,7 +11743,7 @@ class frameUpImg {
 				event.preventDefault();
 				return;
 			}
-			if (typeof this_.upfileclick === "function") this_.upfileclick.call(input, event);
+			if (isFunction(this_.upfileclick)) this_.upfileclick.call(input, event);
 		};
 		on(input, { change: this._changeHandler, click: this._clickHandler });
 	}
@@ -11722,7 +11770,7 @@ class frameUpImg {
 	Upsubmit(upfile) {
 		try {
 			let filestype = upfile.value.split(".");
-			filestype = Array.isArray(filestype) ? filestype[filestype.length - 1] : "";
+			filestype = isArray(filestype) ? filestype[filestype.length - 1] : "";
 			filestype = filestype.toLowerCase();
 			if (this.inArray(filestype, this.options.UpType) == -1) {
 				this.DelCreateUpfile();
@@ -11755,19 +11803,19 @@ class frameUpImg {
 			if (!["jpg", "jpeg", "png", "webp"].includes(filestype)) {
 				const instance = this.options.instance,
 					self = this;
-				if (!instance || typeof instance.loadFile !== "function") {
+				if (!instance || !isFunction(instance.loadFile)) {
 					this.DelCreateUpfile();
 					this.options.erro(t("error.image.formatUnsupported"));
 					return;
 				}
-				typeof this.options.preced === "function" ? this.options.preced(function() {
+				isFunction(this.options.preced) ? this.options.preced(function() {
 					self.DelCreateUpfile();
 					instance.loadFile(files);
 				}) : (this.DelCreateUpfile(), instance.loadFile(files));
 				return;
 			}
 			const this_ = this;
-			typeof this.options.preced === "function" && this.options.preced(function() {
+			isFunction(this.options.preced) && this.options.preced(function() {
 				ImageSource.open({
 					instance: this_.options.instance,
 					html5: this_.options.HTML5,
@@ -11779,7 +11827,7 @@ class frameUpImg {
 					pending: true,
 					success: function(DataUrl) {
 						this_.DelCreateUpfile();
-						typeof this_.fun === "function" && this_.fun({
+						isFunction(this_.fun) && this_.fun({
 							success: DataUrl
 						}, true);
 					},
@@ -11802,7 +11850,7 @@ class frameUpImg {
 		this.fun = fun;
 		if (!this.upfile) return;
 		this.upfileclick = function() {
-			typeof this_.options.fileClick === "function" && this_.options.fileClick();
+			isFunction(this_.options.fileClick) && this_.options.fileClick();
 		};
 		this._clickBlocked = false;
 		this._bindUpfile();
@@ -11814,11 +11862,11 @@ window.shearphoto.frameUpImg = frameUpImg;
 /*--------------------------H5 拍照（getUserMedia）开始-------------------------------------------------------------------------------*/
 /*停止媒体流的所有轨道；close 之后迟到的流也必须释放，避免摄像头一直占用*/
 function stopMediaStream(stream) {
-	const tracks = stream && (typeof stream.getTracks === "function" ? stream.getTracks() : (typeof stream.getVideoTracks === "function" ? stream.getVideoTracks() : []));
+	const tracks = stream && (isFunction(stream.getTracks) ? stream.getTracks() : (isFunction(stream.getVideoTracks) ? stream.getVideoTracks() : []));
 	let i;
 	if (!tracks) return;
 	for (i = 0; i < tracks.length; i++) {
-		if (tracks[i] && typeof tracks[i].stop === "function") tracks[i].stop();
+		if (tracks[i] && isFunction(tracks[i].stop)) tracks[i].stop();
 	}
 }
 
@@ -11836,7 +11884,7 @@ class Camera {
 		const this_ = this;
 		let video;
 		let token;
-		callback = typeof callback === "function" ? callback : function() {};
+		callback = isFunction(callback) ? callback : function() {};
 		/*getUserMedia 要求安全上下文：http 局域网 IP 下真机不可用，明确提示便于自查*/
 		if (window.isSecureContext === false) {
 			callback(new Error(t("error.cam.context")));
@@ -11891,7 +11939,7 @@ class Camera {
 			on(video, "loadedmetadata", setStageRatio);
 			setStageRatio();
 			const playResult = video.play();
-			if (playResult && typeof playResult["catch"] === "function") {
+			if (playResult && isFunction(playResult["catch"])) {
 				playResult["catch"](function() {});
 			}
 			callback(null);
@@ -11948,7 +11996,7 @@ class Camera {
 				off(video, "loadedmetadata", this._metadataHandler);
 				this._metadataHandler = null;
 			}
-			if (typeof video.pause === "function") video.pause();
+			if (isFunction(video.pause)) video.pause();
 			if ("srcObject" in video) video.srcObject = null;
 			else if (video.src) video.src = "";
 			if (video.parentNode) video.parentNode.removeChild(video);
@@ -11965,7 +12013,7 @@ window.shearphoto.Camera = Camera;
   loader 形状：{ script(name) -> Promise, lang(code) -> Promise, worker() -> URL }。*/
 shearphoto.pluginLoader = null;
 shearphoto.setPluginLoader = function(loader) {
-	shearphoto.pluginLoader = loader && typeof loader.script === "function" ? loader : null;
+	shearphoto.pluginLoader = loader && isFunction(loader.script) ? loader : null;
 	return shearphoto;
 };
 /*同一 key 并发只注入一个标签；onload 必须通过 test 校验才算成功，失败移除节点并清掉去重记录，可再次重试。
@@ -11973,10 +12021,10 @@ shearphoto.setPluginLoader = function(loader) {
 shearphoto._scriptLoading = Object.create(null);
 shearphoto.loadScript = function(url, options) {
 	const opts = options || {},
-		test = typeof opts.test === "function" ? opts.test : null,
+		test = isFunction(opts.test) ? opts.test : null,
 		key = opts.key || url,
 		/*默认 20 秒超时；显式传 0 表示不超时*/
-		timeout = typeof opts.timeout === "number" && opts.timeout >= 0 ? opts.timeout : 20000;
+		timeout = isNumber(opts.timeout) && opts.timeout >= 0 ? opts.timeout : 20000;
 	/*test 由调用方提供：异常按“未就绪”处理，避免 Promise 一直悬着*/
 	const check = function() {
 		if (!test) return true;
@@ -12074,7 +12122,7 @@ window.shearphoto.loadEffects = function() {
 	if (mainThreadPsLib()) return Promise.resolve(SP);
 	/*浏览器支持 Worker 时特效在 Worker 内执行，主线程无需下载 effects 脚本*/
 	const worker = SP.effectWorker;
-	if (worker && typeof worker.supported === "function" && worker.supported()) return Promise.resolve(SP);
+	if (worker && isFunction(worker.supported) && worker.supported()) return Promise.resolve(SP);
 	return loadEffectsFallback().then(function() {
 		return SP;
 	});
@@ -12087,7 +12135,7 @@ let effectWorkerSupported = null;
 function resolveEffectWorkerSource() {
 	const loader = window.shearphoto.pluginLoader;
 	if (!loader) return pluginUrlOf(PLUGIN_FILES.effectWorker);
-	if (typeof loader.worker !== "function") return null;
+	if (!isFunction(loader.worker)) return null;
 	try {
 		return loader.worker();
 	} catch (error) {
@@ -12104,7 +12152,7 @@ window.shearphoto.effectWorker = {
 	idleMs: 3e4,
 	supported: function() {
 		if (effectWorkerSupported === null) {
-			effectWorkerSupported = !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined");
+			effectWorkerSupported = !!(!isUndefined(window.Worker) && isFunction(window.createImageBitmap) && !isUndefined(window.OffscreenCanvas));
 		}
 		return effectWorkerSupported;
 	},
@@ -12199,7 +12247,7 @@ window.shearphoto.effectWorker = {
 		if (!this.supported()) return Promise.resolve(false);
 		const source = resolveEffectWorkerSource();
 		if (!source) return Promise.resolve(false);
-		if (typeof source.then === "function") {
+		if (isFunction(source.then)) {
 			const self_ = this;
 			return Promise.resolve(source).then(function(url) {
 				return self_.worker || self_.open(url);
@@ -12228,7 +12276,7 @@ window.shearphoto.effectWorker = {
 			const id = ++self_.uid;
 			return new Promise(function(resolve, reject) {
 				if (self_.worker !== worker) {
-					if (typeof opts.onRelease === "function") opts.onRelease();
+					if (isFunction(opts.onRelease)) opts.onRelease();
 					reject(new Error(t("error.worker.exited")));
 					return;
 				}
@@ -12265,7 +12313,7 @@ window.shearphoto.effectWorker = {
 				} catch (error) {
 					delete self_.pending[id];
 					clearTimeout(timer);
-					if (typeof opts.onPostError === "function") opts.onPostError();
+					if (isFunction(opts.onPostError)) opts.onPostError();
 					reject(error);
 					self_.maybeIdle();
 				}
@@ -12285,7 +12333,7 @@ window.shearphoto.effectWorker = {
 			self_.cancelIdle();
 			return createImageBitmap(image).then(function(bitmap) {
 				const closeBitmap = function() {
-					if (bitmap && typeof bitmap.close === "function") bitmap.close();
+					if (bitmap && isFunction(bitmap.close)) bitmap.close();
 				};
 				return self_.postWorkerRequest({
 					name: name,
