@@ -357,50 +357,77 @@
 			background: #fcfdff;
 		}
 
-		.markdown-body table.author-card {
-			display: table;
-			width: min(760px, 100%);
-			margin: 0 auto;
-			overflow: visible;
-			table-layout: fixed;
-			border: 1px solid var(--manual-border);
+		/* Bottom author card: same .author structure and style as index.vue (avatar + author info + contact on the right) */
+		.markdown-body .author {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px 14px;
+			margin-top: 18px;
+			padding: 14px 16px;
+			border: 1px solid #e5e7eb;
 			border-radius: 14px;
-			background: linear-gradient(135deg, #f8fafc, #eef2f7);
+			background: radial-gradient(circle at 0 0, rgba(59, 130, 246, .1), rgba(0, 0, 0, 0) 42%),
+				linear-gradient(135deg, #f8fafc, #eef2f7);
+			box-shadow: inset 0 1px rgba(255, 255, 255, .8);
 		}
 
-		.markdown-body table.author-card td {
-			padding: 14px 18px;
+		.markdown-body .author-avatar {
+			box-sizing: border-box;
+			flex: none;
+			width: 56px;
+			height: 56px;
+			border: 2px solid #fff;
+			border-radius: 50%;
+			background: #fff;
+			object-fit: cover;
+			box-shadow: 0 6px 16px rgba(15, 23, 42, .18);
+		}
+
+		.markdown-body .author-info {
+			min-width: 0;
+		}
+
+		.markdown-body .author-info h3 {
+			margin: 0 0 4px;
+			padding: 0;
 			border: 0;
-			vertical-align: middle;
-		}
-
-		.markdown-body table.author-card td:nth-child(1) {
-			width: 72px;
-		}
-
-		.markdown-body table.author-card td:nth-child(2) {
-			text-align: left;
-		}
-
-		.markdown-body table.author-card td:nth-child(3) {
-			text-align: right;
-		}
-
-		.markdown-body table.author-card strong {
+			color: #1f2937;
 			font-size: 14px;
+			font-weight: 600;
 		}
 
-		.markdown-body table.author-card small {
+		.markdown-body .author-info p {
+			margin: 0;
 			color: #6b7280;
 			font-size: 12px;
 		}
 
-		.markdown-body table.author-card img {
-			display: block;
-			border: 2px solid #fff;
-			border-radius: 50%;
-			background: #fff;
-			box-shadow: 0 6px 16px rgba(15, 23, 42, .18);
+		.markdown-body .author-name {
+			color: #4b5563;
+		}
+
+		.markdown-body .author-meta {
+			display: flex;
+			flex: none;
+			flex-direction: column;
+			gap: 4px;
+			margin-left: auto;
+			text-align: right;
+		}
+
+		.markdown-body .author-meta p {
+			margin: 0;
+		}
+
+		.markdown-body .author-contact {
+			color: #4b5563;
+			font-size: 12px;
+		}
+
+		.markdown-body .author-copyright {
+			color: #9ca3af;
+			font-size: 11px;
 		}
 
 		.markdown-body img {
@@ -489,20 +516,15 @@
 				border-radius: 10px;
 			}
 
-			.markdown-body table.author-card td {
-				padding: 10px 8px;
+			.markdown-body .author {
+				gap: 12px;
+				margin-top: 14px;
+				padding: 12px;
 			}
 
-			.markdown-body table.author-card td:nth-child(1) {
-				width: 56px;
-			}
-
-			.markdown-body table.author-card strong {
-				font-size: 13px;
-			}
-
-			.markdown-body table.author-card small {
-				font-size: 11px;
+			.markdown-body .author-avatar {
+				width: 48px;
+				height: 48px;
 			}
 
 			.markdown-body h1 {
@@ -595,7 +617,7 @@
 				});
 
 				article.querySelectorAll("img").forEach(function (img) {
-					img.loading = img.closest(".author-card") ? "eager" : "lazy";
+					img.loading = img.closest(".author") ? "eager" : "lazy";
 					img.decoding = "async";
 				});
 			}
@@ -619,6 +641,93 @@
 						next = following;
 					}
 					break;
+				}
+			}
+
+			/*浏览器兼容性章节保留兼容表：章节内的“实现细节”说明及其列表只在 README 原文保留*/
+			function removeImplementationDetails() {
+				var headings = article.querySelectorAll("h2");
+				var section = null;
+				for (var i = 0; i < headings.length; i++) {
+					if (headings[i].textContent.replace(/\s+/g, "") === "BrowserCompatibility") {
+						section = headings[i];
+						break;
+					}
+				}
+				if (!section) return;
+				var node = section.nextElementSibling;
+				while (node) {
+					if (node.tagName === "HR" || /^H[1-6]$/.test(node.tagName)) return;
+					if (node.tagName === "P" && /^Implementationdetails/i.test(node.textContent.replace(/\s+/g, ""))) {
+						/*从“实现细节”段落起，到下一个分隔线或标题之前的全部内容一起移除*/
+						var target = node;
+						while (target && target.tagName !== "HR" && !/^H[1-6]$/.test(target.tagName)) {
+							var following = target.nextElementSibling;
+							target.parentNode.removeChild(target);
+							target = following;
+						}
+						return;
+					}
+					node = node.nextElementSibling;
+				}
+			}
+
+			/*底部作者卡片：README 里是 table.author-card，这里改写成和 index.vue 一致的 .author 结构，
+			  文字取自 README 的单元格，头像用仓库里的 avatar.png（与 index.vue 内联的是同一张图）*/
+			function buildAuthorCard() {
+				var table = article.querySelector("table.author-card");
+				if (!table) return;
+				var cells = table.querySelectorAll("td");
+				var infoCell = cells[0];
+				var metaCell = cells[cells.length - 1];
+
+				function cellText(cell, selector) {
+					var node = cell ? cell.querySelector(selector) : null;
+					return node ? node.textContent.replace(/\s+/g, " ").trim() : "";
+				}
+
+				var card = document.createElement("div");
+				card.className = "author";
+
+				var avatar = document.createElement("img");
+				avatar.className = "author-avatar";
+				avatar.src = "shearphoto_common/static/images/avatar.png";
+				avatar.alt = "ShearPhoto author portrait";
+				avatar.width = 56;
+				avatar.height = 56;
+				avatar.loading = "eager";
+				avatar.decoding = "async";
+				card.appendChild(avatar);
+
+				var info = document.createElement("div");
+				info.className = "author-info";
+				var title = document.createElement("h3");
+				title.textContent = cellText(infoCell, "strong") || "ShearPhoto Author";
+				var name = document.createElement("p");
+				name.className = "author-name";
+				name.textContent = cellText(infoCell, "small");
+				info.appendChild(title);
+				info.appendChild(name);
+				card.appendChild(info);
+
+				var meta = document.createElement("div");
+				meta.className = "author-meta";
+				var contact = document.createElement("p");
+				contact.className = "author-contact";
+				contact.textContent = cellText(metaCell, "strong");
+				var copyright = document.createElement("p");
+				copyright.className = "author-copyright";
+				copyright.textContent = cellText(metaCell, "small");
+				meta.appendChild(contact);
+				meta.appendChild(copyright);
+				card.appendChild(meta);
+
+				/*README 把表格包在 <div align="center"> 里：卡片是块级 flex，留在里面文字会被居中，连同外层一起替换*/
+				var host = table.parentNode;
+				if (host && host !== article && host.tagName === "DIV" && host.getAttribute("align") === "center") {
+					host.parentNode.replaceChild(card, host);
+				} else {
+					table.parentNode.replaceChild(card, table);
 				}
 			}
 
@@ -723,6 +832,8 @@
 					}
 					article.innerHTML = window.marked.parse(markdown, { gfm: true });
 					removeInlineToc();
+					removeImplementationDetails();
+					buildAuthorCard();
 					decorate();
 					buildToc();
 					status.style.display = "none";

@@ -6,7 +6,7 @@
 
 **Pure vanilla JavaScript image cropping / avatar picker plugin**
 
-**Language:** [简体中文](官方开发手册.html) (primary) · English
+**Language:** English · [简体中文](官方开发手册.html)
 
 A zero-dependency, browser-side image cropping component with desktop and mobile support, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects, plus a Vue 3 wrapper and TypeScript type definitions.
 
@@ -27,6 +27,10 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 ## Highlights
 
 ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
+
+> **Plugin core source: `shearphoto_common/core/ShearPhoto.js`**
+>
+> **The entire ShearPhoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
 
 | Feature | Details |
 | --- | --- |
@@ -241,7 +245,7 @@ The ESM entry also provides named exports:
 import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/core/ShearPhoto.esm.js";
 ```
 
-`ShearPhoto.esm.js` is generated: `npm run build:esm` rebuilds it from `ShearPhoto.js` (the window mount becomes `export default`; the implementation is kept byte for byte).
+`ShearPhoto.esm.js` and `ShearPhoto.js` have identical functionality; only the export style differs. Include it directly — there is no need to generate it yourself.
 
 In Vite / Webpack you can import it directly, or configure an alias:
 
@@ -256,83 +260,6 @@ Notes:
 - The ESM entry no longer writes `window.ShearPhoto`; use the default export;
 - Do not load both `ShearPhoto.js` and `ShearPhoto.esm.js` on the same page, or the core will run twice;
 - See [index-module.html](index-module.html) for a complete example.
-
----
-
-## Multi-language
-
-Built-in language and language packs:
-
-| Code | Language | Loading |
-| --- | --- | --- |
-| `zh` | Simplified Chinese | Built into the main file, no extra script |
-| `zh-TW` | Traditional Chinese | On demand |
-| `en` | English | On demand |
-| `ja` | Japanese | On demand |
-| `ko` | Korean | On demand |
-| `ru` | Russian | On demand |
-| `de` | German | On demand |
-
-All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand by the core — no manual `<script>` include is needed:
-
-```html
-<script src="shearphoto_common/core/ShearPhoto.js"></script>
-<script>
-  var photo = new ShearPhoto;
-  photo.init({
-    container: "my-photo",
-    outputSizes: [250, 100, 50],
-    lang: "en" // the core loads the en pack on demand; omit lang to request none
-  });
-</script>
-```
-
-`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `ShearPhoto.loadLang(code)` to preload a pack.
-
-Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
-
-Each language module also writes its dictionary to `window.shearphoto.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
-
-No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
-
-```js
-import { ShearPhoto, addLang } from "shearphoto";
-// Native ESM / repository demos can import by path without copying files
-import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
-
-addLang("en", en);
-
-const photo = new ShearPhoto();
-photo.init({
-  container: "my-photo",
-  outputSizes: [250, 100, 50],
-  lang: "en" //when not registered, the core loads only en on demand
-});
-```
-
-For runtime switching you do not need to import every language: let the core load on demand — `init({ lang: "ja" })` fetches only Japanese.
-
-For a custom language, register a dictionary; missing keys fall back to `zh`:
-
-```js
-ShearPhoto.addLang("fr", { "ui.save": "Enregistrer" });
-ShearPhoto.setLang("fr");
-ShearPhoto.langs(); // registered languages, always includes "zh"
-```
-
-- `setLang` only refreshes `data-shearphoto-lang` text nodes, `title` / `aria-label` and effect-panel labels; it never rebuilds the DOM;
-- Lookup order: `t(key, { lang })` → current language → `zh` → return the key itself;
-- The language is global: with multiple instances, the last one set wins;
-- To switch one instance only, use the instance method; the pack loads on demand and only that instance is refreshed:
-
-```js
-photo.setLang("ja").then(function () {
-  //switched successfully
-});
-```
-
-- Global switching still uses `ShearPhoto.setLang(code)` (returns true / false); `ShearPhoto.setLang(code, scope)` refreshes only that scope without changing the global language;
-- ESM users: import `core/shearphoto-plugin/lang/<code>.mjs` and register it with `addLang(code, dict)`; `init({ lang })` then applies it. `setLang` works the same.
 
 ---
 
@@ -562,6 +489,83 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 > When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
 >
 > `max` defaults to `"auto"`: the working image takes the largest size that fits inside the crop area (small images are upscaled proportionally) and is recalculated when the window / container size changes. Set a number to cap the longest edge instead, which never upscales.
+
+---
+
+## Multi-language
+
+Built-in language and language packs:
+
+| Code | Language | Loading |
+| --- | --- | --- |
+| `zh` | Simplified Chinese | Built into the main file, no extra script |
+| `zh-TW` | Traditional Chinese | On demand |
+| `en` | English | On demand |
+| `ja` | Japanese | On demand |
+| `ko` | Korean | On demand |
+| `ru` | Russian | On demand |
+| `de` | German | On demand |
+
+All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand by the core — no manual `<script>` include is needed:
+
+```html
+<script src="shearphoto_common/core/ShearPhoto.js"></script>
+<script>
+  var photo = new ShearPhoto;
+  photo.init({
+    container: "my-photo",
+    outputSizes: [250, 100, 50],
+    lang: "en" // the core loads the en pack on demand; omit lang to request none
+  });
+</script>
+```
+
+`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `ShearPhoto.loadLang(code)` to preload a pack.
+
+Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
+
+Each language module also writes its dictionary to `window.shearphoto.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
+
+No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
+
+```js
+import { ShearPhoto, addLang } from "shearphoto";
+// Native ESM / repository demos can import by path without copying files
+import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
+
+addLang("en", en);
+
+const photo = new ShearPhoto();
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  lang: "en" //when not registered, the core loads only en on demand
+});
+```
+
+For runtime switching you do not need to import every language: let the core load on demand — `init({ lang: "ja" })` fetches only Japanese.
+
+For a custom language, register a dictionary; missing keys fall back to `zh`:
+
+```js
+ShearPhoto.addLang("fr", { "ui.save": "Enregistrer" });
+ShearPhoto.setLang("fr");
+ShearPhoto.langs(); // registered languages, always includes "zh"
+```
+
+- `setLang` only refreshes `data-shearphoto-lang` text nodes, `title` / `aria-label` and effect-panel labels; it never rebuilds the DOM;
+- Lookup order: `t(key, { lang })` → current language → `zh` → return the key itself;
+- The language is global: with multiple instances, the last one set wins;
+- To switch one instance only, use the instance method; the pack loads on demand and only that instance is refreshed:
+
+```js
+photo.setLang("ja").then(function () {
+  //switched successfully
+});
+```
+
+- Global switching still uses `ShearPhoto.setLang(code)` (returns true / false); `ShearPhoto.setLang(code, scope)` refreshes only that scope without changing the global language;
+- ESM users: after `import "core/shearphoto-plugin/lang/<code>.mjs"`, register it with `addLang(code, dict)`; `init({ lang })` then applies it directly, and `setLang` works the same.
 
 ---
 
@@ -1101,10 +1105,6 @@ window.ShearPhoto.MINGGE(function () {
 ---
 
 ## Callbacks and Events
-
-ShearPhoto provides five hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`) and one `complete` event. The full usage of `cropChange`, `beforeSubmit` and `complete` is covered in [Options in Detail](#options-in-detail); below we only list the parameter structures.
-
-### Events and hooks overview
 
 ShearPhoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. The table below lists argument shapes only; full usage is in [Options in detail](#options-in-detail).
 

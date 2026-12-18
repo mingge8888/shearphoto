@@ -6,7 +6,7 @@
 
 **纯原生 JavaScript 图片裁剪 / 头像截取插件**
 
-**语言 / Language：** 简体中文（主文档） · [English](developer-manual.en.html)
+**语言 / Language：** 简体中文 · [English](developer-manual.en.html)
 
 零依赖的浏览器端图片裁剪组件，支持 PC / 移动端、GIF 动画、HEIC / HEIF、双指缩放与 14 种特效，并提供 Vue 3 组件封装与 TypeScript 类型声明。
 
