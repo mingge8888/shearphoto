@@ -5926,9 +5926,6 @@ function bindAlbumUI(instance, noCamera) {
 /*载图解码完成：进入编辑界面。截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
   run 的 onload 只负责令牌校验与来源替换*/
 function enterEditStage(instance, arg, image, relatImgUrl, done) {
-	/*载图前先记下容器可用宽度：后面创建预览/打开特效栏会改变节点宽度，
-	  若等它撑开后再取宽，会把容器自身的撑开当成可用宽度形成逐帧递增*/
-	const containerWidth = getContainerWidth(arg.container);
 	arg.ImgMain.src = relatImgUrl;
 	instance.ImgScales = StageGeometry.scale(image.width, image.height);
 	instance.min = arg.min;
@@ -5963,7 +5960,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		const previewBase = previewBaseFor(arg, !!arg.mobileUI);
 		if (previewEnabled(arg, !!arg.mobileUI)) {
 			const previewPixels = previewLayout({ preview: clonePreview(previewBase) },
-				containerWidth, arg.scopeHeight);
+				getContainerWidth(arg.container), arg.scopeHeight);
 			if (previewPixels.sizes.length > 0) arg.preview = previewPixels.sizes;
 			instance.preview.run(arg, instance);
 		} else {
@@ -6030,9 +6027,8 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
 	removeClass(arg.scope, "shearphoto-select-mode");
 	instance.zoom();
-	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度；
-	  复用进入编辑前的容器宽度，避免把预览/特效栏刚撑开的节点宽度当成容器可用宽度*/
-	instance.ResponsiveLayout(containerWidth);
+	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
+	instance.ResponsiveLayout(getContainerWidth(arg.container));
 	if (arg.loadTip) {
 		instance.pointhandle(2e3, 10, t("tip.dragHint"), 3, TIP_COLORS.success, "#fff");
 	} else {
@@ -7461,25 +7457,11 @@ class ShearPhoto {
 			let viewportWidth;
 			let viewportHeight;
 			let viewportSize;
-			let root;
-			let rootWidth;
 			if (!arg || !arg.container) return;
 			width = getContainerWidth(arg.container);
 			viewportSize = readViewportSize();
 			viewportWidth = viewportSize[0];
 			viewportHeight = viewportSize[1];
-			/*组件自身重排会把自适应宽度的外部容器撑开/缩回，这类由自身引起的尺寸变化
-			  不再反向触发下一轮排版；外部容器被样式改变时宽度通常不等于组件自身设定宽度*/
-			if (fromObserver && width !== this_._responsiveLastWidth) {
-				root = this_.dom && this_.dom.root;
-				rootWidth = root ? (parseFloat(root.style.width) || 0) : 0;
-				if (rootWidth > 0 && Math.abs(width - rootWidth) <= 2) {
-					this_._responsiveLastWidth = width;
-					this_._responsiveLastViewportWidth = viewportWidth;
-					this_._responsiveLastViewportHeight = viewportHeight;
-					return;
-				}
-			}
 			/*resize 事件和 ResizeObserver 会重复通知同一尺寸，只处理真正变化的宽度/视口*/
 			if (width === this_._responsiveLastWidth &&
 				viewportWidth === this_._responsiveLastViewportWidth &&
@@ -7602,18 +7584,12 @@ class ShearPhoto {
 				}
 			}
 		}
-		/*自适应外部容器上一轮会被组件外框撑大 2px 左右；语言切换/重选等主动重排时
-		  沿用上次的布局基准宽度，不用被自己撑大的容器宽度，避免每次 +2px 累积*/
-		if (!mobileLayout && this._spAutoContainer && this._spDesktopWidth > 0 &&
-			this._spDesktopOuter > 0 && Math.abs(containerWidth - this._spDesktopOuter) <= 2) {
-			containerWidth = this._spDesktopWidth;
-		}
 		/*外部容器可能由组件内容撑出宽度（如 flex:0 0 auto / inline-block / fit-content）：
-		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸/编辑宽度缩住并逐帧回流；
-		  这里按配置宽度或上次桌面布局宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
+		  从移动端切回 PC 时容器仍停在窄宽度，直接按它夹紧会把初始尺寸/编辑宽度缩住；
+		  这里按配置宽度或上次桌面外框宽度探测一次：容器能跟着撑开就采用撑开后的宽度，固定窄容器保持原宽度*/
 		if (arg.mobileUI && !mobileLayout && this.dom && this.dom.root) {
 			let targetOuter = typeof arg._spBaseWidth === "number" && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
-			if (this._spDesktopWidth > targetOuter) targetOuter = this._spDesktopWidth;
+			if (this._spDesktopOuter > targetOuter) targetOuter = this._spDesktopOuter;
 			if (targetOuter > containerWidth) {
 				const probeRoot = this.dom.root;
 				const probeWidget = probeRoot.parentNode;
