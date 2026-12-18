@@ -3322,7 +3322,10 @@ function getAutoContainerWidth(el, widgetOuter, metrics) {
 			pcs = window.getComputedStyle ? window.getComputedStyle(parent, null) : null;
 			flexRow = !!(pcs && (pcs.display === "flex" || pcs.display === "inline-flex") &&
 				((pcs.flexDirection || "row") === "row" || pcs.flexDirection === "row-reverse"));
-			usage = flexRow ? siblingHorizontalUsage(parent, node, true) : { basis: 0, min: 0 };
+			/*横向可滚动的 flex 行：子项可溢出父级并在容器内滚动，扣掉兄弟占位会把插件硬压窄；
+			  此时按父级内容宽度作为可用上限，保持原 PC 排版宽度*/
+			const scrollRow = flexRow && !!pcs && /(auto|scroll)/.test(pcs.overflowX || pcs.overflow || "");
+			usage = flexRow && !scrollRow ? siblingHorizontalUsage(parent, node, true) : { basis: 0, min: 0 };
 			basisAvail = parentContent - usage.basis - extra;
 			minAvail = parentContent - usage.min - extra;
 			if (metrics) metrics.maxWidth = minAvail > 0 ? minAvail : 0;
