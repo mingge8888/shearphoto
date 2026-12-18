@@ -380,8 +380,9 @@ export function shearphotobuild(options) {
 					const source = (asset.names && asset.names[0]) || asset.name || "";
 					const ext = path.extname(source).toLowerCase();
 					if (ext === ".css") return cssDir + "/" + cssName + "[extname]";
-					/*favicon 固定在产物根：页面里始终是 /favicon.ico*/
+					/*站点图标固定在产物根：favicon.ico 与 apple-touch-icon.png 路径稳定*/
 					if (ext === ".ico" && /(^|[/\\])favicon\.ico$/i.test(source)) return "favicon.ico";
+					if (ext === ".png" && /(^|[/\\])apple-touch-icon\.png$/i.test(source)) return "apple-touch-icon.png";
 					if (IMAGE_EXTENSIONS.has(ext)) return imageDir + "/[name]-[hash][extname]";
 					return jsDir + "/[name]-[hash][extname]";
 				}
