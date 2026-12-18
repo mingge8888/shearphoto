@@ -24,6 +24,11 @@ const GENERATED_MARK = "/* 本文件由 tools/build-esm.mjs 从 shearphoto.js �
 const MOUNT_LINE = "window.shearphoto = shearphoto;";
 const IIFE_HEAD = "(function(window) {";
 const IIFE_TAIL = "})(window);";
+/*经典脚本靠 currentScript 定位核心自身；ESM 没有 currentScript，构建时整段换成 import.meta.url 基准*/
+const ESM_BASE_START = "/*__shearphoto_esm_base_start__*/";
+const ESM_BASE_END = "/*__shearphoto_esm_base_end__*/";
+const ESM_BASE_RE = /\/\*__shearphoto_esm_base_start__\*\/[\s\S]*?\/\*__shearphoto_esm_base_end__\*\//;
+const ESM_BASE_CODE = '/*核心自身地址：ESM 固定以当前模块所在目录为参照*/\nconst CORE_BASE = new URL(".", import.meta.url).href;';
 const EXPORT_BLOCK = [
 	"",
 	"/* ESM 导出：默认导出核心构造器；具名导出与原薄封装保持一致 */",
@@ -48,11 +53,17 @@ function build() {
 	if (mounts !== 1) throw new Error("尾部挂载 " + MOUNT_LINE + " 应出现 1 次，实际 " + mounts + " 次");
 	const heads = source.split(IIFE_HEAD).length - 1;
 	if (heads !== 1) throw new Error("IIFE 头 " + IIFE_HEAD + " 应出现 1 次，实际 " + heads + " 次");
+	const baseStarts = source.split(ESM_BASE_START).length - 1;
+	const baseEnds = source.split(ESM_BASE_END).length - 1;
+	if (baseStarts !== 1 || baseEnds !== 1) {
+		throw new Error("核心基准地址标记应各出现 1 次，实际 " + baseStarts + " / " + baseEnds + " 次");
+	}
 	if (source.lastIndexOf(IIFE_TAIL) !== source.trimEnd().length - IIFE_TAIL.length) {
 		throw new Error("IIFE 尾 " + IIFE_TAIL + " 不在文件末尾，源码结构可能已变");
 	}
 
 	let code = source.replace(MOUNT_LINE + "\n", "");
+	code = code.replace(ESM_BASE_RE, ESM_BASE_CODE);
 	code = code.replace(/\bwindow\.shearphoto\b(?![\w$])/g, "shearphoto");
 	code = code.replace(IIFE_HEAD, "const __shearphotocore = " + IIFE_HEAD);
 	/*IIFE 返回核心构造器，模块末尾统一导出，浏览器全局挂载在 ESM 里不再发生*/

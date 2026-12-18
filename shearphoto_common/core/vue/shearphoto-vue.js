@@ -3,12 +3,13 @@
  * 原生页面继续使用 <script src="shearphoto.js">，Vue 项目使用：
  *   import shearphotoplugin from './shearphoto_common/core/vue/shearphoto-vue.js'
  *   app.use(shearphotoplugin)
- *   <shearphoto :options="{ pluginUrl: 'shearphoto_common/core/shearphoto-plugin/' }" @complete="onComplete" />
+ *   <shearphoto :options="{ ... }" @complete="onComplete" />
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import "../shearphoto.js";
+import Core from "../shearphoto.esm.js";
 
-var Core = window.shearphoto;
+/*ESM 核心不挂全局：适配层补挂 window.shearphoto，供运行时模块与插件共享*/
+window.shearphoto = Core;
 
 export var shearphoto = defineComponent({
 	name: "shearphoto",

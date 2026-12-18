@@ -180,7 +180,6 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
     var photo = new shearphoto;
     photo.init({
       container: "my-photo",
-      pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
       //Output size limits: required
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -210,7 +209,7 @@ photo.init({
 });
 ```
 
-`pluginUrl` points to the runtime module directory (default `"shearphoto-plugin"`, resolved relative to the current page URL). `uploadUrl` is required when saving screenshots and is the screenshot endpoint URL (it is not concatenated automatically). Without it you can still initialize and crop, but clicking save shows a tip. Image URLs and saved result URLs are used as-is.
+`pluginUrl` points to the runtime module directory (default `"shearphoto-plugin"`, resolved relative to the directory containing the core JS file). `uploadUrl` is required when saving screenshots and is the screenshot endpoint URL (it is not concatenated automatically). Without it you can still initialize and crop, but clicking save shows a tip. Image URLs and saved result URLs are used as-is.
 
 ### 4. Load an image directly
 
@@ -232,7 +231,6 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
     var photo = new shearphoto;
     photo.init({
       container: "my-photo",
-      pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
       //Output size limits: required
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -389,7 +387,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / worker / shared / lang); all plugin package, Worker and language-pack filenames are hardcoded under this directory; resolved relative to the current page URL (defaults to shearphoto-plugin/ next to the page); relative paths, root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / worker / shared / lang); all plugin package, Worker and language-pack filenames are hardcoded under this directory; resolved relative to the directory containing the core JS file (defaults to shearphoto-plugin/ next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Injects the built-in styles into `<style id="shearphoto-style">` on the first `init`, so no `<link>` is needed; pass `false` when the page already includes the stylesheet |
 | `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
 
@@ -596,7 +594,7 @@ The plugin does not center, float or add margins to the container, nor does it m
 
 Specifies the **runtime module directory** (effects, gif, heic, worker, shared and `lang/`), defaulting to `"shearphoto-plugin"`. All plugin package and Worker filenames are hardcoded under this directory and concatenated directly after it, with no other path inference; it is independent of the backend endpoint `uploadUrl`.
 
-- Resolved relative to the current page URL (defaults to `shearphoto-plugin/` next to the page); page-relative paths (`shearphoto_common/core/shearphoto-plugin/`), root paths (`/static/core/shearphoto-plugin`) and CDN URLs are also supported; set it explicitly when the core/plugin directory is not next to the page;
+- Relative paths are fixed against the directory containing `shearphoto.js` (defaults to `shearphoto-plugin/` next to the core); root paths (`/static/core/shearphoto-plugin`) and CDN URLs are also supported;
 - Image URLs for `run` / `load` and album `src` / `url` are used as-is and are never joined with `pluginUrl`.
 
 ```js

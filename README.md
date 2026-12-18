@@ -180,7 +180,6 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
     var photo = new shearphoto;
     photo.init({
       container: "my-photo",
-      pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
       //输出尺寸上限：必填
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -210,7 +209,7 @@ photo.init({
 });
 ```
 
-`pluginUrl` 指向运行时模块目录（默认 `"shearphoto-plugin"`，相对当前页面地址解析）；`uploadUrl` 在保存时必填，是截图接口地址（不自动拼接），不配置也能初始化和裁剪，但点击保存会提示。`run` / `load` 的图片地址和截图结果地址都原样使用。
+`pluginUrl` 指向运行时模块目录（默认 `"shearphoto-plugin"`，相对核心 JS 所在目录解析）；`uploadUrl` 在保存时必填，是截图接口地址（不自动拼接），不配置也能初始化和裁剪，但点击保存会提示。`run` / `load` 的图片地址和截图结果地址都原样使用。
 
 ### 4. 直接载入图片
 
@@ -232,7 +231,6 @@ photo.run("photo/1.jpg");
     var photo = new shearphoto;
     photo.init({
       container: "my-photo",
-      pluginUrl: "shearphoto_common/core/shearphoto-plugin/",
       //输出尺寸上限：必填
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
@@ -389,7 +387,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / shared / lang），插件包、Worker 与语言包文件名都固定写死在该目录下；按当前页面地址解析（默认解析到页面同级 shearphoto-plugin/），也可写相对路径、根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / shared / lang），插件包、Worker 与语言包文件名都固定写死在该目录下；相对核心 JS 所在目录解析（默认解析到核心同级 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，页面不必再写 `<link>`；页面已自行引入样式时传 `false` 关闭 |
 | `lang` | `string` | `""` | 界面语言，可选 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de`（`zh` 内置；其它语言已注册时初始化时同步切换，未注册时**等插件加载完毕后再按需加载**对应语言包）；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效 |
 
@@ -596,7 +594,7 @@ photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 
 
 用于指定**运行时模块目录**（effects、gif、heic、worker、shared 与 `lang/`），默认 `"shearphoto-plugin"`；所有插件包与 Worker 文件名都固定写死在该目录下并直接拼在它后面，不做其他路径推导，与后端接口 `uploadUrl` 相互独立。
 
-- 按当前页面地址解析（默认解析到页面同级的 `shearphoto-plugin/`）；也支持相对页面路径（如 `shearphoto_common/core/shearphoto-plugin/`）、根路径（`/static/core/shearphoto-plugin`）和 CDN 地址；核心与插件目录不在页面同级时请显式写正确路径；
+- 相对路径固定以 `shearphoto.js` 所在目录为参照解析（默认解析到核心同级 `shearphoto-plugin/`）；也支持根路径（`/static/core/shearphoto-plugin`）和 CDN 地址；
 - `run` / `load` 的图片地址和相册的 `src` / `url` 都原样使用，不与 `pluginUrl` 拼接。
 
 ```js

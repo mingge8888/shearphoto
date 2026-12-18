@@ -39,7 +39,7 @@ npm install shearphoto
 
 npm 用户不需要任何部署：特效、GIF、HEIC 与语言包都由包内动态 `import()` 按需加载，地址由打包器决定。
 特效 Worker 同样随包自带，构建时由打包器随包复制为静态资源，运行时用同源文件 URL 自动创建，不需要部署 Worker 文件或做任何额外配置；浏览器不支持或 Worker 加载失败时会自动回退主线程。
-`pluginUrl` 只在原生 `<script>` 引入 `shearphoto.js` 时才需要，默认 `"shearphoto-plugin"`（按当前页面地址解析）；插件包、Worker 与语言包文件名都写死在该目录下，核心与插件目录不在页面同级时请显式写相对页面路径、根路径或 CDN 地址。
+`pluginUrl` 只在原生 `<script>` 引入 `shearphoto.js` 时才需要，默认 `"shearphoto-plugin"`（相对核心 JS 所在目录解析）；插件包、Worker 与语言包文件名都写死在该目录下，也可写根路径或 CDN 地址。
 
 原生用法需要的目录结构：
 
@@ -147,7 +147,7 @@ import "shearphoto/shearphoto.css";
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / lang），插件包、Worker 与语言包文件名都固定写死在该目录下并直接拼在它后面；按当前页面地址解析（默认解析到页面同级 shearphoto-plugin/），也可写相对页面路径、根路径或 CDN 地址 |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / lang），插件包、Worker 与语言包文件名都固定写死在该目录下并直接拼在它后面；相对核心 JS 所在目录解析（默认解析到核心同级 shearphoto-plugin/），也可写根路径或 CDN 地址 |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，无需再引入 `shearphoto.css`；页面已自行引入样式时传 `false` |
 | `uploadUrl` | `string` | 保存时必填 | 截图接口地址；插件不做自动拼接，不配置也能初始化和裁剪，但点击保存会提示；TP/Laravel 可直接写路由；`localSave: true` 时不需要 |
 | `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址，并照常触发 `beforeSubmit`、`complete` 和完成界面 |
@@ -294,11 +294,11 @@ photoRef.value.instance;
 ## 资源和后端
 
 npm 包自带核心、样式与全部运行时模块（`dist/chunks/`），装完即可用，不需要部署任何静态资源。
-只有原生 `<script src="shearphoto.js">` 用法才需要把仓库里的 `shearphoto_common/core/shearphoto-plugin` 放到 `pluginUrl` 指向的目录（默认页面同级 `shearphoto-plugin/`，可用 `pluginUrl` 显式指定）。
+只有原生 `<script src="shearphoto.js">` 用法才需要把仓库里的 `shearphoto_common/core/shearphoto-plugin` 放到 `pluginUrl` 指向的目录（默认核心同级 `shearphoto-plugin/`，可用 `pluginUrl` 显式指定）。
 
 ```text
 shearphoto_common/
-├─ core/shearphoto-plugin/            # 原生用法：pluginUrl 指向的目录（默认页面同级 shearphoto-plugin/）
+├─ core/shearphoto-plugin/            # 原生用法：放在核心同级 shearphoto-plugin/（或 pluginUrl 指定目录）
 │  ├─ shearphoto-effects.js
 │  ├─ shearphoto-heic.js
 │  ├─ shearphoto-gif.js

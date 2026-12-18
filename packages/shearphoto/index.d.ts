@@ -108,7 +108,7 @@ export interface shearphotocropimage {
 }
 
 export interface shearphotooptions {
-	/** 模块依赖目录（effects / gif / heic / worker / lang）：文件名都写死在该目录下并直接拼在它后面；默认 "shearphoto-plugin"（按当前页面地址解析），可写相对页面路径、根路径或 CDN 地址 */
+	/** 模块依赖目录（effects / gif / heic / worker / lang）：文件名都写死在该目录下并直接拼在它后面；默认 "shearphoto-plugin"（相对核心 JS 所在目录解析），可写根路径或 CDN 地址 */
 	pluginUrl?: string;
 	/** 是否在第一次 init 时把内置样式注入 <style>；页面已自行引入样式时可传 false；默认 true */
 	injectCss?: boolean;

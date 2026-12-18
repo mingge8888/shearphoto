@@ -21,6 +21,8 @@ const __shearphotocore = (function(window) {
 let shearphotouid = 0;
 /*存活实例集合：语言切换后特效名长度会变，需要通知每个实例按新文案重算布局*/
 const LIVE_INSTANCES = new Set();
+/*核心自身地址：ESM 固定以当前模块所在目录为参照*/
+const CORE_BASE = new URL(".", import.meta.url).href;
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
 const WORKER_VERSION = "3.0.7";
 /*插件包与依赖文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
@@ -5996,8 +5998,8 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 
 
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
-/*依赖地址：文件名只从 PLUGIN_FILES 取，直接拼在 pluginUrl 后并带版本号，不做其他路径判断；
-  pluginUrl 变化时才重新归一化（补尾部 /），其余调用复用缓存的基准地址*/
+/*依赖地址：文件名只从 PLUGIN_FILES 取，固定以 CORE_BASE（shearphoto.js 所在目录）为参照解析 pluginUrl；
+  同一 pluginUrl 只计算一次并缓存基准地址，后续直接复用*/
 const PLUGIN_VERSION_QUERY = "?v=" + WORKER_VERSION;
 let pluginUrlCacheKey = null;
 let pluginUrlCacheBase = "";
@@ -6005,7 +6007,7 @@ function pluginUrlOf(file) {
 	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
 	if (pluginUrl !== pluginUrlCacheKey) {
 		pluginUrlCacheKey = pluginUrl;
-		pluginUrlCacheBase = pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/";
+		pluginUrlCacheBase = new URL(pluginUrl.charAt(pluginUrl.length - 1) === "/" ? pluginUrl : pluginUrl + "/", CORE_BASE).href;
 	}
 	return pluginUrlCacheBase + file + PLUGIN_VERSION_QUERY;
 }
@@ -6085,7 +6087,7 @@ const shearphotodefaults = {
 	localSave: false,
 	/*后端截图提交地址；localSave 为 false 时必填，不做自动拼接*/
 	uploadUrl: "",
-	/*模块依赖目录：PLUGIN_FILES 里的插件包 / Worker 与 lang/ 全部直接拼在它后面；默认相对当前页面地址解析，也可写根路径或 http(s):// 地址*/
+	/*模块依赖目录：PLUGIN_FILES 里的插件包 / Worker 与 lang/ 全部直接拼在它后面；相对路径固定以 shearphoto.js 所在目录为参照（默认同级 shearphoto-plugin/），也可写根路径或 http(s):// 地址*/
 	pluginUrl: "shearphoto-plugin",
 	/*是否在第一次 init 时把内置样式注入 <style>；页面已自行引入样式时可传 false 关闭*/
 	injectCss: true,
