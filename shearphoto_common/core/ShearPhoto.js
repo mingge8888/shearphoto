@@ -8094,8 +8094,12 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 			/*跨断点重建预览 DOM 时，上一轮在真正重排前就 return 了：
 			   截图区 DOM 可能还停在上一个断点的尺寸，这里按最终尺寸补一次同步*/
 			let resized = false;
+			/*选择器尺寸也要和截框一起同步：编辑态收窄后完成界面恢复初始尺寸，再次回到选图界面时
+			  若只判断截图区样式，隐藏期间残留旧宽度的选择器会跳过 resizeLayout，导致选图按钮居中偏移*/
 			if (arg.scope && (arg.scope.style.width !== size.width + "px" ||
-				arg.scope.style.height !== size.height + "px")) {
+				arg.scope.style.height !== size.height + "px" ||
+				(arg.SelectBox && (arg.SelectBox.style.width !== size.width + "px" ||
+					arg.SelectBox.style.height !== size.height + "px")))) {
 				this.resizeLayout();
 				resized = true;
 			}
@@ -9501,6 +9505,11 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 		this.arg.scopeHeight = initial.height;
 		scope.style.width = initial.width + "px";
 		scope.style.height = initial.height + "px";
+		/*选图界面被隐藏但保留在截图区内，尺寸同步恢复，避免回到选图界面时按钮按旧宽度居中*/
+		if (this.arg.SelectBox) {
+			this.arg.SelectBox.style.width = initial.width + "px";
+			this.arg.SelectBox.style.height = initial.height + "px";
+		}
 		scope.insertBefore(complete, scope.childNodes[0]);
 		complete.style.height = this.arg.scopeHeight + "px";
 		complete.style.minHeight = this.arg.scopeHeight + "px";
