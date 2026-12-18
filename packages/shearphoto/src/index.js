@@ -12,9 +12,11 @@ import "../../../shearphoto_common/static/css/shearphoto.css";
 var coreLoading = null;
 function loadCore() {
 	if (!coreLoading) {
-		coreLoading = import("../../../shearphoto_common/core/shearphoto.js").then(function(mod) {
-			installPluginLoader(window.shearphoto);
-			return mod;
+		coreLoading = import("../../../shearphoto_common/core/shearphoto.js").then(function() {
+			var Core = window.shearphoto;
+			if (!Core) throw new Error("shearphoto: 核心文件加载失败");
+			installPluginLoader(Core);
+			return Core;
 		}).catch(function(error) {
 			coreLoading = null;
 			throw error;
@@ -33,45 +35,28 @@ var pluginModules = {
 };
 
 /*HEIC 解码源码约 1.3MB，不预热：首次导入 HEIC 时才按需加载；
-  Worker 只加载虚拟模块生成的 heic-worker chunk（解码库 + Worker 消息入口）；
-  主线程兜底只导入自包含的 shearphoto-heic.js，两边互不加载对方脚本*/
-var heicSource = "";
-var heicSourceTask = null;
+  Worker 只加载虚拟模块生成的 heic-worker chunk，主线程兜底只导入自包含的 shearphoto-heic.js，
+  两边互不加载对方脚本*/
 var heicWorkerUrl = "";
-function loadHeicSource() {
-	if (heicSource) return Promise.resolve(heicSource);
-	if (heicSourceTask) return heicSourceTask;
-	heicSourceTask = import("virtual:shearphoto-heic-worker").then(function(mod) {
-		heicSource = mod.default || "";
-		heicSourceTask = null;
-		return heicSource;
-	}, function(error) {
-		heicSourceTask = null;
-		throw error;
-	});
-	return heicSourceTask;
-}
-
+var heicWorkerTask = null;
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
+	if (heicWorkerTask) return heicWorkerTask;
 	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return Promise.resolve("");
-	return loadHeicSource().then(function(source) {
-		if (!source) return "";
-		heicWorkerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+	heicWorkerTask = import("virtual:shearphoto-heic-worker").then(function(mod) {
+		if (mod.default) heicWorkerUrl = URL.createObjectURL(new Blob([mod.default], { type: "text/javascript" }));
+		heicWorkerTask = null;
 		return heicWorkerUrl;
 	}, function() {
+		/*加载失败清掉任务，后续仍可按需重试*/
+		heicWorkerTask = null;
 		return "";
 	});
-}
-
-/*主线程兜底：只导入自包含的 shearphoto-heic.js（解码库 + 页面引擎），不碰 Worker 源码*/
-function loadHeicScript() {
-	return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
+	return heicWorkerTask;
 }
 
 /*Worker 源码单独成 chunk（虚拟模块经 Vite 直接生成进 dist），不占首屏：
   组件挂载后预热，核心取地址时通常已就绪；还没就绪则返回 Promise，核心等待源码就绪后再创建 Worker*/
-var workerSource = "";
 var workerUrl = "";
 var workerTask = null;
 
@@ -81,12 +66,16 @@ function workerSupported() {
 	return !!(typeof Worker !== "undefined" && typeof createImageBitmap === "function" && typeof OffscreenCanvas !== "undefined" && typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function");
 }
 
-function warmWorkerSource() {
-	if (workerSource) return Promise.resolve(workerSource);
+function effectWorkerUrl() {
+	if (workerUrl) return workerUrl;
+	if (!workerSupported()) return "";
 	if (workerTask) return workerTask;
 	workerTask = import("virtual:shearphoto-gif-effects-worker").then(function(mod) {
-		workerSource = mod.default;
-		return workerSource;
+		if (!mod.default) throw new Error("shearphoto: Worker 源码为空");
+		/*Blob URL 长期复用：核心空闲释放的是 Worker 实例，不是这个地址*/
+		workerUrl = URL.createObjectURL(new Blob([mod.default], { type: "text/javascript" }));
+		workerTask = null;
+		return workerUrl;
 	}, function(error) {
 		/*加载失败清掉任务，后续仍可按需重试*/
 		workerTask = null;
@@ -95,29 +84,17 @@ function warmWorkerSource() {
 	return workerTask;
 }
 
-function effectWorkerUrl() {
-	if (workerUrl) return workerUrl;
-	if (!workerSupported()) return "";
-	if (!workerSource) {
-		/*源码未就绪时返回 Promise，核心 acquire() 会等待，不会误回退主线程*/
-		return warmWorkerSource().then(function() {
-			return effectWorkerUrl();
-		});
-	}
-	if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return "";
-	/*Blob URL 长期复用：核心空闲释放的是 Worker 实例，不是这个地址*/
-	workerUrl = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
-	return workerUrl;
-}
-
 /*核心加载后立刻装上：特效 / GIF / HEIC / 语言包都走动态 import，不再拼 URL*/
 function installPluginLoader(Core) {
 	if (!Core || typeof Core.setPluginLoader !== "function") return;
 	/*仅 Worker 可用时预热 Worker 源码；主线程路径不下载任何 Worker 文件*/
-	if (workerSupported()) warmWorkerSource();
+	if (workerSupported()) {
+		var warm = effectWorkerUrl();
+		if (warm && typeof warm.then === "function") warm.catch(function() {});
+	}
 	Core.setPluginLoader({
 		script: function(name) {
-			if (name === "heic") return loadHeicScript();
+			if (name === "heic") return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
 			var load = pluginModules[name];
 			return load ? load() : Promise.reject(new Error("未知插件：" + name));
 		},
@@ -177,20 +154,11 @@ export var shearphoto = defineComponent({
 			emit = context.emit;
 
 		onMounted(function() {
-			loadCore().then(function() {
+			loadCore().then(function(Core) {
 				if (disposed || !mount.value) return;
-				var Core = window.shearphoto;
-				if (!Core) throw new Error("shearphoto: 核心文件加载失败");
 				/*先把静态导入的语言包写入核心，init 的 lang 参数才能直接生效*/
 				applyLanguages(Core);
-				var options = {},
-					key;
-				for (key in props.options) {
-					if (Object.prototype.hasOwnProperty.call(props.options, key)) {
-						options[key] = props.options[key];
-					}
-				}
-				options.container = mount.value;
+				var options = Object.assign({}, props.options, { container: mount.value });
 				var photo = new Core();
 				photo.init(options);
 				/*保留核心自带的完成界面，同时向 Vue 抛出 complete 事件*/

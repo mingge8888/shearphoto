@@ -11,7 +11,7 @@ const pluginDir = resolve(packageRoot, "../../shearphoto_common/core/shearphoto-
 /*包自己的构建参数：不引用演示站的预设，npm 包可以独立构建*/
 const BUILD_TARGET = "es2017";
 const ASSETS_INLINE_LIMIT = 0;
-const TERSER_OPTIONS = { compress: { passes: 2 }, mangle: true };
+const TERSER_OPTIONS = { compress: { passes: 2 } };
 
 /*Worker 源码不进 src 文件：由虚拟模块在构建/开发时直接读取、压缩并导出字符串，
   产物直接落到 dist/chunks/shearphoto-plugin*/
@@ -20,28 +20,28 @@ const WORKER_VIRTUAL = {
 	heic: "virtual:shearphoto-heic-worker"
 };
 function workerSourcePlugin() {
-	const effectsWorkerFile = resolve(pluginDir, "shearphoto-gif-effects-worker.js");
-	const heicWorkerFile = resolve(pluginDir, "shearphoto-heic-worker.js");
-	const readMinified = async function(file) {
-		const source = await fs.promises.readFile(file, "utf8");
-		return (await transform(source, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim();
+	const files = {
+		gifEffects: resolve(pluginDir, "shearphoto-gif-effects-worker.js"),
+		heic: resolve(pluginDir, "shearphoto-heic-worker.js")
+	};
+	const sheet = function(source) {
+		return "export default " + JSON.stringify(source) + ";\n";
 	};
 	return {
 		name: "shearphoto-worker-source",
 		enforce: "pre",
-		resolveId(id) {
-			if (id === WORKER_VIRTUAL.gifEffects || id === WORKER_VIRTUAL.heic) return "\0" + id;
-			return null;
+		resolveId: function(id) {
+			return id === WORKER_VIRTUAL.gifEffects || id === WORKER_VIRTUAL.heic ? "\0" + id : null;
 		},
-		async load(id) {
+		load: async function(id) {
 			if (id === "\0" + WORKER_VIRTUAL.gifEffects) {
 				/*特效与 GIF 处理全部在 shearphoto-gif-effects-worker.js 内完成，直接压缩导出*/
-				const source = (await readMinified(effectsWorkerFile)) + ";\n";
-				return "export default " + JSON.stringify(source) + ";\n";
+				const raw = await fs.promises.readFile(files.gifEffects, "utf8");
+				const code = (await transform(raw, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim();
+				return sheet(code + ";\n");
 			}
 			if (id === "\0" + WORKER_VIRTUAL.heic) {
-				const source = await fs.promises.readFile(heicWorkerFile, "utf8");
-				return "export default " + JSON.stringify(source) + ";\n";
+				return sheet(await fs.promises.readFile(files.heic, "utf8"));
 			}
 			return null;
 		}
@@ -66,10 +66,7 @@ export default defineConfig({
 			external: ["vue"],
 			output: {
 				assetFileNames: function(assetInfo) {
-					if (assetInfo.name && /\.css$/i.test(assetInfo.name)) {
-						return "chunks/css/shearphoto.css";
-					}
-					return "assets/[name]-[hash][extname]";
+					return assetInfo.name && /\.css$/i.test(assetInfo.name) ? "chunks/css/shearphoto.css" : "assets/[name]-[hash][extname]";
 				},
 				/*运行时模块与 Worker 产物统一进 chunks/shearphoto-plugin：语言包再往下进 lang，Worker 按用途命名*/
 				chunkFileNames: function(chunkInfo) {
@@ -78,8 +75,8 @@ export default defineConfig({
 					if (facade.includes(WORKER_VIRTUAL.gifEffects)) return "chunks/shearphoto-plugin/shearphoto-gif-effects-worker-[hash].js";
 					/*HEIC 专用 Worker 源码（虚拟模块直接生成）*/
 					if (facade.includes(WORKER_VIRTUAL.heic)) return "chunks/shearphoto-plugin/shearphoto-heic-worker-[hash].js";
-					if (/[\\/]shearphoto-plugin[\\/]lang[\\/]/.test(facade)) return "chunks/shearphoto-plugin/lang/[name]-[hash].js";
-					if (/[\\/]shearphoto-plugin[\\/]/.test(facade)) return "chunks/shearphoto-plugin/[name]-[hash].js";
+					if (facade.includes("/shearphoto-plugin/lang/")) return "chunks/shearphoto-plugin/lang/[name]-[hash].js";
+					if (facade.includes("/shearphoto-plugin/")) return "chunks/shearphoto-plugin/[name]-[hash].js";
 					return "chunks/[name]-[hash].js";
 				}
 			}
