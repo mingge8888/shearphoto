@@ -2013,7 +2013,7 @@ Implementation details:
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: shearphoto 3.0.8
+- Version: shearphoto 3.0.7
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

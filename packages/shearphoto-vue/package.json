@@ -1,6 +1,6 @@
 {
 	"name": "shearphoto-vue",
-	"version": "3.0.8",
+	"version": "3.0.7",
 	"description": "shearphoto 3.0 正式版的 Vue 3 插件封装（shearphoto 的别名包，安装后用法完全一致）。",
 	"homepage": "https://mingge8888.github.io/shearphoto/",
 	"repository": {
@@ -36,7 +36,7 @@
 		"*.css"
 	],
 	"dependencies": {
-		"shearphoto": "3.0.8"
+		"shearphoto": "3.0.7"
 	},
 	"peerDependencies": {
 		"vue": "^3.2.0"

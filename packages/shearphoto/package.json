@@ -1,6 +1,6 @@
 {
 	"name": "shearphoto",
-	"version": "3.0.8",
+	"version": "3.0.7",
 	"description": "shearphoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图和上传。",
 	"homepage": "https://mingge8888.github.io/shearphoto/",
 	"repository": {

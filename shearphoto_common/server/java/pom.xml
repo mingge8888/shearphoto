@@ -13,7 +13,7 @@
 
 	<groupId>com.shearphoto</groupId>
 	<artifactId>shearphoto-backend</artifactId>
-	<version>3.0.8</version>
+	<version>3.0.7</version>
 	<name>shearphoto-backend</name>
 	<description>shearphoto 3.0 截图接口 Java 版</description>
 
