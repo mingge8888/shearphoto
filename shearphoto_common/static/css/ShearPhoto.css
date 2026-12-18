@@ -14,15 +14,19 @@
 /*所有选择器都限定在 .shearphoto-widget 内，避免影响用户页面原有元素*/
 .shearphoto-widget {
 	position: relative;
-	/*预览格白边框：桌面 2px，移动端 1px（见 .shearphoto-widget.shearphoto-mobile）*/
+	/*预览格白边框：桌面 2px，移动端 1px（见 .shearphoto-mobile）*/
 	--shearphoto-preview-border: 2px;
 	/*插件子树不参与滚动锚定：选图/编辑态切换时内部重排不应带动页面滚动*/
 	overflow-anchor: none;
 	/*消除 iOS 双击工具栏/按钮触发的页面缩放与双击等待，保留正常滚动*/
 	touch-action: manipulation;
-	/*禁止 iOS 横屏自动放大文字撑破布局*/
+	/*禁止 iOS / Firefox 横屏自动放大文字撑破布局；点击高亮统一关闭并向下继承*/
 	-webkit-text-size-adjust: 100%;
+	-moz-text-size-adjust: 100%;
 	text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+	/*兼容旧版 Edge / IE 的触摸优化*/
+	-ms-touch-action: manipulation;
 }
 
 .shearphoto-widget * {
@@ -47,10 +51,6 @@
 
 /*缓冲效果开始 3.0加入的*/
 
-.shearphoto-root {
-	visibility: hidden;
-}
-
 /*加载动画：内联 base64 的 10 帧 GIF（100×66），不再依赖外部图片*/
 .shearphoto-loading {
 	width: 100px;
@@ -58,7 +58,7 @@
 	line-height: 130px;
 	color: #999;
 	margin: 0 auto;
-	background: url(data:image/gif;base64,R0lGODlhZABCALMIAJmZmWZmZoCAgODg4MzMzDMzMwAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh/wtYTVAgRGF0YVhNUDw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9zaCkiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6OTExM0FDMzBDRUQzMTFFNEFDRTVEMDY1NTFCMjM0QzQiIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6OTExM0FDMzFDRUQzMTFFNEFDRTVEMDY1NTFCMjM0QzQiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDo2Q0Y0OTA3RkNFQkYxMUU0QUNFNUQwNjU1MUIyMzRDNCIgc3RSZWY6ZG9jdW1lbnRJRD0ieG1wLmRpZDo2Q0Y0OTA4MENFQkYxMUU0QUNFNUQwNjU1MUIyMzRDNCIvPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6UkRGPiA8L3g6eG1wbWV0YT4gPD94cGFja2V0IGVuZD0iciI/PgH//v38+/r5+Pf29fTz8vHw7+7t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) no-repeat
+	background: url(data:image/gif;base64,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) no-repeat
 }
 
 
@@ -67,7 +67,7 @@
 
 /*预览开始*/
 
-.shearphoto-root .shearphoto-preview {
+.shearphoto-preview {
 	float: left;
 	position: relative;
 	/*先在一列里从上到下，超过截图区高度时换到右侧新列；具体宽高由脚本写入*/
@@ -79,9 +79,7 @@
 	gap: 10px;
 }
 
-.shearphoto-root .shearphoto-preview a {
-	display: inline;
-	float: left;
+.shearphoto-preview a {
 	border-radius: 5px;
 	box-shadow: 1px 1px 3px 1px #999;
 	overflow: hidden;
@@ -91,11 +89,11 @@
 }
 
 /*圆形预览：比例 1:1 时为正圆，其它比例为椭圆*/
-.shearphoto-root .shearphoto-preview.shearphoto-preview-round a {
+.shearphoto-preview.shearphoto-preview-round a {
 	border-radius: 50%;
 }
 
-.shearphoto-root .shearphoto-preview a img {
+.shearphoto-preview a img {
 	position: relative;
 	/*预览每帧更新走合成层，避免逐帧重绘*/
 	will-change: transform;
@@ -131,8 +129,6 @@
 	height: 44px;
 	line-height: 1;
 	min-width: 110px;
-	margin-top: 0;
-	margin-left: 0;
 	text-align: center;
 	padding: 0 16px;
 	box-sizing: border-box;
@@ -155,50 +151,63 @@
 
 /*截图区与选图区的棋盘格背景：内联 data URI，不再依赖外部图片*/
 .shearphoto-root {
-	--shearphoto-checker: url(data:image/png;base64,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);
+	visibility: hidden;
+	--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC);
 }
 
 /*选择图片方式开始*/
 
-.shearphoto-root .shearphoto-selectbox {
+.shearphoto-selectbox {
+	background-color: #e6e6e6;
 	background: var(--shearphoto-checker);
 	position: absolute;
 	z-index: 180;
 	/*初始选图区四角圆角，与左侧特效栏圆角一致；裁掉棋盘格越界部分*/
 	border-radius: 8px;
 	overflow: hidden;
+	/*桌面端与移动端共用：入口竖排居中；移动端叠加定位与宽度限制*/
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
 }
 
-/*桌面端选图态：截图区四角都圆角*/
-.shearphoto-root .shearphoto-scope.shearphoto-select-mode {
+/*桌面端选图态 / 关闭特效 / 完成界面：截图区四角统一 8px 圆角*/
+.shearphoto-scope.shearphoto-select-mode,
+.shearphoto-widget.shearphoto-effects-off .shearphoto-scope,
+.shearphoto-widget:not(.shearphoto-mobile).shearphoto-completed .shearphoto-scope {
 	border-radius: 8px;
 }
 
 /*桌面端在三个入口后面加一层半透明面板，避免大片棋盘格显得空散*/
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox::before {
+/*桌面端/移动端选图面板公共几何属性：居中、圆角、投影，尺寸与配色在各自规则里覆盖*/
+.shearphoto-selectbox::before {
 	content: "";
 	position: absolute;
 	left: 50%;
 	top: 50%;
+	transform: translate(-50%, -50%);
+	border-radius: 8px;
+	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+	pointer-events: none;
+}
+
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox::before {
 	width: 300px;
 	height: 320px;
 	width: min(300px, calc(100% - 32px));
 	/*面板高度按入口数量收紧，按钮由弹性布局居中且间距封顶*/
 	height: min(360px, calc(100% - 32px));
-	transform: translate(-50%, -50%);
 	border: 1px solid rgba(255, 255, 255, .6);
-	border-radius: 8px;
 	background: rgba(255, 255, 255, .22);
-	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
-	pointer-events: none;
 }
 
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox.shearphoto-select-count-1::before {
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1::before {
 	height: 140px;
 	height: min(140px, calc(100% - 32px));
 }
 
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox.shearphoto-select-count-2::before {
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2::before {
 	height: 250px;
 	height: min(250px, calc(100% - 32px));
 }
@@ -277,31 +286,28 @@
 	flex: 0 1 auto;
 }
 
-.shearphoto-selectbox .shearphoto-selectimage:hover,
-.shearphoto-selectbox .shearphoto-photoloading:hover,
-.shearphoto-selectbox .shearphoto-camerasimage:hover {
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover {
 	/*用 outline 做悬停高亮，不占布局，避免鼠标移入时按钮位移*/
 	outline: 3px solid #666;
 	outline-offset: -3px;
 }
 
-/*桌面端入口改为弹性竖排：按钮间距封顶，不随截图区高度无限拉开*/
+/*桌面端入口按钮间距封顶，不随截图区高度无限拉开*/
 .shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
 	gap: 28px;
 	gap: clamp(28px, 5vmin, 48px);
 }
 
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox form {
+/*表单不参与布局，入口按钮直接作为弹性项排列（桌面端/移动端共用）*/
+.shearphoto-widget .shearphoto-selectbox form {
 	display: contents;
 }
 
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox .shearphoto-selectimage,
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox .shearphoto-photoloading,
-.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox .shearphoto-camerasimage {
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,
+.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage {
 	flex: 0 0 74px;
 }
 
@@ -311,7 +317,7 @@
 
 /*工具条开始*/
 
-.shearphoto-root .shearphoto-shearbar {
+.shearphoto-shearbar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -320,12 +326,12 @@
 	gap: 12px 14px;
 	padding: 18px 0 10px;
 	width: 100%;
-	margin: 0;
 	box-sizing: border-box;
 }
 
-/*工具条过窄：左右旋转固定在首行，缩放和保存各占一行，不把右侧旋转按钮挤出去*/
-.shearphoto-shearbar.shearphoto-shearbar-compact {
+/*工具条过窄 / 移动端：左右旋转固定在首行，缩放和保存各占一行，不把右侧旋转按钮挤出去*/
+.shearphoto-shearbar.shearphoto-shearbar-compact,
+.shearphoto-mobile .shearphoto-shearbar {
 	display: grid;
 	grid-template-columns: minmax(88px, 112px) minmax(24px, 1fr) minmax(88px, 112px);
 	grid-template-areas:
@@ -361,13 +367,7 @@
 	justify-content: center;
 	/*重新选择与保存截图之间留出明显间隔*/
 	gap: 48px;
-	float: none;
-	clear: none;
-	width: auto;
-	height: auto;
 	box-sizing: border-box;
-	padding: 0;
-	margin: 0;
 }
 
 .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,
@@ -375,13 +375,10 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	background-image: none;
 	border-radius: 8px;
 	color: #666;
-	float: none;
 	font-size: 14px;
 	line-height: 1;
-	margin-right: 0;
 	text-align: center;
 	/*最小宽度保证中文按钮等宽；其它语言文案更长时按内容撑开，左右各留 14px 空隙*/
 	min-width: 112px;
@@ -404,6 +401,7 @@
 }
 
 .shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear {
+	background-color: #0e9bd1;
 	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
 	border: 1px solid #0d93c6;
 	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
@@ -411,6 +409,7 @@
 }
 
 .shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover {
+	background-color: #119fd8;
 	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
 }
 
@@ -459,11 +458,8 @@
 	flex: 1 1 auto;
 	/*轨道允许被压窄：工具条偏窄时先把缩放条收短，保证左右旋转按钮留在同一行*/
 	min-width: 60px;
-	float: none;
 	height: 20px;
 	position: relative;
-	width: auto;
-	margin: 0;
 	cursor: pointer;
 }
 
@@ -492,7 +488,6 @@
 	border-radius: 15px;
 	background: #999;
 	display: block;
-	float: left;
 	height: 8px;
 	margin-top: 4px;
 	overflow: hidden;
@@ -505,14 +500,16 @@
 
 /*主功能界面开始*/
 
-.shearphoto-root .shearphoto-primary {
+.shearphoto-primary {
 	float: left;
 }
 
-.shearphoto-root .shearphoto-scope {
+.shearphoto-scope {
 	-webkit-user-select: none;
+	-ms-user-select: none;
 	user-select: none;
 	-webkit-touch-callout: none;
+	background-color: #e6e6e6;
 	background: var(--shearphoto-checker);
 	overflow: hidden;
 	position: relative;
@@ -522,12 +519,8 @@
 	/*编辑态：截图区右侧上下角圆角，与左侧特效栏相邻的一侧保持直角，圆角大小与特效栏一致*/
 	border-radius: 0 8px 8px 0;
 	/*触摸拖动时交给插件处理，避免浏览器手势抢占导致卡顿*/
+	-ms-touch-action: none;
 	touch-action: none;
-}
-
-/*特效栏关闭时截图区左侧不再与特效栏相邻：四角统一圆角，大小与特效栏一致*/
-.shearphoto-widget.shearphoto-effects-off .shearphoto-scope {
-	border-radius: 8px;
 }
 
 .shearphoto-scope .shearphoto-bigimg {
@@ -544,7 +537,6 @@
 .shearphoto-scope .shearphoto-movebox {
 	position: absolute;
 	z-index: 100;
-	float: left;
 }
 
 /*单图遮罩：编辑时阴影由脚本整句写在截框内容区上，框外压暗*/
@@ -734,7 +726,6 @@
 .shearphoto-widget .shearphoto-point-clip .point {
 	left: 0;
 	top: 0;
-	width: 100%;
 }
 
 .shearphoto-widget .point {
@@ -814,19 +805,23 @@
 
 /*四种类型使用高饱和渐变圆底和加粗符号，增强辨识度*/
 .shearphoto-widget .point i[data-tip-icon="info"] {
+	background-color: #2563EB;
 	background: linear-gradient(135deg, #60A5FA 0%, #2563EB 100%);
 }
 
 .shearphoto-widget .point i[data-tip-icon="success"] {
+	background-color: #16A34A;
 	background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
 }
 
 .shearphoto-widget .point i[data-tip-icon="wait"] {
+	background-color: #F59E0B;
 	background: linear-gradient(135deg, #FDE047 0%, #F59E0B 100%);
 	color: #78350F;
 }
 
 .shearphoto-widget .point i[data-tip-icon="error"] {
+	background-color: #DC2626;
 	background: linear-gradient(135deg, #FB7185 0%, #DC2626 100%);
 }
 
@@ -860,8 +855,7 @@
 /*截图完成后的CSS开始*/
 
 /*完成界面底纹：内联 base64 的 30×30 JPEG，不再依赖外部图片*/
-.shearphoto-root .shearphoto-complete {
-	float: left;
+.shearphoto-complete {
 	overflow: hidden;
 	position: absolute;
 	width: 100%;
@@ -873,11 +867,6 @@
 	background: url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #CCC;
 }
 
-/*完成界面显示时截图区四角都圆角，与初始选图界面一致；移动端由 .shearphoto-mobile 规则接管*/
-.shearphoto-widget:not(.shearphoto-mobile).shearphoto-completed .shearphoto-scope {
-	border-radius: 8px;
-}
-
 /*完成界面图片列表：固定在卡片预留区上方，所有图按统一比例从左到右流式摆放；只有放不下时才纵向滚动。
   内边距预留给图片外发光：overflow 裁剪在 padding 外沿，顶部阴影不会被切掉*/
 .shearphoto-complete .shearphoto-complete-list {
@@ -886,6 +875,7 @@
 	right: 5px;
 	top: 10px;
 	display: flex;
+	-webkit-overflow-scrolling: touch;
 	flex-wrap: wrap;
 	justify-content: flex-start;
 	align-content: flex-start;
@@ -959,12 +949,14 @@
 	width: 132px;
 	margin: 0 auto;
 	border-radius: 8px;
+	background-color: #0e9bd1;
 	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
 	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
 	transition: background-color .15s ease, box-shadow .15s ease;
 }
 
 .shearphoto-complete .shearphoto-complete-txt a:hover {
+	background-color: #119fd8;
 	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
 	box-shadow: 0 4px 10px rgba(14, 155, 209, .35);
 }
@@ -985,11 +977,10 @@
 	box-shadow: 0 0 4px 1px rgba(0, 0, 0, .5);
 	display: block;
 	box-sizing: border-box;
-	margin: 0;
 }
 
 /*圆形完成界面：保存后的多尺寸截图跟随 previewRound 同步圆形显示*/
-.shearphoto-root .shearphoto-complete.shearphoto-complete-round img {
+.shearphoto-complete.shearphoto-complete-round img {
 	border-radius: 50%;
 }
 
@@ -1003,6 +994,7 @@
 	vertical-align: middle;
 	margin: -3px 5px 0 0;
 	border-radius: 50%;
+	background-color: #16A34A;
 	background: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
 	color: #FFF;
 	font-size: 11px;
@@ -1039,17 +1031,16 @@
 	display: none;
 	width: 465px;
 	max-width: calc(100% - 20px);
-	height: auto;
 	/*PC 端约两排照片高度：46px 标题 + 两行格子 + 内边距*/
 	max-height: 290px;
 	left: 50%;
 	top: 50%;
 	position: absolute;
 	z-index: 210;
-	margin: 0;
 	transform: translate(-50%, -50%);
 	/*不透明渐变：与演示站顶部横幅同一套配色（135deg，#0E9BD1 → #0c88b8 → #0a7099），
-	  叠两处柔和高光做质感，避免整块纯色发闷*/
+	  叠两处柔和高光做质感，避免整块纯色发闷；不支持渐变的旧内核回退纯色*/
+	background-color: #0c88b8;
 	background:
 		radial-gradient(circle at 88% -12%, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 55%),
 		radial-gradient(circle at 2% 112%, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 52%),
@@ -1063,7 +1054,7 @@
 
 .shearphoto-photoalbum h1 {
 	/*标题栏：左浅右深的蓝色渐变（与面板同色系），叠一道斜向玻璃高光，底边用渐变细线收口*/
-	background-color: transparent;
+	background-color: #0e7fae;
 	background-image:
 		linear-gradient(104deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .08) 26%, rgba(255, 255, 255, 0) 48%),
 		linear-gradient(90deg, #1494c4 0%, #0e7fae 52%, #0a6b92 100%);
@@ -1073,8 +1064,7 @@
 	height: 46px;
 	line-height: 46px;
 	padding: 0 52px 0 14px;
-	width: auto;
-	border-bottom: 1px solid transparent;
+	border-bottom: 1px solid rgba(255, 255, 255, .24);
 	border-image: linear-gradient(90deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .40) 32%, rgba(255, 255, 255, .10) 100%) 1;
 	box-sizing: border-box;
 }
@@ -1083,7 +1073,6 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	float: none;
 	position: absolute;
 	left: auto;
 	right: 8px;
@@ -1097,7 +1086,6 @@
 	box-shadow: 0 4px 12px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .2);
 	cursor: pointer;
 	touch-action: manipulation;
-	-webkit-tap-highlight-color: transparent;
 	transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 
@@ -1146,14 +1134,13 @@
 	grid-template-columns: repeat(4, 1fr);
 	gap: 8px;
 	padding: 12px;
-	height: auto;
-	width: auto;
 	max-height: calc(290px - 46px);
 	overflow-y: auto;
 	box-sizing: border-box;
 	/*隐藏系统滚动条，用下面常显的自定义滑块（iOS 不支持自定义常显系统滚动条）*/
 	scrollbar-width: none;
 	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
 }
 
 .shearphoto-photoalbum ul::-webkit-scrollbar {
@@ -1188,13 +1175,9 @@
 .shearphoto-photoalbum ul li {
 	position: relative;
 	display: block;
-	float: none;
 	cursor: pointer;
-	width: auto;
 	height: 0;
-	margin: 0;
 	padding: 0 0 100%;
-	border: 0;
 	border-radius: 10px;
 	overflow: hidden;
 	/*格子底色用深一档的蓝，未加载完时不突兀；再叠白色细描边让图片从渐变里浮起来*/
@@ -1213,7 +1196,6 @@
 }
 
 .shearphoto-photoalbum ul li:hover {
-	border: 0;
 	box-shadow: 0 0 0 2px #FFF inset;
 }
 
@@ -1236,14 +1218,12 @@
 	/*dialog.showModal 已进入顶层；该层级只给不支持 dialog 的老浏览器兜底*/
 	z-index: 2147483000;
 	display: none;
-	margin: 0;
-	padding: 0;
-	border: 0;
 	background: #16181d;
 	border-radius: 18px;
 	box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08) inset;
 	overflow: hidden;
 	-webkit-user-select: none;
+	-ms-user-select: none;
 	user-select: none;
 }
 
@@ -1251,6 +1231,11 @@
 .shearphoto-cambox[open],
 .shearphoto-cambox.shearphoto-cam-fallback {
 	display: block;
+}
+
+/*旧内核无 dialog::backdrop：降级弹层用超大外阴影压暗页面背景*/
+.shearphoto-cambox.shearphoto-cam-fallback {
+	box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 9999px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08) inset;
 }
 
 /*拍照期间压暗页面，明确当前处于拍摄界面*/
@@ -1301,6 +1286,7 @@
 	background: #000;
 	aspect-ratio: 4 / 3;
 	/*视频区双指不缩放页面*/
+	-ms-touch-action: none;
 	touch-action: none;
 }
 
@@ -1411,18 +1397,18 @@
 
 /*图片特效*/
 
-.shearphoto-root .shearphoto-effects.shearphoto-effects-busy {
+.shearphoto-effects.shearphoto-effects-busy {
 	/*特效处理期间整栏不可点击，处理完成/失败后由脚本解除*/
 	pointer-events: none;
 	opacity: .6;
 }
 
-.shearphoto-root .shearphoto-shearbar.shearphoto-toolbar-locked {
+.shearphoto-shearbar.shearphoto-toolbar-locked {
 	/*保存截图和特效处理共用工具栏锁：锁定期间不可点击，外观保持原样*/
 	pointer-events: none;
 }
 
-.shearphoto-root .shearphoto-effects {
+.shearphoto-effects {
 	color: #e5e9f0;
 	overflow-x: hidden;
 	/*宽度由 effectsWidth 参数按容器宽度解析后写入 CSS 变量*/
@@ -1435,6 +1421,7 @@
 	border: 1px solid rgba(255, 255, 255, .06);
 	border-right: 0;
 	border-radius: 8px 0 0 8px;
+	background-color: #2a303a;
 	background: linear-gradient(180deg, #2f3540 0%, #242932 100%);
 	box-shadow: 0 8px 24px rgba(15, 20, 28, .18);
 	scrollbar-width: thin;
@@ -1446,7 +1433,7 @@
 	width: auto;
 }
 
-.shearphoto-root .shearphoto-effects .shearphoto-effects-strong {
+.shearphoto-effects .shearphoto-effects-strong {
 	display: block;
 	height: 38px;
 	line-height: 38px;
@@ -1463,7 +1450,7 @@
 	text-overflow: ellipsis;
 }
 
-.shearphoto-root .shearphoto-effects a {
+.shearphoto-effects a {
 	position: relative;
 	/*必须用 block：text-overflow 只对块容器生效，flex 容器里的文字不会显示省略号*/
 	display: block;
@@ -1482,7 +1469,7 @@
 	text-overflow: ellipsis;
 }
 
-.shearphoto-root .shearphoto-effects a::before {
+.shearphoto-effects a::before {
 	content: "";
 	position: absolute;
 	left: 10px;
@@ -1495,16 +1482,16 @@
 	transition: background-color .18s ease, transform .18s ease;
 }
 
-.shearphoto-root .shearphoto-effects a:hover {
+.shearphoto-effects a:hover {
 	background: rgba(255, 255, 255, .07);
 	color: #FFF;
 }
 
-.shearphoto-root .shearphoto-effects a:hover::before {
+.shearphoto-effects a:hover::before {
 	background: #7fa6ff;
 }
 
-.shearphoto-root .shearphoto-effects .Aclick {
+.shearphoto-effects .Aclick {
 	background: #0E9BD1;
 	color: #FFF;
 	font-weight: 600;
@@ -1512,12 +1499,12 @@
 }
 
 /*选中项保持蓝色高亮：鼠标停留时不能被 a:hover 的浅色背景覆盖*/
-.shearphoto-root .shearphoto-effects a.Aclick:hover {
+.shearphoto-effects a.Aclick:hover {
 	background: #0E9BD1;
 	color: #FFF;
 }
 
-.shearphoto-root .shearphoto-effects .Aclick::before {
+.shearphoto-effects .Aclick::before {
 	background: #FFF;
 	transform: scale(1.3);
 }
@@ -1548,7 +1535,7 @@
 
 
 /*移动端自适应：由 JS 依据 mobile / mobileBreakpoint 参数给 .shearphoto-widget 添加 .shearphoto-mobile 类*/
-.shearphoto-widget.shearphoto-mobile {
+.shearphoto-mobile {
 	width: 100%;
 	max-width: 100%;
 	/*移动端预览格白边框 1px，排列占位同步按 1px 计算*/
@@ -1556,15 +1543,10 @@
 }
 
 /*移动端选图方式：按钮缩小，固定适中间距并整体居中*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
+.shearphoto-mobile .shearphoto-selectbox {
 	/*按可用高度自动收紧间距，窄屏时三个入口不会被压扁或溢出*/
 	gap: 12px;
 	gap: clamp(8px, 6%, 40px);
-	padding: 0;
 	box-sizing: border-box;
 	position: absolute;
 	/*限宽后水平居中*/
@@ -1578,60 +1560,45 @@
 }
 
 /*移动端选图入口同样使用半透明面板，与桌面端保持一致*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox::before {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	transform: translate(-50%, -50%);
+.shearphoto-mobile .shearphoto-selectbox::before {
 	width: 240px;
 	height: 284px;
 	width: min(240px, calc(100% - 24px));
 	height: min(284px, calc(100% - 24px));
 	border: 1px solid rgba(255, 255, 255, .85);
-	border-radius: 8px;
 	background: rgba(255, 255, 255, .45);
-	box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
-	pointer-events: none;
 }
 
 /*没有相册 / 拍照入口时，面板按剩余入口数量收紧，避免大片空白*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2::before {
+.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2::before {
 	height: 212px;
 	height: min(212px, calc(100% - 24px));
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1::before {
+.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1::before {
 	height: 140px;
 	height: min(140px, calc(100% - 24px));
 }
 
-/*表单不参与布局，三个按钮直接作为弹性项排列*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox form {
-	display: contents;
-}
-
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-selectimage,
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-photoloading,
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-camerasimage {
+.shearphoto-mobile .shearphoto-selectimage,
+.shearphoto-mobile .shearphoto-photoloading,
+.shearphoto-mobile .shearphoto-camerasimage {
 	flex: 0 0 56px;
 	width: 168px;
 	height: 56px;
-	box-sizing: border-box;
 	/*移动端按钮更窄：减小左右内边距，图标同样靠左，文字过长省略*/
 	padding: 0 10px 0 12px;
-	font-size: 24px;
 	gap: 8px;
 	border-radius: 8px;
 	box-shadow: 1px 2px 5px rgba(62, 64, 68, .4);
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-entry-icon {
+.shearphoto-mobile .shearphoto-entry-icon {
 	width: 22px;
 	height: 22px;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-selectimage input {
+.shearphoto-mobile .shearphoto-selectimage input {
 	width: 100%;
 	height: 100%;
 	left: 0;
@@ -1640,24 +1607,16 @@
 
 /*按钮间距由 flex gap 控制*/
 
-/*移动端不保留 hover 边框，避免点按后按钮位移*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-selectimage:hover,
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-photoloading:hover,
-.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-camerasimage:hover {
-	outline: 0;
-	border: 0;
-}
-
 /*极窄视口优先保证截图区，特效栏暂时隐藏，避免编辑区被压到无法裁剪*/
 @media (max-width: 280px) {
-	.shearphoto-widget.shearphoto-mobile .shearphoto-effects {
+	.shearphoto-mobile .shearphoto-effects {
 		/*覆盖 JS 写入的内联 display，极窄视口强制收起特效栏，保证截图区可操作*/
 		display: none !important;
 	}
 }
 
 /*移动端：截图效果在左，截图区在右，工具条和预览占满整行*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-root {
+.shearphoto-mobile .shearphoto-root {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
@@ -1668,35 +1627,31 @@
 }
 
 /*让内部元素直接参与整行排版，工具条和预览才能拉满宽度*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-primary {
+.shearphoto-mobile .shearphoto-primary {
 	display: contents;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope {
+.shearphoto-mobile .shearphoto-scope {
 	order: 1;
 	flex: 0 0 auto;
 	float: none;
 	max-width: 100%;
-	margin: 0;
 	box-sizing: border-box;
-	/*禁止页面跟随手指左右/上下拖动*/
-	touch-action: none;
 }
 
 /*左侧特效栏存在时，截图区最大宽度扣除特效栏宽度，避免小数宽度把截图区挤到下一行*/
-.shearphoto-widget.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope {
+.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope {
 	max-width: calc(100% - var(--shearphoto-effects-width, 104px));
 }
 
 /*八个手柄加透明热区，手指更容易按住；只扩大命中范围，不改变 8×8 的视觉尺寸*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-handle {
+.shearphoto-mobile .shearphoto-movebox .shearphoto-handle {
 	overflow: visible;
 	touch-action: none;
-	-webkit-tap-highlight-color: transparent;
 }
 
 /*每个手柄约 46×46 的透明触摸区（Apple 建议不小于 44×44）*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-handle::after {
+.shearphoto-mobile .shearphoto-movebox .shearphoto-handle::after {
 	content: "";
 	position: absolute;
 	left: -18px;
@@ -1706,39 +1661,37 @@
 }
 
 /*四角优先于四边中点，热区重叠时确保角点仍可拖动*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-h-tl,
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-h-tr,
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-h-bl,
-.shearphoto-widget.shearphoto-mobile .shearphoto-scope .shearphoto-movebox .shearphoto-h-br {
+.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,
+.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,
+.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,
+.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br {
 	z-index: 106;
 }
 
 /*特效面板固定为左侧一列，宽度由 effectsWidth 解析结果决定，高度与截图区一致*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects {
+.shearphoto-mobile .shearphoto-effects {
 	order: 1;
 	flex: 0 0 var(--shearphoto-effects-width, 104px);
 	float: none;
 	width: var(--shearphoto-effects-width, 104px);
-	margin: 0;
-	overflow-x: hidden;
 	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
 	border: 1px solid rgba(255, 255, 255, .08);
 	border-radius: 10px;
 	box-shadow: 0 6px 18px rgba(15, 20, 28, .16);
-	box-sizing: border-box;
 }
 
 /*移动端 auto：不占固定 flex 宽度，截图区不再按固定特效栏宽度收窄*/
-.shearphoto-widget.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects {
+.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects {
 	flex: 0 0 auto;
 	width: auto;
 }
 
-.shearphoto-widget.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope {
+.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope {
 	max-width: 100%;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong {
+.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong {
 	position: sticky;
 	top: 0;
 	z-index: 2;
@@ -1749,19 +1702,15 @@
 	background: #262b34;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects a {
+.shearphoto-mobile .shearphoto-effects a {
 	height: 40px;
 	line-height: 40px;
 	padding: 0 25px 0 10px;
 	font-size: 12px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	-webkit-tap-highlight-color: transparent;
 }
 
 /*移动端没有真正的 hover，且部分浏览器点按后会残留 hover，选中项显式保持蓝色*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects a.Aclick {
+.shearphoto-mobile .shearphoto-effects a.Aclick {
 	background: #0E9BD1;
 	color: #FFF;
 	font-weight: 600;
@@ -1774,21 +1723,21 @@
 }
 
 /*窄栏里去掉圆点，文字左对齐更整齐*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects a::before {
+.shearphoto-mobile .shearphoto-effects a::before {
 	display: none;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar {
+.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar {
 	width: 4px;
 }
 
 /*预览图与 pc 端一致放在截图区右侧；未开启 mobilePreview 时隐藏*/
-.shearphoto-widget.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview {
+.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview {
 	/*覆盖 JS 写入的内联 display，未开启 mobilePreview 时强制隐藏预览*/
 	display: none !important;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-preview {
+.shearphoto-mobile .shearphoto-preview {
 	order: 1;
 	flex: 0 0 auto;
 	max-width: 100%;
@@ -1798,99 +1747,70 @@
 	align-self: flex-start;
 }
 
-/*预览框保持原固定宽高，图片在框内按原比例裁切，不能改成 auto 高度*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-preview a {
-	display: inline-block;
-	float: none;
-	margin: 0;
-	vertical-align: top;
-}
-
 /*工具条改网格：宽度跟随特效栏 + 编辑区，旋转/缩放/保存分别占一行*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar {
+.shearphoto-mobile .shearphoto-shearbar {
 	order: 2;
 	flex: 0 0 var(--shearphoto-mobile-row-width, 100%);
-	display: grid;
-	grid-template-columns: minmax(88px, 112px) minmax(24px, 1fr) minmax(88px, 112px);
-	grid-template-areas:
-		"left . right"
-		"zoom zoom zoom"
-		"save save save";
-	align-items: center;
-	gap: 12px 8px;
 	/*覆盖 JS 写入的内联 width（桌面工具条总宽），移动端按整行宽度排版*/
 	width: var(--shearphoto-mobile-row-width, 100%) !important;
 	max-width: 100%;
-	margin-left: 0;
 	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中；
 	  需要 !important 覆盖 JS 初始化写入的内联 margin-right: 0，否则预览显示时整条会往右偏*/
 	margin-right: var(--shearphoto-mobile-preview-offset, 0px) !important;
 	/*旋转按钮上下留白一致：行间距 12px + 缩放行内图标居中留出的 9px = 上方 21px，
 	  让左右旋转按钮到上方截图区与下方缩放图标的可见间隔相等*/
 	padding: 21px 0 0;
-	box-sizing: border-box;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-leftrotate,
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-rightrotate {
+.shearphoto-mobile .shearphoto-leftrotate,
+.shearphoto-mobile .shearphoto-rightrotate {
 	display: flex;
-	align-items: center;
-	justify-content: center;
 	float: none;
 	width: auto;
 	min-width: 0;
-	height: 44px;
 	padding: 0 6px;
-	margin: 0;
-	box-sizing: border-box;
 	font-size: 13px;
 	touch-action: manipulation;
-	-webkit-tap-highlight-color: transparent;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-leftrotate {
+.shearphoto-mobile .shearphoto-leftrotate {
 	grid-area: left;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-rightrotate {
+.shearphoto-mobile .shearphoto-rightrotate {
 	grid-area: right;
 }
 
 /*移动端整组（左右放大镜 + 缩放条）占满缩放行*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomgroup {
+.shearphoto-mobile .shearphoto-zoomgroup {
 	grid-area: zoom;
-	display: flex;
-	align-items: center;
 	gap: 6px;
 	width: 100%;
 	min-width: 0;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomdist {
-	float: none;
+.shearphoto-mobile .shearphoto-zoomdist {
 	flex: 1 1 auto;
-	width: auto;
 	min-width: 0;
 	max-width: none;
 	height: 40px;
 	min-height: 40px;
 	margin: 2px 0 0;
 	touch-action: none;
-	-webkit-tap-highlight-color: transparent;
 }
 
 /*移动端放大镜保持足够触摸面积*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoombtn {
+.shearphoto-mobile .shearphoto-zoombtn {
 	width: 32px;
 	height: 32px;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoombtn svg {
+.shearphoto-mobile .shearphoto-zoombtn svg {
 	width: 24px;
 	height: 24px;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar {
+.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar {
 	z-index: 3;
 	touch-action: none;
 	/*移动端轻微上移蓝色滑块，给下方中心三角留出空间*/
@@ -1899,7 +1819,7 @@
 
 /*移动端放大滑块触摸热区：纵向 44px 解决手指点不中 20px 高的小图，
   横向只扩到 28px，避免太宽后吃掉轨道左右两侧的点击跳转区域*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar::before {
+.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar::before {
 	content: "";
 	position: absolute;
 	left: 50%;
@@ -1910,56 +1830,45 @@
 }
 
 /*进度条在加高后的轨道里垂直居中，避免移动端看起来贴着顶部*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomdist .progress {
+.shearphoto-mobile .shearphoto-zoomdist .progress {
 	position: absolute;
 	left: 0;
 	right: 0;
 	top: 50%;
 	width: 100%;
 	height: 8px;
-	float: none;
 	margin-top: -4px;
 	z-index: 1;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoomcentre {
+.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre {
 	z-index: 2;
 	/*滑块上移 2px 后占 8~28px，中心三角再下移一点，二者不再重叠*/
 	top: 29px;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava {
+.shearphoto-mobile .shearphoto-psava {
 	grid-area: save;
-	display: flex;
 	/*移动端两个按钮之间同样拉开间隔，不贴在一起*/
 	gap: 32px;
-	align-items: center;
-	justify-content: center;
-	float: none;
-	clear: none;
 	width: 100%;
-	height: auto;
 	padding: 2px 0 0;
-	margin: 0;
-	box-sizing: border-box;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear {
+.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,
+.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear {
 	position: relative;
 	flex: 0 1 auto;
 	min-width: 0;
 	padding: 0 12px;
 	/*移动端宽度有限：文案过长时换行，不撑破工具条*/
 	white-space: normal;
-	margin-right: 0;
 	touch-action: manipulation;
-	-webkit-tap-highlight-color: transparent;
 }
 
 /*按钮本身是固定精灵图，用伪元素扩大点击热区而不改变外观*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg::after,
-.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear::after {
+.shearphoto-mobile .shearphoto-psava .shearphoto-againimg::after,
+.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear::after {
 	content: "";
 	position: absolute;
 	left: 0;
@@ -1969,21 +1878,19 @@
 }
 
 /*移动端相册居中显示：横向垂直都以插件为基准居中，视觉样式与桌面端保持一致*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-photoalbum {
+.shearphoto-mobile .shearphoto-photoalbum {
 	left: 50%;
 	right: auto;
 	top: 50%;
 	width: auto;
 	max-width: 100%;
-	height: auto;
 	max-height: 30vh;
 	max-height: 30dvh;
-	margin: 0;
 	transform: translate(-50%, -50%);
 }
 
 /*移动端改用 4 列并收紧间距，8 张图只占两行，避免相册卡片过高*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-photoalbum ul {
+.shearphoto-mobile .shearphoto-photoalbum ul {
 	grid-template-columns: repeat(4, 1fr);
 	gap: 6px;
 	padding: 8px;
@@ -1991,30 +1898,30 @@
 	max-height: calc(30dvh - 46px);
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-cambox {
+.shearphoto-mobile .shearphoto-cambox {
 	max-height: 90vh;
 	max-height: 90dvh;
 	overflow-y: auto;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar {
+.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar {
 	padding: 12px 16px 16px;
 }
 
 /*窄屏压缩“切换摄像头”按钮，给中间的拍照键留出居中空间*/
-.shearphoto-widget.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam {
+.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam {
 	min-width: 84px;
 	padding: 0 10px;
 	font-size: 12px;
 }
 
-.shearphoto-widget.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer {
+.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer {
 	width: 64px;
 }
 
 /*旧内核不支持 display:contents 时的降级布局，避免横向溢出和错位*/
 @supports not (display: contents) {
-	.shearphoto-widget.shearphoto-mobile .shearphoto-primary {
+	.shearphoto-mobile .shearphoto-primary {
 		display: flex;
 		flex-direction: column;
 		flex: 1 1 auto;
@@ -2024,20 +1931,20 @@
 		order: 1;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar {
+	.shearphoto-mobile .shearphoto-shearbar {
 		order: 2;
 	}
 }
 
 /*旧内核不支持 flex gap 时用 margin 兜底，避免按钮贴在一起*/
 @supports not (gap: 1px) {
-	.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox .shearphoto-photoloading,
-	.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox .shearphoto-camerasimage {
+	.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,
+	.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage {
 		margin-top: 28px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-photoloading,
-	.shearphoto-widget.shearphoto-mobile .shearphoto-selectbox .shearphoto-camerasimage {
+	.shearphoto-mobile .shearphoto-photoloading,
+	.shearphoto-mobile .shearphoto-camerasimage {
 		margin-top: 24px;
 	}
 
@@ -2050,8 +1957,8 @@
 		margin: 0 14px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn + .shearphoto-zoomdist,
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist + .shearphoto-zoombtn {
+	.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn + .shearphoto-zoomdist,
+	.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist + .shearphoto-zoombtn {
 		margin-left: 6px;
 	}
 
@@ -2059,7 +1966,7 @@
 		margin-right: 32px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg {
+	.shearphoto-mobile .shearphoto-psava .shearphoto-againimg {
 		margin-right: 16px;
 	}
 }
@@ -2106,13 +2013,13 @@
 		margin-right: 0;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-photoalbum ul li {
+	.shearphoto-mobile .shearphoto-photoalbum ul li {
 		width: calc(25% - 4.5px);
 		margin-right: 6px;
 		margin-bottom: 6px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n) {
+	.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n) {
 		margin-right: 0;
 	}
 
@@ -2121,30 +2028,30 @@
 		justify-content: space-between;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar {
+	.shearphoto-mobile .shearphoto-shearbar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-leftrotate {
+	.shearphoto-mobile .shearphoto-leftrotate {
 		order: 1;
 		flex: 0 1 112px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-rightrotate {
+	.shearphoto-mobile .shearphoto-rightrotate {
 		order: 2;
 		flex: 0 1 112px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-zoomgroup {
+	.shearphoto-mobile .shearphoto-zoomgroup {
 		order: 3;
 		flex: 0 0 100%;
 		margin-top: 12px;
 	}
 
-	.shearphoto-widget.shearphoto-mobile .shearphoto-shearbar .shearphoto-psava {
+	.shearphoto-mobile .shearphoto-psava {
 		order: 4;
 		flex: 0 0 100%;
 		margin-top: 12px;
@@ -2168,4 +2075,16 @@ html.shearphoto-touch-gesture body {
 .shearphoto-widget.shearphoto-saving .shearphoto-shearbar,
 .shearphoto-widget.shearphoto-saving .shearphoto-shearbar * {
 	cursor: not-allowed;
+}
+
+/*尊重系统减少动态效果设置：动画与过渡收缩到最短，不阻塞操作*/
+@media (prefers-reduced-motion: reduce) {
+	.shearphoto-widget,
+	.shearphoto-widget *,
+	.shearphoto-widget *::before,
+	.shearphoto-widget *::after {
+		animation-duration: .01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: .01ms !important;
+	}
 }
