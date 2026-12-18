@@ -21,7 +21,7 @@ import { SETTINGS, urlToFile } from "./settings.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /*样式源文件由 SETTINGS.coreCssUrl 指定，按 urlMap 反查物理路径，改地址不用改脚本*/
 const cssFile = path.resolve(root, urlToFile(SETTINGS.coreCssUrl));
-const coreFile = path.join(root, "shearphoto_common/core/ShearPhoto.js");
+const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const START = "/*__SHEARPHOTO_CSS_START__*/";
 const END = "/*__SHEARPHOTO_CSS_END__*/";
 const checkOnly = process.argv.indexOf("--check") >= 0;
@@ -78,4 +78,4 @@ if (checkOnly) {
 	process.exit(1);
 }
 fs.writeFileSync(coreFile, next);
-console.log("[css-merge] 已合并：" + css.length + " 字节样式写入 ShearPhoto.js");
+console.log("[css-merge] 已合并：" + css.length + " 字节样式写入 shearphoto.js");

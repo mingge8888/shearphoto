@@ -1,8 +1,8 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
 (function (g) {
-	const SP = g.ShearPhoto;
+	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 ShearPhoto.js 之后");
+		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("en", {
@@ -103,7 +103,7 @@
 		"error.image.wrongFile": "Please choose a valid image",
 		"error.init.container": "ShearPhoto: please provide a valid container to init",
 		"error.init.containerScope": "ShearPhoto: missing container or scope object",
-		"error.init.destroyed": "ShearPhoto: the instance was destroyed; create a new ShearPhoto",
+		"error.init.destroyed": "ShearPhoto: the instance was destroyed; create a new shearphoto",
 		"error.init.duplicated": "ShearPhoto: the instance is already initialized; call destroy() before re-initializing",
 		"error.init.invalid": "ShearPhoto: invalid init arguments",
 		"error.init.outputSizes": "ShearPhoto: init requires outputSizes (array of output size limits, e.g. [250, 100, 50])",

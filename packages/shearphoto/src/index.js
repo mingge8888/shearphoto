@@ -9,8 +9,8 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from 
 import "../../../shearphoto_common/static/css/ShearPhoto.css";
 
 function loadCore() {
-	return import("../../../shearphoto_common/core/ShearPhoto.js").then(function(mod) {
-		installPluginLoader(window.ShearPhoto);
+	return import("../../../shearphoto_common/core/shearphoto.js").then(function(mod) {
+		installPluginLoader(window.shearphoto);
 		return mod;
 	});
 }
@@ -72,7 +72,7 @@ function installPluginLoader(Core) {
 /*效果引擎按需加载：走核心默认实现，从 pluginUrl 指向的模块目录加载 shearphoto-effects.js。
   不再内置 ESM 兜底：与 gif / heic 保持一致，三者都依赖同一个模块目录*/
 export function loadEffects() {
-	var Core = typeof window !== "undefined" ? window.ShearPhoto : null;
+	var Core = typeof window !== "undefined" ? window.shearphoto : null;
 	if (!Core || typeof Core.loadEffects !== "function") {
 		return Promise.reject(new Error("ShearPhoto: 核心文件未就绪"));
 	}
@@ -83,7 +83,7 @@ export function loadEffects() {
 var pendingLanguages = [];
 
 export function addLang(code, dict) {
-	var Core = typeof window !== "undefined" ? window.ShearPhoto : null;
+	var Core = typeof window !== "undefined" ? window.shearphoto : null;
 	if (Core && typeof Core.addLang === "function") Core.addLang(code, dict);
 	else pendingLanguages.push([code, dict]);
 	return dict;
@@ -117,7 +117,7 @@ export var ShearPhoto = defineComponent({
 		onMounted(function() {
 			loadCore().then(function() {
 				if (disposed || !mount.value) return;
-				var Core = window.ShearPhoto;
+				var Core = window.shearphoto;
 				if (!Core) throw new Error("ShearPhoto: 核心文件加载失败");
 				/*先把静态导入的语言包写入核心，init 的 lang 参数才能直接生效*/
 				applyLanguages(Core);

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * ESM 产物生成：从 shearphoto_common/core/ShearPhoto.js 生成同目录的 ShearPhoto.esm.js。
+ * ESM 产物生成：从 shearphoto_common/core/shearphoto.js 生成同目录的 shearphoto.esm.js。
  *
  * 变换只有三处（其余逐字节保留，保证浏览器与模块两条入口跑同一份实现）：
- *   1. 尾部挂载 window.ShearPhoto = ShearPhoto 改为 IIFE 返回，模块末尾 export default；
- *   2. 内部的 window.ShearPhoto.X 引用同步改为 ShearPhoto.X（不改名、不改逻辑）；
+ *   1. 尾部挂载 window.shearphoto = shearphoto 改为 IIFE 返回，模块末尾 export default；
+ *   2. 内部的 window.shearphoto.X 引用同步改为 shearphoto.X（不改名、不改逻辑）；
  *   3. 文件头插入“自动生成”标记，避免把产物当源码手改。
  *
  * 用法：
- *   node tools/build-esm.mjs          重新生成 ShearPhoto.esm.js
+ *   node tools/build-esm.mjs          重新生成 shearphoto.esm.js
  *   node tools/build-esm.mjs --check  只校验产物是否与源码同步（verify 用）
  */
 import fs from "node:fs";
@@ -16,12 +16,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sourceFile = path.join(root, "shearphoto_common/core/ShearPhoto.js");
-const targetFile = path.join(root, "shearphoto_common/core/ShearPhoto.esm.js");
+const sourceFile = path.join(root, "shearphoto_common/core/shearphoto.js");
+const targetFile = path.join(root, "shearphoto_common/core/shearphoto.esm.js");
 const checkOnly = process.argv.indexOf("--check") >= 0;
 
-const GENERATED_MARK = "/* 本文件由 tools/build-esm.mjs 从 ShearPhoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/";
-const MOUNT_LINE = "window.ShearPhoto = ShearPhoto;";
+const GENERATED_MARK = "/* 本文件由 tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/";
+const MOUNT_LINE = "window.shearphoto = shearphoto;";
 const IIFE_HEAD = "(function(window) {";
 const IIFE_TAIL = "})(window);";
 const EXPORT_BLOCK = [
@@ -41,7 +41,7 @@ const EXPORT_BLOCK = [
 function build() {
 	const source = fs.readFileSync(sourceFile, "utf8");
 	if (source.indexOf(GENERATED_MARK) >= 0) {
-		throw new Error("源码里出现了生成标记：请确认没有把 ShearPhoto.esm.js 的内容写回 ShearPhoto.js");
+		throw new Error("源码里出现了生成标记：请确认没有把 shearphoto.esm.js 的内容写回 shearphoto.js");
 	}
 	/*锚点必须唯一：源码结构变了就让构建直接失败，避免生成一个“看起来对”的残件*/
 	const mounts = source.split(MOUNT_LINE).length - 1;
@@ -53,10 +53,10 @@ function build() {
 	}
 
 	let code = source.replace(MOUNT_LINE + "\n", "");
-	code = code.replace(/\bwindow\.ShearPhoto\b(?![\w$])/g, "ShearPhoto");
+	code = code.replace(/\bwindow\.shearphoto\b(?![\w$])/g, "shearphoto");
 	code = code.replace(IIFE_HEAD, "const __ShearPhotoCore = " + IIFE_HEAD);
 	/*IIFE 返回核心构造器，模块末尾统一导出，浏览器全局挂载在 ESM 里不再发生*/
-	code = code.slice(0, code.lastIndexOf(IIFE_TAIL)) + "\treturn ShearPhoto;\n" + code.slice(code.lastIndexOf(IIFE_TAIL));
+	code = code.slice(0, code.lastIndexOf(IIFE_TAIL)) + "\treturn shearphoto;\n" + code.slice(code.lastIndexOf(IIFE_TAIL));
 	/*自动生成标记插在版权注释之后，保持版权与联系方式仍然醒目*/
 	const licenseEnd = code.indexOf(" */\n");
 	if (licenseEnd < 0) throw new Error("未找到文件头版权注释");
@@ -70,11 +70,11 @@ const output = build();
 if (checkOnly) {
 	const current = fs.existsSync(targetFile) ? fs.readFileSync(targetFile, "utf8") : "";
 	if (current !== output) {
-		console.error("[build-esm] ShearPhoto.esm.js 与源码不同步：执行 npm run build:esm 重新生成");
+		console.error("[build-esm] shearphoto.esm.js 与源码不同步：执行 npm run build:esm 重新生成");
 		process.exit(1);
 	}
 	console.log("[build-esm] ESM 产物同步：" + output.length + " 字节");
 	process.exit(0);
 }
 fs.writeFileSync(targetFile, output);
-console.log("[build-esm] 已生成 ShearPhoto.esm.js：" + output.length + " 字节");
+console.log("[build-esm] 已生成 shearphoto.esm.js：" + output.length + " 字节");

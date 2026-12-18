@@ -1,8 +1,8 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
 (function (g) {
-	const SP = g.ShearPhoto;
+	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 ShearPhoto.js 之后");
+		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("ru", {

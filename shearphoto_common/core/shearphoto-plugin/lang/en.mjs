@@ -97,7 +97,7 @@ const dict = {
 	"error.image.wrongFile": "Please choose a valid image",
 	"error.init.container": "ShearPhoto: please provide a valid container to init",
 	"error.init.containerScope": "ShearPhoto: missing container or scope object",
-	"error.init.destroyed": "ShearPhoto: the instance was destroyed; create a new ShearPhoto",
+	"error.init.destroyed": "ShearPhoto: the instance was destroyed; create a new shearphoto",
 	"error.init.duplicated": "ShearPhoto: the instance is already initialized; call destroy() before re-initializing",
 	"error.init.invalid": "ShearPhoto: invalid init arguments",
 	"error.init.outputSizes": "ShearPhoto: init requires outputSizes (array of output size limits, e.g. [250, 100, 50])",
@@ -164,11 +164,11 @@ const dict = {
 /* 全局登记：模块脚本在同一页面只会执行一次；开发热更新或页面出现第二个核心时，
    核心按需加载可以从登记表补注册，不会因为模块被浏览器按 URL 去重而“加载后未注册”。*/
 if (typeof window !== "undefined") {
-	const ns = window.shearphoto || (window.shearphoto = {});
+	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["en"] = dict;
-	if (window.ShearPhoto && typeof window.ShearPhoto.addLang === "function") {
-		window.ShearPhoto.addLang("en", dict);
+	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+		window.shearphoto.addLang("en", dict);
 	}
 }
 export default dict;

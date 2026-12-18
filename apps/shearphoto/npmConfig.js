@@ -8,7 +8,7 @@
 export const NPM_CONFIG = {
 	/*核心脚本的对外地址（URL 完整路径）：目录部分用来在 urlMap 里认出核心目录，
 	  同时也是构建时运行时模块的落点前缀；改这里要同步改 urlMap 里的值，两处必须一致*/
-	coreJsUrl: "/js/ShearPhoto.js",
+	coreJsUrl: "/js/shearphoto.js",
 
 	/*运行时模块目录（相对仓库根目录的完整路径）：构建时插件 chunk 输出到 <核心前缀>/<目录名>，
 	  dev 下由 urlMap 的核心映射直接读取；目录改名后构建输出自动跟随*/

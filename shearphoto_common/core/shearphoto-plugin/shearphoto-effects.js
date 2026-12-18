@@ -4,7 +4,7 @@ if (typeof window === "undefined") {
  * ShearPhoto 特效 Worker
  * 把 alloyimage 的像素处理移出主线程，避免切换特效时界面阻塞。
  */
-self.ShearPhoto = self.ShearPhoto || function() {};
+self.shearphoto = self.shearphoto || function() {};
 
 /* shearphoto-effects.js 依赖 document / getComputedStyle，这里提供最小 shim */
 self.document = {
@@ -53,8 +53,8 @@ try {
 				}
 			};
 			/*skipInit：内部克隆等随后会整块覆盖像素的场景，跳过填色与整图回读，省一次全尺寸 getImageData*/
-			ShearPhoto[a] = function(b, c, d, skipInit) {
-				if (!(this instanceof ShearPhoto[a])) return new ShearPhoto[a](b, c, d, skipInit);
+			shearphoto[a] = function(b, c, d, skipInit) {
+				if (!(this instanceof shearphoto[a])) return new shearphoto[a](b, c, d, skipInit);
 				this.startTime = Date.now();
 				var e = document.createElement("canvas"),
 					f = e.getContext("2d", { willReadFrequently: true }),
@@ -83,11 +83,11 @@ try {
 				this.name = a + "_" + Math.random();
 				this.canvas.id = this.name;
 				this.layers = [];
-			}, ShearPhoto[a].module = function(a, c) {
+			}, shearphoto[a].module = function(a, c) {
 				b.module(a, c);
-			}, ShearPhoto[a].dorsyMath = function() {
+			}, shearphoto[a].dorsyMath = function() {
 				return b.lib.dorsyMath;
-			}, ShearPhoto[a].prototype = {
+			}, shearphoto[a].prototype = {
 				act: function(a) {
 					var c = Array.prototype.slice.call(arguments, 1);
 					return b.reflect(a, this.imgData, c), this;
@@ -107,7 +107,7 @@ try {
 					a[b - 1] && 1 == a[b - 1][0].type && delete a[b - 1];
 				},
 				show: function(b, c) {
-					var d, e, f, g, h = new ShearPhoto[a](this.canvas.width, this.canvas.height);
+					var d, e, f, g, h = new shearphoto[a](this.canvas.width, this.canvas.height);
 					for (h.add(this, "正常", 0, 0, c), this.tempPsLib = h, d = 0; d < this.layers.length; d++) e = this.layers[d],
 						f = e[0].layers, g = e[0], f[f.length - 1] && 1 == f[f.length - 1][0].type && (g = f[f.length - 1][0]),
 						h.add(g, e[1], e[2], e[3], c);
@@ -141,7 +141,7 @@ try {
 					return this.layers.push([a, b, c, d]), this;
 				},
 				clone: function() {
-					var b = new ShearPhoto[a](this.canvas.width, this.canvas.height, null, true);
+					var b = new shearphoto[a](this.canvas.width, this.canvas.height, null, true);
 					/*直接复制像素缓冲，避免 putImageData + getImageData 的两次整图拷贝*/
 					b.imgData.data.set(this.imgData.data);
 					return b;
@@ -160,7 +160,7 @@ try {
 					var d, e, f, g, h, out;
 					if (!this.layers.length) return c ? (this.context.putImageData(this.imgData, 0, 0),
 						this.canvas.toDataURL(c, .9)) : (this.context.putImageData(this.imgData, 0, 0), this.canvas.toDataURL());
-					for (d = new ShearPhoto[a](this.canvas.width, this.canvas.height), d.add(this, "正常", 0, 0, b),
+					for (d = new shearphoto[a](this.canvas.width, this.canvas.height), d.add(this, "正常", 0, 0, b),
 						this.tempPsLib = d, e = 0; e < this.layers.length; e++) f = this.layers[e], g = f[0].layers,
 						h = f[0], g[g.length - 1] && 1 == g[g.length - 1][0].type && (h = g[g.length - 1][0]),
 						d.add(h, f[1], f[2], f[3], b);
@@ -194,7 +194,7 @@ try {
 			};
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("ImageEnhance", function() {
+			shearphoto[a].module("ImageEnhance", function() {
 				return {
 					/*恒等变换：无需遍历像素*/
 					process: function(a) {
@@ -204,7 +204,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("addLayer", function() {
+			shearphoto[a].module("addLayer", function() {
 				/*混合模式在循环外解析成函数一次，避免逐像素逐通道做字符串 switch*/
 				var BLENDS = {
 					"正常": function(x, y) { return y; },
@@ -269,7 +269,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("brightness", function() {
+			shearphoto[a].module("brightness", function() {
 				return {
 					process: function(a, b) {
 						var c = a.data,
@@ -289,7 +289,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("applyMatrix", function(a) {
+			shearphoto[a].module("applyMatrix", function(a) {
 				return {
 					process: function(b) {
 						var c, d, e, f, g, h, i, j, k, l, m, n, o, p;
@@ -315,7 +315,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("config", function() {
+			shearphoto[a].module("config", function() {
 				var a = {
 						"灰度处理": "toGray",
 						"反色": "toReverse",
@@ -361,7 +361,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("corrode", function() {
+			shearphoto[a].module("corrode", function() {
 				return {
 					process: function(a, b) {
 						var c, d, e, f, g, h, i, j, k;
@@ -376,7 +376,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("curve", function(a) {
+			shearphoto[a].module("curve", function(a) {
 				return {
 					process: function(b, c) {
 						var fn = a.lib.dorsyMath.lagrange(c[0], c[1]),
@@ -395,7 +395,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("darkCorner", function(a) {
+			shearphoto[a].module("darkCorner", function(a) {
 				return {
 					process: function(b, c) {
 						var d = parseInt(c[0]) || 3,
@@ -424,7 +424,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("dorsyMath", function(a) {
+			shearphoto[a].module("dorsyMath", function(a) {
 				var b = {
 					FFT1: function(a) {
 						function c() {
@@ -656,7 +656,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("dotted", function(a) {
+			shearphoto[a].module("dotted", function(a) {
 				return {
 					process: function(b, c) {
 						var d = parseInt(c[0]) || 1,
@@ -683,7 +683,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("easy", function() {
+			shearphoto[a].module("easy", function() {
 				/*特效函数表只构建一次，避免每次 ps() 重建 14 个闭包*/
 				var fns = {
 							softenFace: function() {
@@ -705,7 +705,7 @@ try {
 								return this.add(a.act("高斯模糊", 6), "变暗");
 							},
 							vintage: function() {
-								return this.act("灰度处理").add(ShearPhoto[a](this.canvas.width, this.canvas.height, "#808080").act("添加杂色").act("高斯模糊", 4).act("色相/饱和度调节", 32, 19, 0, !0), "叠加");
+								return this.act("灰度处理").add(shearphoto[a](this.canvas.width, this.canvas.height, "#808080").act("添加杂色").act("高斯模糊", 4).act("色相/饱和度调节", 32, 19, 0, !0), "叠加");
 							},
 							gray: function() {
 								return this.act("灰度处理");
@@ -731,7 +731,7 @@ try {
 								return this.add(a, "线性光");
 							},
 							rough: function() {
-								return this.add(ShearPhoto[a](this.canvas.width, this.canvas.height, "#000").act("喷点").act("反色").act("浮雕效果"), "叠加");
+								return this.add(shearphoto[a](this.canvas.width, this.canvas.height, "#000").act("喷点").act("反色").act("浮雕效果"), "叠加");
 							}
 				};
 				return {
@@ -742,7 +742,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("embossment", function() {
+			shearphoto[a].module("embossment", function() {
 				return {
 					process: function(a) {
 						var b = a.data, c = a.width,
@@ -763,7 +763,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("gaussBlur", function() {
+			shearphoto[a].module("gaussBlur", function() {
 				return {
 					process: function(a, b, c) {
 						var d, e, f, g, h, i, j = a.data,
@@ -793,7 +793,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("borderline", function(a) {
+			shearphoto[a].module("borderline", function(a) {
 				return {
 					process: function(b) {
 						return a.lib.dorsyMath.applyMatrix(b, [0, 1, 0, 1, -4, 1, 0, 1, 0], 250);
@@ -802,7 +802,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("mosaic", function() {
+			shearphoto[a].module("mosaic", function() {
 				return {
 					process: function(a, b) {
 						var c = parseInt(b[0]) || 3,
@@ -832,7 +832,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("noise", function() {
+			shearphoto[a].module("noise", function() {
 				return {
 					process: function(a, b) {
 						var c = parseInt(b[0]) || 100,
@@ -849,7 +849,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("oilPainting", function() {
+			shearphoto[a].module("oilPainting", function() {
 				return {
 					process: function(a, b) {
 						var c = parseInt(b[0]) || 16,
@@ -865,7 +865,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("setHSI", function(a) {
+			shearphoto[a].module("setHSI", function(a) {
 				return {
 					process: function(b, c) {
 						c[0] = c[0] / 180 * Math.PI;
@@ -886,7 +886,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("sharp", function() {
+			shearphoto[a].module("sharp", function() {
 				return {
 					process: function(a, b) {
 						var c = b[0] || .6, d = a.data, e = a.width,
@@ -908,7 +908,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("toGray", function() {
+			shearphoto[a].module("toGray", function() {
 				return {
 					process: function(a) {
 						var b, c, d, e;
@@ -920,7 +920,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("toReverse", function() {
+			shearphoto[a].module("toReverse", function() {
 				return {
 					process: function(a) {
 						for (var b = a.data, c = 0, d = b.length; d > c; c += 4) b[c] = 255 - b[c], b[c + 1] = 255 - b[c + 1],
@@ -931,7 +931,7 @@ try {
 			});
 		}("psLib"),
 		function(a) {
-			ShearPhoto[a].module("toThresh", function(a) {
+			shearphoto[a].module("toThresh", function(a) {
 				return {
 					process: function(b, c) {
 						var d, e, t;
@@ -951,15 +951,15 @@ try {
 } catch (e) {}
 /*页面级登记：引擎挂在核心构造器上；第二个核心或模块被浏览器按 URL 去重时，
   核心可以从这里零请求补挂，不会出现“脚本执行过但当前核心没有 psLib”*/
-if (typeof window !== "undefined" && window.ShearPhoto && window.ShearPhoto.psLib) {
-	const namespace = window.shearphoto || (window.shearphoto = {});
-	namespace.psLib = window.ShearPhoto.psLib;
+if (typeof window !== "undefined" && window.shearphoto && window.shearphoto.psLib) {
+	const namespace = window.shearphotos || (window.shearphotos = {});
+	namespace.psLib = window.shearphoto.psLib;
 }
 })();
 
 /*--------------------------特效引擎（页面侧编排）开始-------------------------------------------------------------------------------
  * 核心只调用这里的接口：Worker 优先、主线程 psLib 兜底、结果统一转画布。
- * 所有与 psLib / 特效 Worker 打交道的编排都集中在本文件，ShearPhoto.js 保持接口调用。
+ * 所有与 psLib / 特效 Worker 打交道的编排都集中在本文件，shearphoto.js 保持接口调用。
  * 本段在 Worker 里同样会被引入，所以加载期不碰 document，页面登记只在 window 下执行。
  */
 (function(global) {
@@ -974,16 +974,16 @@ if (typeof window !== "undefined" && window.ShearPhoto && window.ShearPhoto.psLi
 
 	/*主线程像素引擎：优先当前核心，其次页面级登记（第二个核心按 URL 去重时的补挂）*/
 	function psLib() {
-		const core = global.ShearPhoto;
+		const core = global.shearphoto;
 		if (core && typeof core.psLib === "function") return core.psLib;
-		const namespace = global.shearphoto;
+		const namespace = global.shearphotos;
 		return namespace && typeof namespace.psLib === "function" ? namespace.psLib : null;
 	}
 
 	function worker() {
 		/*优先用核心注入的访问器：核心换 Worker 实现或做能力探测时，引擎跟着走*/
 		if (HOST && typeof HOST.worker === "function") return HOST.worker();
-		const core = global.ShearPhoto;
+		const core = global.shearphoto;
 		return core && core.effectWorker ? core.effectWorker : null;
 	}
 
@@ -1179,7 +1179,7 @@ if (typeof window !== "undefined" && window.ShearPhoto && window.ShearPhoto.psLi
 	  这里不用事件：loadEffects 命中“脚本已被另一个核心按 URL 去重加载”时不会再执行本文件，
 	  事件无法补发；命名空间登记能保证第二个核心零请求取回同一个引擎。*/
 	if (typeof window !== "undefined") {
-		const namespace = window.shearphoto || (window.shearphoto = {});
+		const namespace = window.shearphotos || (window.shearphotos = {});
 		namespace.effectsEngine = {
 			attach: attach,
 			available: available,
@@ -1328,7 +1328,7 @@ function gifCanvasFromRaw(raw) {
   源像素必须先复制一份，避免特效原地修改污染解码缓存*/
 function gifFrameEffect(raw, name) {
 	ensureEffects();
-	const AP = self.ShearPhoto.psLib(raw.width, raw.height, null, true);
+	const AP = self.shearphoto.psLib(raw.width, raw.height, null, true);
 	let result;
 	AP.imgData = new ImageData(new Uint8ClampedArray(raw.data), raw.width, raw.height);
 	result = name === "原图" ? AP : AP.ps(name);
@@ -1699,7 +1699,7 @@ function processEffect(data) {
 	let AP;
 	try {
 		ensureEffects();
-		AP = self.ShearPhoto.psLib(data.bitmap);
+		AP = self.shearphoto.psLib(data.bitmap);
 	} finally {
 		/*位图已经绘制到离屏 canvas，及时释放，避免连续切换特效时堆积内存*/
 		if (data.bitmap && typeof data.bitmap.close === "function") data.bitmap.close();

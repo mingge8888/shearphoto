@@ -5,7 +5,7 @@ ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、H
 在线演示：<https://mingge8888.github.io/shearphoto/>
 
 - Vue 3
-- 原生 `index.html` 仍然可以直接使用 `ShearPhoto.js`
+- 原生 `index.html` 仍然可以直接使用 `shearphoto.js`
 - npm 包内包含核心、全部运行时模块（动态 import 按需加载）与样式，装完即用
 - 特效优先在 Web Worker 中处理，不阻塞界面
 - 视口宽度 ≤ 760px 时自动收缩编辑区，截图效果固定在左侧，可通过 `mobile` / `mobileBreakpoint` 调整
@@ -20,7 +20,7 @@ ShearPhoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、H
 
 | 分类 | 示例 | 说明 | 地址 |
 | --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
+| 原生 `<script>` | `index.html` | 直接引入 `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
 | Vue 3（单文件组件） | `index.vue` | 通过 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
@@ -39,7 +39,7 @@ npm install shearphoto
 
 npm 用户不需要任何部署：特效、GIF、HEIC 与语言包都由包内动态 `import()` 按需加载，地址由打包器决定。
 特效 Worker 同样随包自带，运行时自动创建（Blob 地址），不需要部署 Worker 文件或做任何额外配置；浏览器不支持或被 CSP 拦截时会自动回退主线程。
-`pluginUrl` 只在原生 `<script>` 引入 `ShearPhoto.js` 时才需要，默认 `"shearphoto-plugin"` 相对核心 JS 地址解析（即核心同级的 `plugin/`），也可写根路径或 CDN 地址。
+`pluginUrl` 只在原生 `<script>` 引入 `shearphoto.js` 时才需要，默认 `"shearphoto-plugin"` 相对核心 JS 地址解析（即核心同级的 `plugin/`），也可写根路径或 CDN 地址。
 
 原生用法需要的目录结构：
 
@@ -294,7 +294,7 @@ photoRef.value.instance;
 ## 资源和后端
 
 npm 包自带核心、样式与全部运行时模块（`dist/chunks/`），装完即可用，不需要部署任何静态资源。
-只有原生 `<script src="ShearPhoto.js">` 用法才需要把仓库里的 `shearphoto_common/core/shearphoto-plugin` 放到核心同级的 `plugin/` 目录（或自行指定 `pluginUrl`）。
+只有原生 `<script src="shearphoto.js">` 用法才需要把仓库里的 `shearphoto_common/core/shearphoto-plugin` 放到核心同级的 `plugin/` 目录（或自行指定 `pluginUrl`）。
 
 ```text
 shearphoto_common/
@@ -351,7 +351,7 @@ const options = {
 
 ## SSR
 
-组件本身可以在 SSR 中导入，核心 `ShearPhoto.js` 会在组件挂载后动态加载，不会在服务端访问 `window`。
+组件本身可以在 SSR 中导入，核心 `shearphoto.js` 会在组件挂载后动态加载，不会在服务端访问 `window`。
 
 如果使用 Nuxt 等框架，建议仍然使用客户端渲染：
 

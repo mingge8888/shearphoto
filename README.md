@@ -28,7 +28,7 @@
 
 ShearPhoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
 
-> **插件核心源代码：`shearphoto_common/core/ShearPhoto.js`**
+> **插件核心源代码：`shearphoto_common/core/shearphoto.js`**
 >
 > **整个 ShearPhoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `shearphoto-effects.js`、GIF 编解码 `shearphoto-gif.js`、HEIC 解码器 `shearphoto-heic.js` 由它按需加载。
 
@@ -93,8 +93,8 @@ npm install shearphoto
 
 | 分类 | 示例 | 说明 | 在线 | 本地地址 |
 | --- | --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `ShearPhoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
-| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `ShearPhoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
+| 原生 `<script>` | `index.html` | 直接引入 `ShearPhoto.css` + `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
+| ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `shearphoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
@@ -163,7 +163,7 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 
 ```html
 <link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
-<script src="shearphoto_common/core/ShearPhoto.js"></script>
+<script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
 ### 2. 准备容器
@@ -176,8 +176,8 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 
 ```html
 <script>
-  window.ShearPhoto.MINGGE(function () {
-    var photo = new ShearPhoto;
+  window.shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
     photo.init({
       container: "my-photo",
       //输出尺寸上限：必填
@@ -188,15 +188,15 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 </script>
 ```
 
-> `ShearPhoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
+> `shearphoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
 > `shearphoto-effects.js` 和 `shearphoto-effects-worker.js` 不需要首屏引入，首次使用特效时会自动加载。
 > `shearphoto-heic.js` 同样不需要首屏引入，只有第一次导入 HEIC / HEIF 图片时才会加载。
-> 若不需要等待 DOM 就绪，可省略 `MINGGE`，直接 `new ShearPhoto` 后调用 `init`。
+> 若不需要等待 DOM 就绪，可省略 `MINGGE`，直接 `new shearphoto` 后调用 `init`。
 
 插件加载完毕时会触发 `ready`，参数是实例本身；用参数回调或事件注册都可以：
 
 ```js
-var photo = new ShearPhoto;
+var photo = new shearphoto;
 photo.on("ready", function (instance) {
   //instance === photo，插件已经初始化完成
 });
@@ -225,10 +225,10 @@ photo.run("photo/1.jpg");
 <link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
 
 <script type="module">
-  import ShearPhoto from "./shearphoto_common/core/ShearPhoto.esm.js";
+  import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
 
-  ShearPhoto.MINGGE(function () {
-    var photo = new ShearPhoto;
+  shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
     photo.init({
       container: "my-photo",
       //输出尺寸上限：必填
@@ -242,23 +242,23 @@ photo.run("photo/1.jpg");
 ESM 入口同时提供命名导出：
 
 ```js
-import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/core/ShearPhoto.esm.js";
+import shearphoto, { Camera, MyAjax } from "./shearphoto_common/core/shearphoto.esm.js";
 ```
 
-`ShearPhoto.esm.js` 与 `ShearPhoto.js` 功能完全一致，只是导出方式改为 ESM；直接引入即可，不需要自行生成。
+`shearphoto.esm.js` 与 `shearphoto.js` 功能完全一致，只是导出方式改为 ESM；直接引入即可，不需要自行生成。
 
 Vite / Webpack 中可以直接引用，或配置别名：
 
 ```js
-import ShearPhoto from "@/shearphoto_common/core/ShearPhoto.esm.js";
+import shearphoto from "@/shearphoto_common/core/shearphoto.esm.js";
 ```
 
 注意：
 
 - CSS 仍需单独引入；
 - ESM 入口依赖 `window` 和 DOM，不支持 SSR；
-- ESM 入口不再写 `window.ShearPhoto`，请使用默认导出的构造器；
-- 同一页面不要同时加载 `ShearPhoto.js` 和 `ShearPhoto.esm.js`，否则核心会重复执行；
+- ESM 入口不再写 `window.shearphoto`，请使用默认导出的构造器；
+- 同一页面不要同时加载 `shearphoto.js` 和 `shearphoto.esm.js`，否则核心会重复执行；
 - 完整示例见 [index-module.html](index-module.html)。
 
 ---
@@ -376,11 +376,11 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 
 ## 参数总览
 
-原生通过 `photo.init(options)` 传入参数，Vue 通过组件的 `:options` 传入；未传的参数使用 `window.ShearPhoto.defaults` 中的默认值。同一个实例只能初始化一次；需要重新初始化时请先 `destroy()`，再 `new ShearPhoto`。
+原生通过 `photo.init(options)` 传入参数，Vue 通过组件的 `:options` 传入；未传的参数使用 `window.shearphoto.defaults` 中的默认值。同一个实例只能初始化一次；需要重新初始化时请先 `destroy()`，再 `new shearphoto`。
 
 > 文中示例为突出当前参数，可能省略 `container`、`pluginUrl`、`uploadUrl`；实际调用时请按[快速开始](#快速开始)补齐：`container` 在 `init` 时必填，`uploadUrl` 在保存时必填（`localSave: true` 时不需要）。
 >
-> 文档约定：类型中的 `|` 表示任选其一；默认值列与 `window.ShearPhoto.defaults` 保持一致；标为「必填」的参数必须在 `init` 时提供；`false` 通常表示关闭对应功能，具体以该参数的说明为准。
+> 文档约定：类型中的 `|` 表示任选其一；默认值列与 `window.shearphoto.defaults` 保持一致；标为「必填」的参数必须在 `init` 时提供；`false` 通常表示关闭对应功能，具体以该参数的说明为准。
 
 ### 基础与挂载
 
@@ -509,9 +509,9 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 `zh` 以外的语言包放在 `shearphoto_common/core/shearphoto-plugin/lang/` 下，由核心按需加载，不需要手动引入：
 
 ```html
-<script src="shearphoto_common/core/ShearPhoto.js"></script>
+<script src="shearphoto_common/core/shearphoto.js"></script>
 <script>
-  var photo = new ShearPhoto;
+  var photo = new shearphoto;
   photo.init({
     container: "my-photo",
     outputSizes: [250, 100, 50],
@@ -520,11 +520,11 @@ photoRef.value.instance;                //原始 ShearPhoto 实例
 </script>
 ```
 
-`init({ lang })` 或切换语言时，核心只按需请求所选语言的 `lang/<code>.mjs`（`init` 里的非中文语言包会等插件初始化完成（`ready`）之后才请求）；没有设置 `lang` 就一个语言包都不请求，也可以手动调用 `ShearPhoto.loadLang(code)` 预加载某个语言包。
+`init({ lang })` 或切换语言时，核心只按需请求所选语言的 `lang/<code>.mjs`（`init` 里的非中文语言包会等插件初始化完成（`ready`）之后才请求）；没有设置 `lang` 就一个语言包都不请求，也可以手动调用 `shearphoto.loadLang(code)` 预加载某个语言包。
 
 语言包按与核心 `LANG.zh` 相同的 key 维护，重复加载是幂等的（同 key 覆盖）。
 
-语言模块会把字典同时写入 `window.shearphoto.langPacks` 登记表。模块脚本在同一页面只会执行一次；开发热更新或页面里出现第二个核心时，`loadLang` 会先查登记表，命中就直接补注册，**不再请求语言包**。只有 `onload` 后仍未注册才返回失败，不会换地址重复下载。
+语言模块会把字典同时写入 `window.shearphotos.langPacks` 登记表。模块脚本在同一页面只会执行一次；开发热更新或页面里出现第二个核心时，`loadLang` 会先查登记表，命中就直接补注册，**不再请求语言包**。只有 `onload` 后仍未注册才返回失败，不会换地址重复下载。
 
 不需要复制语言包：npm 包里的运行时模块（含语言包）由核心按需动态 `import()` 加载；原生页面部署 `shearphoto_common` 时语言包也已经在 `pluginUrl` 指向的 `lang/` 目录下。需要手动注册时直接引入对应 `.mjs` 并交给 `addLang`：
 
@@ -535,7 +535,7 @@ import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
 addLang("en", en);
 
-const photo = new ShearPhoto();
+const photo = new shearphoto();
 photo.init({
   container: "my-photo",
   outputSizes: [250, 100, 50],
@@ -548,9 +548,9 @@ photo.init({
 自定义语言直接注册，缺键会自动回退 `zh`：
 
 ```js
-ShearPhoto.addLang("fr", { "ui.save": "Enregistrer" });
-ShearPhoto.setLang("fr");
-ShearPhoto.langs(); // 已注册语言，至少含 "zh"
+shearphoto.addLang("fr", { "ui.save": "Enregistrer" });
+shearphoto.setLang("fr");
+shearphoto.langs(); // 已注册语言，至少含 "zh"
 ```
 
 - `setLang` 只重刷带 `data-shearphoto-lang` 的文案节点、`title` / `aria-label` 与特效面板文字，不重建 DOM；
@@ -564,7 +564,7 @@ photo.setLang("ja").then(function () {
 });
 ```
 
-- 全局切换仍用 `ShearPhoto.setLang(code)`（返回 true / false）；`ShearPhoto.setLang(code, scope)` 传实例或 DOM 时只刷新该范围、不改全局语言；
+- 全局切换仍用 `shearphoto.setLang(code)`（返回 true / false）；`shearphoto.setLang(code, scope)` 传实例或 DOM 时只刷新该范围、不改全局语言；
 - ESM 用户：`import "core/shearphoto-plugin/lang/<code>.mjs"` 后用 `addLang(code, dict)` 注册，`init({ lang })` 即可直接生效，`setLang` 用法一致。
 
 ---
@@ -1073,8 +1073,8 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 ### 完整配置示例
 
 ```js
-window.ShearPhoto.MINGGE(function () {
-  var photo = new ShearPhoto;
+window.shearphoto.MINGGE(function () {
+  var photo = new shearphoto;
 
   photo.init({
     container: "my-photo",
@@ -1618,7 +1618,7 @@ photo.on("fail", function (error, instance) {
 
 `on` 支持 `ready`、`complete`、`cropChange`、`fail`、`afterLoad`、`beforeSubmit` 六个事件，返回实例本身，可以链式调用；详细说明见[回调与事件](#回调与事件)。
 
-`photo.destroy()` 会彻底销毁当前实例：取消未完成的保存和图片加载、关闭预览与摄像头、终止特效任务、解绑窗口和全局事件、释放 Blob 图片地址，并删除插件生成的 `.shearphoto-widget` DOM（你页面里的容器元素会保留，只清空内容）。Vue 组件卸载时会自动调用，通常不需要手动执行；销毁后的实例不可再使用，需要重新 `new ShearPhoto` 并 `init`。重复调用 `destroy()` 是安全的。
+`photo.destroy()` 会彻底销毁当前实例：取消未完成的保存和图片加载、关闭预览与摄像头、终止特效任务、解绑窗口和全局事件、释放 Blob 图片地址，并删除插件生成的 `.shearphoto-widget` DOM（你页面里的容器元素会保留，只清空内容）。Vue 组件卸载时会自动调用，通常不需要手动执行；销毁后的实例不可再使用，需要重新 `new shearphoto` 并 `init`。重复调用 `destroy()` 是安全的。
 
 ### 完整调用示例
 
@@ -1663,7 +1663,7 @@ photo.on("fail", function (error, instance) {
 语言包、特效引擎、GIF / HEIC 编解码器和相册都复用同一个加载器；你也可以用它加载自己的依赖，不用再手写 `<script>` 注入：
 
 ```js
-window.ShearPhoto.loadScript(url, {
+window.shearphoto.loadScript(url, {
   type: "module",         // 可选：按 ES 模块加载；默认经典脚本
   timeout: 20000,         // 可选：超时毫秒，默认 20000；传 0 表示不超时
   id: "my-dependency",    // 可选：script 标签 id，同名旧节点会先清掉
@@ -1684,7 +1684,7 @@ window.ShearPhoto.loadScript(url, {
 
 > 一个 `key` 只对应一套 `test`；不同校验条件请用不同 `key`，否则后到的调用会复用前一个的加载结果。
 
-`window.ShearPhoto` 是唯一入口；示例页的相册直接传 `{ src, url }` 普通图片地址，不再需要额外的相册脚本。
+`window.shearphoto` 是唯一入口；示例页的相册直接传 `{ src, url }` 普通图片地址，不再需要额外的相册脚本。
 
 ---
 
@@ -1759,15 +1759,15 @@ window.ShearPhoto.loadScript(url, {
 <div id="photo-b"></div>
 
 <script>
-  window.ShearPhoto.MINGGE(function () {
-    var a = new ShearPhoto;
+  window.shearphoto.MINGGE(function () {
+    var a = new shearphoto;
     a.init({
       container: "photo-a",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
-    var b = new ShearPhoto;
+    var b = new shearphoto;
     b.init({
       container: "photo-b",
       outputSizes: [250, 100, 50],
@@ -1867,8 +1867,8 @@ photo.init({
 
 1. `container` 对应的元素是否存在；
 2. `pluginUrl` 是否指向包含 effects / gif / heic / lang 的运行时模块目录；
-3. `ShearPhoto.js` 和 `ShearPhoto.css` 路径是否正确；
-4. 是否在 DOM 加载完成后才调用 `init`（可用 `ShearPhoto.MINGGE`）。
+3. `shearphoto.js` 和 `ShearPhoto.css` 路径是否正确；
+4. 是否在 DOM 加载完成后才调用 `init`（可用 `shearphoto.MINGGE`）。
 
 </details>
 

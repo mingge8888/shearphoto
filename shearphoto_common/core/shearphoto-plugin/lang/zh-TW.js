@@ -1,8 +1,8 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
 (function (g) {
-	const SP = g.ShearPhoto;
+	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 ShearPhoto.js 之后");
+		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("zh-TW", {
@@ -103,7 +103,7 @@
 		"error.image.wrongFile": "請選擇正確的圖片",
 		"error.init.container": "ShearPhoto: 請為 init 提供有效的 container",
 		"error.init.containerScope": "ShearPhoto: 缺少 container 或 scope 物件",
-		"error.init.destroyed": "ShearPhoto: 實例已銷毀，請重新 new ShearPhoto",
+		"error.init.destroyed": "ShearPhoto: 實例已銷毀，請重新 new shearphoto",
 		"error.init.duplicated": "ShearPhoto: 實例已初始化，如需重新初始化請先呼叫 destroy()",
 		"error.init.invalid": "ShearPhoto: init 參數無效",
 		"error.init.outputSizes": "ShearPhoto: init 必須設定 outputSizes（輸出尺寸上限陣列，例如 [250, 100, 50]）",

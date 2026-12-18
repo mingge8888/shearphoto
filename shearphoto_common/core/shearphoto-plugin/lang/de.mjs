@@ -164,11 +164,11 @@ const dict = {
 /* 全局登记：模块脚本在同一页面只会执行一次；开发热更新或页面出现第二个核心时，
    核心按需加载可以从登记表补注册，不会因为模块被浏览器按 URL 去重而“加载后未注册”。*/
 if (typeof window !== "undefined") {
-	const ns = window.shearphoto || (window.shearphoto = {});
+	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["de"] = dict;
-	if (window.ShearPhoto && typeof window.ShearPhoto.addLang === "function") {
-		window.ShearPhoto.addLang("de", dict);
+	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+		window.shearphoto.addLang("de", dict);
 	}
 }
 export default dict;

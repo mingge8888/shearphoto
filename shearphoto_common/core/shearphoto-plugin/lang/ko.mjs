@@ -97,7 +97,7 @@ const dict = {
 	"error.image.wrongFile": "올바른 이미지를 선택하세요",
 	"error.init.container": "ShearPhoto: init에 유효한 container를 지정하세요",
 	"error.init.containerScope": "ShearPhoto: container 또는 scope 객체가 없습니다",
-	"error.init.destroyed": "ShearPhoto: 인스턴스가 파괴되었습니다. new ShearPhoto로 다시 생성하세요",
+	"error.init.destroyed": "ShearPhoto: 인스턴스가 파괴되었습니다. new shearphoto로 다시 생성하세요",
 	"error.init.duplicated": "ShearPhoto: 인스턴스가 이미 초기화되었습니다. 다시 초기화하려면 먼저 destroy()를 호출하세요",
 	"error.init.invalid": "ShearPhoto: init 인자가 올바르지 않습니다",
 	"error.init.outputSizes": "ShearPhoto: init에 outputSizes가 필요합니다(출력 크기 상한 배열, 예: [250, 100, 50])",
@@ -164,11 +164,11 @@ const dict = {
 /* 全局登记：模块脚本在同一页面只会执行一次；开发热更新或页面出现第二个核心时，
    核心按需加载可以从登记表补注册，不会因为模块被浏览器按 URL 去重而“加载后未注册”。*/
 if (typeof window !== "undefined") {
-	const ns = window.shearphoto || (window.shearphoto = {});
+	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["ko"] = dict;
-	if (window.ShearPhoto && typeof window.ShearPhoto.addLang === "function") {
-		window.ShearPhoto.addLang("ko", dict);
+	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+		window.shearphoto.addLang("ko", dict);
 	}
 }
 export default dict;

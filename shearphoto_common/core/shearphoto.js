@@ -20,7 +20,7 @@
 let shearPhotoUID = 0;
 /*存活实例集合：语言切换后特效名长度会变，需要通知每个实例按新文案重算布局*/
 const LIVE_INSTANCES = new Set();
-/*核心自身地址：pluginUrl 为相对路径时以它为基准，例如核心在 a/core/ShearPhoto.js 时，
+/*核心自身地址：pluginUrl 为相对路径时以它为基准，例如核心在 a/core/shearphoto.js 时，
   pluginUrl 默认 "shearphoto-plugin" 解析到 a/core/shearphoto-plugin/；模块化导入或内联脚本没有 currentScript，回退页面基准*/
 const CORE_BASE = (function() {
 	if (typeof document === "undefined" || !document) return "";
@@ -199,7 +199,7 @@ const LANG = {
 		"error.cam.switch": "切换摄像头失败：",
 		"error.init.invalid": "ShearPhoto: init 参数无效",
 		"error.init.duplicated": "ShearPhoto: 实例已初始化，如需重新初始化请先调用 destroy()",
-		"error.init.destroyed": "ShearPhoto: 实例已销毁，请重新 new ShearPhoto",
+		"error.init.destroyed": "ShearPhoto: 实例已销毁，请重新 new shearphoto",
 		"error.init.outputSizes": "ShearPhoto: init 必须配置 outputSizes（输出尺寸上限数组，例如 [250, 100, 50]）",
 		"error.upload.unsupported": "ShearPhoto: 当前浏览器不支持 HTML5 上传，请升级浏览器",
 		"error.init.containerScope": "ShearPhoto: 缺少 container 或 scope 对象",
@@ -1687,7 +1687,7 @@ const Uploader = {
 			context.markSettled();
 			this_.endSaving();
 			releaseSaveSource(this_);
-			serverdata = window.ShearPhoto.JsonString.StringToJson(serverdata);
+			serverdata = window.shearphoto.JsonString.StringToJson(serverdata);
 			if (serverdata === false) {
 				notifySaveError(this_, "SAVE_BAD_RESPONSE", t("error.save.badResponse"), null);
 				return;
@@ -1733,7 +1733,7 @@ const Uploader = {
 function normalizeHTML5ZIP(value) {
 	let maxEdge;
 	let quality;
-	const fallback = window.ShearPhoto.defaults.HTML5ZIP;
+	const fallback = window.shearphoto.defaults.HTML5ZIP;
 	if (value === false) return false;
 	if (Array.isArray(value) && value.length) {
 		maxEdge = safeParseFloat(value[0]);
@@ -1750,7 +1750,7 @@ function normalizeHTML5ZIP(value) {
 /*输出质量：限制在 0~1；非法值回退 defaults.HTML5Quality*/
 function normalizeQuality(value) {
 	const quality = safeParseFloat(value);
-	if (!isFinite(quality)) return window.ShearPhoto.defaults.HTML5Quality;
+	if (!isFinite(quality)) return window.shearphoto.defaults.HTML5Quality;
 	return Math.min(1, Math.max(0, quality));
 }
 
@@ -1758,14 +1758,14 @@ function normalizeQuality(value) {
 function normalizePositiveNumber(value, name) {
 	const number = safeParseFloat(value);
 	if (isFinite(number) && number > 0) return number;
-	return window.ShearPhoto.defaults[name];
+	return window.shearphoto.defaults[name];
 }
 
 /*max 配置：正数表示工作图最长边上限；"auto" 表示跟随截图区宽高；非法值回退 defaults.max*/
 function normalizeMaxValue(value) {
 	if (typeof value === "string" && value.toLowerCase().replace(/\s+/g, "") === "auto") return "auto";
 	const number = safeParseFloat(value);
-	return isFinite(number) && number > 0 ? Math.round(number) : window.ShearPhoto.defaults.max;
+	return isFinite(number) && number > 0 ? Math.round(number) : window.shearphoto.defaults.max;
 }
 
 /*是否 max="auto"（带空值保护）*/
@@ -2264,8 +2264,8 @@ function syncPreviewDom(instance, arg) {
 		preview.domWidth = 0;
 		preview.parentNodes = false;
 		/*恢复基础空实现，避免旧闭包继续操作已移除的节点*/
-		preview.handle = window.ShearPhoto.prototype.preview.handle;
-		preview.close_ = window.ShearPhoto.prototype.preview.close_;
+		preview.handle = window.shearphoto.prototype.preview.handle;
+		preview.close_ = window.shearphoto.prototype.preview.close_;
 	}
 	if (!enabled) {
 		instance._previewBase = base;
@@ -2388,13 +2388,13 @@ function notifyCropChange(instance) {
 function normalizeNonNegativeNumber(value, name) {
 	const number = safeParseFloat(value);
 	if (isFinite(number) && number >= 0) return number;
-	return window.ShearPhoto.defaults[name];
+	return window.shearphoto.defaults[name];
 }
 
 /*透明度：限制在 0~1；非法值回退 defaults 中同名参数*/
 function normalizeOpacity(value, name) {
 	const number = safeParseFloat(value);
-	if (!isFinite(number)) return window.ShearPhoto.defaults[name];
+	if (!isFinite(number)) return window.shearphoto.defaults[name];
 	return Math.min(1, Math.max(0, number));
 }
 
@@ -2410,7 +2410,7 @@ function normalizeScopeSize(value, name, allowAuto) {
 	const text = typeof value === "string" ? value.replace(RE_TRIM, "").toLowerCase() : value;
 	if (allowAuto && text === "auto") return "auto";
 	const number = safeParseFloat(text);
-	if (!isFinite(number) || number <= 0) return window.ShearPhoto.defaults[name];
+	if (!isFinite(number) || number <= 0) return window.shearphoto.defaults[name];
 	return isPercentSize(text) ? text : Math.round(number);
 }
 
@@ -2541,25 +2541,25 @@ let heicDecoderLoading = null;
 
 /*按需加载 HEIC 解码器：只有第一次导入 HEIC 时才下载，普通图片不受影响*/
 function loadHeicDecoder(success, fail) {
-	if (window.shearphoto && typeof window.shearphoto.heic2any === "function") {
+	if (window.shearphotos && typeof window.shearphotos.heic2any === "function") {
 		success();
 		return;
 	}
 	if (!heicDecoderLoading) {
-		const loader = window.ShearPhoto.pluginLoader;
+		const loader = window.shearphoto.pluginLoader;
 		heicDecoderLoading = loader ?
 			loader.script("heic").then(function() {
 				/*动态 import 执行完即注册；没注册说明模块内容不对，按加载失败处理*/
-				if (!(window.shearphoto && typeof window.shearphoto.heic2any === "function")) {
+				if (!(window.shearphotos && typeof window.shearphotos.heic2any === "function")) {
 					throw new Error(t("error.heic.decoderLoad"));
 				}
 			}) :
-			window.ShearPhoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
+			window.shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-heic.js")}?v=${WORKER_VERSION}`, {
 				key: "heic",
 				id: "shearphoto-heic-decoder",
 				timeout: 20000,
 				test: function() {
-					return !!(window.shearphoto && typeof window.shearphoto.heic2any === "function");
+					return !!(window.shearphotos && typeof window.shearphotos.heic2any === "function");
 				},
 				error: t("error.heic.decoderLoad")
 			});
@@ -2585,7 +2585,7 @@ const HEIC_HOST = {
 /*把 HEIC / HEIF 转成 PNG Blob，避免先转 JPEG 再截图造成二次有损压缩*/
 function convertHeic(blob, success, fail) {
 	loadHeicDecoder(function() {
-		const engine = heicEngine || (window.shearphoto && window.shearphoto.heicEngine);
+		const engine = heicEngine || (window.shearphotos && window.shearphotos.heicEngine);
 		if (!engine) {
 			fail(new Error(t("error.heic.convert")));
 			return;
@@ -2625,7 +2625,7 @@ const GIF_HOST = {
 	runOutputLimits: runOutputLimits,
 	getBaseLimit: getBaseLimit,
 	getOutputSize: getOutputSize,
-	worker: function() { return window.ShearPhoto.effectWorker; },
+	worker: function() { return window.shearphoto.effectWorker; },
 	urlApi: function() { return window.URL; }
 };
 
@@ -2646,12 +2646,12 @@ function loadGifEngine(success, fail) {
 		return;
 	}
 	if (!gifEngineLoading) {
-		const loader = window.ShearPhoto.pluginLoader;
+		const loader = window.shearphoto.pluginLoader;
 		gifEngineLoading = (loader ?
 			loader.script("gif").then(function() {
 				if (!gifEngine) throw new Error(t("error.gif.libLoad"));
 			}) :
-			window.ShearPhoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-gif.js")}?v=${WORKER_VERSION}`, {
+			window.shearphoto.loadScript(`${resolveUrl(pluginBase(), "shearphoto-gif.js")}?v=${WORKER_VERSION}`, {
 				key: "gif-lib",
 				id: "shearphoto-gif-lib",
 				timeout: 20000,
@@ -2745,7 +2745,7 @@ const EFFECTS_HOST = {
 	createCanvas: createCanvas,
 	releaseCanvas: releaseCanvas,
 	originalName: LANG.zh["effect.original"],
-	worker: function() { return window.ShearPhoto.effectWorker; }
+	worker: function() { return window.shearphoto.effectWorker; }
 };
 
 /*取特效引擎：没加载过就先加载 effects.js，加载失败按特效失败处理*/
@@ -2755,7 +2755,7 @@ function withEffectsEngine(success, fail) {
 		return;
 	}
 	const bind = function() {
-		const engine = effectsEngine || (window.shearphoto && window.shearphoto.effectsEngine);
+		const engine = effectsEngine || (window.shearphotos && window.shearphotos.effectsEngine);
 		if (!engine) {
 			fail(new Error(t("error.effect.engineLoad")));
 			return;
@@ -2764,7 +2764,7 @@ function withEffectsEngine(success, fail) {
 		if (typeof engine.attach === "function") engine.attach(EFFECTS_HOST);
 		success(engine);
 	};
-	const ready = window.ShearPhoto.loadEffects();
+	const ready = window.shearphoto.loadEffects();
 	if (!ready || typeof ready.then !== "function") bind();
 	else ready.then(bind, fail);
 }
@@ -4245,7 +4245,7 @@ function effectsMaxWidth(containerWidth) {
 /*特效栏宽度配置：未设置时回落到 defaults（默认 auto），运行期改参数也能兼容*/
 function effectsWidthSetting(arg) {
 	return arg && arg.effectsWidth !== undefined && arg.effectsWidth !== null ?
-		arg.effectsWidth : window.ShearPhoto.defaults.effectsWidth;
+		arg.effectsWidth : window.shearphoto.defaults.effectsWidth;
 }
 
 /*特效栏宽度收口：数字 / 百分比 / auto 量到的宽度都按容器宽度的 20% 截断*/
@@ -4860,7 +4860,7 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 /*插件默认参数：只放可选参数；container 必填，不在这里兜底；uploadUrl 保存时必填*/
 /*插件依赖目录：相对路径以核心 JS 自身地址为基准；/ 开头或 http(s):// 原样使用；默认 plugin*/
 function pluginBase() {
-	let dir = ShearPhoto.pluginUrl || ShearPhotoDefaults.pluginUrl;
+	let dir = shearphoto.pluginUrl || ShearPhotoDefaults.pluginUrl;
 	/*只有相对路径才拼核心目录：绝对地址与协议地址保持原样*/
 	if (CORE_BASE && dir.charAt(0) !== "/" && !/^(https?:)?\/\//i.test(dir)) dir = CORE_BASE + dir;
 	return dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
@@ -6022,7 +6022,7 @@ function fireReady(instance, arg) {
 
 /*初始化参数归一化：defaults 合并、类型归一、入口文案与移动端默认值；返回同一个 arg*/
 function normalizeInitOptions(arg) {
-	const defaults = window.ShearPhoto.defaults;
+	const defaults = window.shearphoto.defaults;
 	let mobileUI;
 	let containerWidth;
 	let rawImageTypes;
@@ -6113,7 +6113,7 @@ function normalizeInitOptions(arg) {
 	mobileUI = mobileLayout;
 	arg.mobileUI = mobileUI;
 	/*界面语言：已注册（含 zh）同步切换；未注册的非中文语言包等 init 完成后再加载*/
-	if (arg.lang && hasLang(arg.lang)) ShearPhoto.setLang(arg.lang);
+	if (arg.lang && hasLang(arg.lang)) shearphoto.setLang(arg.lang);
 	if (typeof arg.uploadUrl !== "string") arg.uploadUrl = defaults.uploadUrl;
 	arg.uploadUrl = arg.uploadUrl.replace(RE_TRIM, "");
 	arg.localSave = !!arg.localSave;
@@ -6214,7 +6214,7 @@ function createUploader(instance) {
 	upfileInput = dom.selectImage && dom.selectImage.getElementsByTagName
 		? dom.selectImage.getElementsByTagName("input")[0]
 		: null;
-	up = instance.up = new window.ShearPhoto.frameUpImg({
+	up = instance.up = new window.shearphoto.frameUpImg({
 		FORM: dom.form,
 		upfile: upfileInput,
 		UpType: arg.imageTypes === false ? DEFAULT_UP_TYPES : arg.imageTypes,
@@ -6237,7 +6237,7 @@ function createUploader(instance) {
 		}
 	});
 	up.run(function(data, True) {
-		True || (data = window.ShearPhoto.JsonString.StringToJson(data));
+		True || (data = window.shearphoto.JsonString.StringToJson(data));
 		if (data === false) {
 			tipWithLang(this_, "error.backend.env", { hideBar: true });
 			return;
@@ -6379,7 +6379,7 @@ function bindAlbumUI(instance, noCamera) {
 		/*重复点击拍照入口时先释放旧流，但保持弹窗打开，避免 close/showModal 事件竞态*/
 		releaseCamera(this_);
 		showCameraBox(dom.CamBox);
-		this_.camera = new window.ShearPhoto.Camera(dom.CamFlash, {
+		this_.camera = new window.shearphoto.Camera(dom.CamFlash, {
 			width: 1920,
 			height: 1440,
 			facingMode: "user",
@@ -6490,7 +6490,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		R: false,
 		HTML3D: instance.HTML5
 	}, true, arg);
-	const str = instance.MoveDiv = new window.ShearPhoto.MoveDiv();
+	const str = instance.MoveDiv = new window.shearphoto.MoveDiv();
 	str.reckon(arg.relat, false);
 	str.selectionempty = instance.selectionempty;
 	str.HTML5 = instance.HTML5;
@@ -6587,7 +6587,7 @@ function resolveLoadedSource(instance, image, relatImgUrl, done, quick, loadToke
 	return relatImgUrl;
 }
 
-class ShearPhoto {
+class shearphoto {
 	constructor() {
 		this.transform = this.DomMoveEve = this.DomUpEve = this.MoveDivEve = this.zoomEve = this.eveMold = false;
 		this.pinchActive = false;
@@ -6609,9 +6609,9 @@ class ShearPhoto {
 		this.selectionempty = function() {
 			if (selection && selection.rangeCount) selection.removeAllRanges();
 		};
-		this.MyAjax = new window.ShearPhoto.MyAjax();
+		this.MyAjax = new window.shearphoto.MyAjax();
 		/*每个实例独占 HTML5 / preview，避免多实例共享状态*/
-		this.HTML5 = shearClone(window.ShearPhoto.prototype.HTML5);
+		this.HTML5 = shearClone(window.shearphoto.prototype.HTML5);
 		this.HTML5.canvas = false;
 		this.HTML5.Images = false;
 		this.HTML5.ImagesType = "image/jpeg";
@@ -6631,7 +6631,7 @@ class ShearPhoto {
 		this.HTML5.effectCache = {};
 		/*特效任务版本号：换图、重选、销毁时递增，丢弃旧图片的迟到结果*/
 		this.HTML5.effectToken = 0;
-		this.preview = shearClone(window.ShearPhoto.prototype.preview);
+		this.preview = shearClone(window.shearphoto.prototype.preview);
 		this.preview.isW = [];
 		this.preview.isH = [];
 		this.preview.dom = false;
@@ -7865,7 +7865,7 @@ class ShearPhoto {
 		/*核心样式随脚本发布：第一次 init 时注入，页面不再需要 <link>；injectCss:false 可关闭*/
 		if (arg.injectCss !== false) injectCss();
 		/*插件依赖目录：实例可覆盖，页面内共享同一套静态资源*/
-		ShearPhoto.pluginUrl = typeof arg.pluginUrl === "string" && arg.pluginUrl ? arg.pluginUrl : ShearPhotoDefaults.pluginUrl;
+		shearphoto.pluginUrl = typeof arg.pluginUrl === "string" && arg.pluginUrl ? arg.pluginUrl : ShearPhotoDefaults.pluginUrl;
 		const mobileUI = arg.mobileUI, effectsShown = effectsVisible(arg);
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true);
@@ -8497,7 +8497,7 @@ class ShearPhoto {
 		let zoom;
 		let zoomMoveFun;
 		if (!this_.arg || !this_.arg.ZoomDist || !this_.arg.ZoomBar) return;
-		zoom = new window.ShearPhoto.MoveDiv();
+		zoom = new window.shearphoto.MoveDiv();
 		zoom.reckon(this_.arg.ZoomDist, false);
 		zoom.selectionempty = this_.selectionempty;
 		zoom.HTML5 = this.HTML5;
@@ -9871,11 +9871,11 @@ class ShearPhoto {
 		};
 	}
 }
-window.ShearPhoto = ShearPhoto;
-window.ShearPhoto.defaults = ShearPhotoDefaults;
-ShearPhoto.prototype.HTML5 = ShearPhotoHTML5;
-ShearPhoto.prototype.SetRote = ShearPhotoSetRote;
-ShearPhoto.prototype.preview = ShearPhotoPreview;
+window.shearphoto = shearphoto;
+window.shearphoto.defaults = ShearPhotoDefaults;
+shearphoto.prototype.HTML5 = ShearPhotoHTML5;
+shearphoto.prototype.SetRote = ShearPhotoSetRote;
+shearphoto.prototype.preview = ShearPhotoPreview;
 
 /*--------------------------语言运行时开始-------------------------------------------------------------------------------*/
 /*语言代码只允许字母、数字、下划线和短横线，防止拼出越界路径*/
@@ -9887,12 +9887,12 @@ function hasLang(code) {
 }
 
 /*注册语言包：同 key 覆盖；参数不合法直接忽略*/
-ShearPhoto.addLang = function(code, dict) {
+shearphoto.addLang = function(code, dict) {
 	if (typeof code !== "string" || !code || !dict || typeof dict !== "object" || Array.isArray(dict)) {
-		return ShearPhoto;
+		return shearphoto;
 	}
 	LANG[code] = Object.assign({}, LANG[code] || {}, dict);
-	return ShearPhoto;
+	return shearphoto;
 };
 
 /*语言切换后特效名长度会变：通知所有存活实例按新文案重算布局，避免特效区变宽后挤出截图区*/
@@ -9944,7 +9944,7 @@ function langScopeRoot(scope) {
 }
 
 /*切换语言：没有该包返回 false；不带 scope 时全局切换（原有行为），带 scope 时只刷新该范围、不改全局语言*/
-ShearPhoto.setLang = function(code, scope) {
+shearphoto.setLang = function(code, scope) {
 	if (!hasLang(code)) return false;
 	if (!scope) {
 		currentLang = code;
@@ -9969,37 +9969,37 @@ ShearPhoto.setLang = function(code, scope) {
 };
 
 /*已注册语言：至少含 zh*/
-ShearPhoto.langs = function() {
+shearphoto.langs = function() {
 	return Object.keys(LANG);
 };
 
 /*按需加载语言包：和 loadEffects 同一模式，只注入选中的那一种模块；加载后由语言包自己 addLang*/
-ShearPhoto._langLoading = Object.create(null);
-/*页面级语言包登记表：挂在 window.shearphoto 命名空间下，模块脚本执行一次后把字典写在这里*/
+shearphoto._langLoading = Object.create(null);
+/*页面级语言包登记表：挂在 window.shearphotos 命名空间下，模块脚本执行一次后把字典写在这里*/
 const LANG_PACK_STORE = "langPacks";
 
 /*从全局登记表补注册当前核心：开发热更新或页面存在第二个核心时，模块可能已经执行过而不再执行*/
 function registerStoredLang(code) {
-	const store = window.shearphoto && window.shearphoto[LANG_PACK_STORE];
+	const store = window.shearphotos && window.shearphotos[LANG_PACK_STORE];
 	let dict;
 	if (hasLang(code)) return true;
 	if (!store || typeof store !== "object" || !Object.prototype.hasOwnProperty.call(store, code)) return false;
 	dict = store[code];
 	if (!dict || typeof dict !== "object" || Array.isArray(dict)) return false;
-	ShearPhoto.addLang(code, dict);
+	shearphoto.addLang(code, dict);
 	return hasLang(code);
 }
 
 /*注入一个语言模块脚本；onload 后确认注册结果，不再重复请求语言包*/
 function loadLangScript(code) {
-	const loader = window.ShearPhoto.pluginLoader;
+	const loader = window.shearphoto.pluginLoader;
 	if (loader && typeof loader.lang === "function") {
 		return loader.lang(code).then(function() {
 			if (!registerStoredLang(code)) throw new Error("语言包加载后未注册：" + code);
-			return ShearPhoto;
+			return shearphoto;
 		});
 	}
-	return ShearPhoto.loadScript(resolveUrl(pluginBase(), `lang/${code}.mjs?v=${WORKER_VERSION}`), {
+	return shearphoto.loadScript(resolveUrl(pluginBase(), `lang/${code}.mjs?v=${WORKER_VERSION}`), {
 		type: "module",
 		key: `lang:${code}`,
 		test: function() {
@@ -10007,37 +10007,37 @@ function loadLangScript(code) {
 		},
 		error: "语言包加载后未注册：" + code
 	}).then(function() {
-		return ShearPhoto;
+		return shearphoto;
 	});
 }
 
-ShearPhoto.loadLang = function(code) {
+shearphoto.loadLang = function(code) {
 	if (typeof code !== "string" || !LANG_CODE_RE.test(code)) {
 		return Promise.reject(new Error("语言代码无效：" + code));
 	}
-	if (hasLang(code)) return Promise.resolve(ShearPhoto);
+	if (hasLang(code)) return Promise.resolve(shearphoto);
 	/*登记表已有字典：语言包此前执行过，直接补注册，不再发起请求*/
-	if (registerStoredLang(code)) return Promise.resolve(ShearPhoto);
-	if (ShearPhoto._langLoading[code]) return ShearPhoto._langLoading[code];
+	if (registerStoredLang(code)) return Promise.resolve(shearphoto);
+	if (shearphoto._langLoading[code]) return shearphoto._langLoading[code];
 	const task = loadLangScript(code).catch(function(error) {
-		delete ShearPhoto._langLoading[code];
+		delete shearphoto._langLoading[code];
 		throw error;
 	});
-	ShearPhoto._langLoading[code] = task;
+	shearphoto._langLoading[code] = task;
 	return task;
 };
-ShearPhoto.lang = LANG;
+shearphoto.lang = LANG;
 
 /*统一入口：已注册同步切换；未注册只加载这一种，加载完再切换；返回 boolean 或 Promise<boolean>*/
 function applyLang(code, scope) {
-	if (hasLang(code)) return ShearPhoto.setLang(code, scope);
-	return ShearPhoto.loadLang(code).then(function() {
-		return ShearPhoto.setLang(code, scope);
+	if (hasLang(code)) return shearphoto.setLang(code, scope);
+	return shearphoto.loadLang(code).then(function() {
+		return shearphoto.setLang(code, scope);
 	});
 }
 
 /*实例切换语言：语言包按需加载，加载完只刷新当前实例；始终返回 Promise*/
-ShearPhoto.prototype.setLang = function(code) {
+shearphoto.prototype.setLang = function(code) {
 	const self_ = this;
 	if (!self_.arg) return Promise.reject(new Error("ShearPhoto 实例未初始化，无法切换语言"));
 	return Promise.resolve(applyLang(code, self_));
@@ -10047,7 +10047,7 @@ ShearPhoto.prototype.setLang = function(code) {
 
 
 
-window.ShearPhoto.MINGGE = function(a) {
+window.shearphoto.MINGGE = function(a) {
 	if (typeof a !== "function") return;
 	if (document.readyState !== "loading") {
 		a();
@@ -10228,14 +10228,14 @@ class MoveDiv {
 		this.et();
 	}
 }
-window.ShearPhoto.MoveDiv = MoveDiv;
+window.shearphoto.MoveDiv = MoveDiv;
 
 
 /*--------------------------拖拽移动处理结束--------------------------------------------------------------------------------------*/
 
 /*--------------------------与服务器交互数据JS部份开始-------------------------------------------------------------------------------*/
 
-window.ShearPhoto.JsonString = {
+window.shearphoto.JsonString = {
 	StringToJson: function(arrtxt) {
 		if (typeof arrtxt !== "string") return false;
 		try {
@@ -10364,7 +10364,7 @@ class MyAjax {
 	return true;
 	}
 }
-window.ShearPhoto.MyAjax = MyAjax;
+window.shearphoto.MyAjax = MyAjax;
 /*--------------------------与服务器交互数据JS部份结束-------------------------------------------------------------------------------*/
 
 
@@ -10510,7 +10510,7 @@ class frameUpImg {
 		};
 	}
 }
-window.ShearPhoto.frameUpImg = frameUpImg;
+window.shearphoto.frameUpImg = frameUpImg;
 /*--------------------------选择上传截图的JS部份结束-------------------------------------------------------------------------------*/
 
 /*--------------------------H5 拍照（getUserMedia）开始-------------------------------------------------------------------------------*/
@@ -10654,21 +10654,21 @@ class Camera {
 		if (this.container) this.container.innerHTML = "";
 	}
 }
-window.ShearPhoto.Camera = Camera;
+window.shearphoto.Camera = Camera;
 /*--------------------------H5 拍照（getUserMedia）结束-------------------------------------------------------------------------------*/
 
 /*--------------------------依赖脚本按需加载（语言包 / 特效 / GIF / HEIC / 相册共用）--------------------------*/
 /*插件加载器：由打包器接管时（动态 import）核心不再拼 URL；不设置就保持 pluginUrl 的脚本加载方式。
   loader 形状：{ script(name) -> Promise, lang(code) -> Promise, worker() -> URL }。*/
-ShearPhoto.pluginLoader = null;
-ShearPhoto.setPluginLoader = function(loader) {
-	ShearPhoto.pluginLoader = loader && typeof loader.script === "function" ? loader : null;
-	return ShearPhoto;
+shearphoto.pluginLoader = null;
+shearphoto.setPluginLoader = function(loader) {
+	shearphoto.pluginLoader = loader && typeof loader.script === "function" ? loader : null;
+	return shearphoto;
 };
 /*同一 key 并发只注入一个标签；onload 必须通过 test 校验才算成功，失败移除节点并清掉去重记录，可再次重试。
   一个 key 只对应一套 test：不同校验条件请用不同 key，否则后到的调用会复用前一个的加载结果*/
-ShearPhoto._scriptLoading = Object.create(null);
-ShearPhoto.loadScript = function(url, options) {
+shearphoto._scriptLoading = Object.create(null);
+shearphoto.loadScript = function(url, options) {
 	const opts = options || {},
 		test = typeof opts.test === "function" ? opts.test : null,
 		key = opts.key || url,
@@ -10684,7 +10684,7 @@ ShearPhoto.loadScript = function(url, options) {
 		}
 	};
 	if (test && check()) return Promise.resolve(true);
-	if (ShearPhoto._scriptLoading[key]) return ShearPhoto._scriptLoading[key];
+	if (shearphoto._scriptLoading[key]) return shearphoto._scriptLoading[key];
 	const task = new Promise(function(resolve, reject) {
 		const script = document.createElement("script");
 		let timer = 0,
@@ -10693,7 +10693,7 @@ ShearPhoto.loadScript = function(url, options) {
 			if (done) return;
 			done = true;
 			if (timer) clearTimeout(timer);
-			delete ShearPhoto._scriptLoading[key];
+			delete shearphoto._scriptLoading[key];
 			if (!ok && script.parentNode) script.parentNode.removeChild(script);
 			if (ok) resolve(true);
 			else reject(error);
@@ -10725,14 +10725,14 @@ ShearPhoto.loadScript = function(url, options) {
 			}, timeout);
 		}
 	});
-	ShearPhoto._scriptLoading[key] = task;
+	shearphoto._scriptLoading[key] = task;
 	return task;
 };
 
 /*--------------------------效果引擎按需加载（ES6 Promise）-------------------------------------------------------------------------------*/
-window.ShearPhoto.loadEffects = function() {
-	const SP = window.ShearPhoto,
-		store = window.shearphoto && window.shearphoto.psLib;
+window.shearphoto.loadEffects = function() {
+	const SP = window.shearphoto,
+		store = window.shearphotos && window.shearphotos.psLib;
 	if (SP.psLib) return Promise.resolve(SP);
 	/*登记表已有引擎：效果脚本此前执行过，第二个核心或模块被按 URL 去重时补挂，不再请求*/
 	if (typeof store === "function") {
@@ -10742,24 +10742,24 @@ window.ShearPhoto.loadEffects = function() {
 	const loader = SP.pluginLoader;
 	if (loader) {
 		return loader.script("effects").then(function() {
-			if (!window.ShearPhoto.psLib) throw new Error(t("error.effect.noPsLib"));
-			return window.ShearPhoto;
+			if (!window.shearphoto.psLib) throw new Error(t("error.effect.noPsLib"));
+			return window.shearphoto;
 		});
 	}
 	return SP.loadScript(resolveUrl(pluginBase(), `shearphoto-effects.js?v=${WORKER_VERSION}`), {
 		key: "effects",
 		test: function() {
-			const core = window.ShearPhoto;
+			const core = window.shearphoto;
 			return !!(core && core.psLib);
 		},
 		error: t("error.effect.noPsLib")
 	}).then(function() {
-		return window.ShearPhoto;
+		return window.shearphoto;
 	});
 };
 
 /*--------------------------效果 Worker：把像素计算移出主线程-------------------------------------------------------------------------------*/
-window.ShearPhoto.effectWorker = {
+window.shearphoto.effectWorker = {
 	worker: false,
 	pending: {},
 	uid: 0,
@@ -10808,7 +10808,7 @@ window.ShearPhoto.effectWorker = {
 	get: function() {
 		if (this.worker) return this.worker;
 		if (!this.supported()) return false;
-		const loader = window.ShearPhoto.pluginLoader;
+		const loader = window.shearphoto.pluginLoader;
 		let url;
 		/*loader 接管时没有可用的 Worker 地址就直接返回 false，交给主线程处理，避免 404 的 Worker 挂着任务*/
 		if (loader) {

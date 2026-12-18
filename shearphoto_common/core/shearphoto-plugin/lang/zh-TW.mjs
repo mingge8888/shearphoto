@@ -97,7 +97,7 @@ const dict = {
 	"error.image.wrongFile": "請選擇正確的圖片",
 	"error.init.container": "ShearPhoto: 請為 init 提供有效的 container",
 	"error.init.containerScope": "ShearPhoto: 缺少 container 或 scope 物件",
-	"error.init.destroyed": "ShearPhoto: 實例已銷毀，請重新 new ShearPhoto",
+	"error.init.destroyed": "ShearPhoto: 實例已銷毀，請重新 new shearphoto",
 	"error.init.duplicated": "ShearPhoto: 實例已初始化，如需重新初始化請先呼叫 destroy()",
 	"error.init.invalid": "ShearPhoto: init 參數無效",
 	"error.init.outputSizes": "ShearPhoto: init 必須設定 outputSizes（輸出尺寸上限陣列，例如 [250, 100, 50]）",
@@ -164,11 +164,11 @@ const dict = {
 /* 全局登记：模块脚本在同一页面只会执行一次；开发热更新或页面出现第二个核心时，
    核心按需加载可以从登记表补注册，不会因为模块被浏览器按 URL 去重而“加载后未注册”。*/
 if (typeof window !== "undefined") {
-	const ns = window.shearphoto || (window.shearphoto = {});
+	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["zh-TW"] = dict;
-	if (window.ShearPhoto && typeof window.ShearPhoto.addLang === "function") {
-		window.ShearPhoto.addLang("zh-TW", dict);
+	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+		window.shearphoto.addLang("zh-TW", dict);
 	}
 }
 export default dict;

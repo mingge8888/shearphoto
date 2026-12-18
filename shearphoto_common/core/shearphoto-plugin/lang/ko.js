@@ -1,8 +1,8 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
 (function (g) {
-	const SP = g.ShearPhoto;
+	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 ShearPhoto.js 之后");
+		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("ko", {
@@ -103,7 +103,7 @@
 		"error.image.wrongFile": "올바른 이미지를 선택하세요",
 		"error.init.container": "ShearPhoto: init에 유효한 container를 지정하세요",
 		"error.init.containerScope": "ShearPhoto: container 또는 scope 객체가 없습니다",
-		"error.init.destroyed": "ShearPhoto: 인스턴스가 파괴되었습니다. new ShearPhoto로 다시 생성하세요",
+		"error.init.destroyed": "ShearPhoto: 인스턴스가 파괴되었습니다. new shearphoto로 다시 생성하세요",
 		"error.init.duplicated": "ShearPhoto: 인스턴스가 이미 초기화되었습니다. 다시 초기화하려면 먼저 destroy()를 호출하세요",
 		"error.init.invalid": "ShearPhoto: init 인자가 올바르지 않습니다",
 		"error.init.outputSizes": "ShearPhoto: init에 outputSizes가 필요합니다(출력 크기 상한 배열, 예: [250, 100, 50])",

@@ -28,7 +28,7 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 
 ShearPhoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
 
-> **Plugin core source: `shearphoto_common/core/ShearPhoto.js`**
+> **Plugin core source: `shearphoto_common/core/shearphoto.js`**
 >
 > **The entire ShearPhoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
 
@@ -93,8 +93,8 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 | Category | Example | Description | Online | Local URL |
 | --- | --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `ShearPhoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
-| ESM modules | `index-module.html` | Loads `ShearPhoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
+| Native `<script>` | `index.html` | Includes `ShearPhoto.css` + `shearphoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
@@ -163,7 +163,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 
 ```html
 <link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
-<script src="shearphoto_common/core/ShearPhoto.js"></script>
+<script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
 ### 2. Prepare the container
@@ -176,8 +176,8 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 
 ```html
 <script>
-  window.ShearPhoto.MINGGE(function () {
-    var photo = new ShearPhoto;
+  window.shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
     photo.init({
       container: "my-photo",
       //Output size limits: required
@@ -188,15 +188,15 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 </script>
 ```
 
-> `ShearPhoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
+> `shearphoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
 > `shearphoto-effects.js` and `shearphoto-effects-worker.js` do not need to be loaded up front; they load automatically the first time effects are used.
 > `shearphoto-heic.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
-> If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new ShearPhoto`.
+> If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new shearphoto`.
 
 A `ready` hook fires when the plugin finishes loading; the callback receives the instance:
 
 ```js
-var photo = new ShearPhoto;
+var photo = new shearphoto;
 photo.on("ready", function (instance) {
   //instance === photo; the plugin is fully initialized
 });
@@ -225,10 +225,10 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
 <link rel="stylesheet" href="shearphoto_common/static/css/ShearPhoto.css" />
 
 <script type="module">
-  import ShearPhoto from "./shearphoto_common/core/ShearPhoto.esm.js";
+  import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
 
-  ShearPhoto.MINGGE(function () {
-    var photo = new ShearPhoto;
+  shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
     photo.init({
       container: "my-photo",
       //Output size limits: required
@@ -242,23 +242,23 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
 The ESM entry also provides named exports:
 
 ```js
-import ShearPhoto, { Camera, MyAjax } from "./shearphoto_common/core/ShearPhoto.esm.js";
+import shearphoto, { Camera, MyAjax } from "./shearphoto_common/core/shearphoto.esm.js";
 ```
 
-`ShearPhoto.esm.js` and `ShearPhoto.js` have identical functionality; only the export style differs. Include it directly — there is no need to generate it yourself.
+`shearphoto.esm.js` and `shearphoto.js` have identical functionality; only the export style differs. Include it directly — there is no need to generate it yourself.
 
 In Vite / Webpack you can import it directly, or configure an alias:
 
 ```js
-import ShearPhoto from "@/shearphoto_common/core/ShearPhoto.esm.js";
+import shearphoto from "@/shearphoto_common/core/shearphoto.esm.js";
 ```
 
 Notes:
 
 - The CSS still has to be imported separately;
 - The ESM entry depends on `window` and the DOM, so SSR is not supported;
-- The ESM entry no longer writes `window.ShearPhoto`; use the default export;
-- Do not load both `ShearPhoto.js` and `ShearPhoto.esm.js` on the same page, or the core will run twice;
+- The ESM entry no longer writes `window.shearphoto`; use the default export;
+- Do not load both `shearphoto.js` and `shearphoto.esm.js` on the same page, or the core will run twice;
 - See [index-module.html](index-module.html) for a complete example.
 
 ---
@@ -376,11 +376,11 @@ photoRef.value.instance;                //Raw ShearPhoto instance
 
 ## Options Overview
 
-Native usage passes options through `photo.init(options)`; Vue passes them through the component's `:options`. Options you omit fall back to the defaults in `window.ShearPhoto.defaults`. An instance can only be initialized once; to reinitialize, call `destroy()` first, then `new ShearPhoto`.
+Native usage passes options through `photo.init(options)`; Vue passes them through the component's `:options`. Options you omit fall back to the defaults in `window.shearphoto.defaults`. An instance can only be initialized once; to reinitialize, call `destroy()` first, then `new shearphoto`.
 
 > For brevity, the examples in this document may omit `container`, `pluginUrl` and `uploadUrl`. In real usage, add them as described in [Quick Start](#quick-start): `container` is required for `init`, and `uploadUrl` is required when saving (not needed when `localSave: true`).
 >
-> Documentation conventions: `|` in a type means any one of the listed forms; the Default column matches `window.ShearPhoto.defaults`; **Required** options must be provided to `init`; `false` usually disables the corresponding feature, as stated in each option's description.
+> Documentation conventions: `|` in a type means any one of the listed forms; the Default column matches `window.shearphoto.defaults`; **Required** options must be provided to `init`; `false` usually disables the corresponding feature, as stated in each option's description.
 
 ### Mounting and basics
 
@@ -509,9 +509,9 @@ Built-in language and language packs:
 All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand by the core — no manual `<script>` include is needed:
 
 ```html
-<script src="shearphoto_common/core/ShearPhoto.js"></script>
+<script src="shearphoto_common/core/shearphoto.js"></script>
 <script>
-  var photo = new ShearPhoto;
+  var photo = new shearphoto;
   photo.init({
     container: "my-photo",
     outputSizes: [250, 100, 50],
@@ -520,11 +520,11 @@ All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/l
 </script>
 ```
 
-`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `ShearPhoto.loadLang(code)` to preload a pack.
+`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `shearphoto.loadLang(code)` to preload a pack.
 
 Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
 
-Each language module also writes its dictionary to `window.shearphoto.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
+Each language module also writes its dictionary to `window.shearphotos.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
 
 No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
 
@@ -535,7 +535,7 @@ import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
 
 addLang("en", en);
 
-const photo = new ShearPhoto();
+const photo = new shearphoto();
 photo.init({
   container: "my-photo",
   outputSizes: [250, 100, 50],
@@ -548,9 +548,9 @@ For runtime switching you do not need to import every language: let the core loa
 For a custom language, register a dictionary; missing keys fall back to `zh`:
 
 ```js
-ShearPhoto.addLang("fr", { "ui.save": "Enregistrer" });
-ShearPhoto.setLang("fr");
-ShearPhoto.langs(); // registered languages, always includes "zh"
+shearphoto.addLang("fr", { "ui.save": "Enregistrer" });
+shearphoto.setLang("fr");
+shearphoto.langs(); // registered languages, always includes "zh"
 ```
 
 - `setLang` only refreshes `data-shearphoto-lang` text nodes, `title` / `aria-label` and effect-panel labels; it never rebuilds the DOM;
@@ -564,7 +564,7 @@ photo.setLang("ja").then(function () {
 });
 ```
 
-- Global switching still uses `ShearPhoto.setLang(code)` (returns true / false); `ShearPhoto.setLang(code, scope)` refreshes only that scope without changing the global language;
+- Global switching still uses `shearphoto.setLang(code)` (returns true / false); `shearphoto.setLang(code, scope)` refreshes only that scope without changing the global language;
 - ESM users: after `import "core/shearphoto-plugin/lang/<code>.mjs"`, register it with `addLang(code, dict)`; `init({ lang })` then applies it directly, and `setLang` works the same.
 
 ---
@@ -1073,8 +1073,8 @@ The screenshot format follows the imported image type, and transparency support 
 ### Full configuration example
 
 ```js
-window.ShearPhoto.MINGGE(function () {
-  var photo = new ShearPhoto;
+window.shearphoto.MINGGE(function () {
+  var photo = new shearphoto;
 
   photo.init({
     container: "my-photo",
@@ -1618,7 +1618,7 @@ photo.on("fail", function (error, instance) {
 
 `on` supports six events: `ready`, `complete`, `cropChange`, `fail`, `afterLoad`, `beforeSubmit`. It returns the instance itself, so calls can be chained; see [Callbacks and Events](#callbacks-and-events) for details.
 
-`photo.destroy()` fully disposes the current instance: it cancels unfinished saves and image loads, closes previews and the camera, aborts effect tasks, unbinds window and global events, releases Blob image URLs, and removes the `.shearphoto-widget` DOM generated by the plugin (your page container element remains, only its contents are cleared). The Vue component calls it automatically on unmount, so manual calls are usually unnecessary. A destroyed instance cannot be used again; create a new one with `new ShearPhoto` and call `init`. Calling `destroy()` repeatedly is safe.
+`photo.destroy()` fully disposes the current instance: it cancels unfinished saves and image loads, closes previews and the camera, aborts effect tasks, unbinds window and global events, releases Blob image URLs, and removes the `.shearphoto-widget` DOM generated by the plugin (your page container element remains, only its contents are cleared). The Vue component calls it automatically on unmount, so manual calls are usually unnecessary. A destroyed instance cannot be used again; create a new one with `new shearphoto` and call `init`. Calling `destroy()` repeatedly is safe.
 
 ### Complete example
 
@@ -1663,7 +1663,7 @@ photo.on("fail", function (error, instance) {
 Language packs, the effects engine, the GIF / HEIC codecs and the album all reuse one loader; you can use it for your own dependencies instead of hand-writing `<script>` injection:
 
 ```js
-window.ShearPhoto.loadScript(url, {
+window.shearphoto.loadScript(url, {
   type: "module",         // optional: load as an ES module; classic script by default
   timeout: 20000,         // optional: timeout in ms, 20000 by default; pass 0 to disable
   id: "my-dependency",    // optional: script tag id; an existing node with the same id is removed first
@@ -1684,7 +1684,7 @@ window.ShearPhoto.loadScript(url, {
 
 > One `key` maps to one `test`; use different keys for different checks, otherwise a later call reuses the earlier result.
 
-`window.ShearPhoto` is the only entry point; demo pages pass plain `{ src, url }` image objects directly, so no extra album script is needed.
+`window.shearphoto` is the only entry point; demo pages pass plain `{ src, url }` image objects directly, so no extra album script is needed.
 
 ---
 
@@ -1759,15 +1759,15 @@ Option names differ slightly per backend: PHP / Python / Node.js / Go / Rust wri
 <div id="photo-b"></div>
 
 <script>
-  window.ShearPhoto.MINGGE(function () {
-    var a = new ShearPhoto;
+  window.shearphoto.MINGGE(function () {
+    var a = new shearphoto;
     a.init({
       container: "photo-a",
       outputSizes: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
-    var b = new ShearPhoto;
+    var b = new shearphoto;
     b.init({
       container: "photo-b",
       outputSizes: [250, 100, 50],
@@ -1867,8 +1867,8 @@ photo.init({
 
 1. Does the element referenced by `container` exist?
 2. Does `pluginUrl` point to the directory containing effects / gif / heic / lang?
-3. Are the `ShearPhoto.js` and `ShearPhoto.css` paths correct?
-4. Is `init` called after the DOM is ready (use `ShearPhoto.MINGGE` if needed)?
+3. Are the `shearphoto.js` and `ShearPhoto.css` paths correct?
+4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
 
 </details>
 

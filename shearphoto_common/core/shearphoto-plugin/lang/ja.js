@@ -1,8 +1,8 @@
 /* 外挂语言包：按与核心 LANG.zh 相同的 key 维护。*/
 (function (g) {
-	const SP = g.ShearPhoto;
+	const SP = g.shearphoto;
 	if (!SP || typeof SP.addLang !== "function") {
-		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 ShearPhoto.js 之后");
+		console.warn("[ShearPhoto] 语言包加载失败：请把语言包放在 shearphoto.js 之后");
 		return;
 	}
 	SP.addLang("ja", {
@@ -103,7 +103,7 @@
 		"error.image.wrongFile": "正しい画像を選択してください",
 		"error.init.container": "ShearPhoto: init に有効な container を指定してください",
 		"error.init.containerScope": "ShearPhoto: container または scope オブジェクトがありません",
-		"error.init.destroyed": "ShearPhoto: このインスタンスは破棄されました。新しく new ShearPhoto してください",
+		"error.init.destroyed": "ShearPhoto: このインスタンスは破棄されました。新しく new shearphoto してください",
 		"error.init.duplicated": "ShearPhoto: このインスタンスは初期化済みです。再初期化する前に destroy() を呼んでください",
 		"error.init.invalid": "ShearPhoto: init の引数が無効です",
 		"error.init.outputSizes": "ShearPhoto: init には outputSizes（出力サイズ上限の配列、例：[250, 100, 50]）が必要です",

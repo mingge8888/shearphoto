@@ -9,7 +9,7 @@
 		<title>ShearPhoto3.0正式版_支持HTML5头像截取工具_JS截图_切图插件_数码照片压缩截图插件_商品图片编辑_在线拍照截图</title>
 		<link rel="icon" href="favicon.ico" sizes="any" />
 		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
-		<script type="text/javascript" src="shearphoto_common/core/ShearPhoto.js?v=20261218height2"></script>
+		<script type="text/javascript" src="shearphoto_common/core/shearphoto.js?v=20261218height2"></script>
 		<!-- 语言包不预加载：核心按 init 的 lang 或切换时的选择按需加载单个语言 -->
 
 		<!--
@@ -21,7 +21,7 @@
 		<script type="text/javascript">
 /*
  * ShearPhoto 3.0 原生引入示例
- * 1. 引入核心脚本 shearphoto_common/core/ShearPhoto.js
+ * 1. 引入核心脚本 shearphoto_common/core/shearphoto.js
  * 2. 准备容器 <div id="shearphoto_demo1"></div>
  * 3. 初始化实例并传入参数；完整参数见 官方开发手册.html
  * 页面底部的 script 只放 demo 页面的按钮事件绑定，可整段删除
@@ -67,9 +67,9 @@ function demoReady(instance) {
 	if (badge) badge.hidden = false;
 }
 
-window.ShearPhoto.MINGGE(function () {
+window.shearphoto.MINGGE(function () {
 	// 实例 1：圆形 1:1 截框（左侧外部接口按钮操作的就是这个实例）
-	const photo = new ShearPhoto;
+	const photo = new shearphoto;
 	window.demoPhoto = photo;
 	photo.init(Object.assign({}, baseOptions, {
 		container: "shearphoto_demo1",              // 挂载容器 id（页面中对应的空 DIV）
@@ -78,7 +78,7 @@ window.ShearPhoto.MINGGE(function () {
 	}));
 
 	// 实例 2：自由方形截框，截框初始宽高为编辑区的 25%
-	const photo2 = new ShearPhoto;
+	const photo2 = new shearphoto;
 	photo2.init(Object.assign({}, baseOptions, {
 		container: "shearphoto_demo2",              // 挂载容器 id（页面中对应的空 DIV）
 		proportional: [0, "25%", "25%"],            // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
@@ -90,7 +90,7 @@ window.ShearPhoto.MINGGE(function () {
 	}));
 
 	// 实例 3：3:4 长方形截框，关闭截图特效栏
-	const photo3 = new ShearPhoto;
+	const photo3 = new shearphoto;
 	photo3.init(Object.assign({}, baseOptions, {
 		container: "shearphoto_demo3",              // 挂载容器 id（页面中对应的空 DIV）
 		proportional: [0.75, "35%"],                // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
@@ -136,7 +136,7 @@ window.ShearPhoto.MINGGE(function () {
 				<div>
 					<h1>ShearPhoto 3.0 正式版 · 原生引入示例</h1>
 					<p class="shearphoto-demo-meta">作者：明哥（大头仔） · 联系QQ：399195513 · 版权所有 © 2026 ShearPhoto</p>
-					<p>本页无构建：直接引入 <code>shearphoto_common/core/ShearPhoto.js</code>，样式已并入核心、首次 init 自动注入；特效引擎与语言包由核心按需加载。</p>
+					<p>本页无构建：直接引入 <code>shearphoto_common/core/shearphoto.js</code>，样式已并入核心、首次 init 自动注入；特效引擎与语言包由核心按需加载。</p>
 				</div>
 			</div>
 			<div class="shearphoto-demo-head-actions">
@@ -284,7 +284,7 @@ window.ShearPhoto.MINGGE(function () {
 		<script type="text/javascript">
 /* demo 页面按钮事件绑定：只负责把点击/选择转发给顶部 demoApi，可按需删除 */
 (function () {
-	window.ShearPhoto.MINGGE(function () {
+	window.shearphoto.MINGGE(function () {
 		const api = window.demoApi;
 		const fileInput = document.querySelector(".shearphoto-demo-file-input");
 

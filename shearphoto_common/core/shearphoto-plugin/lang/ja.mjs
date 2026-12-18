@@ -97,7 +97,7 @@ const dict = {
 	"error.image.wrongFile": "正しい画像を選択してください",
 	"error.init.container": "ShearPhoto: init に有効な container を指定してください",
 	"error.init.containerScope": "ShearPhoto: container または scope オブジェクトがありません",
-	"error.init.destroyed": "ShearPhoto: このインスタンスは破棄されました。新しく new ShearPhoto してください",
+	"error.init.destroyed": "ShearPhoto: このインスタンスは破棄されました。新しく new shearphoto してください",
 	"error.init.duplicated": "ShearPhoto: このインスタンスは初期化済みです。再初期化する前に destroy() を呼んでください",
 	"error.init.invalid": "ShearPhoto: init の引数が無効です",
 	"error.init.outputSizes": "ShearPhoto: init には outputSizes（出力サイズ上限の配列、例：[250, 100, 50]）が必要です",
@@ -164,11 +164,11 @@ const dict = {
 /* 全局登记：模块脚本在同一页面只会执行一次；开发热更新或页面出现第二个核心时，
    核心按需加载可以从登记表补注册，不会因为模块被浏览器按 URL 去重而“加载后未注册”。*/
 if (typeof window !== "undefined") {
-	const ns = window.shearphoto || (window.shearphoto = {});
+	const ns = window.shearphotos || (window.shearphotos = {});
 	const packs = ns.langPacks || (ns.langPacks = {});
 	packs["ja"] = dict;
-	if (window.ShearPhoto && typeof window.ShearPhoto.addLang === "function") {
-		window.ShearPhoto.addLang("ja", dict);
+	if (window.shearphoto && typeof window.shearphoto.addLang === "function") {
+		window.shearphoto.addLang("ja", dict);
 	}
 }
 export default dict;
