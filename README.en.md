@@ -2014,8 +2014,6 @@ Implementation details:
 - Version: ShearPhoto 3.0.3
 - License: MIT
 
-The MIT notices for third-party components (heic2any, modern-gif, modern-palette) are merged into the root [LICENSE](LICENSE).
-
 > shearphoto was built with the author's dedication and hard work.
 > You are free to build on shearphoto in any way, but please keep the copyright notices in the source code!
 

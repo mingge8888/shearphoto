@@ -2014,8 +2014,6 @@ preview: false
 - 版本：ShearPhoto 3.0.3
 - 许可证：MIT
 
-第三方组件（heic2any、modern-gif、modern-palette）的 MIT 许可已合并到根目录 [LICENSE](LICENSE)。
-
 > shearphoto 是作者心血与汗水开发而成，
 > 你可以对 shearphoto 进行任意二次开发，但请保留源码内的版权注释！
 
