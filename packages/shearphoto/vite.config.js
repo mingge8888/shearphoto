@@ -6,6 +6,7 @@ import { transform } from "esbuild";
 
 /*路径以配置文件所在目录为基准，不依赖执行时的 cwd*/
 const packageRoot = dirname(fileURLToPath(import.meta.url));
+const packageSrcDir = resolve(packageRoot, "src").replace(/\\/g, "/");
 
 /*包自己的构建参数：不引用演示站的预设，npm 包可以独立构建*/
 const BUILD_TARGET = "es2017";
@@ -55,9 +56,13 @@ export default defineConfig({
 					}
 					return "assets/[name]-[hash][extname]";
 				},
-				/*运行时模块产物统一进 chunks/shearphoto-plugin：语言包再往下进 lang，不散落在 chunks 根*/
+				/*运行时模块与 Worker 产物统一进 chunks/shearphoto-plugin：语言包再往下进 lang，Worker 按用途命名*/
 				chunkFileNames: function(chunkInfo) {
-					const facade = String((chunkInfo && chunkInfo.facadeModuleId) || "").split("?")[0];
+					const facade = String((chunkInfo && chunkInfo.facadeModuleId) || "").split("?")[0].replace(/\\/g, "/");
+					/*特效 + GIF 合一的 Blob Worker 源码*/
+					if (facade === packageSrcDir + "/worker-source.js") return "chunks/shearphoto-plugin/shearphoto-gif-effects-worker-[hash].js";
+					/*HEIC 专用 Worker 源码*/
+					if (facade === packageSrcDir + "/heic-worker-source.js") return "chunks/shearphoto-plugin/shearphoto-heic-worker-[hash].js";
 					if (/[\\/]shearphoto-plugin[\\/]lang[\\/]/.test(facade)) return "chunks/shearphoto-plugin/lang/[name]-[hash].js";
 					if (/[\\/]shearphoto-plugin[\\/]/.test(facade)) return "chunks/shearphoto-plugin/[name]-[hash].js";
 					return "chunks/[name]-[hash].js";
