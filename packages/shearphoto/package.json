@@ -31,7 +31,6 @@
 		"LICENSE"
 	],
 	"scripts": {
-		"prebuild": "node ../../tools/build-worker-lib.mjs",
 		"build": "vite build",
 		"postbuild": "node scripts/extract-css-assets.mjs",
 		"prepublishOnly": "npm run build"

@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
+import fs from "node:fs";
 import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
+import { transform } from "esbuild";
 
 /*路径以配置文件所在目录为基准，不依赖执行时的 cwd*/
 const packageRoot = dirname(fileURLToPath(import.meta.url));
@@ -10,7 +12,27 @@ const BUILD_TARGET = "es2017";
 const ASSETS_INLINE_LIMIT = 0;
 const TERSER_OPTIONS = { compress: { passes: 2 }, mangle: true };
 
+/*Worker 源码入口通过 ?raw 引入特效与 GIF 两个脚本：构建时压缩成字符串直接打进 dist chunk，
+  开发期走 Vite 原生 ?raw 原样加载，不再生成 src 中间文件*/
+const WORKER_RAW_FILES = ["shearphoto-effects.js", "shearphoto-gif.js"];
+function workerRawMinifyPlugin() {
+	return {
+		name: "shearphoto-worker-raw-minify",
+		enforce: "pre",
+		async load(id) {
+			if (!/\?raw(?:&|$)/.test(id)) return null;
+			const file = id.split("?")[0];
+			const name = file.replace(/\\/g, "/").split("/").pop();
+			if (WORKER_RAW_FILES.indexOf(name) === -1) return null;
+			const source = await fs.promises.readFile(file, "utf8");
+			const code = (await transform(source, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim();
+			return "export default " + JSON.stringify(code) + ";\n";
+		}
+	};
+}
+
 export default defineConfig({
+	plugins: [workerRawMinifyPlugin()],
 	build: {
 		target: BUILD_TARGET,
 		assetsInlineLimit: ASSETS_INLINE_LIMIT,

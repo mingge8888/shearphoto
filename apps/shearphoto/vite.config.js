@@ -246,6 +246,8 @@ function urlMapPlugin() {
 		enforce: "pre",
 		resolveId: function(id, importer) {
 			if (!importer || !id || id.charAt(0) === "\0" || /^[a-z][a-z0-9+.-]*:/i.test(id)) return null;
+			/*raw 模块走 Vite 原生读取：保留查询串并返回文件原文，不能被短路径映射成普通脚本*/
+			if (/\?raw(?:&|$)/.test(id)) return null;
 			/*已经是映射后的短路径：直接接管，不再参与二次解析*/
 			if (mappingForUrl(id)) return id;
 			/*缓存键用 importer 所在目录：热更新的 ?t= 查询串不会让同一批 import 反复解析*/

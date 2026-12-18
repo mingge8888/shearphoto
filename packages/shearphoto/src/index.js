@@ -22,7 +22,7 @@ var pluginModules = {
 	"effects": function() { return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js"); }
 };
 
-/*Worker 源码单独成 chunk（tools/build-worker-lib.mjs 生成），首屏不下载：
+/*Worker 源码单独成 chunk（worker-source.js 经 Vite 打包进 dist），首屏不下载：
   组件初始化时预热，核心取地址时已就绪；还没就绪则返回空串，核心自动回退主线程*/
 var workerSource = "";
 var workerUrl = "";
