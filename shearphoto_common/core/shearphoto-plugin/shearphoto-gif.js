@@ -33,6 +33,14 @@
   var EXTENSION_PLAIN_TEXT = 1;
   var EXTENSION_PLAIN_TEXT_BLOCK_SIZE = 1;
   var TRAILER = 59;
+  function flattenColorTable(table) {
+    const flat = [];
+    for (let i = 0; i < table.length; i++) {
+      const row = table[i];
+      for (let j = 0; j < row.length; j++) flat.push(row[j]);
+    }
+    return flat;
+  }
   function mergeBuffers(buffers) {
     const container = new Uint8Array(
       buffers.reduce((total, array) => total + array.byteLength, 0)
@@ -2209,7 +2217,7 @@
       }));
     }
     _encodeHeader() {
-      var _a, _b, _c;
+      var _a;
       const gif = __spreadValues({
         version: "89a",
         looped: true,
@@ -2244,7 +2252,7 @@
       writer.writeByte(Number.parseInt(`${gif.colorTableSize ? 1 : 0}1110${gif.colorTableSize.toString(2).padStart(3, "0")}`, 2));
       writer.writeByte(gif.backgroundColorIndex);
       writer.writeByte(gif.pixelAspectRatio);
-      writer.writeBytes((_c = (_b = gif.colorTable) == null ? void 0 : _b.flat()) != null ? _c : []);
+      writer.writeBytes(gif.colorTable ? flattenColorTable(gif.colorTable) : []);
       if (gif.looped) {
         writer.writeByte(EXTENSION);
         writer.writeByte(EXTENSION_APPLICATION);
@@ -2399,7 +2407,7 @@
           writer.writeUnsigned(height);
           if (colorTable == null ? void 0 : colorTable.length) {
             writer.writeByte(Number.parseInt(`10000${(minCodeSize - 1).toString(2).padStart(3, "0")}`, 2));
-            writer.writeBytes(colorTable.flat());
+            writer.writeBytes(flattenColorTable(colorTable));
           } else {
             writer.writeByte(0);
           }

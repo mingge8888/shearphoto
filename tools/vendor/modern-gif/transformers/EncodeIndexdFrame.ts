@@ -1,7 +1,7 @@
 import type { EncoderConfig } from '../Encoder'
 import type { EncodingFrame } from '../types'
 import { lzwEncode } from '../lzw-encode'
-import { EXTENSION, EXTENSION_GRAPHIC_CONTROL, EXTENSION_GRAPHIC_CONTROL_BLOCK_SIZE, IMAGE_DESCRIPTOR } from '../utils'
+import { EXTENSION, EXTENSION_GRAPHIC_CONTROL, EXTENSION_GRAPHIC_CONTROL_BLOCK_SIZE, flattenColorTable, IMAGE_DESCRIPTOR } from '../utils'
 import { Writer } from '../Writer'
 
 export class EncodeIndexdFrame implements ReadableWritablePair<Uint8Array, EncodingFrame> {
@@ -90,7 +90,7 @@ export class EncodeIndexdFrame implements ReadableWritablePair<Uint8Array, Encod
         writer.writeByte(Number.parseInt(`10000${(minCodeSize - 1).toString(2).padStart(3, '0')}`, 2))
 
         // Local Color Table
-        writer.writeBytes(colorTable.flat())
+        writer.writeBytes(flattenColorTable(colorTable))
       }
       else {
         writer.writeByte(0)

@@ -3,6 +3,7 @@ import {
   EXTENSION,
   EXTENSION_APPLICATION,
   EXTENSION_APPLICATION_BLOCK_SIZE,
+  flattenColorTable,
   mergeBuffers,
   SIGNATURE,
   TRAILER,
@@ -93,7 +94,7 @@ export class EncodeGif implements ReadableWritablePair<Uint8Array, Uint8Array> {
     writer.writeByte(gif.pixelAspectRatio) // pixel aspect ratio - assume 1:1
 
     // Global Color Table
-    writer.writeBytes(gif.colorTable?.flat() ?? [])
+    writer.writeBytes(gif.colorTable ? flattenColorTable(gif.colorTable) : [])
 
     // Netscape block
     if (gif.looped) {

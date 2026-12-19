@@ -12,6 +12,16 @@ export const EXTENSION_PLAIN_TEXT = 0x01
 export const EXTENSION_PLAIN_TEXT_BLOCK_SIZE = 0x01
 export const TRAILER = 0x3B
 
+/*色彩表压平：兼容 ES2017 运行环境，不使用 Array.prototype.flat*/
+export function flattenColorTable(table: number[][]): number[] {
+  const flat: number[] = []
+  for (let i = 0; i < table.length; i++) {
+    const row = table[i]
+    for (let j = 0; j < row.length; j++) flat.push(row[j])
+  }
+  return flat
+}
+
 export function mergeBuffers(buffers: Uint8Array[]): Uint8Array {
   const container = new Uint8Array(
     buffers.reduce((total, array) => total + array.byteLength, 0),

@@ -11847,7 +11847,7 @@ class frameUpImg {
 		const input = this.upfile, this_ = this;
 		if (!input || this._changeHandler) return;
 		this._changeHandler = function() {
-			if (input.value == "") return;
+			if (input.value === "") return;
 			this_._clickBlocked = true;
 			this_.Upsubmit(input);
 		};
@@ -11885,7 +11885,7 @@ class frameUpImg {
 			let filestype = upfile.value.split(".");
 			filestype = isArray(filestype) ? filestype[filestype.length - 1] : "";
 			filestype = filestype.toLowerCase();
-			if (this.inArray(filestype, this.options.UpType) == -1) {
+			if (this.inArray(filestype, this.options.UpType) === -1) {
 				this.DelCreateUpfile();
 				this.options.erro(t("error.image.typeDenied") + imageTypesText(this.options.UpType));
 				return;
