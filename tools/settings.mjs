@@ -21,8 +21,9 @@ const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
-/*主路径基准 MAIN_PATH：backendDir、urlMap、copyPaths、alias、imageCacheDir 都以它为参照物*/
-export const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH || "../../");
+/*主路径基准 MAIN_PATH（相对项目根目录或绝对路径，默认 "./" 即项目根目录）：
+  frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
+export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH || "./");
 
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件。
   映射表只解析一次（按前缀长度倒序），同一进程里多次调用直接复用*/

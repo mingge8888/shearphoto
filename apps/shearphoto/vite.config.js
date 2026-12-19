@@ -34,9 +34,9 @@ function isString(value) {
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
-/*主路径基准 MAIN_PATH：相对应用目录（appConfig.js 所在目录）或绝对路径，默认 "../../" 即项目根目录；
+/*主路径基准 MAIN_PATH：相对项目根目录或绝对路径，默认 "./" 即项目根目录；
   frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH || "../../");
+const mainPath = path.resolve(repoRoot, SETTINGS.MAIN_PATH || "./");
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
