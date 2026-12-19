@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0.8 正式版
+ *  shearphoto 3.0.9 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -33,7 +33,7 @@ const CORE_BASE = (function() {
 })();
 /*__shearphoto_esm_base_end__*/
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.8";
+const WORKER_VERSION = "3.0.9";
 /*插件包与依赖文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
 const PLUGIN_FILES = {
 	effects: "shearphoto-effects.js",
