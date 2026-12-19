@@ -24,9 +24,9 @@ const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
-/*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
+/*主路径基准 MAIN_PATH：参照物是 vite.config.js 所在目录 apps/shearphoto（默认值由 appConfig.js 提供）；
   frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH);
+export const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH);
 
 /*解析某个后端的运行配置（SETTINGS 启动期只读，解析结果按名称缓存，重复调用直接复用）*/
 const backendCache = new Map();
