@@ -10,10 +10,11 @@ import { NPM_CONFIG } from "./npmConfig.js";
 
 export const SETTINGS = {
 	/*主路径基准 MAIN_PATH（相对本文件所在目录 apps/shearphoto 或绝对路径），默认 "../../" 即项目根目录。
-	  backendDir、urlMap、copyPaths、alias、imageCacheDir 全部以它为参照物解析；换基准目录只改这一处*/
+	  frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 以及 npm 包相关物理路径
+	  全部以它为参照物解析；换基准目录只改这一处*/
 	MAIN_PATH: "../../",
 
-	/*前端 Vue 脚手架目录（相对仓库根目录）：npm run dev / build 都在这个目录里跑 Vite*/
+	/*前端 Vue 脚手架目录（相对 MAIN_PATH）：npm run dev / build 都在这个目录里跑 Vite*/
 	frontendDir: "apps/shearphoto",
 
 	/*前端开发服务器（npm run dev）：host 是监听地址（0.0.0.0 = 所有网卡）；

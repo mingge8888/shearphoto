@@ -10,7 +10,7 @@ export const NPM_CONFIG = {
 	  同时也是构建时运行时模块的落点前缀；改这里要同步改 urlMap 里的值，两处必须一致*/
 	coreJsUrl: "/js/shearphoto.js",
 
-	/*运行时模块目录（相对仓库根目录的完整路径）：构建时插件 chunk 输出到 <核心前缀>/<目录名>，
+	/*运行时模块目录（相对 MAIN_PATH 的完整路径）：构建时插件 chunk 输出到 <核心前缀>/<目录名>，
 	  dev 下由 urlMap 的核心映射直接读取；目录改名后构建输出自动跟随*/
 	pluginPath: "shearphoto_common/core/shearphoto-plugin",
 
@@ -19,10 +19,10 @@ export const NPM_CONFIG = {
 	  改了这个地址却没同步包内路径，会出现"核心内联样式"与"dist 样式文件"来源不一致*/
 	coreCssUrl: "/static/css/shearphoto.css",
 
-	/*npm 包源码入口（相对仓库根目录）：dev 别名到它，改核心源码即时热更新*/
+	/*npm 包源码入口（相对 MAIN_PATH）：dev 别名到它，改核心源码即时热更新*/
 	packageEntry: "packages/shearphoto/src/index.js",
 
-	/*npm 包构建产物目录（相对仓库根目录）：演示站构建时从它拿核心 js / 核心 css / 插件，
+	/*npm 包构建产物目录（相对 MAIN_PATH）：演示站构建时从它拿核心 js / 核心 css / 插件，
 	  模拟 npm install shearphoto 的新用户（新用户没有源码，只能消费包产物）；
 	  构建前必须先构建 npm 包，npm run build 已按“先包后演示站”串行*/
 	packageDist: "packages/shearphoto/dist"

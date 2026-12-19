@@ -111,7 +111,7 @@ const isDist = cli.dist;
 const backendOnly = cli.backendOnly;
 /*包来源：默认工作区 packages/shearphoto；--pkg npm 时改消费 apps/shearphoto 依赖的正式包 shearphoto-npm*/
 const useNpmPackage = cli.pkg === "npm";
-const requireFromApp = createRequire(path.join(root, SETTINGS.frontendDir, "package.json"));
+const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
 /*npm 模式的正式包信息：没有安装（或没执行过 npm install）时返回 null*/
 function npmPackageInfo() {
 	try {
@@ -962,7 +962,7 @@ async function main() {
 	  --backend-only 跳过整个前端段*/
 	if (!backendOnly) {
 		const frontendEnv = backendKey === "aspx" ? { ...process.env, shearphoto_aspx: "1" } : process.env;
-		const frontendCwd = path.join(root, SETTINGS.frontendDir);
+		const frontendCwd = path.resolve(mainPath, SETTINGS.frontendDir);
 		const viteBin = resolveViteBin();
 		const predevScript = path.join(frontendCwd, "scripts", "predev.mjs");
 		if (isDist) {

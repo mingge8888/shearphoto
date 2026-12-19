@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, projectRoot as root } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
 
 /*类型判断工具*/
 const isArray = Array.isArray;
@@ -84,7 +84,7 @@ function posixListeners() {
 
 function clearViteLocks() {
 	for (const dir of [
-		path.join(root, SETTINGS.frontendDir, "node_modules/.vite/lock"),
+		path.resolve(mainPath, SETTINGS.frontendDir, "node_modules/.vite/lock"),
 		path.join(root, "node_modules/.vite/lock")
 	]) {
 		if (!fs.existsSync(dir)) continue;

@@ -91,7 +91,7 @@ async function main() {
 
 	console.log("");
 	console.log("目录");
-	row("前端目录", exists(path.join(root, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
+	row("前端目录", exists(path.resolve(mainPath, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
 	for (const name of Object.keys(SETTINGS.backendDir)) {
 		row("后端 " + name, exists(path.resolve(mainPath, SETTINGS.backendDir[name])) ? "存在" : "缺失：" + SETTINGS.backendDir[name]);
 	}

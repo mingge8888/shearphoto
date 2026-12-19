@@ -9,9 +9,9 @@ import path from "node:path";
 import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
 
 const targets = [
-	["前端构建产物", path.join(root, SETTINGS.frontendDir, "dist")],
+	["前端构建产物", path.resolve(mainPath, SETTINGS.frontendDir, "dist")],
 	["npm 包构建产物", path.join(root, "packages/shearphoto/dist")],
-	["前端依赖", path.join(root, SETTINGS.frontendDir, "node_modules")],
+	["前端依赖", path.resolve(mainPath, SETTINGS.frontendDir, "node_modules")],
 	["npm 包依赖", path.join(root, "packages/shearphoto/node_modules")],
 	["根依赖", path.join(root, "node_modules")],
 	["后端便携运行时", path.join(root, "runtime")]

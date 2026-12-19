@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, projectRoot as root } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
 import { isWin } from "./util.mjs";
 
 /*
@@ -48,7 +48,7 @@ let cachedRequired = null;
 function requiredPackages() {
 	if (cachedRequired) return cachedRequired;
 	const rootPackage = readJson(path.join(root, "package.json"));
-	const frontendPackage = readJson(path.join(root, SETTINGS.frontendDir, "package.json"));
+	const frontendPackage = readJson(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
 	cachedRequired = Array.from(new Set(
 		Object.keys(frontendPackage.dependencies || {})
 			.concat(Object.keys(frontendPackage.devDependencies || {}), Object.keys(rootPackage.devDependencies || {}))
