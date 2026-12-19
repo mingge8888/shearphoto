@@ -61,7 +61,7 @@ import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
 import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
 import { phpServerArgs } from "./php-runtime.mjs";
-import { SETTINGS, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
+import { connectHost, SETTINGS, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
@@ -113,8 +113,7 @@ const backendOnly = cli.backendOnly;
 const backendOptions = backendKey && SETTINGS.backendLang[backendKey] ? resolveBackend(backendKey) : null;
 const backendPort = backendOptions ? backendOptions.port : SETTINGS.backend.port;
 const backendUrlPath = backendOptions ? backendOptions.url : SETTINGS.backend.apiPath;
-const backendHostRaw = backendOptions ? backendOptions.host : SETTINGS.backend.host;
-const backendConnectHost = backendHostRaw === "0.0.0.0" || backendHostRaw === "::" ? "127.0.0.1" : backendHostRaw;
+const backendConnectHost = connectHost(backendOptions ? backendOptions.host : SETTINGS.backend.host);
 /*包来源：默认工作区 packages/shearphoto；--pkg npm 时改消费 apps/shearphoto 依赖的正式包 shearphoto-npm*/
 const useNpmPackage = cli.pkg === "npm";
 const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));

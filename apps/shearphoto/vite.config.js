@@ -9,6 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { SETTINGS } from "./appConfig.js";
+import { connectHost, resolveBackendLang } from "../../tools/backend-config.mjs";
 /*通用能力全部来自仓库内的构建预设：静态映射 / 缓存头 / base64 外置 / 构建参数 / 接口代理*/
 import {
 	imageOptimizerOptions,
@@ -115,14 +116,14 @@ function mappedFileUrl(mapping, file) {
 }
 
 /*当前启动的后端（tools/start.mjs 通过 shearphoto_backend 传入）：
-  host / port / url 优先取 backendLang.<后端>，未配置则跟随全局 backend；0.0.0.0 / :: 本机连接仍走 127.0.0.1*/
+  host / port / url 复用 tools/backend-config.mjs 的解析规则，未配置时跟随全局 backend*/
 const activeBackend = process.env.shearphoto_backend || "";
-const activeLang = activeBackend ? SETTINGS.backendLang[activeBackend] : null;
-const activeHost = activeLang && activeLang.host !== undefined ? activeLang.host : SETTINGS.backend.host;
-const activePort = activeLang && activeLang.port !== undefined ? activeLang.port : SETTINGS.backend.port;
-const activeUrl = activeLang && activeLang.url !== undefined ? activeLang.url : SETTINGS.backend.apiPath;
-const backendHost = activeHost === "0.0.0.0" || activeHost === "::" ? "127.0.0.1" : activeHost;
-const backendTarget = "http://" + backendHost + ":" + activePort;
+const activeConfig = activeBackend && SETTINGS.backendLang[activeBackend] ?
+	resolveBackendLang(SETTINGS, activeBackend, mainPath) : null;
+const activeUrl = activeConfig ? activeConfig.url : SETTINGS.backend.apiPath;
+const backendTarget = activeConfig ?
+	"http://" + connectHost(activeConfig.host) + ":" + activeConfig.port :
+	"http://" + connectHost(SETTINGS.backend.host) + ":" + SETTINGS.backend.port;
 /*核心脚本地址来自 SETTINGS.coreJsUrl：目录部分用于在 urlMap 里认出核心目录，文件名不参与映射*/
 const coreUrlPrefix = path.posix.dirname(SETTINGS.coreJsUrl);
 if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; })) {
@@ -293,7 +294,8 @@ function urlMapPlugin() {
 }
 
 /*截图接口代理：默认把统一接口地址代理到当前后端 url；当前后端 url 与统一接口地址不同时再保留 url 的直连路由。
-  viteProxy 按 { 后端要代理的地址: Vite 出口地址 } 追加/覆盖路由，只有当前后端 url 等于映射键时才生效。dev 与 preview 共用*/
+  viteProxy 按 { 要代理的完整地址: Vite 出口地址 } 追加/覆盖路由：同源地址仅当前后端完整接口地址匹配时生效，
+  其他地址始终生效。dev 与 preview 共用*/
 const proxyRoutes = shearphotoserver({
 	proxy: {
 		target: backendTarget,
@@ -301,30 +303,30 @@ const proxyRoutes = shearphotoserver({
 	},
 	rewrite: activeUrl !== SETTINGS.backend.apiPath ? function() { return activeUrl; } : null
 }).proxy;
-function addProxyRoute(from, to) {
-	const route = { target: backendTarget, changeOrigin: true };
-	if (from !== to) route.rewrite = function() { return to; };
-	proxyRoutes[from] = route;
+if (activeUrl !== SETTINGS.backend.apiPath) {
+	proxyRoutes[activeUrl] = { target: backendTarget, changeOrigin: true };
 }
-if (activeUrl !== SETTINGS.backend.apiPath) addProxyRoute(activeUrl, activeUrl);
-Object.keys(SETTINGS.viteProxy).forEach(function(backendPath) {
-	if (!/^https?:\/\//i.test(backendPath)) {
-		throw new Error("SETTINGS.viteProxy 的键必须是完整地址（http:// 或 https://）：" + backendPath);
-	}
-	const url = new URL(backendPath);
+const viteProxyKeys = Object.keys(SETTINGS.viteProxy);
+if (viteProxyKeys.length) {
+	/*同源判断与当前后端完整地址只算一次，循环内复用*/
 	const localOrigin = new URL(backendTarget).origin;
-	/*指向当前后端同源地址时，只有与当前启动后端的完整接口地址完全一致才生效；指向其他地址始终生效*/
-	if (url.origin === localOrigin && url.href !== new URL(activeUrl, backendTarget).href) return;
-	const vitePath = SETTINGS.viteProxy[backendPath];
-	const route = { target: url.origin, changeOrigin: true };
-	route.rewrite = function(requestPath) {
-		const raw = String(requestPath || "");
-		const queryIndex = raw.indexOf("?");
-		const requestSearch = queryIndex >= 0 ? raw.slice(queryIndex) : "";
-		return (url.pathname || "/") + (url.search || requestSearch);
-	};
-	proxyRoutes[vitePath] = route;
-});
+	const activeBackendUrl = new URL(activeUrl, backendTarget).href;
+	viteProxyKeys.forEach(function(backendPath) {
+		if (!/^https?:\/\//i.test(backendPath)) {
+			throw new Error("SETTINGS.viteProxy 的键必须是完整地址（http:// 或 https://）：" + backendPath);
+		}
+		const url = new URL(backendPath);
+		if (url.origin === localOrigin && url.href !== activeBackendUrl) return;
+		const route = { target: url.origin, changeOrigin: true };
+		route.rewrite = function(requestPath) {
+			const raw = String(requestPath || "");
+			const queryIndex = raw.indexOf("?");
+			const requestSearch = queryIndex >= 0 ? raw.slice(queryIndex) : "";
+			return (url.pathname || "/") + (url.search || requestSearch);
+		};
+		proxyRoutes[SETTINGS.viteProxy[backendPath]] = route;
+	});
+}
 const screenshotProxy = proxyRoutes;
 
 /*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/

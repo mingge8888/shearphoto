@@ -5,6 +5,9 @@
  */
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolveBackendLang } from "./backend-config.mjs";
+
+export { connectHost } from "./backend-config.mjs";
 
 /*类型判断工具*/
 function isString(value) {
@@ -25,17 +28,15 @@ export { SETTINGS };
   frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
 export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH);
 
-/*解析某个后端的运行配置：dir / entry 来自 backendLang；
-  url / port / host 选填，未写时跟随全局 backend.apiPath / backend.port / backend.host*/
+/*解析某个后端的运行配置（SETTINGS 启动期只读，解析结果按名称缓存，重复调用直接复用）*/
+const backendCache = new Map();
 export function resolveBackend(name) {
-	const lang = SETTINGS.backendLang[name];
-	return {
-		dir: path.resolve(mainPath, lang.dir),
-		entry: lang.entry,
-		url: lang.url === undefined ? SETTINGS.backend.apiPath : lang.url,
-		port: lang.port === undefined ? SETTINGS.backend.port : lang.port,
-		host: lang.host === undefined ? SETTINGS.backend.host : lang.host
-	};
+	let config = backendCache.get(name);
+	if (config === undefined) {
+		config = resolveBackendLang(SETTINGS, name, mainPath);
+		backendCache.set(name, config);
+	}
+	return config;
 }
 
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件。
