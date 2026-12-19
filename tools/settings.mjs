@@ -22,7 +22,7 @@ const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 export { SETTINGS };
 
 /*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
-  frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
+  frontendDir、backendDir、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
 export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH);
 
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件。

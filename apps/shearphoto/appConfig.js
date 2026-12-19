@@ -10,7 +10,7 @@ import { NPM_CONFIG } from "./npmConfig.js";
 
 export const SETTINGS = {
 	/*主路径基准 MAIN_PATH（相对项目根目录或绝对路径），默认 "./" 即项目根目录。
-	  frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 以及 npm 包相关物理路径
+	  frontendDir、backendDir、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
 	  全部以它为参照物解析；换基准目录只改这一处*/
 	MAIN_PATH: "./",
 
@@ -118,12 +118,12 @@ export const SETTINGS = {
 		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" }
 	],
 
-	/*路径别名（键是相对 MAIN_PATH 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
+	/*路径别名（键是相对前端目录 frontendDir 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
 	  dev 与构建都按这一份解析，不用再写 ../../ 这种相对路径。
-	  例：apps/shearphoto/public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
-	      apps/shearphoto/src/views/index.vue → @/views/index.vue*/
+	  例：public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
+	      src/views/index.vue → @/views/index.vue*/
 	alias: {
-		"apps/shearphoto/public/img": "@img"
+		"public/img": "@img"
 	},
 
 	/*构建时图片压缩缓存目录（相对 MAIN_PATH）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/

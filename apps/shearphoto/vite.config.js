@@ -35,7 +35,7 @@ const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
 /*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
-  frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
+  frontendDir、backendDir、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
 const mainPath = path.resolve(repoRoot, SETTINGS.MAIN_PATH);
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
@@ -157,14 +157,15 @@ const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/c
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
 const coreCssSource = coreCssMapping ?
 	path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1)) : "";
-/*路径别名来自 SETTINGS.alias：键是相对 MAIN_PATH 的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
+/*路径别名来自 SETTINGS.alias：键是相对前端目录（frontendDir）的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
 const ALIAS_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
+const frontendRoot = path.resolve(mainPath, SETTINGS.frontendDir);
 const aliasEntries = Object.keys(SETTINGS.alias).map(function(target) {
 	const name = SETTINGS.alias[target];
 	return {
 		/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
 		find: new RegExp("^" + name.replace(ALIAS_ESCAPE_RE, "\\$&") + "/"),
-		replacement: path.resolve(mainPath, target) + "/"
+		replacement: path.resolve(frontendRoot, target) + "/"
 	};
 });
 
@@ -357,7 +358,7 @@ export default async function config(configEnv) {
 					find: /^shearphoto\/shearphoto\.css$/,
 					replacement: useNpmPackage ? npmPackageCss : build ? packageDistCss : coreCssSource
 				},
-				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 apps/shearphoto/public/img → @img）*/
+				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 public/img → @img，相对前端目录）*/
 				...aliasEntries
 			],
 			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/
