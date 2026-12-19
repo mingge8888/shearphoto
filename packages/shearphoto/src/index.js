@@ -1,31 +1,27 @@
 /*
  * shearphoto Vue 3 插件适配层（npm 包源码）
- * 核心文件在组件挂载后才动态加载，避免 SSR 环境访问 window 报错。
+ * 核心文件随适配层静态导入，会被打进引用方入口 chunk（与 Vue 相同）；不再具备 SSR 延迟加载保护。
  * 样式：核心运行时自动注入内置样式，用户只 import 组件即可；需要外链样式时再额外
  * import "shearphoto/shearphoto.css" 并设 injectCss: false。
  */
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 /*核心与样式只有一份源码：shearphoto_common，包内不再保留副本*/
 import "../../../shearphoto_common/static/css/shearphoto.css";
+import "../../../shearphoto_common/core/shearphoto.js";
 
 /*当前已挂载的核心：SSR 环境没有 window 时返回 null*/
 function installedCore() {
 	return typeof window !== "undefined" ? window.shearphoto : null;
 }
 
-/*核心只加载一次：多个组件挂载复用同一个 Promise；失败后清缓存允许下次重试*/
+/*核心已静态加载：多个组件挂载复用同一个 Promise 与插件加载器*/
 var coreLoading = null;
 function loadCore() {
 	if (!coreLoading) {
-		coreLoading = import("../../../shearphoto_common/core/shearphoto.js").then(function() {
-			var Core = installedCore();
-			if (!Core) throw new Error("shearphoto: 核心文件加载失败");
-			installPluginLoader(Core);
-			return Core;
-		}).catch(function(error) {
-			coreLoading = null;
-			throw error;
-		});
+		var Core = installedCore();
+		if (!Core) return Promise.reject(new Error("shearphoto: 核心文件加载失败"));
+		installPluginLoader(Core);
+		coreLoading = Promise.resolve(Core);
 	}
 	return coreLoading;
 }
