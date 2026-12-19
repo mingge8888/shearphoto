@@ -82,7 +82,7 @@ async function main() {
 	}
 	row("coreJsUrl", SETTINGS.coreJsUrl);
 	row("pluginPath", SETTINGS.pluginPath);
-	row("copyPaths", [].concat(SETTINGS.copyPaths || []).map(function(item) {
+	row("copyPaths", [].concat(SETTINGS.copyPaths).map(function(item) {
 		return isString(item) ? item : (item.from + (item.to ? " → " + item.to : ""));
 	}).join(", "));
 	row("coreCssUrl", SETTINGS.coreCssUrl);

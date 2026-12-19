@@ -34,9 +34,9 @@ function isString(value) {
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
-/*主路径基准 MAIN_PATH：相对项目根目录或绝对路径，默认 "./" 即项目根目录；
+/*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
   frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-const mainPath = path.resolve(repoRoot, SETTINGS.MAIN_PATH || "./");
+const mainPath = path.resolve(repoRoot, SETTINGS.MAIN_PATH);
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
@@ -126,7 +126,7 @@ const pluginOutName = path.basename(SETTINGS.pluginPath);
 /*构建复制项：from 是相对 MAIN_PATH 的目录或单个文件，to 是相对产物根的目标路径；
   可写字符串、{ from, to, isZip } 或数组，省略 to 时按来源同名放置，isZip 默认 false 不压缩*/
 const distRoot = path.resolve(mainPath, SETTINGS.frontendDir, "dist");
-const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
+const copyItems = [].concat(SETTINGS.copyPaths).map(function(item) {
 	const itemIsObject = isObject(item);
 	const from = itemIsObject ? item.from : item;
 	const to = (itemIsObject && item.to) || path.basename(from);
@@ -159,7 +159,7 @@ const coreCssSource = coreCssMapping ?
 	path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1)) : "";
 /*路径别名来自 SETTINGS.alias：键是相对 MAIN_PATH 的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
 const ALIAS_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
-const aliasEntries = Object.keys(SETTINGS.alias || {}).map(function(target) {
+const aliasEntries = Object.keys(SETTINGS.alias).map(function(target) {
 	const name = SETTINGS.alias[target];
 	return {
 		/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
@@ -376,7 +376,7 @@ export default async function config(configEnv) {
 			/*核心与插件来自 npm 包产物，文件名本身已带包构建 hash，不再叠一层*/
 			chunkName: "[name]"
 		}), {
-			cssCodeSplit: SETTINGS.cssCodeSplit === true
+			cssCodeSplit: SETTINGS.cssCodeSplit
 		}),
 		/*dev 依赖预构建只认显式 include：扫描器会把核心的 /js/... 短路径当文件解析而报错，
 		  跳过自动发现后，vue 仍会正常预构建*/

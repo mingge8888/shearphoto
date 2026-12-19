@@ -30,7 +30,7 @@ function isObject(value) {
 /*下载地址统一读 SETTINGS.runtimeDownloads（apps/shearphoto/appConfig.js 设置底部）：
   支持按后端写字符串（所有平台统一）或按平台映射对象（{ "win32-x64": "..." }）；当前平台没配置时返回空字符串*/
 export function runtimeUrl(name) {
-	const table = SETTINGS.runtimeDownloads || {};
+	const table = SETTINGS.runtimeDownloads;
 	const entry = table[name];
 	if (isString(entry) && entry.trim()) return entry.trim();
 	if (isObject(entry)) {

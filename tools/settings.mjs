@@ -21,9 +21,9 @@ const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
-/*主路径基准 MAIN_PATH（相对项目根目录或绝对路径，默认 "./" 即项目根目录）：
+/*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
   frontendDir、backendDir、urlMap、copyPaths、alias、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH || "./");
+export const mainPath = path.resolve(projectRoot, SETTINGS.MAIN_PATH);
 
 /*URL → 仓库内相对路径：按 SETTINGS.urlMap 的最长前缀反查；找不到直接报错，避免工具读错文件。
   映射表只解析一次（按前缀长度倒序），同一进程里多次调用直接复用*/
@@ -32,8 +32,8 @@ function urlMapEntries() {
 	if (!urlEntries) {
 		urlEntries = Object.keys(SETTINGS.urlMap).map(function(dir) {
 			const target = SETTINGS.urlMap[dir];
-			const value = isString(target) ? target : target && target.url;
-			return { dir: dir, prefix: String(value || "").replace(/\/$/, "") };
+			const value = isString(target) ? target : target.url;
+			return { dir: dir, prefix: String(value).replace(/\/$/, "") };
 		}).sort(function(a, b) {
 			return b.prefix.length - a.prefix.length;
 		});

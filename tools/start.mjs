@@ -901,7 +901,7 @@ async function main() {
 	}
 
 	/*未知后端直接提示可选值，避免什么服务都没启动却静默退出*/
-	if (backend && (!SETTINGS.backendDir[backendKey] || !BACKENDS[backendKey])) {
+	if (backend && !BACKENDS[backendKey]) {
 		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(BACKENDS).join(" / ") + "）");
 		process.exit(1);
 	}
