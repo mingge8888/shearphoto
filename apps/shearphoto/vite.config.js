@@ -308,8 +308,23 @@ function addProxyRoute(from, to) {
 }
 if (activeUrl !== SETTINGS.backend.apiPath) addProxyRoute(activeUrl, activeUrl);
 Object.keys(SETTINGS.viteProxy).forEach(function(backendPath) {
-	if (backendPath !== activeUrl) return;
 	const vitePath = SETTINGS.viteProxy[backendPath];
+	if (/^https?:\/\//i.test(backendPath)) {
+		/*完整 URL：始终生效，Vite 出口地址代理到该 URL；URL 自带路径时按该路径重写*/
+		const url = new URL(backendPath);
+		const route = { target: url.origin, changeOrigin: true };
+		if (url.pathname && url.pathname !== "/") {
+			route.rewrite = function(requestPath) {
+				const queryIndex = requestPath.indexOf("?");
+				const requestSearch = queryIndex >= 0 ? requestPath.slice(queryIndex) : "";
+				return url.pathname + (url.search || requestSearch);
+			};
+		}
+		proxyRoutes[vitePath] = route;
+		return;
+	}
+	/*路径：只有当前后端 url 等于映射键时才生效*/
+	if (backendPath !== activeUrl) return;
 	const route = { target: backendTarget, changeOrigin: true };
 	if (vitePath !== backendPath) route.rewrite = function() { return backendPath; };
 	proxyRoutes[vitePath] = route;
