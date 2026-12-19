@@ -28,8 +28,12 @@ const utf8Locale = !locale || /utf-?8/i.test(locale);
 const colorEnabled = !process.env.NO_COLOR &&
 	process.env.FORCE_COLOR !== "0" &&
 	(process.env.FORCE_COLOR !== undefined || (isTTY && (modernTerm || process.platform !== "win32")));
+/*Linux 控制台 / 传统无真彩色终端才降级为 ASCII 头像；普通 POSIX TTY（ssh / docker / xterm）默认启用真彩色*/
+const legacyTerm = /^(dumb|linux|ansi|vt\d+|cons\d+|cons25|cygwin)$/i.test(process.env.TERM || "");
+const posixTrueColor = isTTY && process.platform !== "win32" && !legacyTerm;
 const trueColorEnabled = colorEnabled && !forceAscii && (
 	process.env.FORCE_COLOR !== undefined ||
+	posixTrueColor ||
 	Boolean(process.env.WT_SESSION) ||
 	/truecolor|24bit/i.test(process.env.COLORTERM || "") ||
 	/256color/i.test(process.env.TERM || "") ||
