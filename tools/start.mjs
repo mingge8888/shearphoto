@@ -379,13 +379,44 @@ function startAspx(exe, args, env, cwd) {
 	watchChild(child, "aspx");
 }
 
-/*调系统默认浏览器打开地址；失败静默，不影响服务*/
+/*远程 SSH 无本机图形环境时，提示手动打开方式与端口转发命令*/
+function printRemoteOpenHint(url) {
+	const sshParts = String(process.env.SSH_CONNECTION || "").trim().split(/\s+/);
+	const serverHost = sshParts[2] || "服务器IP";
+	const portMatch = String(url).match(/:(\d+)\//);
+	const port = portMatch ? portMatch[1] : "";
+	console.log("[start] 检测到 SSH 远程会话，无法直接拉起本机浏览器");
+	console.log("[start] 请在本机浏览器打开：" + url);
+	if (port) console.log("[start] 远程端口未转发时可用：ssh -L " + port + ":127.0.0.1:" + port + " 用户@" + serverHost);
+}
+/*调系统默认浏览器打开地址；远程 VS Code / Trae 终端优先用客户端 CLI 打开本机浏览器，普通 SSH 给出提示*/
 function openBrowser(url) {
+	const ssh = Boolean(process.env.SSH_CONNECTION || process.env.SSH_CLIENT || process.env.SSH_TTY);
+	if (ssh) {
+		if (process.env.VSCODE_IPC_HOOK_CLI || process.env.VSCODE_IPC_HOOK) {
+			let hinted = false;
+			const hint = function () {
+				if (hinted) return;
+				hinted = true;
+				printRemoteOpenHint(url);
+			};
+			try {
+				const child = spawn("code", ["--openExternal", url], { stdio: "ignore" });
+				child.once("error", hint);
+				child.once("exit", function (code) {
+					if (code !== 0) hint();
+				});
+				return;
+			} catch (error) {}
+		}
+		printRemoteOpenHint(url);
+		return;
+	}
 	const cmd = isWin ? "cmd" : process.platform === "darwin" ? "open" : "xdg-open";
 	const args = isWin ? ["/c", "start", "", url] : [url];
 	try {
 		const child = spawn(cmd, args, { stdio: "ignore", detached: true });
-		child.once("error", function () {});
+		child.once("error", function () { printRemoteOpenHint(url); });
 		child.unref();
 	} catch {}
 }
