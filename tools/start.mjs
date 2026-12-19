@@ -379,15 +379,10 @@ function startAspx(exe, args, env, cwd) {
 	watchChild(child, "aspx");
 }
 
-/*远程 SSH 无本机图形环境时，提示手动打开方式与端口转发命令*/
+/*远程 SSH 无本机图形环境时，提示手动打开地址*/
 function printRemoteOpenHint(url) {
-	const sshParts = String(process.env.SSH_CONNECTION || "").trim().split(/\s+/);
-	const serverHost = sshParts[2] || "服务器IP";
-	const portMatch = String(url).match(/:(\d+)\//);
-	const port = portMatch ? portMatch[1] : "";
 	console.log("[start] 检测到 SSH 远程会话，无法直接拉起本机浏览器");
 	console.log("[start] 请在本机浏览器打开：" + url);
-	if (port) console.log("[start] 远程端口未转发时可用：ssh -L " + port + ":127.0.0.1:" + port + " 用户@" + serverHost);
 }
 /*调系统默认浏览器打开地址；远程 VS Code / Trae 终端优先用客户端 CLI 打开本机浏览器，普通 SSH 给出提示*/
 function openBrowser(url) {
