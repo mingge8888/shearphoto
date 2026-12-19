@@ -317,7 +317,9 @@ if (viteProxyKeys.length) {
 		}
 		const url = new URL(backendPath);
 		if (url.origin === localOrigin && url.href !== activeBackendUrl) return;
-		const route = { target: url.origin, changeOrigin: true };
+		/*followRedirects：目标站返回 301/302（如 http → https）时由 Vite 内部跟随，浏览器地址保持在本地代理路径，
+		  不会像默认行为那样把 Location 透传给浏览器导致地址栏跳到目标站*/
+		const route = { target: url.origin, changeOrigin: true, followRedirects: true };
 		route.rewrite = function(requestPath) {
 			const raw = String(requestPath || "");
 			const queryIndex = raw.indexOf("?");
