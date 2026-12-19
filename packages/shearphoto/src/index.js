@@ -9,22 +9,8 @@ import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef } from 
 import "../../../shearphoto_common/static/css/shearphoto.css";
 import "../../../shearphoto_common/core/shearphoto.js";
 
-/*当前已挂载的核心：SSR 环境没有 window 时返回 null*/
-function installedCore() {
-	return typeof window !== "undefined" ? window.shearphoto : null;
-}
-
-/*核心已静态加载：多个组件挂载复用同一个 Promise 与插件加载器*/
-var coreLoading = null;
-function loadCore() {
-	if (!coreLoading) {
-		var Core = installedCore();
-		if (!Core) return Promise.reject(new Error("shearphoto: 核心文件加载失败"));
-		installPluginLoader(Core);
-		coreLoading = Promise.resolve(Core);
-	}
-	return coreLoading;
-}
+/*静态导入后核心已经挂载到 window，直接复用同一实例*/
+var Core = window.shearphoto;
 
 /*Worker 脚本以真实文件发布（dist/chunks/shearphoto-plugin/），运行时直接用文件 URL 创建 Worker，
   不创建 Blob；源码路径供 dev 直接读取插件目录，包构建时由 vite.config.js 改写成 dist 内相对路径。
@@ -70,30 +56,18 @@ function installPluginLoader(Core) {
 	});
 }
 
+installPluginLoader(Core);
+
 /*确保特效能力就绪：支持 Worker 时核心直接完成，主线程无需下载 effects 脚本；
   只有浏览器不支持 Worker 或 Worker 失败时才按需加载 psLib 兜底*/
 export function loadEffects() {
-	var Core = installedCore();
-	return Core ? Core.loadEffects() : Promise.reject(new Error("shearphoto: 核心文件未就绪"));
+	return Core.loadEffects();
 }
 
-/*语言包注册：组件挂载前就可以调用；核心还没加载时先排队，核心就绪后、init 之前统一写入*/
-var pendingLanguages = [];
-
+/*语言包注册：核心已随模块加载，直接写入即可*/
 export function addLang(code, dict) {
-	var Core = installedCore();
-	if (Core) Core.addLang(code, dict);
-	else pendingLanguages.push([code, dict]);
+	Core.addLang(code, dict);
 	return dict;
-}
-
-function applyLanguages(Core) {
-	if (!pendingLanguages.length) return;
-	var list = pendingLanguages;
-	pendingLanguages = [];
-	for (var i = 0; i < list.length; i++) {
-		Core.addLang(list[i][0], list[i][1]);
-	}
 }
 
 export var shearphoto = defineComponent({
@@ -110,14 +84,11 @@ export var shearphoto = defineComponent({
 	setup: function(props, context) {
 		var mount = ref(null),
 			instance = shallowRef(null),
-			disposed = false,
 			emit = context.emit;
 
 		onMounted(function() {
-			loadCore().then(function(Core) {
-				if (disposed || !mount.value) return;
-				/*先把静态导入的语言包写入核心，init 的 lang 参数才能直接生效*/
-				applyLanguages(Core);
+			if (!mount.value) return;
+			try {
 				var photo = new Core();
 				photo.init(Object.assign({}, props.options, { container: mount.value }));
 				/*保留核心自带的完成界面，同时向 Vue 抛出 complete 事件*/
@@ -126,13 +97,12 @@ export var shearphoto = defineComponent({
 				});
 				instance.value = photo;
 				emit("ready", photo);
-			}).catch(function(error) {
+			} catch (error) {
 				emit("error", error);
-			});
+			}
 		});
 
 		onBeforeUnmount(function() {
-			disposed = true;
 			var photo = instance.value;
 			if (!photo) return;
 			try {
