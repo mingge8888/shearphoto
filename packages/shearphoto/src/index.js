@@ -32,37 +32,31 @@ function heicWorkerUrlReady() {
 	return heicWorkerUrl;
 }
 
-/*核心加载后立刻装上：主线程兜底脚本 / 语言包走动态 import，Worker 只给地址；
+/*装上插件加载器：主线程兜底脚本 / 语言包走动态 import，Worker 只给地址；
   支持 Worker 时核心不会调用 script 加载主线程插件，不支持时也不会创建 Worker*/
-function installPluginLoader(Core) {
-	Core.setPluginLoader({
-		script: function(name) {
-			switch (name) {
-				case "gif":
-					return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif.js");
-				case "effects":
-					return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js");
-				case "heic":
-					return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
-				default:
-					return Promise.reject(new Error("未知插件：" + name));
-			}
-		},
-		lang: function(code) {
-			return import(`../../../shearphoto_common/core/shearphoto-plugin/lang/${code}.mjs`);
-		},
-		worker: effectWorkerUrl,
-		heicWorker: heicWorkerUrlReady
-	});
-}
-
-installPluginLoader(Core);
+Core.setPluginLoader({
+	script: function(name) {
+		switch (name) {
+			case "gif":
+				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif.js");
+			case "effects":
+				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js");
+			case "heic":
+				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
+			default:
+				return Promise.reject(new Error("未知插件：" + name));
+		}
+	},
+	lang: function(code) {
+		return import(`../../../shearphoto_common/core/shearphoto-plugin/lang/${code}.mjs`);
+	},
+	worker: effectWorkerUrl,
+	heicWorker: heicWorkerUrlReady
+});
 
 /*确保特效能力就绪：支持 Worker 时核心直接完成，主线程无需下载 effects 脚本；
   只有浏览器不支持 Worker 或 Worker 失败时才按需加载 psLib 兜底*/
-export function loadEffects() {
-	return Core.loadEffects();
-}
+export var loadEffects = Core.loadEffects;
 
 /*语言包注册：核心已随模块加载，直接写入即可*/
 export function addLang(code, dict) {
