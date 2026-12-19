@@ -58,8 +58,17 @@ export const SETTINGS = {
 		java: { dir: "shearphoto_common/server/java", entry: "pom.xml" },
 		csharp: { dir: "shearphoto_common/server/csharp", entry: "shearphotoapi.csproj" },
 		rust: { dir: "shearphoto_common/server/rust", entry: "Cargo.toml" },
-		/*aspx 没有 /api/shearphoto 路由，真正接口就是页面文件；url 单独指向页面，Vite 代理会把统一接口地址重写到这里*/
+		/*aspx 没有 /api/shearphoto 路由，真正接口就是页面文件；由下面的 viteProxy 把统一接口地址代理到页面*/
 		aspx: { dir: "shearphoto_common/server/aspx", entry: "shearphotoupload.aspx", url: "/shearphotoupload.aspx" }
+	},
+
+	/*Vite 代理映射：{ 后端要代理的地址: Vite 出口地址 }
+	  仅当当前启动后端的接口地址（backendLang.<后端>.url，未写时跟随 backend.apiPath）等于键时生效；
+	  前端请求 Vite 出口地址，Vite 代理到该后端地址。
+	  例：aspx 真正接口是 "/shearphotoupload.aspx"，前端统一请求 "/api/shearphoto"：
+	  viteProxy: { "/shearphotoupload.aspx": "/api/shearphoto" }*/
+	viteProxy: {
+		"/shearphotoupload.aspx": "/api/shearphoto"
 	},
 
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。

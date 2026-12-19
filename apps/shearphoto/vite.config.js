@@ -292,8 +292,8 @@ function urlMapPlugin() {
 	};
 }
 
-/*截图接口代理：当前后端 url 与全局接口地址不同时（如 aspx 页面、单独配置的后端地址），
-  把统一接口地址重写到该后端 url，同时保留该 url 的直连路由。dev 与 preview 共用*/
+/*截图接口代理：默认把统一接口地址代理到当前后端 url；当前后端 url 与统一接口地址不同时再保留 url 的直连路由。
+  viteProxy 按 { 后端要代理的地址: Vite 出口地址 } 追加/覆盖路由，只有当前后端 url 等于映射键时才生效。dev 与 preview 共用*/
 const proxyRoutes = shearphotoserver({
 	proxy: {
 		target: backendTarget,
@@ -301,9 +301,19 @@ const proxyRoutes = shearphotoserver({
 	},
 	rewrite: activeUrl !== SETTINGS.backend.apiPath ? function() { return activeUrl; } : null
 }).proxy;
-if (activeUrl !== SETTINGS.backend.apiPath) {
-	proxyRoutes[activeUrl] = { target: backendTarget, changeOrigin: true };
+function addProxyRoute(from, to) {
+	const route = { target: backendTarget, changeOrigin: true };
+	if (from !== to) route.rewrite = function() { return to; };
+	proxyRoutes[from] = route;
 }
+if (activeUrl !== SETTINGS.backend.apiPath) addProxyRoute(activeUrl, activeUrl);
+Object.keys(SETTINGS.viteProxy).forEach(function(backendPath) {
+	if (backendPath !== activeUrl) return;
+	const vitePath = SETTINGS.viteProxy[backendPath];
+	const route = { target: backendTarget, changeOrigin: true };
+	if (vitePath !== backendPath) route.rewrite = function() { return backendPath; };
+	proxyRoutes[vitePath] = route;
+});
 const screenshotProxy = proxyRoutes;
 
 /*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
