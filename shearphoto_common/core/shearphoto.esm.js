@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0.9 正式版
+ *  shearphoto 3.0.10 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -24,7 +24,7 @@ const LIVE_INSTANCES = new Set();
 /*核心自身地址：ESM 固定以当前模块所在目录为参照*/
 const CORE_BASE = new URL(".", import.meta.url).href;
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.9";
+const WORKER_VERSION = "3.0.10";
 /*插件包与依赖文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
 const PLUGIN_FILES = {
 	effects: "shearphoto-effects.js",
@@ -2611,7 +2611,7 @@ function normalizeOpacity(value, name) {
 	return Math.min(1, Math.max(0, number));
 }
 
-/*强制设备：auto 按视口宽度自动判断；mobile 强制手机端；pc 强制 PC 端；非法值回退 auto*/
+/*强制设备：auto 按视口宽度自动判断；mobile 强制手机端；pc 强制 PC 端；非法值回退 defaults.forceDevice*/
 function normalizeForceDevice(value) {
 	const mode = isString(value) ? value.replace(RE_TRIM, "").toLowerCase() : "";
 	return mode === "mobile" || mode === "pc" ? mode : shearphoto.defaults.forceDevice;
@@ -3065,12 +3065,12 @@ const GifEngine = (function() {
 	"use strict";
 	/*GIF 主线程编排：状态全部存 WeakMap，不往实例挂字段；解码/编码优先走 Worker，主线程只做兜底。
 	  帧像素统一以 raw RGBA 在两端流转，避免重复编解码；编解码库只在兜底路径通过 loadGifCodec 加载。*/
-	var EFFECT_MAX_PIXELS = 3e7;
-	var EFFECT_MAX_FRAMES = 300;
-	var SAVE_MAX_PIXELS = 4e7;
-	var SAVE_MAX_FRAMES = 500;
-	var STATES = /* @__PURE__ */ new WeakMap();
-	var sourceSeq = 0;
+	const EFFECT_MAX_PIXELS = 3e7;
+	const EFFECT_MAX_FRAMES = 300;
+	const SAVE_MAX_PIXELS = 4e7;
+	const SAVE_MAX_FRAMES = 500;
+	const STATES = new WeakMap();
+	let sourceSeq = 0;
 	/*每个实例的 GIF 状态：源 ID、原始尺寸、特效缓存与令牌；WeakMap 随实例回收*/
 	function stateOf(instance) {
 		let state = STATES.get(instance);
@@ -9638,7 +9638,6 @@ class shearphoto {
 		/*特效栏宽度按当前容器宽度重新解析；auto 先让 CSS 撑开，再读实际宽度*/
 		effectsSetting = arg.effectsWidth;
 		effectsMax = effectsMaxWidth(containerWidth);
-		arg.effectsWidth = effectsSetting;
 		/*特效区最大宽度 = 容器宽度 × 0.2：上限写进 CSS 变量，auto 撑开时也在这里截断，文字用省略号*/
 		if (widget) setMobileVar(widget, "--shearphoto-effects-max-width", effectsMax > 0 ? effectsMax + "px" : null);
 		if (effectsSetting !== "auto") {
