@@ -308,23 +308,21 @@ function addProxyRoute(from, to) {
 }
 if (activeUrl !== SETTINGS.backend.apiPath) addProxyRoute(activeUrl, activeUrl);
 Object.keys(SETTINGS.viteProxy).forEach(function(backendPath) {
-	const vitePath = SETTINGS.viteProxy[backendPath];
-	if (/^https?:\/\//i.test(backendPath)) {
-		/*完整 URL：始终生效，Vite 出口地址按该 URL 的路径重写并代理到它的源站（如 "http://www.qq.com" 代理到根路径 "/"）*/
-		const url = new URL(backendPath);
-		const route = { target: url.origin, changeOrigin: true };
-		route.rewrite = function(requestPath) {
-			const queryIndex = requestPath.indexOf("?");
-			const requestSearch = queryIndex >= 0 ? requestPath.slice(queryIndex) : "";
-			return (url.pathname || "/") + (url.search || requestSearch);
-		};
-		proxyRoutes[vitePath] = route;
-		return;
+	if (!/^https?:\/\//i.test(backendPath)) {
+		throw new Error("SETTINGS.viteProxy 的键必须是完整地址（http:// 或 https://）：" + backendPath);
 	}
-	/*路径：只有当前后端 url 等于映射键时才生效*/
-	if (backendPath !== activeUrl) return;
-	const route = { target: backendTarget, changeOrigin: true };
-	if (vitePath !== backendPath) route.rewrite = function() { return backendPath; };
+	const url = new URL(backendPath);
+	const localOrigin = new URL(backendTarget).origin;
+	/*指向当前后端同源地址时，只有与当前启动后端的完整接口地址完全一致才生效；指向其他地址始终生效*/
+	if (url.origin === localOrigin && url.href !== new URL(activeUrl, backendTarget).href) return;
+	const vitePath = SETTINGS.viteProxy[backendPath];
+	const route = { target: url.origin, changeOrigin: true };
+	route.rewrite = function(requestPath) {
+		const raw = String(requestPath || "");
+		const queryIndex = raw.indexOf("?");
+		const requestSearch = queryIndex >= 0 ? raw.slice(queryIndex) : "";
+		return (url.pathname || "/") + (url.search || requestSearch);
+	};
 	proxyRoutes[vitePath] = route;
 });
 const screenshotProxy = proxyRoutes;

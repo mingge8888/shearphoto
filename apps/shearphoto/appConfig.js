@@ -62,16 +62,16 @@ export const SETTINGS = {
 		aspx: { dir: "shearphoto_common/server/aspx", entry: "shearphotoupload.aspx", url: "/shearphotoupload.aspx" }
 	},
 
-	/*Vite 代理映射：{ 要代理的地址: Vite 出口地址 }
-	  - 路径键（以 / 开头）：仅当当前启动后端的接口地址（backendLang.<后端>.url，未写时跟随 backend.apiPath）等于键时生效，
-	    前端请求 Vite 出口地址，Vite 代理到当前后端 host:port 的该路径；
-	    例：aspx 真正接口是 "/shearphotoupload.aspx"，前端统一请求 "/api/shearphoto"：
-	    viteProxy: { "/shearphotoupload.aspx": "/api/shearphoto" }
-	  - 完整 URL 键（http:// 或 https:// 开头）：始终生效，Vite 出口地址直接代理到该 URL；
+	/*Vite 代理映射：{ 要代理的完整地址: Vite 出口地址 }
+	  键必须写全 http:// 或 https:// 地址（含端口和路径）：前端请求 Vite 出口地址，Vite 代理到该完整地址。
+	  - 指向其他地址（域名/端口不同）：始终生效；
 	    例："http://www.qq.com": "/123/456" 时，前端访问 "/123/456" 就是访问 "http://www.qq.com"；
-	    URL 自带路径时（如 "http://qq.com/api": "/remote-api"）会重写到该路径*/
+	    地址自带路径时（如 "http://qq.com/api": "/remote-api"）会重写到该路径。
+	  - 指向当前后端同源地址：只有当前启动后端的完整接口地址（backend host:port + backendLang.<后端>.url）与键完全一致时才生效；
+	    例：aspx 真正接口是 "http://127.0.0.1:59527/shearphotoupload.aspx"，前端统一请求 "/api/shearphoto"；
+	    注意地址和端口要与后端设置保持一致*/
 	viteProxy: {
-		"/shearphotoupload.aspx": "/api/shearphoto"
+		"http://127.0.0.1:59527/shearphotoupload.aspx": "/api/shearphoto"
 	},
 
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。
