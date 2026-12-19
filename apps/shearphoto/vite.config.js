@@ -374,7 +374,7 @@ export default async function config(configEnv) {
 			/*核心与插件来自 npm 包产物，文件名本身已带包构建 hash，不再叠一层*/
 			chunkName: "[name]"
 		}), {
-			cssCodeSplit: SETTINGS.cssCodeSplit !== false
+			cssCodeSplit: SETTINGS.cssCodeSplit === true
 		}),
 		/*dev 依赖预构建只认显式 include：扫描器会把核心的 /js/... 短路径当文件解析而报错，
 		  跳过自动发现后，vue 仍会正常预构建*/
