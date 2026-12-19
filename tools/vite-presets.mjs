@@ -404,9 +404,9 @@ export function shearphotobuild(options) {
 }
 
 /**
- * server 片段：截图接口代理。统一接口地址 + 兼容旧地址；传 rewrite 时统一接口地址按需重写。
+ * server 片段：截图接口代理。传 rewrite 时统一接口地址按需重写。
  *
- * @param {{ proxy?: { target?: string, apiPath?: string, legacyPath?: string|false }, rewrite?: Function }} options
+ * @param {{ proxy?: { target?: string, apiPath?: string }, rewrite?: Function }} options
  */
 export function shearphotoserver(options) {
 	const opts = options || {};
@@ -417,7 +417,6 @@ export function shearphotoserver(options) {
 	if (!config || !config.target) return {};
 	target = { target: config.target, changeOrigin: true };
 	api = isFunction(opts.rewrite) ? Object.assign({}, target, { rewrite: opts.rewrite }) : target;
-	if (config.legacyPath !== false) routes[config.legacyPath] = target;
 	routes[config.apiPath] = api;
 	return { proxy: routes };
 }

@@ -292,13 +292,12 @@ function urlMapPlugin() {
 	};
 }
 
-/*截图接口代理：统一接口地址 + 兼容旧地址；当前后端 url 与全局接口地址不同时（如 aspx 页面、单独配置的后端地址），
+/*截图接口代理：当前后端 url 与全局接口地址不同时（如 aspx 页面、单独配置的后端地址），
   把统一接口地址重写到该后端 url，同时保留该 url 的直连路由。dev 与 preview 共用*/
 const proxyRoutes = shearphotoserver({
 	proxy: {
 		target: backendTarget,
-		apiPath: SETTINGS.backend.apiPath,
-		legacyPath: SETTINGS.backend.legacyPath
+		apiPath: SETTINGS.backend.apiPath
 	},
 	rewrite: activeUrl !== SETTINGS.backend.apiPath ? function() { return activeUrl; } : null
 }).proxy;

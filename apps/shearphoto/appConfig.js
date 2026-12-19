@@ -41,11 +41,7 @@ export const SETTINGS = {
 		port: 59527,
 
 		/*默认统一接口地址：前端 uploadUrl 用它；Vite 把请求转发到后端（后端可在 backendLang.<后端>.url 单独覆盖）*/
-		apiPath: "/api/shearphoto",
-
-		/*PHP 后端的真实文件名：旧页面/旧配置写 uploadUrl: "/shearphoto.php" 时也能直通后端，代理时原样转发；
-		  其它后端没有这个路由。仓库里已没有页面使用，不需要兼容旧地址时可以删掉这一项*/
-		legacyPath: "/shearphoto.php"
+		apiPath: "/api/shearphoto"
 	},
 
 	/*各后端运行配置（路径都相对 MAIN_PATH）：
@@ -62,6 +58,7 @@ export const SETTINGS = {
 		java: { dir: "shearphoto_common/server/java", entry: "pom.xml" },
 		csharp: { dir: "shearphoto_common/server/csharp", entry: "shearphotoapi.csproj" },
 		rust: { dir: "shearphoto_common/server/rust", entry: "Cargo.toml" },
+		/*aspx 没有 /api/shearphoto 路由，真正接口就是页面文件；url 单独指向页面，Vite 代理会把统一接口地址重写到这里*/
 		aspx: { dir: "shearphoto_common/server/aspx", entry: "shearphotoupload.aspx", url: "/shearphotoupload.aspx" }
 	},
 
