@@ -2146,10 +2146,11 @@ function setFormPosition(instance, left, top) {
 
 /*改截框尺寸或位置时冻结大图：traverse 开启时 MovePhoto 会跟着算位移，导致图片抖动*/
 function movePhotoStill(instance) {
-	const traverse = instance.arg.traverse;
-	instance.arg.traverse = false;
+	const arg = instance.arg;
+	const traverse = arg.traverse;
+	arg.traverse = false;
 	instance.MovePhoto(true, 0, 0);
-	instance.arg.traverse = traverse;
+	arg.traverse = traverse;
 }
 
 /*当前缩放比例：显示宽度 / 基准宽度；style.width 始终是未旋转尺寸，旋转时同样适用*/
@@ -2682,21 +2683,21 @@ function resolveProportionalSide(value, scopeWidth, fallback) {
 	return scopeWidth > 0 ? number / 100 * scopeWidth : fallback;
 }
 
-/*把 [比例, 宽, 高] 解析成当前截图区下的像素尺寸；比例 > 0 时高度由宽度推导，第三项无效*/
-function resolveCropPreset(proportional, scopeWidth) {
-	const ratio = safeParseFloat(proportional[0]) || 0;
+/*把 [比例, 宽, 高] 解析成当前截图区下的像素尺寸；比例 > 0 时高度由宽度推导，第三项无效。
+  ratio 可选：调用方已解析过比例时直接传入，未传时沿用原逻辑解析*/
+function resolveCropPreset(proportional, scopeWidth, ratio) {
+	const resolvedRatio = ratio === undefined ? safeParseFloat(proportional[0]) || 0 : ratio;
 	const width = resolveProportionalSide(proportional[1], scopeWidth, 130);
-	if (ratio > 0) return [width, width / ratio];
+	if (resolvedRatio > 0) return [width, width / resolvedRatio];
 	return [width, resolveProportionalSide(proportional[2], scopeWidth, 130)];
 }
 
 /*当前比例配置是否包含百分比尺寸；自由比例时第三项才参与判断*/
-function proportionalUsesPercent(proportional) {
-	let ratio;
+function proportionalUsesPercent(proportional, ratio) {
 	if (!proportional) return false;
-	ratio = safeParseFloat(proportional[0]) || 0;
+	const resolvedRatio = ratio === undefined ? safeParseFloat(proportional[0]) || 0 : ratio;
 	/*比例 > 0 时高度由宽度推导，第三项无效，只看宽度*/
-	if (ratio > 0) return isPercentSize(proportional[1]);
+	if (resolvedRatio > 0) return isPercentSize(proportional[1]);
 	return isPercentSize(proportional[1]) || isPercentSize(proportional[2]);
 }
 
@@ -2704,9 +2705,12 @@ function proportionalUsesPercent(proportional) {
 function resolveResponsiveCropSize(arg, boxW, boxH, imgW, imgH, min) {
 	const proportional = arg && arg.proportional;
 	let preset;
-	if (!proportionalUsesPercent(proportional)) return null;
-	preset = resolveCropPreset(proportional, boxW);
-	return clampCropSize(preset[0], preset[1], boxW, boxH, imgW, imgH, safeParseFloat(proportional[0]) || 0, min);
+	let ratio;
+	if (!proportional) return null;
+	ratio = safeParseFloat(proportional[0]) || 0;
+	if (!proportionalUsesPercent(proportional, ratio)) return null;
+	preset = resolveCropPreset(proportional, boxW, ratio);
+	return clampCropSize(preset[0], preset[1], boxW, boxH, imgW, imgH, ratio, min);
 }
 
 /*开启高质量平滑缩放，降低缩放后的模糊和锯齿*/
@@ -4911,13 +4915,13 @@ function buildSubmitPayload(instance, session, outputs) {
 		if (session.token !== instance._saveToken) return false;
 		/*钩子可以替换 upImg：单张 Blob/File，或多张数组；未替换时使用本次生成结果*/
 		const upImg = session.submitData.upImg;
-		const upImgType = Object.prototype.toString.call(upImg);
+		const upImgType = objectToString.call(upImg);
 		finalBlobs = [];
 		let blobIndex;
 		let blobType;
 		if (upImgType === "[object Array]") {
 			for (blobIndex = 0; blobIndex < upImg.length; blobIndex++) {
-				blobType = Object.prototype.toString.call(upImg[blobIndex]);
+				blobType = objectToString.call(upImg[blobIndex]);
 				if (blobType === "[object Blob]" || blobType === "[object File]") {
 					finalBlobs.push(upImg[blobIndex]);
 				}
@@ -5399,13 +5403,13 @@ function syncMobileMetrics(arg, widget, visible) {
 function resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, editing, containerWidth) {
 	let info = null;
 	let layoutWidth = 0;
-	if (isString(baseWidth)) {
+	if (isString(baseWidth) || editing) {
 		info = measureContainerLayoutWidth(arg.container, widget);
 		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
+	}
+	if (isString(baseWidth)) {
 		containerWidth = layoutWidth > 0 ? layoutWidth : getContainerWidth(arg.container);
 	} else if (editing) {
-		info = measureContainerLayoutWidth(arg.container, widget);
-		if (info.width > 0) layoutWidth = mobileLayout ? info.width : Math.floor(info.width);
 		if (info.auto && info.maxWidth > 0) {
 			containerWidth = mobileLayout ? info.maxWidth : Math.floor(info.maxWidth);
 		} else if (!isNumber(containerWidth)) {
@@ -5632,9 +5636,12 @@ function clampEffectsWidth(width, containerWidth) {
 function measureEffectsWidth(arg, effectsShown) {
 	const effects = arg && arg.Effects;
 	let rect;
+	let width;
 	if (!effectsShown || !effects) return 0;
-	if (effects.offsetWidth > 0) return effects.offsetWidth;
-	if (effects.clientWidth > 0) return effects.clientWidth;
+	width = effects.offsetWidth;
+	if (width > 0) return width;
+	width = effects.clientWidth;
+	if (width > 0) return width;
 	if (!isFunction(effects.getBoundingClientRect)) return 0;
 	rect = effects.getBoundingClientRect();
 	return rect && rect.width > 0 ? Math.round(rect.width) : 0;
@@ -6213,7 +6220,7 @@ function getCropRestoreSize(arg, currentW, currentH, boxW, boxH, imgW, imgH, min
 	if (Math.min(boxW, imgW) < min || Math.min(boxH, imgH) < min) return false;
 	ratio = arg && arg.proportional ? safeParseFloat(arg.proportional[0]) || 0 : 0;
 	/*百分比预设按当前截图区宽度重新换算，恢复后不会回到旧视口的固定像素*/
-	preset = resolveCropPreset(arg.proportional, boxW);
+	preset = resolveCropPreset(arg.proportional, boxW, ratio);
 	return clampCropSize(preset[0], preset[1], boxW, boxH, imgW, imgH, ratio, min);
 }
 
@@ -6999,17 +7006,18 @@ const shearphotopreview = {
 			this.dom = previewDom;
 			this.dom.innerHTML = HTML;
 			this.dom.parentNode.style.width = arg.scopeWidth + 2 + "px";
-			const domimg = [this.dom.getElementsByTagName("img"), this.dom.getElementsByTagName("a")];
+			const imgNodes = this.dom.getElementsByTagName("img");
+			const tileNodes = this.dom.getElementsByTagName("a");
 			/*裁切层与图片节点一起缓存，布局时直接复用*/
 			const clipNodes = this.dom.getElementsByTagName("span");
 			/*预览节点与参数缓存到预览实例，共享 handle/close_ 方法直接复用，不再每次重建闭包*/
 			this._arg = arg;
 			this._main = thisMain;
 			this._clipNodes = clipNodes;
-			this.tileNodes = Array.prototype.slice.call(domimg[1]);
+			this.tileNodes = Array.prototype.slice.call(tileNodes);
 			/*先上下、放不下再左右；同时写入预览占位宽度*/
 			applyPreviewLayout(this, arg, 0);
-			this.domimg = [domimg[0], leng];
+			this.domimg = [imgNodes, leng];
 		},
 		dom: false,
 		domWidth: 0,
@@ -7429,7 +7437,6 @@ function fireReady(instance, arg) {
 /*初始化参数归一化：defaults 合并、类型归一、入口文案与移动端默认值；返回同一个 arg*/
 function normalizeInitOptions(arg) {
 	const defaults = window.shearphoto.defaults;
-	let mobileUI;
 	let containerWidth;
 	let rawImageTypes;
 	let entryConfig;
@@ -7516,8 +7523,7 @@ function normalizeInitOptions(arg) {
 	const initialSize = resolveScopeSize(widthSetting, heightSetting, initialBase, initialMax);
 	arg.scopeWidth = initialSize.width;
 	arg.scopeHeight = initialSize.height;
-	mobileUI = mobileLayout;
-	arg.mobileUI = mobileUI;
+	arg.mobileUI = mobileLayout;
 	/*界面语言：已注册（含 zh）同步切换；未注册的非中文语言包等 init 完成后再加载*/
 	if (arg.lang && hasLang(arg.lang)) shearphoto.setLang(arg.lang);
 	if (!isString(arg.uploadUrl)) arg.uploadUrl = defaults.uploadUrl;
@@ -8865,12 +8871,13 @@ class shearphoto {
 			tipWithLang(this, "error.effect.noName", { duration: 2000, lang: "instance" });
 			return false;
 		}
+		const targetLower = target.toLowerCase();
 		/*先用内置列表解析，不依赖特效 DOM*/
 		for (i = 0; i < EFFECT_SOURCES.length; i++) {
 			item = EFFECT_SOURCES[i];
 			eventName = item[0];
 			label = t(item[2]);
-			if (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase()) {
+			if (eventName === target || label === target || eventName.toLowerCase() === targetLower || label.toLowerCase() === targetLower) {
 				resolved = eventName;
 				break;
 			}
@@ -8881,7 +8888,7 @@ class shearphoto {
 				link = links[i];
 				eventName = link.getAttribute("StrEvent") || "";
 				label = String(link.textContent || "").replace(RE_TRIM, "");
-				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === target.toLowerCase() || label.toLowerCase() === target.toLowerCase())) {
+				if (resolved ? eventName === resolved : (eventName === target || label === target || eventName.toLowerCase() === targetLower || label.toLowerCase() === targetLower)) {
 					if (isFunction(link.click)) {
 						link.click();
 					} else if (isFunction(link.dispatchEvent)) {
@@ -9006,7 +9013,7 @@ class shearphoto {
 		try {
 			result = this.arg.afterLoad.call(this, image, this);
 			if (!result) return false;
-			type = Object.prototype.toString.call(result);
+			type = objectToString.call(result);
 			if (isString(result)) {
 				src = result;
 			} else if (type === "[object Blob]" || type === "[object File]") {
@@ -9489,9 +9496,6 @@ class shearphoto {
 		arg.scope.style.height = arg.SelectBox.style.height = arg.scopeHeight + "px";
 		const scopeparentNode = arg.scope.parentNode;
 		scopeparentNode.style.width = scopeparentNode.parentNode.style.width = arg.scopeWidth + 2 + "px";
-		const opacityFun = function(t, n) {
-			t.style.opacity = n;
-		};
 		this.HTML5.HTML5LT(arg.translate3d && this.transform);
 		if (arg.Border > 0) {
 			/*自定义边框模式下隐藏 svg 虚线，尺寸恢复 content-box 保持原有 formAllW 算法*/
@@ -9500,7 +9504,7 @@ class shearphoto {
 			for (const tip of Object.values(arg.to)) {
 				tip.style.border = `1px solid ${arg.BorderColor}`;
 				tip.style.background = arg.BorderColor;
-				opacityFun(tip, 1);
+				tip.style.opacity = 1;
 			}
 			arg.form.style.border = `${arg.Border}px  ${arg.BorderStyle}  ${arg.BorderColor}`;
 		}
@@ -10592,12 +10596,12 @@ class shearphoto {
 	endSaving() {
 		this._saving = false;
 		const widget = this.dom && this.dom.root && this.dom.root.parentNode;
-		if (widget && this._savingEvents) {
+		if (widget) {
 			removeClass(widget, "shearphoto-saving");
-			off(widget, this._savingEvents);
-			this._savingEvents = null;
-		} else if (widget) {
-			removeClass(widget, "shearphoto-saving");
+			if (this._savingEvents) {
+				off(widget, this._savingEvents);
+				this._savingEvents = null;
+			}
 		}
 		syncBusyLocks(this);
 	}
@@ -10897,7 +10901,6 @@ class shearphoto {
 			clearTimeout(this._tipTimer);
 			this._tipTimer = null;
 		}
-		this._tipTimer = null;
 		this._tipStyle = false;
 		this._tipNode = false;
 		this._tipTextNode = false;
@@ -11023,7 +11026,8 @@ class shearphoto {
 	renderComplete(serverdata) {
 		if (!this.arg || this._destroyed) return;
 		if (!isArray(serverdata)) return;
-		const scope = this.arg.scope;
+		const arg = this.arg;
+		const scope = arg.scope;
 		const point = this._pointNode || scope.childNodes[0];
 		const pointClip = this._pointClip;
 		const complete = document.createElement("div");
@@ -11059,30 +11063,30 @@ class shearphoto {
 			}
 		}
 		this.clearComplete();
-		complete.className = withRoundClass("shearphoto-complete", CropBox.previewRound(this.arg));
+		complete.className = withRoundClass("shearphoto-complete", CropBox.previewRound(arg));
 		this._completeNode = complete;
 		this._completed = true;
 		widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		/*桌面与移动端同一套：完成界面与初始选图界面同尺寸，挂载点统一在截图区*/
-		const mobileLayout = !!this.arg.mobileUI;
-		const completeBaseWidth = mobileLayout ? this.arg.mobileScopeWidth : this.arg._spBaseWidth;
-		const completeBaseHeight = mobileLayout ? this.arg.mobileScopeHeight : this.arg._spBaseHeight;
-		const containerWidth = getScopeContainerWidth(this.arg, widget, mobileLayout) || readLayoutViewportWidth();
+		const mobileLayout = !!arg.mobileUI;
+		const completeBaseWidth = mobileLayout ? arg.mobileScopeWidth : arg._spBaseWidth;
+		const completeBaseHeight = mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
+		const containerWidth = getScopeContainerWidth(arg, widget, mobileLayout) || readLayoutViewportWidth();
 		const initialMax = initialScopeMaxWidth(completeBaseWidth, containerWidth, mobileLayout,
-			scopeBorderWidth(this.arg.scope, this._scopeBorders));
+			scopeBorderWidth(arg.scope, this._scopeBorders));
 		const initial = resolveScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, initialMax);
-		this.arg.scopeWidth = initial.width;
-		this.arg.scopeHeight = initial.height;
+		arg.scopeWidth = initial.width;
+		arg.scopeHeight = initial.height;
 		scope.style.width = initial.width + "px";
 		scope.style.height = initial.height + "px";
 		/*选图界面被隐藏但保留在截图区内，尺寸同步恢复，避免回到选图界面时按钮按旧宽度居中*/
-		if (this.arg.SelectBox) {
-			this.arg.SelectBox.style.width = initial.width + "px";
-			this.arg.SelectBox.style.height = initial.height + "px";
+		if (arg.SelectBox) {
+			arg.SelectBox.style.width = initial.width + "px";
+			arg.SelectBox.style.height = initial.height + "px";
 		}
 		scope.insertBefore(complete, scope.childNodes[0]);
-		complete.style.height = this.arg.scopeHeight + "px";
-		complete.style.minHeight = this.arg.scopeHeight + "px";
+		complete.style.height = arg.scopeHeight + "px";
+		complete.style.minHeight = arg.scopeHeight + "px";
 		if (widget) addClass(widget, "shearphoto-completed");
 		/*图片放进独立列表：卡片区先预留，图片只在剩余区域里按统一比例排布*/
 		const imageList = document.createElement("div");
@@ -11704,7 +11708,7 @@ class MyAjax {
 	if (!arg || !arg.url || isUndefined(window.XMLHttpRequest)) return false;
 	if (arg.lock && !this.transit) return false;
 	const self = this;
-	const isFormData = Object.prototype.toString.call(arg.data) === "[object FormData]";
+	const isFormData = objectToString.call(arg.data) === "[object FormData]";
 	let method = String(arg.type || "GET").toUpperCase();
 	const async = arg.async !== false;
 	let data = isFormData ? arg.data : (isString(arg.data) ? arg.data.replace(RE_TRIM, "") : "");

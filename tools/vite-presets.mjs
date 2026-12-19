@@ -92,7 +92,8 @@ const INLINE_SCAN_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 
 /*URL 前缀统一成 /xxx 形式，去掉首尾多余斜杠；空值回退默认前缀*/
 export function normalizeUrlPrefix(value, fallback) {
-	const prefix = isString(value) && value.trim() ? value.trim() : fallback;
+	const text = isString(value) ? value.trim() : "";
+	const prefix = text || fallback;
 	return ("/" + prefix.replace(/^\/+/, "")).replace(/\/+$/, "");
 }
 
@@ -241,7 +242,7 @@ export function shearphotostatic(options) {
 			try {
 				isFile = fs.statSync(sourceRoot).isFile();
 			} catch (err) {
-				isFile = false;
+				/*不存在时按目录处理，沿用初始 false*/
 			}
 			fileAllowed = !isFile || !extensions || extensions.has(path.extname(sourceRoot).toLowerCase());
 		},

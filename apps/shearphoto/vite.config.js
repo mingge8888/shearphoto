@@ -52,7 +52,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	try {
 		isFile = fs.statSync(root).isFile();
 	} catch {
-		isFile = false;
+		/*不存在时按目录处理，沿用初始 false*/
 	}
 	return {
 		root: root,
@@ -99,12 +99,11 @@ function mappingForUrl(url) {
 	return mapping;
 }
 
-/*磁盘文件 → 映射项：命中映射文件本身或落在映射目录内，越界返回 null*/
+/*磁盘文件（绝对路径）→ 映射项：命中映射文件本身或落在映射目录内，越界返回 null*/
 function mappingForFile(file) {
-	const target = path.resolve(file);
 	for (let i = 0; i < mappingsByRoot.length; i++) {
 		const item = mappingsByRoot[i];
-		if (item.isFile ? item.root === target : target.startsWith(item.rootDir)) return item;
+		if (item.isFile ? item.root === file : file.startsWith(item.rootDir)) return item;
 	}
 	return null;
 }
@@ -284,9 +283,9 @@ function urlMapPlugin() {
 			return mappedFileUrl(mapping, diskFile) + query;
 		},
 		load: function(id) {
-			const mapping = mappingForUrl(id);
-			if (!mapping) return null;
 			const pathname = String(id || "").split("?")[0];
+			const mapping = mappingForUrl(pathname);
+			if (!mapping) return null;
 			const file = mapping.isFile ? mapping.root : path.join(mapping.root, pathname.slice(mapping.urlPrefix.length + 1));
 			/*防目录越界：与静态映射保持同一条边界规则*/
 			const relative = path.relative(mapping.root, file);

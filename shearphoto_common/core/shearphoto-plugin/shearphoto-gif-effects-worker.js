@@ -163,8 +163,10 @@ try {
 				},
 				save: function(b, c) {
 					var d, e, f, g, h, out;
-					if (!this.layers.length) return c ? (this.context.putImageData(this.imgData, 0, 0),
-						this.canvas.toDataURL(c, .9)) : (this.context.putImageData(this.imgData, 0, 0), this.canvas.toDataURL());
+					if (!this.layers.length) {
+						this.context.putImageData(this.imgData, 0, 0);
+						return c ? this.canvas.toDataURL(c, .9) : this.canvas.toDataURL();
+					}
 					for (d = new shearphoto[a](this.canvas.width, this.canvas.height), d.add(this, "正常", 0, 0, b),
 						this.tempPsLib = d, e = 0; e < this.layers.length; e++) f = this.layers[e], g = f[0].layers,
 						h = f[0], g[g.length - 1] && 1 == g[g.length - 1][0].type && (h = g[g.length - 1][0]),
