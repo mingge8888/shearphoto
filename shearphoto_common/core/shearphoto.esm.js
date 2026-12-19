@@ -2614,7 +2614,7 @@ function normalizeOpacity(value, name) {
 /*强制设备：auto 按视口宽度自动判断；mobile 强制手机端；pc 强制 PC 端；非法值回退 auto*/
 function normalizeForceDevice(value) {
 	const mode = isString(value) ? value.replace(RE_TRIM, "").toLowerCase() : "";
-	return mode === "mobile" || mode === "pc" ? mode : "auto";
+	return mode === "mobile" || mode === "pc" ? mode : shearphoto.defaults.forceDevice;
 }
 
 /*编辑区尺寸：正数或正百分比字符串保留；四个尺寸参数都支持 "auto"（等价 100%）。
@@ -5612,12 +5612,6 @@ function effectsMaxWidth(containerWidth) {
 	return Math.max(0, Math.round((safeParseFloat(containerWidth) || 0) * 0.2));
 }
 
-/*特效栏宽度配置：未设置时回落到 defaults（默认 auto），运行期改参数也能兼容*/
-function effectsWidthSetting(arg) {
-	return arg && arg.effectsWidth !== undefined && arg.effectsWidth !== null ?
-		arg.effectsWidth : shearphoto.defaults.effectsWidth;
-}
-
 /*特效栏宽度收口：数字 / 百分比 / auto 量到的宽度都按容器宽度的 20% 截断*/
 function clampEffectsWidth(width, containerWidth) {
 	const max = effectsMaxWidth(containerWidth);
@@ -6223,7 +6217,7 @@ let pluginUrlCacheKey = null;
 let pluginUrlCacheBase = "";
 let pluginUrlCacheFiles = Object.create(null);
 function pluginUrlOf(file) {
-	const pluginUrl = shearphoto.pluginUrl || shearphotodefaults.pluginUrl;
+	const pluginUrl = shearphoto.pluginUrl;
 	if (pluginUrl !== pluginUrlCacheKey) {
 		pluginUrlCacheKey = pluginUrl;
 		pluginUrlCacheFiles = Object.create(null);
@@ -7467,7 +7461,7 @@ function normalizeInitOptions(arg) {
 	/*mobilePreview：auto / true 跟随全局 preview；未设置时用 defaults（默认 false，关闭移动端预览）；其它值按移动端自己的预览配置解析*/
 	if (arg.mobilePreview === "auto" || arg.mobilePreview === true) {
 		arg.mobilePreview = "auto";
-	} else if (arg.mobilePreview === null || isUndefined(arg.mobilePreview)) {
+	} else if (arg.mobilePreview === null) {
 		arg.mobilePreview = defaults.mobilePreview;
 	} else if (arg.mobilePreview !== false) {
 		arg.mobilePreview = normalizePreview(arg.mobilePreview);
@@ -9642,7 +9636,7 @@ class shearphoto {
 		if (arg.mobileUI && !mobileLayout && widget) containerWidth = probeDesktopAutoWidth(this, arg, widget, containerWidth);
 		syncMobileWidgetWidth(arg, widget, containerWidth, mobileLayout);
 		/*特效栏宽度按当前容器宽度重新解析；auto 先让 CSS 撑开，再读实际宽度*/
-		effectsSetting = effectsWidthSetting(arg);
+		effectsSetting = arg.effectsWidth;
 		effectsMax = effectsMaxWidth(containerWidth);
 		arg.effectsWidth = effectsSetting;
 		/*特效区最大宽度 = 容器宽度 × 0.2：上限写进 CSS 变量，auto 撑开时也在这里截断，文字用省略号*/
@@ -11296,6 +11290,7 @@ class shearphoto {
 	}
 }
 shearphoto.defaults = shearphotodefaults;
+shearphoto.pluginUrl = shearphotodefaults.pluginUrl;
 shearphoto.prototype.HTML5 = shearphotohtml5;
 shearphoto.prototype.SetRote = shearphotosetrote;
 shearphoto.prototype.preview = shearphotopreview;
