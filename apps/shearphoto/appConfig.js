@@ -24,6 +24,10 @@ export const SETTINGS = {
 	  "/" = 站点根目录。dev 始终按 "/" 处理，不受这里影响*/
 	base: "./",
 
+	/*构建时 CSS 代码分割：true = 异步 chunk 的 CSS 拆成独立文件（Vite 默认）；
+	  false = 所有 CSS 合并成一份 index-[hash].css*/
+	cssCodeSplit: true,
+
 	/*截图接口：所有演示后端共用这一个地址，换后端不用改前端 uploadUrl；dev / preview 都由 Vite 代理到 host:port*/
 	backend: {
 		/*后端监听地址与端口；port 同时用于 PHP 启动器、aspx 站点端口和 npm run stop，

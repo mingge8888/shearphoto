@@ -365,7 +365,7 @@ export default async function config(configEnv) {
 		  JS / CSS / 图片统一收进 dist/static/：static/js/（入口 index-<hash>.js 与核心 chunk）、
 		  static/js/shearphoto-plugin/（特效 / GIF / HEIC 运行时 chunk、*-worker.js 与 lang/ 语言包）、
 		  static/css/、static/images/；CSS 名同样是 index-<hash>.css*/
-		build: shearphotobuild({
+		build: Object.assign(shearphotobuild({
 			jsDir: "static/js",
 			cssDir: "static/css",
 			imageDir: "static/images",
@@ -373,6 +373,8 @@ export default async function config(configEnv) {
 			langDir: "static/js/" + pluginOutName + "/lang",
 			/*核心与插件来自 npm 包产物，文件名本身已带包构建 hash，不再叠一层*/
 			chunkName: "[name]"
+		}), {
+			cssCodeSplit: SETTINGS.cssCodeSplit !== false
 		}),
 		/*dev 依赖预构建只认显式 include：扫描器会把核心的 /js/... 短路径当文件解析而报错，
 		  跳过自动发现后，vue 仍会正常预构建*/
