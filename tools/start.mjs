@@ -897,7 +897,8 @@ const BACKENDS = {
 			startAspx(prepared.exe, prepared.site.args,
 				{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
 			/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
-			if (!(await warmUpAspx(backendPort, backendUrlPath))) {
+			const entryUrl = backendOptions.entry.charAt(0) === "/" ? backendOptions.entry : "/" + backendOptions.entry;
+			if (!(await warmUpAspx(backendPort, entryUrl))) {
 				console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
 			}
 		}

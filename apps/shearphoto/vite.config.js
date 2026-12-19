@@ -292,8 +292,8 @@ function urlMapPlugin() {
 	};
 }
 
-/*截图接口代理：当前后端 url 与全局接口地址不同时（如 aspx 页面、单独配置的后端地址），
-  把统一接口地址重写到该后端 url，同时保留该 url 的直连路由。dev 与 preview 共用*/
+/*截图接口代理：默认把统一接口地址代理到当前后端 url；当前后端配置了 proxy 时按 { Vite 请求地址: 代理到后端的地址 } 追加/覆盖；
+  url 与统一接口地址不同时再保留 url 的直连路由。dev 与 preview 共用*/
 const proxyRoutes = shearphotoserver({
 	proxy: {
 		target: backendTarget,
@@ -301,9 +301,16 @@ const proxyRoutes = shearphotoserver({
 	},
 	rewrite: activeUrl !== SETTINGS.backend.apiPath ? function() { return activeUrl; } : null
 }).proxy;
-if (activeUrl !== SETTINGS.backend.apiPath) {
-	proxyRoutes[activeUrl] = { target: backendTarget, changeOrigin: true };
+function addProxyRoute(from, to) {
+	const route = { target: backendTarget, changeOrigin: true };
+	if (from !== to) route.rewrite = function() { return to; };
+	proxyRoutes[from] = route;
 }
+const customProxy = activeLang && activeLang.proxy ? activeLang.proxy : {};
+Object.keys(customProxy).forEach(function(from) {
+	addProxyRoute(from, customProxy[from]);
+});
+if (activeUrl !== SETTINGS.backend.apiPath && !proxyRoutes[activeUrl]) addProxyRoute(activeUrl, activeUrl);
 const screenshotProxy = proxyRoutes;
 
 /*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/

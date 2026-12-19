@@ -49,7 +49,8 @@ export const SETTINGS = {
 	  entry = 默认运行文件（脚本入口或项目运行文件）
 	  url = 接口地址（选填，默认跟随 backend.apiPath）
 	  port = 工作端口（选填，默认跟随 backend.port）
-	  host = 后端地址（选填，默认跟随 backend.host）*/
+	  host = 后端地址（选填，默认跟随 backend.host）
+	  proxy = Vite 代理映射（选填）：{ "Vite 请求地址": "代理到后端的地址" }，仅启动对应后端时生效*/
 	backendLang: {
 		php: { dir: "shearphoto_common/server/php", entry: "shearphoto.php" },
 		python: { dir: "shearphoto_common/server/python", entry: "shearphoto.py" },
@@ -58,8 +59,12 @@ export const SETTINGS = {
 		java: { dir: "shearphoto_common/server/java", entry: "pom.xml" },
 		csharp: { dir: "shearphoto_common/server/csharp", entry: "shearphotoapi.csproj" },
 		rust: { dir: "shearphoto_common/server/rust", entry: "Cargo.toml" },
-		/*aspx 没有 /api/shearphoto 路由，真正接口就是页面文件；url 单独指向页面，Vite 代理会把统一接口地址重写到这里*/
-		aspx: { dir: "shearphoto_common/server/aspx", entry: "shearphotoupload.aspx", url: "/shearphotoupload.aspx" }
+		/*aspx 没有 /api/shearphoto 路由，真正接口是页面文件：把统一接口地址代理到页面*/
+		aspx: {
+			dir: "shearphoto_common/server/aspx",
+			entry: "shearphotoupload.aspx",
+			proxy: { "/api/shearphoto": "/shearphotoupload.aspx" }
+		}
 	},
 
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。
