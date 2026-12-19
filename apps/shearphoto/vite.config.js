@@ -162,8 +162,10 @@ const npmPackageEntry = resolveNpmPackage("shearphoto-npm", "dist/shearphoto.js"
 const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/chunks/css/shearphoto.css");
 /*SETTINGS.coreCssUrl 反查仓库里的源码 CSS：dev 下 shearphoto/shearphoto.css 指向它*/
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
-const coreCssSource = coreCssMapping ?
-	path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1)) : "";
+if (!coreCssMapping) {
+	throw new Error("SETTINGS.urlMap 里找不到核心样式映射：" + SETTINGS.coreCssUrl);
+}
+const coreCssSource = path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1));
 /*路径别名来自 SETTINGS.alias：键是相对前端目录（frontendDir）的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
 const ALIAS_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
 const frontendRoot = path.resolve(mainPath, SETTINGS.frontendDir);
@@ -324,18 +326,17 @@ if (viteProxyKeys.length) {
 			const raw = String(requestPath || "");
 			const queryIndex = raw.indexOf("?");
 			const requestSearch = queryIndex >= 0 ? raw.slice(queryIndex) : "";
-			return (url.pathname || "/") + (url.search || requestSearch);
+			return url.pathname + (url.search || requestSearch);
 		};
 		proxyRoutes[SETTINGS.viteProxy[backendPath]] = route;
 	});
 }
-const screenshotProxy = proxyRoutes;
 
 /*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
 export default async function config(configEnv) {
-	const build = !!configEnv && configEnv.command === "build";
+	const build = configEnv.command === "build";
 	/*包来源开关：vite --mode npm 走 apps/shearphoto 依赖的正式包 shearphoto-npm，其余 mode 走工作区源码 / 构建产物*/
-	const useNpmPackage = !!configEnv && configEnv.mode === "npm";
+	const useNpmPackage = configEnv.mode === "npm";
 	if (useNpmPackage) {
 		if (!fs.existsSync(npmPackageEntry)) {
 			throw new Error("找不到 npm 安装的 shearphoto（shearphoto-npm）：" + npmPackageEntry +
@@ -356,7 +357,8 @@ export default async function config(configEnv) {
 		appType: "mpa",
 		/*资源前缀取 SETTINGS.base：构建用相对路径，dist 放子目录也能打开；dev 固定 "/"*/
 		base: build ? SETTINGS.base : "/",
-		/*没有 public 目录：favicon 与 index.html 同级、按相对路径被 Vite 处理；运行时模块与相册来自仓库源码*/
+		/*public 不启用 Vite 特殊 publicDir 机制：仅作为普通源码目录被 @img 别名引用；
+		  favicon 与 index.html 同级、按相对路径处理，运行时模块与相册来自仓库源码*/
 		publicDir: false,
 		plugins: [
 			/*dev 下按 SETTINGS.urlMap 把模块 URL 改成配置的前缀，不暴露本机 /@fs 路径*/
@@ -429,14 +431,14 @@ export default async function config(configEnv) {
 				/*dev 下只开放前端资源：后端源码不得通过 /@fs 读取；核心与插件是浏览器代码，正常开放*/
 				deny: ["**/shearphoto_common/server/**"]
 			},
-			proxy: screenshotProxy
+			proxy: proxyRoutes
 		},
 		preview: {
 			host: SETTINGS.preview.host,
 			port: SETTINGS.preview.port,
 			strictPort: SETTINGS.preview.strictPort,
 			/*预览同样提供静态资源和截图接口，保证构建产物可完整验收*/
-			proxy: screenshotProxy
+			proxy: proxyRoutes
 		}
 	});
 }
