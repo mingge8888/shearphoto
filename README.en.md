@@ -81,7 +81,7 @@ See [Vue 3 Usage](#vue-3-usage).
 
 ### Option 3: Static files (plain HTML / traditional pages)
 
-Copy `shearphoto_common/` into a web-accessible location and include the CSS and JS; see [Quick Start](#quick-start).
+Copy `shearphoto_common/` into a web-accessible location and include `shearphoto.js` (built-in styles are injected automatically); see [Quick Start](#quick-start).
 
 > The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
 
@@ -93,7 +93,7 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 
 | Category | Example | Description | Online | Local URL |
 | --- | --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `shearphoto.css` + `shearphoto.js` directly, no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| Native `<script>` | `index.html` | Includes `shearphoto.js` directly (built-in styles are injected automatically), no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
 | ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
@@ -103,6 +103,14 @@ All examples are deployed to GitHub Pages; see [Local Development](#local-develo
 ---
 
 ## Local Development
+
+Clone or download the repository from GitHub or Gitee:
+
+```bash
+git clone https://github.com/mingge8888/shearphoto.git   # GitHub
+git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
+cd shearphoto
+```
 
 Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only).
 
@@ -159,10 +167,9 @@ First pick your integration style:
 
 ### 1. Include the assets
 
-Place the whole `shearphoto_common` directory somewhere the site can access. The examples below assume it sits in the site root:
+Place the whole `shearphoto_common` directory somewhere the site can access. The examples below assume it sits in the site root; the core injects the built-in styles automatically, so no CSS import is needed:
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 <script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
@@ -222,8 +229,6 @@ photo.run("photo/1.jpg");
 The native `<script src>` and ESM entry share the same core, so options, callbacks and methods are identical.
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
-
 <script type="module">
   import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
 
@@ -255,7 +260,6 @@ import shearphoto from "@/shearphoto_common/core/shearphoto.esm.js";
 
 Notes:
 
-- The CSS still has to be imported separately;
 - The ESM entry depends on `window` and the DOM, so SSR is not supported;
 - The ESM entry no longer writes `window.shearphoto`; use the default export;
 - Do not load both `shearphoto.js` and `shearphoto.esm.js` on the same page, or the core will run twice;
@@ -1867,7 +1871,7 @@ photo.init({
 
 1. Does the element referenced by `container` exist?
 2. Does `pluginUrl` point to the directory containing effects / gif / heic / worker / lang?
-3. Are the `shearphoto.js` and `shearphoto.css` paths correct?
+3. Is the `shearphoto.js` path correct?
 4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
 
 </details>

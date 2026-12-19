@@ -81,7 +81,7 @@ npm install shearphoto
 
 ### 方法三：静态文件（原生 HTML / 传统页面）
 
-复制 `shearphoto_common/` 到站点可访问位置，引入 CSS 与 JS，详见[快速开始](#快速开始)。
+复制 `shearphoto_common/` 到站点可访问位置，引入 `shearphoto.js` 即可（内置样式会自动注入），详见[快速开始](#快速开始)。
 
 > 包内附带 TypeScript 类型声明（`index.d.ts`），无需额外安装类型包。本地开发需要 Node.js >= 22.12，运行时没有 Node 依赖。
 
@@ -93,7 +93,7 @@ npm install shearphoto
 
 | 分类 | 示例 | 说明 | 在线 | 本地地址 |
 | --- | --- | --- | --- | --- |
-| 原生 `<script>` | `index.html` | 直接引入 `shearphoto.css` + `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
+| 原生 `<script>` | `index.html` | 直接引入 `shearphoto.js`（内置样式自动注入），无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `shearphoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
@@ -103,6 +103,14 @@ npm install shearphoto
 ---
 
 ## 本地运行
+
+克隆或下载 GitHub / 码云（Gitee）仓库：
+
+```bash
+git clone https://github.com/mingge8888/shearphoto.git   # GitHub
+git clone https://gitee.com/mingge8888/shearphoto.git    # 码云（Gitee）
+cd shearphoto
+```
 
 环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。
 
@@ -159,10 +167,9 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 
 ### 1. 引入资源
 
-把整个 `shearphoto_common` 目录放到站点可访问的位置，下面以它位于站点根目录为例：
+把整个 `shearphoto_common` 目录放到站点可访问的位置，下面以它位于站点根目录为例；核心会自动注入内置样式，无需再引入 CSS：
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
 <script src="shearphoto_common/core/shearphoto.js"></script>
 ```
 
@@ -222,8 +229,6 @@ photo.run("photo/1.jpg");
 原生 `<script src>` 与 ESM 使用同一个核心，参数、回调和方法完全一致。
 
 ```html
-<link rel="stylesheet" href="shearphoto_common/static/css/shearphoto.css" />
-
 <script type="module">
   import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
 
@@ -255,7 +260,6 @@ import shearphoto from "@/shearphoto_common/core/shearphoto.esm.js";
 
 注意：
 
-- CSS 仍需单独引入；
 - ESM 入口依赖 `window` 和 DOM，不支持 SSR；
 - ESM 入口不再写 `window.shearphoto`，请使用默认导出的构造器；
 - 同一页面不要同时加载 `shearphoto.js` 和 `shearphoto.esm.js`，否则核心会重复执行；
@@ -1867,7 +1871,7 @@ photo.init({
 
 1. `container` 对应的元素是否存在；
 2. `pluginUrl` 是否指向包含 effects / gif / heic / worker / lang 的运行时模块目录；
-3. `shearphoto.js` 和 `shearphoto.css` 路径是否正确；
+3. `shearphoto.js` 路径是否正确；
 4. 是否在 DOM 加载完成后才调用 `init`（可用 `shearphoto.MINGGE`）。
 
 </details>
