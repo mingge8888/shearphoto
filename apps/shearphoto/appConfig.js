@@ -128,7 +128,10 @@ export const SETTINGS = {
 		//{ from: "shearphoto_common/static/images", to: "static/images" },
 		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" },
 		/*站点图标复制到产物根：index.html 用相对路径 ./favicon.ico 引用*/
-		{ from: "favicon.ico", to: "favicon.ico" }
+		{ from: "favicon.ico", to: "favicon.ico" },
+		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" },
+		 { from: "官方开发手册.html", to: "官方开发手册.html" },
+		 { from: "README.md", to: "README.md" }
 	],
 
 	/*路径别名（键是相对前端目录 frontendDir 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，

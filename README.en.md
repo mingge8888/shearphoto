@@ -57,11 +57,13 @@ Best for trying it out or local development.
 
 **1. Get the code**
 
-Clone or download the repository from GitHub or Gitee (either one):
+Clone or download the repository from GitHub or Gitee. **Choose one of the two `git clone` commands below (run only one line)**, then run `cd shearphoto`:
 
 ```bash
+# Choose one: GitHub or Gitee (run only one of the two lines)
 git clone https://github.com/mingge8888/shearphoto.git   # GitHub
 git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
+
 cd shearphoto
 ```
 
@@ -69,7 +71,7 @@ You can also download the ZIP from GitHub, extract it and enter the root directo
 
 **2. Run it**
 
-Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only). The first `npm run` command installs project dependencies automatically, so there is no need to run `npm ci` manually.
+Requirements: Node.js >= 22.12 ([download from nodejs.org](https://nodejs.org/en/download)); Windows / macOS / Linux are supported (the ASPX backend is Windows-only). The first `npm run` command installs project dependencies automatically, so there is no need to run `npm ci` manually.
 
 Frontend demo only:
 

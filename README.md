@@ -57,11 +57,13 @@ shearphoto 运行时零依赖，按使用方式选择对应方法即可。
 
 **1. 获取代码**
 
-克隆或下载 GitHub / 码云（Gitee）仓库（任选其一）：
+克隆或下载 GitHub / 码云（Gitee）仓库。下面两条 `git clone` **二选一，只复制其中一行执行**，克隆完成后再执行 `cd shearphoto`：
 
 ```bash
+# 二选一：GitHub 或 码云（Gitee），只复制其中一行执行
 git clone https://github.com/mingge8888/shearphoto.git   # GitHub
 git clone https://gitee.com/mingge8888/shearphoto.git    # 码云（Gitee）
+
 cd shearphoto
 ```
 
@@ -69,7 +71,7 @@ cd shearphoto
 
 **2. 运行项目**
 
-环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。首次运行任意 `npm run` 命令会自动安装项目依赖，不需要手动执行 `npm ci`。
+环境要求：Node.js >= 22.12（未安装可到 [Node.js 官网下载](https://nodejs.org/zh-cn/download)）；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。首次运行任意 `npm run` 命令会自动安装项目依赖，不需要手动执行 `npm ci`。
 
 只启动前端演示站：
 
