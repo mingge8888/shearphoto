@@ -1369,6 +1369,22 @@ function releaseBlobUrl(html5) {
 	html5.BOLBID = false;
 }
 
+/*释放 GIF 原图、Blob 地址与特效缓存：主线程帧缓存和 Blob 地址一并清掉，避免停留到下次换图*/
+function releaseGifSource(instance) {
+	if (!instance) return;
+	GifEngine.release(instance);
+	const html5 = instance.HTML5;
+	const URLFun = html5 && html5.URL;
+	const url = instance._gifUrl;
+	if (isString(url) && url.indexOf("blob:") === 0 && URLFun && isFunction(URLFun.revokeObjectURL)) {
+		URLFun.revokeObjectURL(url);
+	}
+	if (html5 && html5.BOLBID === url) html5.BOLBID = false;
+	instance._gifSource = false;
+	instance._gifUrl = false;
+	instance._gifRemoteUrl = false;
+}
+
 /*主图换 Blob 地址：先释放上一张，再按 Blob 生成新地址记进 BOLBID；浏览器不支持 Blob 地址时返回 false*/
 function setMainImageSource(html5, blob) {
 	if (!html5 || !html5.URL || !isFunction(html5.URL.createObjectURL)) return false;
@@ -1926,6 +1942,8 @@ const Uploader = {
 				notifySaveError(this_, "SAVE_BAD_RESPONSE", t("error.save.badItem"), serverdata);
 				return;
 			}
+			/*上传成功显示的是后端结果地址，释放上一轮本地保存遗留的结果图地址*/
+			releaseLocalResults(this_);
 			context.success(serverdata);
 		})().catch(function() {
 			/*失败已通过保存错误出口上报，这里只兜住异步链*/
@@ -3563,6 +3581,8 @@ const GifEngine = (function() {
 		state.effectFrames = null;
 		state.effectMeta = null;
 		state.effectName = "";
+		state.meta = null;
+		state.sourceKey = null;
 	}
 	/*取原图可加载地址：本地 Blob 按需建地址，远程直接用原 URL*/
 	function originalUrl(instance) {
@@ -4844,6 +4864,24 @@ function releaseSaveSource(instance) {
 	if (!(instance._gifSource || instance._gifRemoteUrl)) releaseBlobUrl(instance.HTML5);
 }
 
+/*没有进行中的 Worker 任务时立即回收特效 Worker，清掉 GIF 解码帧/编码缓存与特效引擎内存*/
+function releaseEffectWorkerIfIdle() {
+	const worker = shearphoto && shearphoto.effectWorker;
+	if (worker && isFunction(worker.releaseIfIdle)) worker.releaseIfIdle();
+}
+
+/*内置完成界面接管后释放编辑态图像缓存：只保留完成界面自己的结果图*/
+function releaseEditingCaches(instance) {
+	if (!instance) return;
+	const html5 = instance.HTML5;
+	if (!html5) return;
+	html5.effectCache = {};
+	html5.effectToken++;
+	html5.previewPackage = false;
+	releaseGifSource(instance);
+	if (instance.arg && instance.arg.ImgMain) instance.arg.ImgMain.src = BLANK_IMAGE;
+}
+
 /*保存成功收尾：恢复交互、complete 钩子、内置完成界面、complete 事件与资源释放都在这里*/
 function finishSaveSuccess(instance, session, serverdata) {
 	if (session.token !== instance._saveToken) return;
@@ -4876,8 +4914,12 @@ function finishSaveSuccess(instance, session, serverdata) {
 	  编辑器仍可继续使用，必须保留原图供后续保存继续按原图输出*/
 	if (instance._completed) {
 		releaseOriginalSource(instance.HTML5);
-		if (instance.HTML5.Images === completedImages) delete instance.HTML5.Images;
+		if (instance.HTML5.Images === completedImages) {
+			delete instance.HTML5.Images;
+			releaseEditingCaches(instance);
+		}
 		if (instance.runImgUrl === completedRunImgUrl) instance.runImgUrl = false;
+		releaseEffectWorkerIfIdle();
 	}
 }
 
@@ -10711,18 +10753,16 @@ class shearphoto {
 		}
 		this.HTML5.EffectsReturn();
 		releaseBlobUrl(this.HTML5);
-		/*重新选择时释放保留的原图和 GIF 特效缓存*/
+		/*重新选择时释放保留的原图、GIF 特效缓存与结果图地址*/
 		releaseOriginalSource(this.HTML5);
-		GifEngine.release(this);
+		releaseGifSource(this);
 		releaseLocalResults(this);
-		this._gifSource = false;
-		this._gifUrl = false;
-		this._gifRemoteUrl = false;
 		this.reset();
 		/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
 		this.ResponsiveLayout(containerWidth);
 		/*释放旧图引用，避免大图常驻内存*/
 		this.HTML5.Images = false;
+		releaseEffectWorkerIfIdle();
 		/*外部直接调用 again() 时同步回到选图提示；初始界面调用不再提示*/
 		if (!initialNoImage && this.arg.scope && this.arg.scope.children) {
 			showSourceTip(this);
@@ -10971,12 +11011,10 @@ class shearphoto {
 		if (this.HTML5) releaseBlobUrl(this.HTML5);
 		releaseOriginalSource(this.HTML5);
 		releaseImportBlob(this);
-		GifEngine.release(this);
+		releaseGifSource(this);
 		releaseLocalResults(this);
-		this._gifSource = false;
-		this._gifUrl = false;
-		this._gifRemoteUrl = false;
 		this.clearComplete();
+		releaseEffectWorkerIfIdle();
 		if (root) {
 			wrap = root.parentNode;
 			if (wrap && wrap.parentNode && hasClass(wrap, "shearphoto-widget")) {
@@ -12264,6 +12302,8 @@ shearphoto.effectWorker = {
 	pending: {},
 	uid: 0,
 	idleTimer: false,
+	/*进行中的任务数：覆盖 acquire / createImageBitmap 到结果返回，避免释放逻辑在任务准备阶段终止 Worker*/
+	activeTasks: 0,
 	/*Worker 空闲多久后自动释放（毫秒），避免长页面一直占住线程和引擎内存；0 表示常驻*/
 	idleMs: 3e4,
 	supported: function() {
@@ -12282,7 +12322,7 @@ shearphoto.effectWorker = {
 	/*没有排队任务时启动空闲计时；新任务进来会先清掉计时器*/
 	maybeIdle: function() {
 		const self_ = this;
-		if (!this.idleMs || !this.worker || hasPendingTask(this.pending)) return;
+		if (!this.idleMs || !this.worker || this.activeTasks > 0 || hasPendingTask(this.pending)) return;
 		this.cancelIdle();
 		this.idleTimer = setTimeout(function() {
 			self_.idleTimer = false;
@@ -12315,6 +12355,29 @@ shearphoto.effectWorker = {
 			worker.terminate();
 		} catch (error) {}
 		this.rejectPending(new Error(t("tip.workerReleased")));
+	},
+	/*没有进行中的任务时立即回收 Worker：释放 GIF 解码帧/编码缓存与特效引擎内存；有任务时等任务结束再按空闲计时回收*/
+	releaseIfIdle: function() {
+		if (!this.worker || this.activeTasks > 0 || hasPendingTask(this.pending)) return false;
+		this.cancelIdle();
+		this.release();
+		return true;
+	},
+	/*任务计数：在结果返回或失败后递减并重新安排空闲回收*/
+	trackTask: function(task) {
+		const self_ = this;
+		this.activeTasks = (this.activeTasks || 0) + 1;
+		const done = function() {
+			self_.activeTasks = Math.max(0, self_.activeTasks - 1);
+			self_.maybeIdle();
+		};
+		return task.then(function(value) {
+			done();
+			return value;
+		}, function(error) {
+			done();
+			throw error;
+		});
 	},
 	/*创建 Worker 的公共逻辑：地址为空或构造失败返回 false*/
 	open: function(url) {
@@ -12435,15 +12498,15 @@ shearphoto.effectWorker = {
 				}
 			});
 		};
-		if (opts.worker) return send(opts.worker);
-		return this.acquire().then(function(worker) {
+		if (opts.worker) return this.trackTask(send(opts.worker));
+		return this.trackTask(this.acquire().then(function(worker) {
 			if (!worker) throw new Error(t("error.worker.unavailable"));
 			return send(worker);
-		});
+		}));
 	},
 	apply: function(image, name, type, quality, raw) {
 		const self_ = this;
-		return this.acquire().then(function(worker) {
+		const task = this.acquire().then(function(worker) {
 			if (!worker) throw new Error(t("error.worker.unavailable"));
 			/*解码是异步的：先把空闲计时停掉，避免解码期间 Worker 被回收*/
 			self_.cancelIdle();
@@ -12466,6 +12529,7 @@ shearphoto.effectWorker = {
 				});
 			});
 		});
+		return this.trackTask(task);
 	},
 	/*通用 Worker 请求：返回结构化结果（GIF 管线用），超时比单帧特效更宽*/
 	request: function(payload, transfer, timeoutMs) {
