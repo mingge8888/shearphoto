@@ -18,7 +18,7 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![GitHub stars](https://img.shields.io/github/stars/mingge8888/shearphoto?logo=github&label=stars)
 
-[Highlights](#highlights) · [Installation](#installation) · [Live Demos](#live-demos) · [Local Development](#local-development) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
+[Highlights](#highlights) · [Installation and Running](#installation-and-running) · [Live Demos](#live-demos) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
 
 </div>
 
@@ -45,15 +45,19 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 
 ---
 
-## Installation
+## Installation and Running
 
-There are no runtime dependencies. Choose the method that fits your project.
+shearphoto has no runtime dependencies. Choose the option that fits how you want to use it.
 
 Online demos (GitHub Pages): [Basic example](https://mingge8888.github.io/shearphoto/index.html) · [ES Module example](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 example](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### Option 1: Run this repository directly (easiest)
 
-Clone or download the repository from GitHub or Gitee:
+Best for trying it out or local development.
+
+**1. Get the code**
+
+Clone or download the repository from GitHub or Gitee (either one):
 
 ```bash
 git clone https://github.com/mingge8888/shearphoto.git   # GitHub
@@ -61,69 +65,20 @@ git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
 cd shearphoto
 ```
 
-Then run the following in the project root (dependencies are installed automatically on first run; there is no need to run `npm ci` manually):
+You can also download the ZIP from GitHub, extract it and enter the root directory.
 
-```bash
-npm run dev          # frontend demo only (default http://127.0.0.1:9527/)
-npm run php-dev      # frontend + PHP backend (saving screenshots needs a backend)
-npm run py-dev       # same for other backends: py-dev / node-dev / go-dev / java-dev / c#-dev / rust-dev / aspx-dev
-```
+**2. Run it**
 
-You can also download the ZIP from GitHub, extract it and run the same commands in the root directory. See [Local Development](#local-development) for all backend and production-preview commands, and [Backend Documentation](#backend-documentation) for the API contract.
+Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only). The first `npm run` command installs project dependencies automatically, so there is no need to run `npm ci` manually.
 
-### Option 2: npm package (Vue 3 / Vite / Webpack projects)
-
-```bash
-npm install shearphoto
-```
-
-See [Vue 3 Usage](#vue-3-usage).
-
-### Option 3: Static files (plain HTML / traditional pages)
-
-Copy `shearphoto_common/` into a web-accessible location and include `shearphoto.js` (built-in styles are injected automatically); see [Quick Start](#quick-start).
-
-> The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
-
----
-
-## Live Demos
-
-All examples are deployed to GitHub Pages; see [Local Development](#local-development) for local startup.
-
-| Category | Example | Description | Online | Local URL |
-| --- | --- | --- | --- | --- |
-| Native `<script>` | `index.html` | Includes `shearphoto.js` directly (built-in styles are injected automatically), no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
-| ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
-| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
-| Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
-
-> The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Local Development](#local-development).
-
----
-
-## Local Development
-
-Clone or download the repository from GitHub or Gitee:
-
-```bash
-git clone https://github.com/mingge8888/shearphoto.git   # GitHub
-git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
-cd shearphoto
-```
-
-Requirements: Node.js >= 22.12; Windows / macOS / Linux are supported (the ASPX backend is Windows-only).
-
-The first `npm run` command installs project dependencies automatically, so there is no need to run `npm ci` manually.
-
-Frontend only:
+Frontend demo only:
 
 ```bash
 npm run dev          # start the Vite dev server and open the browser (http://127.0.0.1:9527/)
 npm run dist         # build for production and start the local preview (http://127.0.0.1:9528/)
 ```
 
-Start the frontend together with a demo backend (saving screenshots needs a backend):
+Frontend + a demo backend (saving screenshots needs a backend; pick one):
 
 ```bash
 npm run php-dev      # frontend + PHP backend (development mode)
@@ -151,7 +106,38 @@ npm run aspx-dist    # build + preview + ASPX backend (Windows only)
 
 > `npm run shearphoto` is an alias for `npm run dev`; `npm run <backend>` (for example `npm run php`) starts only the backend; `npm run stop` stops all project services. See [Backend Documentation](#backend-documentation) for the API contract.
 
-Build and deployment: `npm run build` outputs `apps/shearphoto/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
+**3. Build and deploy**
+
+`npm run build` outputs `apps/shearphoto/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
+
+### Option 2: npm package (Vue 3 / Vite / Webpack projects)
+
+```bash
+npm install shearphoto
+```
+
+See [Vue 3 Usage](#vue-3-usage).
+
+### Option 3: Static files (plain HTML / traditional pages)
+
+Copy `shearphoto_common/` into a web-accessible location and include `shearphoto.js` (built-in styles are injected automatically); see [Quick Start](#quick-start).
+
+> The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
+
+---
+
+## Live Demos
+
+All examples are deployed to GitHub Pages; see [Installation and Running](#installation-and-running) for local startup.
+
+| Category | Example | Description | Online | Local URL |
+| --- | --- | --- | --- | --- |
+| Native `<script>` | `index.html` | Includes `shearphoto.js` directly (built-in styles are injected automatically), no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
+
+> The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Installation and Running](#installation-and-running).
 
 ---
 
@@ -163,7 +149,7 @@ First pick your integration style:
 | --- | --- |
 | Vue 3 project | [Vue 3 Usage](#vue-3-usage) |
 | Plain HTML / traditional pages | Steps 1–4 below (see step 5 for ESM) |
-| Just want to see it working | Go back to [Local Development](#local-development) |
+| Just want to see it working | Go back to [Installation and Running](#installation-and-running) |
 
 ### 1. Include the assets
 

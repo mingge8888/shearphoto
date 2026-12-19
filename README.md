@@ -18,7 +18,7 @@
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![GitHub stars](https://img.shields.io/github/stars/mingge8888/shearphoto?logo=github&label=stars)
 
-[核心特性](#核心特性) · [安装](#安装) · [在线演示](#在线演示) · [本地运行](#本地运行) · [快速开始](#快速开始) · [官方手册](官方开发手册.html) · [配置选项](#参数总览) · [回调与事件](#回调与事件) · [API](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
+[核心特性](#核心特性) · [安装与运行](#安装与运行) · [在线演示](#在线演示) · [快速开始](#快速开始) · [官方手册](官方开发手册.html) · [配置选项](#参数总览) · [回调与事件](#回调与事件) · [API](#外部接口调用) · [移动端](#移动端适配) · [摄像头](#摄像头拍照) · [常见问题](#常见问题)
 
 </div>
 
@@ -45,15 +45,19 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 ---
 
-## 安装
+## 安装与运行
 
-运行时零依赖，按使用方式选择接入方法。
+shearphoto 运行时零依赖，按使用方式选择对应方法即可。
 
 在线演示（GitHub Pages）：[基础示例](https://mingge8888.github.io/shearphoto/index.html) · [ES Module 示例](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 示例](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### 方法一：直接运行本项目（最简单）
 
-克隆或下载 GitHub / 码云（Gitee）仓库：
+适合想先看效果或本地开发的情况。
+
+**1. 获取代码**
+
+克隆或下载 GitHub / 码云（Gitee）仓库（任选其一）：
 
 ```bash
 git clone https://github.com/mingge8888/shearphoto.git   # GitHub
@@ -61,15 +65,50 @@ git clone https://gitee.com/mingge8888/shearphoto.git    # 码云（Gitee）
 cd shearphoto
 ```
 
-在项目根目录执行以下命令即可（首次运行会自动安装依赖，无需手动执行 `npm ci`）：
+也可以直接下载 GitHub 仓库 ZIP，解压后进入根目录。
+
+**2. 运行项目**
+
+环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。首次运行任意 `npm run` 命令会自动安装项目依赖，不需要手动执行 `npm ci`。
+
+只启动前端演示站：
 
 ```bash
-npm run dev          # 只启动前端演示站（默认 http://127.0.0.1:9527/）
-npm run php-dev      # 前端 + PHP 后端（保存截图需要后端）
-npm run py-dev       # 其他后端同理：py-dev / node-dev / go-dev / java-dev / c#-dev / rust-dev / aspx-dev
+npm run dev          # 启动前端开发服务器并自动打开浏览器（默认 http://127.0.0.1:9527/）
+npm run dist         # 构建生产产物并启动本地预览（默认 http://127.0.0.1:9528/）
 ```
 
-也可以直接下载 GitHub 仓库 ZIP 解压，进入根目录执行同样的命令。全部后端命令及生产预览命令见[本地运行](#本地运行)，接口说明见[后端接口文档](#后端接口文档)。
+前端 + 演示后端一起启动（保存截图需要后端，按需选一个）：
+
+```bash
+npm run php-dev      # 前端 + PHP 后端（开发模式）
+npm run py-dev       # 前端 + Python 后端
+npm run node-dev     # 前端 + Node.js 后端
+npm run go-dev       # 前端 + Go 后端
+npm run java-dev     # 前端 + Java 后端
+npm run c#-dev       # 前端 + C# 后端
+npm run rust-dev     # 前端 + Rust 后端
+npm run aspx-dev     # 前端 + ASPX 后端（仅 Windows）
+```
+
+构建生产产物后预览，同时启动对应后端：
+
+```bash
+npm run php-dist     # 构建 + 预览 + PHP 后端
+npm run py-dist      # 构建 + 预览 + Python 后端
+npm run node-dist    # 构建 + 预览 + Node.js 后端
+npm run go-dist      # 构建 + 预览 + Go 后端
+npm run java-dist    # 构建 + 预览 + Java 后端
+npm run c#-dist      # 构建 + 预览 + C# 后端
+npm run rust-dist    # 构建 + 预览 + Rust 后端
+npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
+```
+
+> `npm run shearphoto` 等价于 `npm run dev`；`npm run <后端>`（如 `npm run php`）只启动对应后端、不启动前端；`npm run stop` 可停止本项目所有服务。接口地址与字段见[后端接口文档](#后端接口文档)。
+
+**3. 构建与部署**
+
+`npm run build` 生成 `apps/shearphoto/dist/`，核心 JS/CSS、运行时模块与示例图片均已打进产物，直接把 `dist/` 目录部署到站点根目录即可，不需要再复制 `shearphoto_common/static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
 
 ### 方法二：npm 包（Vue 3 / Vite / Webpack 项目）
 
@@ -89,7 +128,7 @@ npm install shearphoto
 
 ## 在线演示
 
-全部示例已部署到 GitHub Pages；本地启动方式见[本地运行](#本地运行)。
+全部示例已部署到 GitHub Pages；本地启动方式见[安装与运行](#安装与运行)。
 
 | 分类 | 示例 | 说明 | 在线 | 本地地址 |
 | --- | --- | --- | --- | --- |
@@ -98,60 +137,7 @@ npm install shearphoto
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
-> 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[本地运行](#本地运行)。
-
----
-
-## 本地运行
-
-克隆或下载 GitHub / 码云（Gitee）仓库：
-
-```bash
-git clone https://github.com/mingge8888/shearphoto.git   # GitHub
-git clone https://gitee.com/mingge8888/shearphoto.git    # 码云（Gitee）
-cd shearphoto
-```
-
-环境要求：Node.js >= 22.12；Windows / macOS / Linux 均可（ASPX 后端仅 Windows）。
-
-首次运行任意 `npm run` 命令会自动安装项目依赖，不需要手动执行 `npm ci`。
-
-只启动前端：
-
-```bash
-npm run dev          # 启动前端开发服务器并自动打开浏览器（默认 http://127.0.0.1:9527/）
-npm run dist         # 构建生产产物并启动本地预览（默认 http://127.0.0.1:9528/）
-```
-
-启动前端并同时启动一个演示后端（保存截图需要后端）：
-
-```bash
-npm run php-dev      # 前端 + PHP 后端（开发模式）
-npm run py-dev       # 前端 + Python 后端
-npm run node-dev     # 前端 + Node.js 后端
-npm run go-dev       # 前端 + Go 后端
-npm run java-dev     # 前端 + Java 后端
-npm run c#-dev       # 前端 + C# 后端
-npm run rust-dev     # 前端 + Rust 后端
-npm run aspx-dev     # 前端 + ASPX 后端（仅 Windows）
-```
-
-构建生产产物并预览，同时启动对应后端：
-
-```bash
-npm run php-dist     # 构建 + 预览 + PHP 后端
-npm run py-dist      # 构建 + 预览 + Python 后端
-npm run node-dist    # 构建 + 预览 + Node.js 后端
-npm run go-dist      # 构建 + 预览 + Go 后端
-npm run java-dist    # 构建 + 预览 + Java 后端
-npm run c#-dist      # 构建 + 预览 + C# 后端
-npm run rust-dist    # 构建 + 预览 + Rust 后端
-npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
-```
-
-> `npm run shearphoto` 等价于 `npm run dev`；`npm run <后端>`（如 `npm run php`）只启动对应后端、不启动前端；`npm run stop` 可停止本项目所有服务。接口地址与字段见[后端接口文档](#后端接口文档)。
-
-构建与部署：`npm run build` 生成 `apps/shearphoto/dist/`，核心 JS/CSS、运行时模块与示例图片均已打进产物，直接把 `dist/` 目录部署到站点根目录即可，不需要再复制 `shearphoto_common/static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
+> 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[安装与运行](#安装与运行)。
 
 ---
 
@@ -163,7 +149,7 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 | --- | --- |
 | Vue 3 项目 | [Vue 3 用法](#vue-3-用法) |
 | 原生 HTML / 传统页面 | 下面的 1～4 步（ESM 见第 5 步） |
-| 只想先看效果 | 回到开头[本地运行](#本地运行) |
+| 只想先看效果 | 回到开头[安装与运行](#安装与运行) |
 
 ### 1. 引入资源
 
