@@ -1,6 +1,5 @@
 import "./error-collector.js";
-/*核心样式随包带入：dev 指向仓库源码 CSS，build 指向 npm 包产物里的 shearphoto.css*/
-import "shearphoto/shearphoto.css";
+/*核心样式由 shearphoto 运行时自动注入，入口不再单独 import shearphoto.css，避免规则重复*/
 import { createApp } from "vue";
 import App from "./App.vue";
 

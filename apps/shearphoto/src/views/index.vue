@@ -211,7 +211,7 @@ const ready = ref(false);
 
 /* 三个实例共用参数（完整参数见 官方开发手册.html） */
 const baseOptions = {
-	injectCss: false,                            // 是否首次 init 注入内置样式：入口已导入 shearphoto/shearphoto.css，关闭二次注入避免规则重复
+	injectCss: true,                            // 是否首次 init 注入内置样式：入口未单独导入 shearphoto.css，由核心注入一次
 	lang: "zh",                                  // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de
 	localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
 	uploadUrl: "/api/shearphoto",                // 截图上传接口地址；localSave: true 时不请求后端
