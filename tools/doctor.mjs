@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ENV_HOME } from "./runtime-env.mjs";
-import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { portOpen } from "./util.mjs";
 
 /*类型判断工具*/
@@ -67,6 +67,7 @@ async function main() {
 
 	console.log("");
 	console.log("当前设置（apps/shearphoto/appConfig.js 的 SETTINGS）");
+	row("MAIN_PATH", SETTINGS.MAIN_PATH);
 	row("frontendDir", SETTINGS.frontendDir);
 	row("frontend", SETTINGS.frontend.host + ":" + SETTINGS.frontend.port);
 	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);
@@ -92,7 +93,7 @@ async function main() {
 	console.log("目录");
 	row("前端目录", exists(path.join(root, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
 	for (const name of Object.keys(SETTINGS.backendDir)) {
-		row("后端 " + name, exists(path.join(root, SETTINGS.backendDir[name])) ? "存在" : "缺失：" + SETTINGS.backendDir[name]);
+		row("后端 " + name, exists(path.resolve(mainPath, SETTINGS.backendDir[name])) ? "存在" : "缺失：" + SETTINGS.backendDir[name]);
 	}
 
 	console.log("");

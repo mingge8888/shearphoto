@@ -6,7 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, projectRoot as root } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
 
 const targets = [
 	["前端构建产物", path.join(root, SETTINGS.frontendDir, "dist")],
@@ -32,7 +32,7 @@ for (const item of targets) {
 
 /*演示截图输出：保留 .gitkeep，其余清空；静态根取 urlMap 第一条（与构建产物前缀同源）*/
 const staticRoot = Object.keys(SETTINGS.urlMap)[0] || "";
-const shotsDir = path.resolve(root, SETTINGS.frontendDir, SETTINGS.urlMapRoot || "../../", staticRoot, "file", "shearphoto_file");
+const shotsDir = path.resolve(mainPath, staticRoot, "file", "shearphoto_file");
 let shots = 0;
 if (fs.existsSync(shotsDir)) {
 	for (const name of fs.readdirSync(shotsDir)) {

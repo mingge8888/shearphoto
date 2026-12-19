@@ -34,8 +34,9 @@ function isString(value) {
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
-/*urlMap 物理路径基准目录：相对应用目录（appConfig.js 所在目录）或绝对路径，默认 "../../" 即项目根目录*/
-const urlMapRoot = path.resolve(appRoot, SETTINGS.urlMapRoot || "../../");
+/*主路径基准 MAIN_PATH：相对应用目录（appConfig.js 所在目录）或绝对路径，默认 "../../" 即项目根目录；
+  urlMap、copyPaths、alias、imageCacheDir 都以它为参照物*/
+const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH || "../../");
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
@@ -45,7 +46,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 	if (!isString(urlPrefix)) {
 		throw new Error("SETTINGS.urlMap 的值必须是 URL 字符串或 { url, ext }：" + source);
 	}
-	const root = path.resolve(urlMapRoot, source);
+	const root = path.resolve(mainPath, source);
 	let isFile = false;
 	try {
 		isFile = fs.statSync(root).isFile();
@@ -122,7 +123,7 @@ if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; 
 	throw new Error("SETTINGS.urlMap 里缺少核心目录映射：urlPrefix 需要等于 " + coreUrlPrefix);
 }
 const pluginOutName = path.basename(SETTINGS.pluginPath);
-/*构建复制项：from 是相对仓库根的目录或单个文件，to 是相对产物根的目标路径；
+/*构建复制项：from 是相对 MAIN_PATH 的目录或单个文件，to 是相对产物根的目标路径；
   可写字符串、{ from, to, isZip } 或数组，省略 to 时按来源同名放置，isZip 默认 false 不压缩*/
 const distRoot = path.join(appRoot, "dist");
 const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
@@ -130,7 +131,7 @@ const copyItems = [].concat(SETTINGS.copyPaths || []).map(function(item) {
 	const from = itemIsObject ? item.from : item;
 	const to = (itemIsObject && item.to) || path.basename(from);
 	return {
-		source: path.resolve(repoRoot, from),
+		source: path.resolve(mainPath, from),
 		target: path.join(distRoot, to),
 		isZip: itemIsObject && item.isZip === true
 	};
@@ -156,14 +157,14 @@ const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/c
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
 const coreCssSource = coreCssMapping ?
 	path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1)) : "";
-/*路径别名来自 SETTINGS.alias：键是相对应用目录的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
+/*路径别名来自 SETTINGS.alias：键是相对 MAIN_PATH 的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
 const ALIAS_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
 const aliasEntries = Object.keys(SETTINGS.alias || {}).map(function(target) {
 	const name = SETTINGS.alias[target];
 	return {
 		/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
 		find: new RegExp("^" + name.replace(ALIAS_ESCAPE_RE, "\\$&") + "/"),
-		replacement: path.resolve(appRoot, target) + "/"
+		replacement: path.resolve(mainPath, target) + "/"
 	};
 });
 
@@ -342,8 +343,8 @@ export default async function config(configEnv) {
 			localOnlyUrls(),
 			/*构建时把示例图片与相册复制到产物根*/
 			...(build ? [packageDemoAssets(sharp)] : []),
-			/*产物图片无损压缩；缓存目录取 SETTINGS.imageCacheDir*/
-			ViteImageOptimizer(imageOptimizerOptions(path.join(repoRoot, SETTINGS.imageCacheDir)))
+			/*产物图片无损压缩；缓存目录取 SETTINGS.imageCacheDir（相对 MAIN_PATH）*/
+			ViteImageOptimizer(imageOptimizerOptions(path.resolve(mainPath, SETTINGS.imageCacheDir)))
 		],
 		resolve: {
 			/*包来源三档：npm 模式 = 正式包产物；build = 工作区包产物；dev = 工作区源码（热更新）*/
@@ -356,7 +357,7 @@ export default async function config(configEnv) {
 					find: /^shearphoto\/shearphoto\.css$/,
 					replacement: useNpmPackage ? npmPackageCss : build ? packageDistCss : coreCssSource
 				},
-				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 public/img → @img）*/
+				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 apps/shearphoto/public/img → @img）*/
 				...aliasEntries
 			],
 			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/

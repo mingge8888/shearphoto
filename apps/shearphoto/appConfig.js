@@ -9,6 +9,10 @@
 import { NPM_CONFIG } from "./npmConfig.js";
 
 export const SETTINGS = {
+	/*主路径基准 MAIN_PATH（相对本文件所在目录 apps/shearphoto 或绝对路径），默认 "../../" 即项目根目录。
+	  backendDir、urlMap、copyPaths、alias、imageCacheDir 全部以它为参照物解析；换基准目录只改这一处*/
+	MAIN_PATH: "../../",
+
 	/*前端 Vue 脚手架目录（相对仓库根目录）：npm run dev / build 都在这个目录里跑 Vite*/
 	frontendDir: "apps/shearphoto",
 
@@ -47,7 +51,7 @@ export const SETTINGS = {
 		aspxPage: "/shearphotoupload.aspx"
 	},
 
-	/*各后端运行目录（相对仓库根目录）：既是启动目录，也是进程工作目录，后端配置里的相对 saveDir 以它为基准*/
+	/*各后端运行目录（相对 MAIN_PATH）：既是启动目录，也是进程工作目录，后端配置里的相对 saveDir 以它为基准*/
 	backendDir: {
 		php: "shearphoto_common/server/php",
 		python: "shearphoto_common/server/python",
@@ -59,12 +63,8 @@ export const SETTINGS = {
 		aspx: "shearphoto_common/server/aspx"
 	},
 
-	/*urlMap 物理路径基准目录：相对应用目录（本文件所在目录）或绝对路径，默认 "../../" 即项目根目录。
-	  urlMap 的键都相对这个目录解析，例如默认情况下 "shearphoto_common/static" 指向 仓库根/shearphoto_common/static*/
-	urlMapRoot: "../../",
-
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。
-	  写法：键 = 相对 urlMapRoot 的目录或单个文件；值 = 以 / 开头的 URL，或 { url, ext }。
+	  写法：键 = 相对 MAIN_PATH 的目录或单个文件；值 = 以 / 开头的 URL，或 { url, ext }。
 	  - 目录：整个目录挂到 URL 前缀下；第一条同时作为静态资源根（截图、各后端 saveDir 都在它下面）。
 	  - 文件：只挂这一个文件，键是文件路径，值是完整 URL。
 	  - 后缀限制：值写 { url: "/x", ext: [".html", ".md"] }，ext 不区分大小写、可省略点号；
@@ -105,7 +105,7 @@ export const SETTINGS = {
 	  这里合并进 SETTINGS，vite.config.js 与 tools/ 继续通过 SETTINGS 读取*/
 	...NPM_CONFIG,
 
-	/*构建复制：从 from（相对仓库根目录的目录或单个文件）复制到产物根目录下的 to。
+	/*构建复制：从 from（相对 MAIN_PATH 的目录或单个文件）复制到产物根目录下的 to。
 	  单条、{ from, to, isZip } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
 	  省略 to 时按来源同名放置；图片默认不压缩，需要无损压缩时加 isZip: true。
 	  相册：复制到 static/images/shearphoto-photo，与 dev 的 /static/images/shearphoto-photo 是同一个 URL*/
@@ -117,15 +117,15 @@ export const SETTINGS = {
 		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" }
 	],
 
-	/*路径别名（键是相对应用目录 apps/shearphoto 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
+	/*路径别名（键是相对 MAIN_PATH 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
 	  dev 与构建都按这一份解析，不用再写 ../../ 这种相对路径。
-	  例：public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
-	      src/views/index.vue → @/views/index.vue*/
+	  例：apps/shearphoto/public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
+	      apps/shearphoto/src/views/index.vue → @/views/index.vue*/
 	alias: {
-		"public/img": "@img"
+		"apps/shearphoto/public/img": "@img"
 	},
 
-	/*构建时图片压缩缓存目录（相对仓库根目录）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
+	/*构建时图片压缩缓存目录（相对 MAIN_PATH）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
 	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
 
 	/*前端与后端端口都就绪后是否自动打开浏览器（地址固定为 http://127.0.0.1:<frontend.port>/，命令行 --no-open 可临时关闭）*/

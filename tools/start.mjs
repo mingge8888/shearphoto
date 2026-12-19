@@ -61,7 +61,7 @@ import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
 import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
 import { phpServerArgs, phpServerDir } from "./php-runtime.mjs";
-import { SETTINGS, projectRoot as root, runtimeRoot } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
@@ -557,7 +557,7 @@ function findPosixMaven() {
 	if (installed) return installed;
 	if (canRun("mvn", ["-v"])) return "mvn";
 	/*项目自带的 mvnw：ZIP 下载或从 Windows 拷贝到 Linux/macOS 可能丢失可执行位，启动前补回*/
-	const mvnw = path.join(root, SETTINGS.backendDir.java, "mvnw");
+	const mvnw = path.resolve(mainPath, SETTINGS.backendDir.java, "mvnw");
 	ensureExecutable(mvnw);
 	return mvnw;
 }
@@ -873,7 +873,7 @@ const BACKENDS = {
 	aspx: {
 		prepare: async function () {
 			const exe = await ensureIisExpress();
-			return { exe: exe, site: prepareAspxSite(exe, path.join(root, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
+			return { exe: exe, site: prepareAspxSite(exe, path.resolve(mainPath, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
 		},
 		launch: async function (prepared, backendCwd) {
 			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
@@ -1000,7 +1000,7 @@ async function main() {
 
 	/*后端：可选*/
 	if (backendEntry) {
-		const backendCwd = path.join(root, SETTINGS.backendDir[backendKey]);
+		const backendCwd = path.resolve(mainPath, SETTINGS.backendDir[backendKey]);
 		await backendEntry.launch(prepared, backendCwd);
 	}
 
