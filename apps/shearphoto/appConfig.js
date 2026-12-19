@@ -1,13 +1,16 @@
 /* ╔═══════════════════════════════════════════════════════════════════════════════════╗
- * ║  手动设置项  SETTINGS                                                             ║
- * ║                                                                                   ║
- * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里；npm 包相关设置在        ║
- * ║  npmConfig.js（自动合并进 SETTINGS）。                                            ║
- * ║  vite.config.js 与 tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。  ║
- * ║  本文件只放数据、不 import 构建依赖：tools/ 读端口时不必加载 Vite 配置。          ║
+ * ║  手动设置项  SETTINGS                                                               ║
+ * ║                                                                                    ║
+ * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里；npm 包相关设置在                     ║
+ * ║  npmConfig.js（自动合并进 SETTINGS）。                                                ║
+ * ║  vite.config.js 与 tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。        ║
+ * ║  本文件只放数据、不 import 构建依赖：tools/ 读端口时不必加载 Vite 配置。
+ * ║------------------------------------------------------------                   ║
+ * ║   vite.web默认能访问的路径是vite.config的同级目录(app/shearphoto),                         ║
+ * ║    所以http://127.0.0.1:9527/public/img/avatar.png 默认能打开                       ║     
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 import { NPM_CONFIG } from "./npmConfig.js";
-
+const API_PATH = "/api/shearphoto";
 export const SETTINGS = {
 	/*主路径基准 MAIN_PATH（相对 vite.config.js 所在目录 apps/shearphoto 或绝对路径），默认 "../../" 即项目根目录。
 	  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
@@ -41,7 +44,7 @@ export const SETTINGS = {
 		port: 59527,
 
 		/*默认统一接口地址：前端 uploadUrl 用它；Vite 把请求转发到后端（后端可在 backendLang.<后端>.url 单独覆盖）*/
-		apiPath: "/api/shearphoto"
+		apiPath: API_PATH
 	},
 
 	/*各后端运行配置（路径都相对 MAIN_PATH）：
@@ -70,8 +73,10 @@ export const SETTINGS = {
 	  - 指向当前后端同源地址：只有当前启动后端的完整接口地址（backend host:port + backendLang.<后端>.url）与键完全一致时才生效；
 	    例：aspx 真正接口是 "http://127.0.0.1:59527/shearphotoupload.aspx"，前端统一请求 "/api/shearphoto"；
 	    注意地址和端口要与后端设置保持一致*/
-	viteProxy: {
-		"http://127.0.0.1:59527/shearphotoupload.aspx": "/api/shearphoto"
+	viteProxy: { 
+		//因为aspx没有路由功能
+		"http://127.0.0.1:59527/shearphotoupload.aspx": API_PATH,
+		'http://www.baidu.com':'/123456'
 	},
 
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。
@@ -85,7 +90,7 @@ export const SETTINGS = {
 	    "官方开发手册.html": "/官方开发手册.html"                    // 文件 → 完整 URL
 	    "shearphoto_common": { url: "/shearphoto_common", ext: [".html", ".md", ".png"] }  // 目录 + 后缀限制
 	*/
-	urlMap: {
+	urlMap: { //  前面key是这个值MAIN_PATH 拼出来的
 		/*静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里*/
 		"shearphoto_common/static": "/static",
 		/*核心与运行时模块：dev 下 URL 直接是 /js/...，不暴露 /@fs 本机路径*/
