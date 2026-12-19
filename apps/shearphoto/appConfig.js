@@ -10,7 +10,7 @@ import { NPM_CONFIG } from "./npmConfig.js";
 
 export const SETTINGS = {
 	/*主路径基准 MAIN_PATH（相对项目根目录或绝对路径），默认 "./" 即项目根目录。
-	  frontendDir、backendDir、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
+	  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
 	  全部以它为参照物解析；换基准目录只改这一处*/
 	MAIN_PATH: "./",
 
@@ -33,35 +33,36 @@ export const SETTINGS = {
 	  false = 默认合并，所有 CSS 合并成一份 index-[hash].css*/
 	cssCodeSplit: false,
 
-	/*截图接口：所有演示后端共用这一个地址，换后端不用改前端 uploadUrl；dev / preview 都由 Vite 代理到 host:port*/
+	/*截图接口全局默认设置：同一个后端组合共用 host / port / apiPath；单个后端可在 backendLang 里覆盖*/
 	backend: {
-		/*后端监听地址与端口；port 同时用于 PHP 启动器、aspx 站点端口和 npm run stop，
-		  改这里时要同步各后端自己的配置文件里的 port*/
+		/*默认后端地址与端口；port 同时用于 PHP 启动器、aspx 站点端口和 npm run stop，
+		  改这里时要同步各后端自己的配置文件里的 port（或在 backendLang 里单独覆盖）*/
 		host: "127.0.0.1",
 		port: 59527,
 
-		/*统一接口地址：前端 uploadUrl 用它；Vite 把请求原样转发到后端（aspx 模式会重写，见 aspxPage）*/
+		/*默认统一接口地址：前端 uploadUrl 用它；Vite 把请求转发到后端（后端可在 backendLang.<后端>.url 单独覆盖）*/
 		apiPath: "/api/shearphoto",
 
 		/*PHP 后端的真实文件名：旧页面/旧配置写 uploadUrl: "/shearphoto.php" 时也能直通后端，代理时原样转发；
 		  其它后端没有这个路由。仓库里已没有页面使用，不需要兼容旧地址时可以删掉这一项*/
-		legacyPath: "/shearphoto.php",
-
-		/*aspx-dev（shearphoto_aspx=1）时 /api/shearphoto 重写到的页面：
-		  IIS Express 的站点根是 backendDir.aspx，WebForms 没有 /api/shearphoto 路由，真正接口就是页面文件*/
-		aspxPage: "/shearphotoupload.aspx"
+		legacyPath: "/shearphoto.php"
 	},
 
-	/*各后端运行目录（相对 MAIN_PATH）：既是启动目录，也是进程工作目录，后端配置里的相对 saveDir 以它为基准*/
-	backendDir: {
-		php: "shearphoto_common/server/php",
-		python: "shearphoto_common/server/python",
-		node: "shearphoto_common/server/node",
-		go: "shearphoto_common/server/go",
-		java: "shearphoto_common/server/java",
-		csharp: "shearphoto_common/server/csharp",
-		rust: "shearphoto_common/server/rust",
-		aspx: "shearphoto_common/server/aspx"
+	/*各后端运行配置（路径都相对 MAIN_PATH）：
+	  dir = 工作目录（启动目录 / 进程工作目录，后端配置里的相对 saveDir 以它为基准）
+	  entry = 默认运行文件（脚本入口或项目运行文件）
+	  url = 接口地址（选填，默认跟随 backend.apiPath）
+	  port = 工作端口（选填，默认跟随 backend.port）
+	  host = 后端地址（选填，默认跟随 backend.host）*/
+	backendLang: {
+		php: { dir: "shearphoto_common/server/php", entry: "shearphoto.php" },
+		python: { dir: "shearphoto_common/server/python", entry: "shearphoto.py" },
+		node: { dir: "shearphoto_common/server/node", entry: "shearphoto.mjs" },
+		go: { dir: "shearphoto_common/server/go", entry: "shearphoto.go" },
+		java: { dir: "shearphoto_common/server/java", entry: "pom.xml" },
+		csharp: { dir: "shearphoto_common/server/csharp", entry: "shearphotoapi.csproj" },
+		rust: { dir: "shearphoto_common/server/rust", entry: "Cargo.toml" },
+		aspx: { dir: "shearphoto_common/server/aspx", entry: "shearphotoupload.aspx", url: "/shearphotoupload.aspx" }
 	},
 
 	/*urlMap：物理路径 → 对外 URL，dev / preview 按这里挂载静态目录或单文件。

@@ -20,10 +20,14 @@
  */
 
 $path = parse_url(isset($_SERVER["REQUEST_URI"]) ? $_SERVER["REQUEST_URI"] : "/", PHP_URL_PATH);
+$apiPath = getenv("SHEARPHOTO_API_PATH");
+if (!$apiPath) $apiPath = "/api/shearphoto";
 
-if ($path === "/api/shearphoto") {
-	/*shearphoto.php 最后两行就是入口，require 进来即执行*/
-	require __DIR__ . "/shearphoto.php";
+if ($path === $apiPath) {
+	/*默认运行文件来自 appConfig.js 的 backendLang.php.entry，最后两行就是入口，require 进来即执行*/
+	$entry = getenv("SHEARPHOTO_ENTRY");
+	if (!$entry) $entry = __DIR__ . "/shearphoto.php";
+	require $entry;
 	return true;
 }
 

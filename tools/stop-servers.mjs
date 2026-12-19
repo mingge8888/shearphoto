@@ -12,13 +12,16 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root, resolveBackend } from "./settings.mjs";
 
 /*类型判断工具*/
 const isArray = Array.isArray;
 
-/*固定端口：前端 dev / preview 与后端接口取自 SETTINGS*/
-const basePorts = [SETTINGS.frontend.port, SETTINGS.preview.port, SETTINGS.backend.port];
+/*固定端口：前端 dev / preview 与所有后端端口（全局 backend.port + backendLang 各后端覆盖/默认值）*/
+const backendPorts = new Set([SETTINGS.backend.port].concat(Object.keys(SETTINGS.backendLang).map(function(name) {
+	return resolveBackend(name).port;
+})));
+const basePorts = Array.from(new Set([SETTINGS.frontend.port, SETTINGS.preview.port].concat(Array.from(backendPorts))));
 const isWin = process.platform === "win32";
 const rootLower = root.toLowerCase();
 /*项目内可执行 / 脚本路径的目录前缀：命令行里出现这些路径才算项目进程，避免误杀打开本目录的编辑器插件*/
@@ -383,7 +386,6 @@ function stop() {
 	/*等待所有相关端口释放：Windows 直接强杀；POSIX 先 SIGTERM，500ms 后仍未退出则 SIGKILL。
 	  Windows 上 IIS Express 通过 HTTP.sys 监听，netstat 里归属 PID 4；结束 iisexpress 后要等 PID 4 的
 	  监听也消失（只针对后端端口，避免其它 IIS 站点占用时无谓等待）*/
-	const backendPort = SETTINGS.backend.port;
 	const startedAt = Date.now();
 	let escalated = isWin;
 	while (Date.now() - startedAt < 5000) {
@@ -394,7 +396,7 @@ function stop() {
 			const pid = Number(item.pid) || 0;
 			if (!pid || pid === process.pid || excluded.has(pid)) continue;
 			if (pid <= 4) {
-				if (item.port === backendPort) protectedBusy = true;
+				if (backendPorts.has(item.port)) protectedBusy = true;
 				continue;
 			}
 			if (!trackedPorts.has(item.port) && !trackedPids.has(pid)) continue;
@@ -418,7 +420,7 @@ function stop() {
 		return current.some(function (item) {
 			const pid = Number(item.pid) || 0;
 			if (pid === process.pid || excluded.has(pid)) return false;
-			return item.port === port && (pid > 4 || (port === backendPort && pid > 0));
+			return item.port === port && (pid > 4 || (backendPorts.has(port) && pid > 0));
 		});
 	});
 	console.log(left.length ? "[stop] 仍被占用：" + left.join(", ") : "[stop] 端口 " + portList.join(" / ") + " 已释放");

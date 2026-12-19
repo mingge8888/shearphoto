@@ -92,8 +92,9 @@ async function main() {
 	console.log("");
 	console.log("目录");
 	row("前端目录", exists(path.resolve(mainPath, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
-	for (const name of Object.keys(SETTINGS.backendDir)) {
-		row("后端 " + name, exists(path.resolve(mainPath, SETTINGS.backendDir[name])) ? "存在" : "缺失：" + SETTINGS.backendDir[name]);
+	for (const name of Object.keys(SETTINGS.backendLang)) {
+		const lang = SETTINGS.backendLang[name];
+		row("后端 " + name, exists(path.resolve(mainPath, lang.dir)) ? "存在：" + lang.dir + " · " + lang.entry : "缺失：" + lang.dir);
 	}
 
 	console.log("");

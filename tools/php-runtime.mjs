@@ -5,10 +5,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { envPath } from "./runtime-env.mjs";
-import { SETTINGS, mainPath, runtimeRoot } from "./settings.mjs";
+import { resolveBackend, runtimeRoot } from "./settings.mjs";
 
-/*PHP 后端目录（相对 MAIN_PATH）：既是站点根目录，也是 PHP 进程的工作目录（相对 saveDir 以它为基准）*/
-export const phpServerDir = path.resolve(mainPath, SETTINGS.backendDir.php);
+/*PHP 后端目录：取自 backendLang.php，既是站点根目录，也是 PHP 进程的工作目录（相对 saveDir 以它为基准）*/
+export const phpServerDir = resolveBackend("php").dir;
 
 /*php.ini 放在 PHP 自己的 runtime/php/config/ 下*/
 const phpIniPath = envPath("php.ini");

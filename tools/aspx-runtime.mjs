@@ -2,7 +2,7 @@
  * ASPX 后端的 IIS Express 站点配置：用官方模板生成一次性站点，返回启动参数。
  *
  * 两件必须自己做的事：
- * 1. 默认站点只绑定 localhost，而前端 Vite 代理连的是 SETTINGS.backend.host（127.0.0.1），
+ * 1. 默认站点只绑定 localhost，而前端 Vite 代理连的是后端配置里的 host（默认 127.0.0.1），
  *    会直接 400 Invalid Hostname；这里生成同时绑定 127.0.0.1 和 localhost 的站点。
  * 2. IIS 的 OPTIONSVerbHandler 会抢在页面之前回答 OPTIONS（200 + Allow，没有 CORS 头），
  *    去掉它，预检请求才会进页面的 CORS 逻辑。
@@ -18,8 +18,8 @@ const SITE_NAME = "shearphotoaspx";
 
 /*监听端口一开 IIS Express 就能连上，但第一次请求 .aspx 时 ASP.NET 才动态编译页面（约 1 秒）。
   启动阶段先发一次 GET 预热，用户真正点截图时直接走热响应。*/
-export async function warmUpAspx(port) {
-	const url = "http://127.0.0.1:" + port + "/shearphotoupload.aspx";
+export async function warmUpAspx(port, pageUrl) {
+	const url = "http://127.0.0.1:" + port + pageUrl;
 	const deadline = Date.now() + 60000;
 	while (Date.now() < deadline) {
 		try {

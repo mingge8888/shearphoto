@@ -35,7 +35,7 @@ const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
 /*主路径基准 MAIN_PATH（默认值由 appConfig.js 提供）：
-  frontendDir、backendDir、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
+  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
 const mainPath = path.resolve(repoRoot, SETTINGS.MAIN_PATH);
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
@@ -114,9 +114,15 @@ function mappedFileUrl(mapping, file) {
 	return mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/");
 }
 
-/*Vite 代理连接地址：0.0.0.0 / :: 表示监听所有网卡，本机连接仍走 127.0.0.1*/
-const backendHost = SETTINGS.backend.host === "0.0.0.0" || SETTINGS.backend.host === "::" ? "127.0.0.1" : SETTINGS.backend.host;
-const backendTarget = "http://" + backendHost + ":" + SETTINGS.backend.port;
+/*当前启动的后端（tools/start.mjs 通过 shearphoto_backend 传入）：
+  host / port / url 优先取 backendLang.<后端>，未配置则跟随全局 backend；0.0.0.0 / :: 本机连接仍走 127.0.0.1*/
+const activeBackend = process.env.shearphoto_backend || "";
+const activeLang = activeBackend ? SETTINGS.backendLang[activeBackend] : null;
+const activeHost = activeLang && activeLang.host !== undefined ? activeLang.host : SETTINGS.backend.host;
+const activePort = activeLang && activeLang.port !== undefined ? activeLang.port : SETTINGS.backend.port;
+const activeUrl = activeLang && activeLang.url !== undefined ? activeLang.url : SETTINGS.backend.apiPath;
+const backendHost = activeHost === "0.0.0.0" || activeHost === "::" ? "127.0.0.1" : activeHost;
+const backendTarget = "http://" + backendHost + ":" + activePort;
 /*核心脚本地址来自 SETTINGS.coreJsUrl：目录部分用于在 urlMap 里认出核心目录，文件名不参与映射*/
 const coreUrlPrefix = path.posix.dirname(SETTINGS.coreJsUrl);
 if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; })) {
@@ -286,18 +292,20 @@ function urlMapPlugin() {
 	};
 }
 
-/*aspx-dev（Windows + IIS Express）时，统一接口地址重写到 WebForms 页面；其它后端不受影响*/
-const aspxPage = process.env.shearphoto_aspx === "1" ? SETTINGS.backend.aspxPage : null;
-
-/*截图接口代理：统一接口地址 + 兼容旧地址，dev 与 preview 共用*/
-const screenshotProxy = shearphotoserver({
+/*截图接口代理：统一接口地址 + 兼容旧地址；当前后端 url 与全局接口地址不同时（如 aspx 页面、单独配置的后端地址），
+  把统一接口地址重写到该后端 url，同时保留该 url 的直连路由。dev 与 preview 共用*/
+const proxyRoutes = shearphotoserver({
 	proxy: {
 		target: backendTarget,
 		apiPath: SETTINGS.backend.apiPath,
 		legacyPath: SETTINGS.backend.legacyPath
 	},
-	rewrite: aspxPage ? function() { return aspxPage; } : null
+	rewrite: activeUrl !== SETTINGS.backend.apiPath ? function() { return activeUrl; } : null
 }).proxy;
+if (activeUrl !== SETTINGS.backend.apiPath) {
+	proxyRoutes[activeUrl] = { target: backendTarget, changeOrigin: true };
+}
+const screenshotProxy = proxyRoutes;
 
 /*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
 export default async function config(configEnv) {

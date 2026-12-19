@@ -60,8 +60,8 @@ import { download, ensureCargo, ensureIisExpress, ensureJdk, ensureRuntime, extr
 import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
 import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
-import { phpServerArgs, phpServerDir } from "./php-runtime.mjs";
-import { SETTINGS, mainPath, projectRoot as root, runtimeRoot } from "./settings.mjs";
+import { phpServerArgs } from "./php-runtime.mjs";
+import { SETTINGS, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
@@ -70,7 +70,7 @@ function isString(value) {
 	return typeof value === "string";
 }
 
-/*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendDir 的键*/
+/*脚本里允许 py、c# 这些写法，内部统一成 SETTINGS.backendLang 的键*/
 const BACKEND_ALIASES = { py: "python", "c#": "csharp" };
 
 /*命令行：第一个非选项参数是后端名；--dist 预览生产产物，--backend-only 只启动后端，
@@ -109,6 +109,12 @@ const backend = cli.backend;
 const backendKey = BACKEND_ALIASES[backend] || backend;
 const isDist = cli.dist;
 const backendOnly = cli.backendOnly;
+/*当前启动的后端配置：dir / entry 取 backendLang，host / port / url 未单独配置时跟随全局 backend*/
+const backendOptions = backendKey && SETTINGS.backendLang[backendKey] ? resolveBackend(backendKey) : null;
+const backendPort = backendOptions ? backendOptions.port : SETTINGS.backend.port;
+const backendUrlPath = backendOptions ? backendOptions.url : SETTINGS.backend.apiPath;
+const backendHostRaw = backendOptions ? backendOptions.host : SETTINGS.backend.host;
+const backendConnectHost = backendHostRaw === "0.0.0.0" || backendHostRaw === "::" ? "127.0.0.1" : backendHostRaw;
 /*包来源：默认工作区 packages/shearphoto；--pkg npm 时改消费 apps/shearphoto 依赖的正式包 shearphoto-npm*/
 const useNpmPackage = cli.pkg === "npm";
 const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
@@ -452,10 +458,8 @@ function localIp() {
 function startupInfo() {
 	const hasBackend = Boolean(backendKey);
 	const hasFrontend = !backendOnly;
-	const configuredHost = SETTINGS.backend.host;
-	const backendHost = configuredHost === "0.0.0.0" || configuredHost === "::" ? "127.0.0.1" : configuredHost;
-	const backendBase = "http://" + backendHost + ":" + SETTINGS.backend.port;
-	const apiPath = backendKey === "aspx" ? SETTINGS.backend.aspxPage : SETTINGS.backend.apiPath;
+	const backendBase = "http://" + backendConnectHost + ":" + backendPort;
+	const apiPath = backendUrlPath;
 	const ip = localIp();
 	let frontendIpUrl = "未启动（仅后端）";
 	if (hasFrontend) frontendIpUrl = ip ? "http://" + ip + ":" + frontendPort + "/" : "未检测到";
@@ -485,12 +489,12 @@ async function waitStartupAndReport() {
 		const checks = [];
 		/*前端与后端并行探测，不把两边的超时叠加*/
 		if (!frontendReady) checks.push(portOpen(frontendPort).then(function (ok) { frontendReady = ok; }));
-		if (!backendReady) checks.push(portOpen(SETTINGS.backend.port).then(function (ok) { backendReady = ok; }));
+		if (!backendReady) checks.push(portOpen(backendPort).then(function (ok) { backendReady = ok; }));
 		if (checks.length) await Promise.all(checks);
 		if (frontendReady && backendReady) break;
 		if (needBackend && needFrontend && frontendReady && !waitingLogged) {
 			waitingLogged = true;
-			console.log("[start] 等待后端就绪（端口 " + SETTINGS.backend.port + "）…");
+			console.log("[start] 等待后端就绪（端口 " + backendPort + "）…");
 		}
 		await sleep(200);
 	}
@@ -499,7 +503,7 @@ async function waitStartupAndReport() {
 	if ((needFrontend && !frontendReady) || (needBackend && !backendReady)) {
 		const missing = [];
 		if (needFrontend && !frontendReady) missing.push("前端端口 " + frontendPort);
-		if (needBackend && !backendReady) missing.push("后端端口 " + SETTINGS.backend.port);
+		if (needBackend && !backendReady) missing.push("后端端口 " + backendPort);
 		console.error("[start] 启动未完成：" + missing.join("、") + " 仍未就绪，请检查上面的日志");
 		return;
 	}
@@ -557,7 +561,7 @@ function findPosixMaven() {
 	if (installed) return installed;
 	if (canRun("mvn", ["-v"])) return "mvn";
 	/*项目自带的 mvnw：ZIP 下载或从 Windows 拷贝到 Linux/macOS 可能丢失可执行位，启动前补回*/
-	const mvnw = path.resolve(mainPath, SETTINGS.backendDir.java, "mvnw");
+	const mvnw = path.resolve(mainPath, SETTINGS.backendLang.java.dir, "mvnw");
 	ensureExecutable(mvnw);
 	return mvnw;
 }
@@ -793,29 +797,30 @@ const BACKENDS = {
 		prepare: function () { return ensureRuntime("php"); },
 		launch: function (runtime) {
 			const cache = backendCache("php");
+			const entryPath = path.resolve(backendOptions.dir, backendOptions.entry);
 			console.log("[php] PHP 接口服务已启动（" + runtime + "）");
-			console.log("[php] 接口地址：http://127.0.0.1:" + SETTINGS.backend.port + "/api/shearphoto");
-			run("php", runtime, phpServerArgs(SETTINGS.backend.port, runtime),
-				withTempEnv({ ...process.env, PHP_BIN: runtime }, cache.tmp), phpServerDir);
+			console.log("[php] 接口地址：http://" + backendConnectHost + ":" + backendPort + backendUrlPath);
+			run("php", runtime, phpServerArgs(backendPort, runtime),
+				withTempEnv({ ...process.env, PHP_BIN: runtime, SHEARPHOTO_ENTRY: entryPath, SHEARPHOTO_API_PATH: backendUrlPath }, cache.tmp), backendOptions.dir);
 		}
 	},
 	go: {
 		prepare: function () { return ensureRuntime("go"); },
 		launch: function (runtime, backendCwd) {
-			run("go", runtime, ["run", "."], goCacheEnv(runtimeEnv("go")), backendCwd);
+			run("go", runtime, ["run", ".", String(backendPort)], goCacheEnv(runtimeEnv("go")), backendCwd);
 		}
 	},
 	python: {
 		prepare: function () { return ensureRuntime("python"); },
 		launch: function (runtime, backendCwd) {
 			const cache = backendCache("python");
-			run("python", runtime, ["shearphoto.py"], withTempEnv(runtimeEnv("python"), cache.tmp), backendCwd);
+			run("python", runtime, [backendOptions.entry, String(backendPort)], withTempEnv(runtimeEnv("python"), cache.tmp), backendCwd);
 		}
 	},
 	node: {
 		launch: function (_runtime, backendCwd) {
 			const cache = backendCache("node");
-			run("node", process.execPath, ["shearphoto.mjs"], withTempEnv(runtimeEnv("node"), cache.tmp), backendCwd);
+			run("node", process.execPath, [backendOptions.entry, String(backendPort)], withTempEnv(runtimeEnv("node"), cache.tmp), backendCwd);
 		}
 	},
 	java: {
@@ -831,7 +836,13 @@ const BACKENDS = {
 			const cache = backendCache("java");
 			const m2 = path.join(cache.dir, "m2");
 			javaEnv.MAVEN_USER_HOME = m2;
-			const mavenArgs = ["-Dmaven.repo.local=" + path.join(m2, "repository"), "spring-boot:run"];
+			const entryPath = path.resolve(backendCwd, backendOptions.entry);
+			const mavenArgs = [
+				"-f", entryPath,
+				"-Dmaven.repo.local=" + path.join(m2, "repository"),
+				"-Dspring-boot.run.arguments=--server.port=" + backendPort,
+				"spring-boot:run"
+			];
 			if (isWin) {
 				/*不走 mvnw.cmd / mvn.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
 				let mavenDist;
@@ -858,32 +869,35 @@ const BACKENDS = {
 			  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
 			const cache = backendCache("csharp");
 			const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
+			const entryPath = path.resolve(backendCwd, backendOptions.entry);
 			env.shearphoto_artifacts = cache.dir;
 			env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
-			run("csharp", runtime, ["run"], env, backendCwd);
+			run("csharp", runtime, ["run", "--project", entryPath, "--", String(backendPort)], env, backendCwd);
 		}
 	},
 	rust: {
 		prepare: function () { return ensureCargo(); },
 		launch: function (prepared, backendCwd) {
 			const cache = backendCache("rust");
-			run("rust", prepared.path, ["run"], withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
+			const entryPath = path.resolve(backendCwd, backendOptions.entry);
+			run("rust", prepared.path, ["run", "--manifest-path", entryPath, "--", String(backendPort)],
+				withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
 		}
 	},
 	aspx: {
 		prepare: async function () {
 			const exe = await ensureIisExpress();
-			return { exe: exe, site: prepareAspxSite(exe, path.resolve(mainPath, SETTINGS.backendDir.aspx), SETTINGS.backend.port) };
+			return { exe: exe, site: prepareAspxSite(exe, backendOptions.dir, backendPort) };
 		},
 		launch: async function (prepared, backendCwd) {
-			/*站点根设为 SETTINGS.backendDir.aspx：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
+			/*站点根设为 backendLang.aspx.dir：页面与 web.config 都在这个目录，Vite 把统一接口地址重写到该页面。
 			  IIS Express 以当前用户运行，ASP.NET 动态编译的临时文件按 TEMP 落盘；这里统一指到 runtime/aspx/cache，
 			  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
 			const cache = backendCache("aspx");
 			startAspx(prepared.exe, prepared.site.args,
 				{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
 			/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
-			if (!(await warmUpAspx(SETTINGS.backend.port))) {
+			if (!(await warmUpAspx(backendPort, backendUrlPath))) {
 				console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
 			}
 		}
@@ -901,11 +915,18 @@ async function main() {
 	}
 
 	/*未知后端直接提示可选值，避免什么服务都没启动却静默退出*/
-	if (backend && !BACKENDS[backendKey]) {
+	if (backend && (!BACKENDS[backendKey] || !SETTINGS.backendLang[backendKey])) {
 		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(BACKENDS).join(" / ") + "）");
 		process.exit(1);
 	}
 	const backendEntry = backendKey ? BACKENDS[backendKey] : null;
+	if (backendOptions) {
+		const entryFile = path.resolve(backendOptions.dir, backendOptions.entry);
+		if (!fs.existsSync(entryFile)) {
+			console.error("[start] 找不到后端运行文件：" + entryFile + "（请检查 SETTINGS.backendLang." + backendKey + ".entry）");
+			process.exit(1);
+		}
+	}
 
 	/*任何启动命令（含 backend-only / dist）都先清掉本项目已有服务、残留进程和端口占用；
 	  放在 npm ci 之前，避免旧进程占着端口或文件锁导致新启动失败*/
@@ -935,7 +956,7 @@ async function main() {
 	  放在下载便携运行时之前，端口冲突时不用先白等下载*/
 	const [frontendBusy, backendBusy] = await Promise.all([
 		!backendOnly && portOpen(frontendPort),
-		Boolean(backendKey) && portOpen(SETTINGS.backend.port)
+		Boolean(backendKey) && portOpen(backendPort)
 	]);
 	if (frontendBusy) {
 		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/appConfig.js 的 " +
@@ -943,7 +964,8 @@ async function main() {
 		process.exit(1);
 	}
 	if (backendBusy) {
-		console.error("[setup] 后端端口 " + SETTINGS.backend.port + " 已被其他程序占用：请关闭它，或同步修改 SETTINGS.backend.port 与该后端配置文件里的 port。");
+		console.error("[setup] 后端端口 " + backendPort + " 已被其他程序占用：请关闭它，或修改 SETTINGS.backendLang." + backendKey +
+			".port（或 SETTINGS.backend.port）与该后端配置文件里的 port。");
 		process.exit(1);
 	}
 
@@ -961,7 +983,7 @@ async function main() {
 	/*前端：开发模式先同步包内静态图片再启动 Vite dev；--dist 先完整构建，再启动 preview 预览生产产物；
 	  --backend-only 跳过整个前端段*/
 	if (!backendOnly) {
-		const frontendEnv = backendKey === "aspx" ? { ...process.env, shearphoto_aspx: "1" } : process.env;
+		const frontendEnv = backendKey ? { ...process.env, shearphoto_backend: backendKey } : process.env;
 		const frontendCwd = path.resolve(mainPath, SETTINGS.frontendDir);
 		const viteBin = resolveViteBin();
 		const predevScript = path.join(frontendCwd, "scripts", "predev.mjs");
@@ -1000,7 +1022,7 @@ async function main() {
 
 	/*后端：可选*/
 	if (backendEntry) {
-		const backendCwd = path.resolve(mainPath, SETTINGS.backendDir[backendKey]);
+		const backendCwd = backendOptions.dir;
 		await backendEntry.launch(prepared, backendCwd);
 	}
 
