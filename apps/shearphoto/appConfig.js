@@ -89,7 +89,6 @@ export const SETTINGS = {
 		"developer-manual.en.html": "/developer-manual.en.html",
 		"README.md": "/README.md",
 		"README.en.md": "/README.en.md",
-		"index.html": "/indexEcript.html",
 		"index-vue.html": "/index-vue.html",
 		"index-module.html": "/index-module.html",
 		/*站点图标：dev 直接映射根目录文件，构建时由 copyPaths 复制到产物根*/
@@ -113,9 +112,8 @@ export const SETTINGS = {
 	copyPaths: [
 		//{ from: "shearphoto_common/static/images", to: "static/images" },
 		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" },
-		/*站点图标复制到产物根：index.html 用相对路径 ./favicon.ico、./apple-touch-icon.png 引用*/
-		{ from: "favicon.ico", to: "favicon.ico" },
-		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" }
+		/*站点图标复制到产物根：index.html 用相对路径 ./favicon.ico 引用*/
+		{ from: "favicon.ico", to: "favicon.ico" }
 	],
 
 	/*路径别名（键是相对前端目录 frontendDir 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
