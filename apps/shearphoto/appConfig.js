@@ -68,7 +68,7 @@ export const SETTINGS = {
 	    例：aspx 真正接口是 "/shearphotoupload.aspx"，前端统一请求 "/api/shearphoto"：
 	    viteProxy: { "/shearphotoupload.aspx": "/api/shearphoto" }
 	  - 完整 URL 键（http:// 或 https:// 开头）：始终生效，Vite 出口地址直接代理到该 URL；
-	    例："http://qq.com": "/123/456" 时，前端访问 "/123/456" 就是访问 "http://qq.com/123/456"；
+	    例："http://www.qq.com": "/123/456" 时，前端访问 "/123/456" 就是访问 "http://www.qq.com"；
 	    URL 自带路径时（如 "http://qq.com/api": "/remote-api"）会重写到该路径*/
 	viteProxy: {
 		"/shearphotoupload.aspx": "/api/shearphoto"

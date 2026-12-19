@@ -310,16 +310,14 @@ if (activeUrl !== SETTINGS.backend.apiPath) addProxyRoute(activeUrl, activeUrl);
 Object.keys(SETTINGS.viteProxy).forEach(function(backendPath) {
 	const vitePath = SETTINGS.viteProxy[backendPath];
 	if (/^https?:\/\//i.test(backendPath)) {
-		/*完整 URL：始终生效，Vite 出口地址代理到该 URL；URL 自带路径时按该路径重写*/
+		/*完整 URL：始终生效，Vite 出口地址按该 URL 的路径重写并代理到它的源站（如 "http://www.qq.com" 代理到根路径 "/"）*/
 		const url = new URL(backendPath);
 		const route = { target: url.origin, changeOrigin: true };
-		if (url.pathname && url.pathname !== "/") {
-			route.rewrite = function(requestPath) {
-				const queryIndex = requestPath.indexOf("?");
-				const requestSearch = queryIndex >= 0 ? requestPath.slice(queryIndex) : "";
-				return url.pathname + (url.search || requestSearch);
-			};
-		}
+		route.rewrite = function(requestPath) {
+			const queryIndex = requestPath.indexOf("?");
+			const requestSearch = queryIndex >= 0 ? requestPath.slice(queryIndex) : "";
+			return (url.pathname || "/") + (url.search || requestSearch);
+		};
 		proxyRoutes[vitePath] = route;
 		return;
 	}
