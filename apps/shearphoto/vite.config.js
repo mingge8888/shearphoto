@@ -60,7 +60,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 		urlPrefix: urlPrefix,
 		urlDir: isFile ? "" : urlPrefix + "/",
 		isFile: isFile,
-		extensions: isObject ? normalizeExtensions(target.ext) : null
+		extensions: targetIsObject ? normalizeExtensions(target.ext) : null
 	};
 });
 if (!urlMappings.length) throw new Error("SETTINGS.urlMap 至少要配置一条映射，例如 { \"shearphoto_common/static\": \"/static\" }");
@@ -246,19 +246,17 @@ function packageDemoAssets(sharp) {
 
 /*开发期短路径：SETTINGS.urlMap 里映射的目录或文件，模块 URL 直接是指定前缀/路径，不暴露 /@fs 机器路径*/
 function urlMapPlugin() {
-	/*importer 目录与“importer + 模块”的解析结果都缓存：热更新时同一批 import 不再重复 path.resolve 与前缀扫描*/
-	const importerDirs = new Map();
-	const resolved = new Map();
-	function importerDir(importer) {
-		let dir = importerDirs.get(importer);
-		if (dir === undefined) {
-			/*importer 可能是 /@fs 路径，也可能是已经改写过的短路径，统一还原成磁盘路径*/
-			let file = importer.split("?")[0];
-			if (file.indexOf("/@fs/") === 0) file = file.slice(4);
-			dir = path.dirname(file);
-			importerDirs.set(importer, dir);
-		}
-		return dir;
+	/*importer 可能是 /@fs 路径，也可能是已经改写过的短路径，统一还原成磁盘路径*/
+	function diskPathOf(url) {
+		if (url.indexOf("/@fs/") === 0) return url.slice(4);
+		const mapping = mappingForUrl(url);
+		if (!mapping) return url;
+		if (mapping.isFile) return mapping.root;
+		return path.join(mapping.root, url.slice(mapping.urlPrefix.length + 1));
+	}
+	/*模块自身请求与热更新时间戳直接走短路径；?raw / ?url / ?worker / ?inline 等特殊查询交给 Vite 原生链路*/
+	function isModuleQuery(query) {
+		return !query || /^\?t=\d+$/.test(query);
 	}
 	return {
 		name: "shearphoto-url-map",
@@ -266,26 +264,33 @@ function urlMapPlugin() {
 		enforce: "pre",
 		resolveId: function(id, importer) {
 			if (!importer || !id || id.charAt(0) === "\0" || /^[a-z][a-z0-9+.-]*:/i.test(id)) return null;
-			/*raw 模块走 Vite 原生读取：保留查询串并返回文件原文，不能被短路径映射成普通脚本*/
-			if (/\?raw(?:&|$)/.test(id)) return null;
-			/*已经是映射后的短路径：直接接管，不再参与二次解析*/
-			if (mappingForUrl(id)) return id;
-			/*缓存键用 importer 所在目录：热更新的 ?t= 查询串不会让同一批 import 反复解析*/
-			const dir = importerDir(importer);
-			const key = dir + "\0" + id;
-			if (resolved.has(key)) return resolved.get(key);
-			const file = path.resolve(dir, id.split("?")[0]);
-			const mapping = /\.m?js$/i.test(file) ? mappingForFile(file) : null;
+			const queryIndex = id.indexOf("?");
+			const query = queryIndex < 0 ? "" : id.slice(queryIndex);
+			const pathname = queryIndex < 0 ? id : id.slice(0, queryIndex);
+			/*已经是映射后的短路径：普通模块与热更新请求直接接管，不再参与二次解析*/
+			const mappedUrl = mappingForUrl(pathname);
+			if (mappedUrl) {
+				if (isModuleQuery(query)) return id;
+				const mappedFile = mappedUrl.isFile ? mappedUrl.root : path.join(mappedUrl.root, pathname.slice(mappedUrl.urlPrefix.length + 1));
+				return mappedFile + query;
+			}
+			const diskFile = path.resolve(path.dirname(diskPathOf(importer.split("?")[0])), pathname);
 			/*只改脚本模块：CSS / 图片等资源必须留给 Vite 处理，直接走静态目录会变成裸文件*/
-			const next = mapping ? mappedFileUrl(mapping, file) : null;
-			resolved.set(key, next);
-			return next;
+			if (!/\.m?js$/i.test(diskFile)) return null;
+			const mapping = mappingForFile(diskFile);
+			if (!mapping) return null;
+			/*保留查询串：普通模块映射成短路径，Vite 特殊查询返回真实文件路径交给原生插件*/
+			if (!isModuleQuery(query)) return diskFile + query;
+			return mappedFileUrl(mapping, diskFile) + query;
 		},
 		load: function(id) {
 			const mapping = mappingForUrl(id);
 			if (!mapping) return null;
 			const pathname = String(id || "").split("?")[0];
 			const file = mapping.isFile ? mapping.root : path.join(mapping.root, pathname.slice(mapping.urlPrefix.length + 1));
+			/*防目录越界：与静态映射保持同一条边界规则*/
+			const relative = path.relative(mapping.root, file);
+			if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
 			try {
 				return fs.readFileSync(file, "utf8");
 			} catch (err) {
@@ -374,7 +379,7 @@ export default async function config(configEnv) {
 			}),
 			/*构建后把 CSS / HTML / JS 里残留的 base64 图片还原成独立文件（产物 static/images/ 目录）*/
 			shearphotoinlineimages({ imageDir: "static/images" }),
-			/*控制台只打印本机地址，不列出 VPN / 虚拟网卡的 Network 行*/
+			/*通配监听时打印本机地址与真实局域网地址，过滤 VPN / 虚拟网卡的 Network 行；指定 host 时只打印该地址*/
 			localOnlyUrls(),
 			/*构建时把示例图片与相册复制到产物根*/
 			...(build ? [packageDemoAssets(sharp)] : []),

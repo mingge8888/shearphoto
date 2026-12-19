@@ -36,10 +36,6 @@ export var shearphoto = defineComponent({
 			emit = context.emit;
 		onMounted(function () {
 			if (!mount.value) return;
-			if (!Core) {
-				emit("error", new Error("shearphoto: 核心文件未加载"));
-				return;
-			}
 			var options = {},
 				key;
 			for (key in props.options) {
@@ -48,14 +44,18 @@ export var shearphoto = defineComponent({
 				}
 			}
 			options.container = mount.value;
-			var photo = new Core();
-			photo.init(options);
-			/*保留插件内置结果界面，同时向 Vue 抛出 complete 事件*/
-			photo.on("complete", function (serverdata) {
-				emit("complete", serverdata);
-			});
-			instance.value = photo;
-			emit("ready", photo);
+			try {
+				var photo = new Core();
+				photo.init(options);
+				/*保留插件内置结果界面，同时向 Vue 抛出 complete 事件*/
+				photo.on("complete", function (serverdata) {
+					emit("complete", serverdata);
+				});
+				instance.value = photo;
+				emit("ready", photo);
+			} catch (error) {
+				emit("error", error);
+			}
 		});
 		onBeforeUnmount(function () {
 			if (instance.value) {

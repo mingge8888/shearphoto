@@ -319,24 +319,35 @@ export function shearphotoinlineimages(options) {
 	};
 }
 
-/*监听所有网卡时，控制台只打印本机地址，不列出 VPN/虚拟网卡的 Network 行*/
+/*虚拟 / 隧道网卡名：VPN、容器、虚拟机网桥的地址不打印成 Network 行*/
+const VIRTUAL_INTERFACE_RE = /(vmware|virtual|vbox|docker|wsl|vethernet|hyper-v|tailscale|zerotier|veth|br-|utun|tun\d|tap|bridge|vmenet|awdl|llw)/i;
+
+/*通配监听时打印本机地址与真实局域网地址，过滤 VPN / 虚拟网卡的 Network 行；指定 host 时只打印该地址*/
 export function localOnlyUrls() {
 	return {
 		name: "shearphoto-local-urls",
 		configureServer: function (server) {
 			server.printUrls = function () {
-				const logger = server.config.logger;
-				const port = server.config.server.port;
-				logger.info("  ➜  Local:   http://127.0.0.1:" + port + "/");
+				const config = server.config;
+				const logger = config.logger;
+				const host = config.server.host;
+				const port = config.server.port;
+				/*通配监听回落到本机回环；配置了具体 IP / 域名时按 host 拼接，IPv6 加方括号*/
+				const wildcard = host === true || host === "0.0.0.0" || host === "::";
+				const localHost = !host || wildcard ? "127.0.0.1" : host;
+				logger.info("  ➜  Local:   http://" + (localHost.indexOf(":") >= 0 ? "[" + localHost + "]" : localHost) + ":" + port + "/");
+				/*非通配监听只绑定指定地址，不列出其它网卡*/
+				if (!wildcard) return;
+				const seen = new Set();
 				const interfaces = os.networkInterfaces();
 				for (const name of Object.keys(interfaces)) {
+					if (VIRTUAL_INTERFACE_RE.test(name)) continue;
 					for (const info of interfaces[name] || []) {
-						if (info.family === "IPv4" && !info.internal &&
-							!info.address.startsWith("169.254.") &&
-							!info.address.startsWith("198.18.") &&
-							!info.address.startsWith("198.19.")) {
-							logger.info("  ➜  Network: http://" + info.address + ":" + port + "/");
-						}
+						if ((info.family !== "IPv4" && info.family !== 4) || info.internal) continue;
+						if (info.address.startsWith("169.254.") || info.address.startsWith("198.18.") || info.address.startsWith("198.19.")) continue;
+						if (seen.has(info.address)) continue;
+						seen.add(info.address);
+						logger.info("  ➜  Network: http://" + info.address + ":" + port + "/");
 					}
 				}
 			};

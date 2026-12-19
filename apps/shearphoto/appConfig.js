@@ -43,7 +43,8 @@ export const SETTINGS = {
 		host: "127.0.0.1",
 		port: 59527,
 
-		/*默认统一接口地址：前端 uploadUrl 用它；Vite 把请求转发到后端（后端可在 backendLang.<后端>.url 单独覆盖）*/
+		/*默认统一接口地址：Vite 代理按它转发到后端（后端可在 backendLang.<后端>.url 单独覆盖）；
+		  四份演示页的 uploadUrl 也固定写这个路径，修改这里时要同步改 index.html、index-vue.html、index-module.html 与 apps/shearphoto/src/views/index.vue*/
 		apiPath: API_PATH
 	},
 
