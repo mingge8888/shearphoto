@@ -8,7 +8,16 @@
 
 **Language:** English · [简体中文](官方开发手册.html)
 
-A zero-dependency, browser-side image cropping component with desktop and mobile support, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects, plus a Vue 3 wrapper and TypeScript type definitions.
+A zero-dependency, browser-side image cropping component with desktop and mobile support, multi-language switching, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects. Use it for avatar cropping or as an e-commerce product magnifier, with a Vue 3 wrapper and TypeScript type definitions included.
+
+<div class="online-demo" id="live-demo">
+	<span class="online-demo-title">Live Demo</span>
+	<span class="online-demo-links">
+		<a href="https://mingge8888.github.io/shearphoto/index.html">Basic example</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-module.html">ES Module example</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-vue.html">Vue 3 example</a>
+	</span>
+</div>
 
 ![npm](https://img.shields.io/npm/v/shearphoto?logo=npm&label=npm)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES2017-F7DF1E?logo=javascript&logoColor=black)
@@ -26,7 +35,7 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 
 ## Highlights
 
-shearphoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, static images and GIF, with a Vue 3 wrapper and TypeScript definitions.
+shearphoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, multi-language switching, static images and GIF. It works for avatar cropping and as an e-commerce product magnifier, and ships with a Vue 3 wrapper and TypeScript definitions.
 
 > **Plugin core source: `shearphoto_common/core/shearphoto.js`**
 >
@@ -40,7 +49,7 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 | **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
 | **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
 | **Product image magnifier** | Use `preview` for a live enlarged view, combined with dragging and `Zoom` to inspect product details; hide the save buttons when saving is not needed and use it as a display-only component. |
-| **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multiple instances and a Vue 3 wrapper. |
+| **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multi-language switching, multiple instances and a Vue 3 wrapper. |
 | **Zero dependencies** | No jQuery or framework lock-in; ES2017 baseline, Chrome / Edge / Firefox 90+, Safari 15.4+. |
 
 ---
@@ -48,8 +57,6 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 ## Installation and Running
 
 shearphoto has no runtime dependencies. Choose the option that fits how you want to use it.
-
-Online demos (GitHub Pages): [Basic example](https://mingge8888.github.io/shearphoto/index.html) · [ES Module example](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 example](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### Option 1: Run this repository directly (easiest)
 

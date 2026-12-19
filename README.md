@@ -8,7 +8,16 @@
 
 **语言 / Language：** 简体中文 · [English](developer-manual.en.html)
 
-零依赖的浏览器端图片裁剪组件，支持 PC / 移动端、GIF 动画、HEIC / HEIF、双指缩放与 14 种特效，并提供 Vue 3 组件封装与 TypeScript 类型声明。
+零依赖的浏览器端图片裁剪组件，支持 PC / 移动端、多国语言切换、GIF 动画、HEIC / HEIF、双指缩放与 14 种特效；既能完成头像裁剪，也可用于商城商品放大镜展示，并提供 Vue 3 组件封装与 TypeScript 类型声明。
+
+<div class="online-demo" id="在线演示">
+	<span class="online-demo-title">在线演示</span>
+	<span class="online-demo-links">
+		<a href="https://mingge8888.github.io/shearphoto/index.html">基础示例</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-module.html">ES Module 示例</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-vue.html">Vue 3 示例</a>
+	</span>
+</div>
 
 ![npm](https://img.shields.io/npm/v/shearphoto?logo=npm&label=npm)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES2017-F7DF1E?logo=javascript&logoColor=black)
@@ -26,7 +35,7 @@
 
 ## 核心特性
 
-shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、静态图与 GIF，并提供 Vue 3 封装与 TypeScript 类型声明。
+shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与移动端、多国语言切换、静态图与 GIF；既可用于头像裁剪，也可作为商城商品放大镜使用，并提供 Vue 3 封装与 TypeScript 类型声明。
 
 > **插件核心源代码：`shearphoto_common/core/shearphoto.js`**
 >
@@ -40,7 +49,7 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效，优先在 Worker 中处理。 |
 | **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
 | **商品图放大镜** | 用 `preview` 输出实时放大预览，配合拖动和 `Zoom` 查看商品细节；不需要保存时可隐藏保存按钮，作为纯展示组件使用。 |
-| **完整能力** | 旋转、动态比例、即时预览、相册、拍照、多实例和 Vue 3 封装。 |
+| **完整能力** | 旋转、动态比例、即时预览、相册、拍照、多国语言切换、多实例和 Vue 3 封装。 |
 | **零依赖** | 不依赖 jQuery 或框架；源码基线 ES2017，浏览器下限 Chrome / Edge / Firefox 90+、Safari 15.4+。 |
 
 ---
@@ -48,8 +57,6 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 ## 安装与运行
 
 shearphoto 运行时零依赖，按使用方式选择对应方法即可。
-
-在线演示（GitHub Pages）：[基础示例](https://mingge8888.github.io/shearphoto/index.html) · [ES Module 示例](https://mingge8888.github.io/shearphoto/index-module.html) · [Vue 3 示例](https://mingge8888.github.io/shearphoto/index-vue.html)
 
 ### 方法一：直接运行本项目（最简单）
 

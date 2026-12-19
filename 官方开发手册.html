@@ -522,6 +522,73 @@
 			}
 		}
 
+		/*顶部在线演示入口：醒目展示“在线演示”与三个示例链接*/
+		.markdown-body .online-demo {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: center;
+			gap: 12px 18px;
+			margin: 20px 0 22px;
+			padding: 16px 22px;
+			border: 1px solid #bae6fd;
+			border-radius: 14px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 55%, #f5f3ff 100%);
+			box-shadow: 0 8px 22px rgba(14, 155, 209, .13);
+		}
+
+		.markdown-body .online-demo-title {
+			display: inline-block;
+			font-size: 26px;
+			font-weight: 900;
+			line-height: 1.2;
+			letter-spacing: .12em;
+			background: linear-gradient(100deg, #0e9bd1 0%, #2563eb 50%, #7c3aed 100%);
+			-webkit-background-clip: text;
+			background-clip: text;
+			color: transparent;
+			-webkit-text-fill-color: transparent;
+			filter: drop-shadow(0 2px 6px rgba(37, 99, 235, .22));
+		}
+
+		.markdown-body .online-demo-links {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+		}
+
+		.markdown-body .online-demo-links a {
+			display: inline-flex;
+			align-items: center;
+			min-height: 34px;
+			padding: 5px 15px;
+			border: 1px solid #bfdbfe;
+			border-radius: 999px;
+			background: #fff;
+			color: #1d4ed8;
+			font-size: 14px;
+			font-weight: 600;
+			line-height: 1.4;
+			text-decoration: none;
+			box-shadow: 0 3px 8px rgba(15, 23, 42, .06);
+			transition: background-color .18s, border-color .18s, color .18s, transform .18s, box-shadow .18s;
+		}
+
+		.markdown-body .online-demo-links a:hover {
+			border-color: #2563eb;
+			background: #2563eb;
+			color: #fff;
+			transform: translateY(-1px);
+			box-shadow: 0 8px 16px rgba(37, 99, 235, .24);
+		}
+
+		.markdown-body .online-demo-links a:focus-visible {
+			outline: 2px solid #2563eb;
+			outline-offset: 2px;
+		}
+
 		@media (max-width: 760px) {
 			.manual-head-inner {
 				width: auto;
@@ -570,6 +637,16 @@
 
 			.markdown-body h2 {
 				font-size: 18px;
+			}
+
+			.markdown-body .online-demo {
+				gap: 10px;
+				margin: 16px 0 18px;
+				padding: 14px 12px;
+			}
+
+			.markdown-body .online-demo-title {
+				font-size: 22px;
 			}
 		}
 	</style>
