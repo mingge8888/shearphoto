@@ -156,13 +156,14 @@ const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/c
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
 const coreCssSource = coreCssMapping ?
 	path.join(coreCssMapping.root, SETTINGS.coreCssUrl.slice(coreCssMapping.urlPrefix.length + 1)) : "";
-/*路径别名来自 SETTINGS.alias：键是别名，值是相对应用目录的路径；模板 / 脚本里写 <别名>/<文件>*/
+/*路径别名来自 SETTINGS.alias：键是相对应用目录的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
 const ALIAS_ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
-const aliasEntries = Object.keys(SETTINGS.alias || {}).map(function(name) {
+const aliasEntries = Object.keys(SETTINGS.alias || {}).map(function(target) {
+	const name = SETTINGS.alias[target];
 	return {
 		/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
 		find: new RegExp("^" + name.replace(ALIAS_ESCAPE_RE, "\\$&") + "/"),
-		replacement: path.resolve(appRoot, SETTINGS.alias[name]) + "/"
+		replacement: path.resolve(appRoot, target) + "/"
 	};
 });
 
@@ -355,7 +356,7 @@ export default async function config(configEnv) {
 					find: /^shearphoto\/shearphoto\.css$/,
 					replacement: useNpmPackage ? npmPackageCss : build ? packageDistCss : coreCssSource
 				},
-				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 @img → public/img）*/
+				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 public/img → @img）*/
 				...aliasEntries
 			],
 			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/

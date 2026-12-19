@@ -117,12 +117,12 @@ export const SETTINGS = {
 		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" }
 	],
 
-	/*路径别名（值相对应用目录 apps/shearphoto）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
+	/*路径别名（键是相对应用目录 apps/shearphoto 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
 	  dev 与构建都按这一份解析，不用再写 ../../ 这种相对路径。
-	  例：@img/avatar.png → apps/shearphoto/public/img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
-	      @/views/index.vue → apps/shearphoto/src/views/index.vue*/
+	  例：public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
+	      src/views/index.vue → @/views/index.vue*/
 	alias: {
-		"@img": "public/img"
+		"public/img": "@img"
 	},
 
 	/*构建时图片压缩缓存目录（相对仓库根目录）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
