@@ -117,7 +117,7 @@ const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-
 let cssInjected = false;
 /*注入一次即可：多实例、多次 init 共用同一份样式*/
 function injectCss() {
-	if (cssInjected || !CORE_CSS) return;
+	if (cssInjected) return;
 	if (!window.document || !isFunction(window.document.createElement)) return;
 	const root = document.head || document.documentElement;
 	if (!root || !isFunction(root.appendChild)) return;
