@@ -39,13 +39,6 @@ _CONFIG_SPEC.loader.exec_module(_CONFIG_MODULE)
 CONFIG = _CONFIG_MODULE.CONFIG
 
 API_PATH = "/api/shearphoto"
-
-# 路由表：请求方法 + 接口地址 -> HTTP 适配层里的处理方法；没登记的组合统一按接口不存在回应
-ROUTES = {
-    "GET " + API_PATH: "_probe",
-    "POST " + API_PATH: "_upload",
-}
-
 POST_MAX_MESSAGE = "上传数据超过 postMaxSize 限制，请调整 shearphoto.config.py"
 
 # 允许通过校验的图片类型
@@ -93,34 +86,31 @@ class shearphoto(object):
                 if self.command == "OPTIONS" and service.cors:
                     self._send_no_content()
                     return
-                # 路由分发：地址与方法都查表，不在代码里逐个 if 判断
                 path = self.path.split("?")[0]
-                action = ROUTES.get(self.command + " " + path)
-                if action is None:
+                if path != API_PATH:
                     self._send_json({"erro": "接口不存在：" + path}, 404)
                     return
-                getattr(self, action)()
+
+                # 后端环境探测：GET 直接返回名称，不读请求体、不写文件
+                if self.command == "GET":
+                    self._send_json({"backend": "python", "name": "Python"})
+                    return
+
+                body = self._read_body(service.post_max_bytes)
+                uploads, fields, has_fields = service._parse_form(
+                    body, self.headers.get("Content-Type") or ""
+                )
+                # 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
+                if not has_fields and body:
+                    raise shearphotoerror(POST_MAX_MESSAGE)
+
+                result = service._process(uploads, fields)
+                self._send_json(result)
             except shearphotoerror as error:
                 self._send_json({"erro": str(error)})
             except Exception:
                 traceback.print_exc()
                 self._send_json({"erro": "服务器处理失败，请查看后端日志"})
-
-        def _probe(self):
-            """环境探测：GET 直接返回后端名称，不读请求体、不写文件。"""
-            self._send_json({"backend": "python", "name": "Python"})
-
-        def _upload(self):
-            """上传接口：传输 -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应。"""
-            service = self.server.service
-            body = self._read_body(service.post_max_bytes)
-            uploads, fields, has_fields = service._parse_form(
-                body, self.headers.get("Content-Type") or ""
-            )
-            # 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
-            if not has_fields and body:
-                raise shearphotoerror(POST_MAX_MESSAGE)
-            self._send_json(service._process(uploads, fields))
 
         def _read_body(self, limit):
             """读取请求体；超过 limit 字节直接报错（limit <= 0 表示不限制）。"""
