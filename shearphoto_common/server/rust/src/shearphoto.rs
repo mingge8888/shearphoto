@@ -36,9 +36,9 @@ use axum::http::header::{
     ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
     ACCESS_CONTROL_MAX_AGE, ALLOW, CONTENT_TYPE, VARY,
 };
-use axum::http::{HeaderValue, Method, StatusCode};
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::any;
+use axum::routing::get;
 use axum::{Json, Router};
 use config::Config;
 use serde::Serialize;
@@ -146,7 +146,9 @@ impl shearphoto {
         );
 
         let app = Router::new()
-            .route(API_PATH, any(shearphoto::api))
+            /*真路由交给 axum：方法 + 路径一起匹配，方法不符走下面的兜底*/
+            .route(API_PATH, get(Self::probe).post(Self::upload).options(Self::preflight))
+            .method_not_allowed_fallback(Self::method_not_allowed)
             .with_state(Arc::new(self));
         if let Err(err) = axum::serve(listener, app).await {
             eprintln!("[rust] 服务退出：{}", err);
@@ -156,40 +158,47 @@ impl shearphoto {
 
     /* ── 以下都是机器，新手不用改 ─────────────────────────────────────── */
 
-    /** HTTP 入口：路由、跨域、读请求、调业务、回 JSON */
-    async fn api(State(service): State<Arc<shearphoto>>, request: Request) -> Response {
-        let (parts, body) = request.into_parts();
+    /** 路由处理：CORS 预检，只回 204 + 跨域头 */
+    async fn preflight(State(service): State<Arc<shearphoto>>) -> Response {
+        Self::apply_cors(
+            StatusCode::NO_CONTENT.into_response(),
+            &service.config.cors,
+        )
+    }
 
-        if parts.method == Method::OPTIONS {
-            return Self::apply_cors(StatusCode::NO_CONTENT.into_response(), &service.config.cors);
-        }
-        /*仅探测后端环境：GET 直接返回名称，不读请求体、不写文件、不产生上传日志*/
-        if parts.method == Method::GET {
-            let mut response = Self::json_response(
-                StatusCode::OK,
-                EnvBody {
-                    backend: "rust",
-                    name: "Rust",
-                },
-            );
-            response.headers_mut().insert(
-                CONTENT_TYPE,
-                HeaderValue::from_static("application/json; charset=utf-8"),
-            );
-            return Self::apply_cors(response, &service.config.cors);
-        }
-        if parts.method != Method::POST {
-            let mut response = Self::json_response(
-                StatusCode::METHOD_NOT_ALLOWED,
-                ErrorBody {
-                    erro: "仅支持 GET / POST / OPTIONS".to_string(),
-                },
-            );
-            response
-                .headers_mut()
-                .insert(ALLOW, HeaderValue::from_static("GET, POST, OPTIONS"));
-            return Self::apply_cors(response, &service.config.cors);
-        }
+    /** 路由处理：环境探测，直接回名称，不读请求体、不写文件、不产生上传日志 */
+    async fn probe(State(service): State<Arc<shearphoto>>) -> Response {
+        let mut response = Self::json_response(
+            StatusCode::OK,
+            EnvBody {
+                backend: "rust",
+                name: "Rust",
+            },
+        );
+        response.headers_mut().insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/json; charset=utf-8"),
+        );
+        Self::apply_cors(response, &service.config.cors)
+    }
+
+    /** 方法兜底：未登记的方法（PUT / DELETE 等）统一回 JSON 405，与其它后端一致 */
+    async fn method_not_allowed(State(service): State<Arc<shearphoto>>) -> Response {
+        let mut response = Self::json_response(
+            StatusCode::METHOD_NOT_ALLOWED,
+            ErrorBody {
+                erro: "仅支持 GET / POST / OPTIONS".to_string(),
+            },
+        );
+        response
+            .headers_mut()
+            .insert(ALLOW, HeaderValue::from_static("GET, POST, OPTIONS"));
+        Self::apply_cors(response, &service.config.cors)
+    }
+
+    /** 路由处理：上传接口，读请求体 -> 校验 -> 业务前置 -> 落盘 -> 业务后置 */
+    async fn upload(State(service): State<Arc<shearphoto>>, request: Request) -> Response {
+        let (parts, body) = request.into_parts();
 
         let limit = if service.config.post_max_size > 0 {
             service.config.post_max_size.saturating_mul(1024 * 1024)
