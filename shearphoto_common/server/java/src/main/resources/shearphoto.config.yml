@@ -1,0 +1,59 @@
+# shearphoto 3.0 正式版 - Java 后端配置
+# 本文件只放配置值，不要在这里写业务逻辑。
+# 业务逻辑（登录、配额、审核、入库、记账）写在 shearphoto.java 底部的
+# beforeSave / afterSave 两个方法里。
+# 所有参数必须存在，没有代码兜底默认值；缺项或非法值会在启动时直接报错。
+
+server:
+  # 接口监听端口；改这里后前端 uploadUrl / Vite 代理目标也要同步修改
+  port: 59527
+
+spring:
+  servlet:
+    multipart:
+      # 单张上传文件与整个请求的体积上限（超过时返回体积限制错误）
+      max-file-size: 50MB
+      max-request-size: 200MB
+
+shearphoto:
+  # 截图保存目录：必填，程序原样使用、不做拼接
+  # 相对路径按进程工作目录解析（mvnw spring-boot:run 从 server/java 启动）
+  # 需要固定位置就写绝对路径；目录不存在会自动递归创建，需要进程有写权限
+  save-dir: ../../static/file/shearphoto_file
+
+  # 返回给前端的图片 URL 前缀：必填，程序原样使用（不补斜杠、不改分隔符）
+  # 必须与 save-dir 对应、可直接访问，并且自己带好结尾的 /
+  # 例如 save-url = /static/file/shearphoto_file/，返回 ImgUrl = save-url + 文件名
+  save-url: /static/file/shearphoto_file/
+
+  # 允许的截框比例：逗号或空白分隔，支持 1、0.75、3/4 等写法
+  # 每张图符合其中任意一项即可；留空表示不校验比例
+  proportional: ""
+
+  # 比例容差："auto" 推荐；0 表示严格比例（100x99 也会拒绝）；数字表示固定像素容差
+  # auto 规则：基础容差 max(0.5px, 高度 × 1%)；宽或高 >= 50px 时至少 1px
+  proportional-tolerance: auto
+
+  # 允许接收的图片类型：逗号分隔，可填 jpg、jpeg、png、gif、webp（jpeg 等价于 jpg）
+  # 按上传文件的真实内容识别，不看扩展名；留空或上传类型不在列表时，请求会返回：
+  # {"erro":"第1张图片：图片类型与后端设置不符"}
+  image-types: "jpg,png,gif"
+
+  # 上传图片宽高限制：
+  #  - 数字写法：所有图片统一上限，例如 "250"；0 表示不限制，最多张数看 up-max-count
+  #  - 数组写法：用逗号或 [] 分隔，如 "[250,100,50,40]" 或 "250,100,50,40"
+  #    第 1 项限制第 1 张、第 2 项限制第 2 张，数组长度即单次最多张数（此时忽略 up-max-count）
+  #    某项写 0 表示该张不限制宽高
+  up-max-wh: "250"
+
+  # 单次最多可上传的图片数量：0 表示不限制
+  # 仅当 up-max-wh 为数字时生效；up-max-wh 为数组时由数组长度决定最多张数
+  up-max-count: 3
+
+  # 单张截图输出的大小上限（MB）：0 表示不限制
+  # 限制的是上传的裁剪结果，不是原始选图；单张超限整批拒绝
+  upload-max-size: 5
+
+  # 跨域部署时填写前端域名，例如 "https://www.example.com"；留空不输出 CORS 头（同源部署）
+  # 填 "*" 或具体域名时，会输出跨域头并缓存 OPTIONS 预检；填具体域名时额外输出 Vary: Origin
+  cors: ""

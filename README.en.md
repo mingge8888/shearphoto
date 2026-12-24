@@ -1,0 +1,2029 @@
+<div align="center">
+
+<img src="shearphoto_common/static/images/logo.png" alt="shearphoto" height="52" />
+
+# shearphoto 3.0 Stable
+
+**Pure vanilla JavaScript image cropping / avatar picker plugin**
+
+**Language:** English · [简体中文](官方开发手册.html)
+
+A zero-dependency, browser-side image cropping component with desktop and mobile support, multi-language switching, GIF animation, HEIC / HEIF, pinch-to-zoom and 14 effects. Use it for avatar cropping or as an e-commerce product magnifier, with a Vue 3 wrapper and TypeScript type definitions included.
+
+<div class="online-demo" id="live-demo">
+	<span class="online-demo-title">Live Demo</span>
+	<span class="online-demo-links">
+		<a href="https://mingge8888.github.io/shearphoto/index.html">Basic example</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-module.html">ES Module example</a>
+		<a href="https://mingge8888.github.io/shearphoto/index-vue.html">Vue 3 example</a>
+	</span>
+</div>
+
+![npm](https://img.shields.io/npm/v/shearphoto?logo=npm&label=npm)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2017-F7DF1E?logo=javascript&logoColor=black)
+![Vue 3](https://img.shields.io/badge/Vue-3.x-42B883?logo=vue.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-types%20included-3178C6?logo=typescript&logoColor=white)
+![No Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![GitHub stars](https://img.shields.io/github/stars/mingge8888/shearphoto?logo=github&label=stars)
+
+[Highlights](#highlights) · [Installation and Running](#installation-and-running) · [Live Demos](#live-demos) · [Quick Start](#quick-start) · [Developer Manual](developer-manual.en.html) · [Options](#options-overview) · [Callbacks](#callbacks-and-events) · [API](#external-api) · [Mobile](#mobile-adaptation) · [Camera](#camera-capture) · [FAQ](#faq)
+
+</div>
+
+---
+
+## Highlights
+
+shearphoto 3.0 is a zero-dependency browser-side image cropping component for desktop and mobile, multi-language switching, static images and GIF. It works for avatar cropping and as an e-commerce product magnifier, and ships with a Vue 3 wrapper and TypeScript definitions.
+
+> **Plugin core source: `shearphoto_common/core/shearphoto.js`**
+>
+> **The entire shearphoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
+
+| Feature | Details |
+| --- | --- |
+| **GIF animation** | Imports and exports GIF while preserving frames, frame delays and loop count; cropping, scaling and effects keep the animation. |
+| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF; PNG / WebP screenshots keep their alpha channel. |
+| **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
+| **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
+| **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
+| **Product image magnifier** | Use `preview` for a live enlarged view, combined with dragging and `Zoom` to inspect product details; hide the save buttons when saving is not needed and use it as a display-only component. |
+| **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multi-language switching, multiple instances and a Vue 3 wrapper. |
+| **Zero dependencies** | No jQuery or framework lock-in; ES2017 baseline, Chrome / Edge / Firefox 90+, Safari 15.4+. |
+
+---
+
+## Installation and Running
+
+shearphoto has no runtime dependencies. Choose the option that fits how you want to use it.
+
+### Option 1: Run this repository directly (easiest)
+
+Best for trying it out or local development.
+
+**1. Get the code**
+
+Clone or download the repository from GitHub or Gitee. **Choose one of the two `git clone` commands below (run only one line)**, then run `cd shearphoto`:
+
+```bash
+# Choose one: GitHub or Gitee (run only one of the two lines)
+git clone https://github.com/mingge8888/shearphoto.git   # GitHub
+git clone https://gitee.com/mingge8888/shearphoto.git    # Gitee
+
+cd shearphoto
+```
+
+You can also download the ZIP from GitHub, extract it and enter the root directory.
+
+**2. Run it**
+
+Requirements: Node.js >= 22.12 ([download from nodejs.org](https://nodejs.org/en/download)); Windows / macOS / Linux are supported (the ASPX backend is Windows-only). The first `npm run` command installs dependencies automatically with `npm ci`, so no manual install is needed.
+
+> **Do not run `npm install`**: with npm 11, regenerating the lock file drops 29 cross-platform optional dependencies (including the Windows, Linux and macOS native bindings for `@rolldown` and `lightningcss`). A later `npm ci` or a fresh install on another machine will then fail to start Vite because the native bindings are missing. To install or reinstall dependencies manually, run `npm ci` in the repository root.
+
+Frontend demo only:
+
+```bash
+npm run dev          # start the Vite dev server and open the browser (http://127.0.0.1:9527/)
+npm run dist         # build for production and start the local preview (http://127.0.0.1:9528/)
+```
+
+Frontend + a demo backend (saving screenshots needs a backend; pick one):
+
+```bash
+npm run php-dev      # frontend + PHP backend (development mode)
+npm run py-dev       # frontend + Python backend
+npm run node-dev     # frontend + Node.js backend
+npm run go-dev       # frontend + Go backend
+npm run java-dev     # frontend + Java backend
+npm run c#-dev       # frontend + C# backend
+npm run rust-dev     # frontend + Rust backend
+npm run aspx-dev     # frontend + ASPX backend (Windows only)
+```
+
+Build for production, preview, and start the matching backend:
+
+```bash
+npm run php-dist     # build + preview + PHP backend
+npm run py-dist      # build + preview + Python backend
+npm run node-dist    # build + preview + Node.js backend
+npm run go-dist      # build + preview + Go backend
+npm run java-dist    # build + preview + Java backend
+npm run c#-dist      # build + preview + C# backend
+npm run rust-dist    # build + preview + Rust backend
+npm run aspx-dist    # build + preview + ASPX backend (Windows only)
+```
+
+> `npm run shearphoto` is an alias for `npm run dev`; `npm run <backend>` (for example `npm run php`) starts only the backend; `npm run stop` stops all project services. See [Backend Documentation](#backend-documentation) for the API contract.
+
+**3. Build and deploy**
+
+`npm run build` outputs `apps/shearphoto/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
+
+### Option 2: npm package (Vue 3 / Vite / Webpack projects)
+
+```bash
+npm install shearphoto
+```
+
+See [Vue 3 Usage](#vue-3-usage).
+
+### Option 3: Static files (plain HTML / traditional pages)
+
+Copy `shearphoto_common/` into a web-accessible location and include `shearphoto.js` (built-in styles are injected automatically); see [Quick Start](#quick-start).
+
+> The package ships TypeScript definitions (`index.d.ts`), so no extra types package is needed. Local development requires Node.js >= 22.12; the runtime has no Node dependency.
+
+---
+
+## Live Demos
+
+All examples are deployed to GitHub Pages; see [Installation and Running](#installation-and-running) for local startup.
+
+| Category | Example | Description | Online | Local URL |
+| --- | --- | --- | --- | --- |
+| Native `<script>` | `index.html` | Includes `shearphoto.js` directly (built-in styles are injected automatically), no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
+| ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
+| Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
+
+> The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Installation and Running](#installation-and-running).
+
+---
+
+## Quick Start
+
+First pick your integration style:
+
+| Scenario | Recommended entry point |
+| --- | --- |
+| Vue 3 project | [Vue 3 Usage](#vue-3-usage) |
+| Plain HTML / traditional pages | Steps 1–4 below (see step 5 for ESM) |
+| Just want to see it working | Go back to [Installation and Running](#installation-and-running) |
+
+### 1. Include the assets
+
+Place the whole `shearphoto_common` directory somewhere the site can access. The examples below assume it sits in the site root; the core injects the built-in styles automatically, so no CSS import is needed:
+
+```html
+<script src="shearphoto_common/core/shearphoto.js"></script>
+```
+
+### 2. Prepare the container
+
+```html
+<div id="my-photo"></div>
+```
+
+### 3. Initialize
+
+```html
+<script>
+  window.shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
+    photo.init({
+      container: "my-photo",
+      //Output size limits: required
+      outputSizes: [250, 100, 50],
+      uploadUrl: "/api/crop"
+    });
+  });
+</script>
+```
+
+> `shearphoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
+> `shearphoto-effects.js`, `shearphoto-gif-effects-worker.js` and `shearphoto-gif.js` do not need to be loaded up front: Worker mode loads `shearphoto-gif-effects-worker.js` (both effects and GIF processing live in this single file) on the first effect or GIF; main-thread fallback loads `shearphoto-effects.js` / `shearphoto-gif.js` only when needed.
+> `shearphoto-heic.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
+> If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new shearphoto`.
+
+A `ready` hook fires when the plugin finishes loading; the callback receives the instance:
+
+```js
+var photo = new shearphoto;
+photo.on("ready", function (instance) {
+  //instance === photo; the plugin is fully initialized
+});
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  ready: function (instance) {
+    //or pass it directly in init
+  }
+});
+```
+
+`pluginUrl` points to the runtime module directory (default `"shearphoto-plugin"`, resolved relative to the directory containing the core JS file). `uploadUrl` is required when saving screenshots and is the screenshot endpoint URL (it is not concatenated automatically). Without it you can still initialize and crop, but clicking save shows a tip. Image URLs and saved result URLs are used as-is.
+
+### 4. Load an image directly
+
+```js
+photo.run("photo/1.jpg");
+```
+
+### 5. Module / ESM import
+
+The native `<script src>` and ESM entry share the same core, so options, callbacks and methods are identical.
+
+```html
+<script type="module">
+  import shearphoto from "./shearphoto_common/core/shearphoto.esm.js";
+
+  shearphoto.MINGGE(function () {
+    var photo = new shearphoto;
+    photo.init({
+      container: "my-photo",
+      //Output size limits: required
+      outputSizes: [250, 100, 50],
+      uploadUrl: "/api/crop"
+    });
+  });
+</script>
+```
+
+The ESM entry also provides named exports:
+
+```js
+import shearphoto, { Camera, MyAjax } from "./shearphoto_common/core/shearphoto.esm.js";
+```
+
+`shearphoto.esm.js` and `shearphoto.js` have identical functionality; only the export style differs. Include it directly — there is no need to generate it yourself.
+
+In Vite / Webpack you can import it directly, or configure an alias:
+
+```js
+import shearphoto from "@/shearphoto_common/core/shearphoto.esm.js";
+```
+
+Notes:
+
+- The ESM entry depends on `window` and the DOM, so SSR is not supported;
+- The ESM entry no longer writes `window.shearphoto`; use the default export;
+- Do not load both `shearphoto.js` and `shearphoto.esm.js` on the same page, or the core will run twice;
+- See [index-module.html](index-module.html) for a complete example.
+
+---
+
+## Vue 3 Usage
+
+### Installation
+
+```bash
+npm install shearphoto
+```
+
+The component requires Vue 3, with a peer dependency range of `^3.2.0` (that is, `>=3.2.0 <4.0.0`); if your project already has a matching Vue 3, you do not need to install it again. The current demo project uses Vue 3.5.47. The package already bundles the core JS, effects engine, styles, images and TypeScript definitions (`index.d.ts`), so nothing else needs to be downloaded or installed.
+
+The corresponding options:
+
+```js
+const options = {
+  //Output size limits: required; the array length is the number of images generated and uploaded
+  outputSizes: [250, 100, 50],
+  //Screenshot endpoint: required when saving
+  uploadUrl: "/api/crop"
+};
+```
+
+### Register the plugin
+
+```js
+import { createApp } from "vue";
+import shearphotoplugin from "shearphoto";
+import App from "./App.vue";
+
+createApp(App).use(shearphotoplugin).mount("#app");
+```
+
+### Use the component
+
+```vue
+<template>
+  <shearphoto
+    ref="photoRef"
+    :options="options"
+    @complete="onComplete"
+    @ready="onReady"
+    @error="fail"
+  />
+</template>
+
+<script setup>
+import { ref } from "vue";
+
+const photoRef = ref(null);
+
+const options = {
+  outputSizes: [250, 100, 50],
+  uploadUrl: "/api/crop",
+  proportional: [1, "35%", "35%"],
+  preview: [150]
+};
+
+function onComplete(serverdata) {
+  console.log(serverdata);
+}
+
+function onReady(instance) {
+  console.log("shearphoto instance:", instance);
+}
+
+function fail(error) {
+  console.error("Initialization failed:", error);
+}
+</script>
+```
+
+> `container` is injected by the component automatically — **do not pass it yourself**.
+
+See [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue) for a complete runnable example, including annotations for every option, events and ref method calls.
+
+### Events
+
+| Event | Arguments | Description |
+| --- | --- | --- |
+| `complete` | `array` (`shearphotoresult[]`) | Cropping finished; returns backend data |
+| `ready` | `object` (`shearphotoinstance`) | Component initialization finished |
+| `error` | `object` (`Error`) | Core loading or initialization failed |
+
+> Load failures, save failures, crop-box changes and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`. They are instance events, not the component events above; see [Events and hooks overview](#events-and-hooks-overview).
+
+### Calling methods through ref
+
+```js
+photoRef.value.save();                  //Save the screenshot
+photoRef.value.load("photo/3.jpg"); //Import by URL; the URL is loaded as-is
+photoRef.value.loadFile(file);           //Import a File from an external input
+photoRef.value.importAlbum(list, { mode: "append" }); //Append album items at runtime
+photoRef.value.zoom(1.2);                //Zoom in by 20%
+photoRef.value.applyEffect("美肤");      //Apply an effect
+photoRef.value.rotate("left");          //Rotate left
+photoRef.value.rotate("right");         //Rotate right
+photoRef.value.again();                 //Choose again
+photoRef.value.setProportional(3 / 4);  //Change the ratio
+photoRef.value.showTip("图片已保存", { duration: 3000 }); //Tip at the top of the plugin
+photoRef.value.hideTip();              //Hide the top tip with the original animation
+photoRef.value.instance;                //Raw shearphoto instance
+```
+
+### Notes
+
+1. `options` is only read when the component mounts; changing `options` does not rebuild the instance. Remount the component (for example by changing its `key`) when the whole configuration must take effect. Note that `extraParams` is passed by object reference: modifying its fields in place after mounting is picked up by the built-in save button on the next submission;
+2. Use the `@complete` event when cropping finishes; if you configure `complete` in `options`, the hook runs before the built-in completion screen and can return `false` to skip it, see [`complete`](#complete);
+3. The package only publishes an ESM entry, intended for modern bundlers such as Vite, Webpack and Rollup, so `import` is recommended. The entry depends on the browser `window` and DOM when executed, so it cannot be loaded directly in Node and CommonJS `require()` is not supported;
+4. `vue` is not bundled; your project must provide Vue 3. The peer dependency range is `^3.2.0` (that is, `>=3.2.0 <4.0.0`), and the current demo project uses 3.5.47. npm 7+ usually installs peer dependencies automatically.
+
+---
+
+## Options Overview
+
+Native usage passes options through `photo.init(options)`; Vue passes them through the component's `:options`. Options you omit fall back to the defaults in `window.shearphoto.defaults`. An instance can only be initialized once; to reinitialize, call `destroy()` first, then `new shearphoto`.
+
+> For brevity, the examples in this document may omit `container`, `pluginUrl` and `uploadUrl`. In real usage, add them as described in [Quick Start](#quick-start): `container` is required for `init`, and `uploadUrl` is required when saving (not needed when `localSave: true`).
+>
+> Documentation conventions: `|` in a type means any one of the listed forms; the Default column matches `window.shearphoto.defaults`; **Required** options must be provided to `init`; `false` usually disables the corresponding feature, as stated in each option's description.
+
+### Mounting and basics
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / worker / shared / lang); all plugin package, Worker and language-pack filenames are hardcoded under this directory; resolved relative to the directory containing the core JS file (defaults to shearphoto-plugin/ next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
+| `injectCss` | `boolean` | `true` | Injects the built-in styles into `<style id="shearphoto-style">` on the first `init`, so no `<link>` is needed; pass `false` when the page already includes the stylesheet |
+| `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
+
+### Upload and saving
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `uploadUrl` | `string` | required when saving | Screenshot endpoint URL; the plugin does not join paths automatically. Initialization works without it, but clicking save shows a tip; not needed when `localSave: true`; see [API contract](#api-contract) |
+| `localSave` | `boolean` | `false` | Detach from the backend: when `true`, screenshots are not uploaded; local Blob URLs are generated and `complete` still fires; see [localSave](#localsave) |
+| `extraParams` | `object \| false` | `false` | Extra business fields submitted to the backend; `false` means nothing is attached. Used automatically by the built-in save button only; see [extraParams](#extraparams) |
+| `beforeSubmit` | `function \| false` | `false` | Hook before submitting `(postData, instance)`; modify `postData` directly to take effect; return `false` to cancel; see [beforeSubmit](#beforesubmit) |
+
+### Events and callbacks
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `ready` | `function \| false` | `false` | Plugin-ready callback `(instance)`, fired once after `init` completes; alternatively register `photo.on("ready", fn)` before init; see [Events and hooks overview](#events-and-hooks-overview) |
+| `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. It runs before the built-in completion screen; return `false` to skip that screen; see [complete](#complete) |
+| `fail` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
+| `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
+| `cropChange` | `function \| false` | `false` | Crop-box change hook, signature `(crop, image)`; fires on drag, resize, zoom, rotation and layout changes; `image` also carries the raw preview / original packages; see [cropChange](#cropchange) |
+
+### Editor and crop box
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `scopeWidth` | `number \| string` | `500` | Desktop editor width; accepts a number, percentage or `"auto"`. Percentages are based on the mount container width and `"auto"` equals `"100%"` |
+| `scopeHeight` | `number \| string` | `500` | Desktop editor height (sh). A percentage or `"auto"` directly takes that percentage of the current actual crop box width (`"auto"` equals `"100%"`); when sh and `scopeWidth` (sw) are both fixed numbers, height is scaled with the current actual crop box width by `sh / sw`; when sh is a fixed number and `scopeWidth` (sw) is a percentage / `"auto"`, height directly uses sh's value with no upper limit |
+| `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
+| `min` | `number` | `50` | Minimum size allowed for the crop box |
+| `max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
+| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
+| `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
+| `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
+| `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
+| `loadTip` | `boolean` | `false` | Whether to show the top tip during external API operations; when `false`, the tip is not shown and any loading tip is dismissed as well |
+
+### Preview and appearance
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | Live preview sizes: a number is a square, `[width, height]` is a rectangle, and `"10%"` is relative to the mount container width (both width and height use the container width and are recalculated when it changes); a single non-array number or percentage means one square preview; `false` disables previews; see [preview](#preview) |
+| `previewRound` | `boolean` | `false` | Whether previews are displayed as circles; a true circle at 1:1, an ellipse for other ratios; the saved result screen follows the same style; see [preview](#preview) |
+| `backgroundColor` | `string` | `"#000"` | Mask color |
+| `backgroundOpacity` | `number` | `0.7` | Mask opacity |
+| `Border` | `number` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness |
+| `BorderStyle` | `string` | `"solid"` | Static border style |
+| `BorderColor` | `string` | `"#09F"` | Static border color |
+
+### Image sources and toolbar
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `selectImage` | `boolean \| string \| { show, text }` | `true` | Choose Photo entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; see [selectImage and camera](#selectimage-and-camera) |
+| `camera` | `boolean \| string \| { show, text }` | `true` | Camera entry: `false` hides it; a string sets only the button text; an object sets both `show` and `text`; also hidden on HTTP or when `getUserMedia` is unsupported; see [Camera Capture](#camera-capture) |
+| `album` | `array \| { list, text, title, show } \| false` | `false` | Album data in the form `[{ src, url }]`; you can also use `{ list, text, title, show }` to configure the data, button text, dialog title and visibility together; disabled by default; see [album](#album) |
+| `hideSaveAndAgain` | `boolean` | `false` | At initialization, remove the “重新选择” (reselect) and “保存截图” (save) button nodes (including their wrapper) from the bottom toolbar, suitable when an external UI handles saving / reselecting |
+| `hideRotateAndZoom` | `boolean` | `false` | At initialization, remove the left/right rotate buttons and the whole zoom bar (including both magnifier buttons) from the bottom toolbar, suitable when an external UI handles rotating / zooming |
+
+### Import and format limits
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
+| `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
+| `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
+| `HTML5ZIP` | `[number, number] \| false` | `[1200, 0.9]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
+
+### Output and effects
+
+> Uploading always uses HTML5: images are compressed locally in the browser and submitted right after cropping.
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
+| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
+| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
+| `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width |
+| `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
+
+### Mobile
+
+| Option | Type | Default | Description |
+| --- | --- | :---: | --- |
+| `mobile` | `boolean` | `true` | Whether to enable the responsive mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileBreakpoint` | `number` | `760` | Viewport width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
+| `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | Forced device: `"auto"` detects by viewport width; `"mobile"` forces the mobile layout; `"pc"` forces the desktop layout. A forced value takes priority over `mobile: false`, and viewport changes no longer switch the layout |
+| `mobileScopeWidth` | `number \| string` | `"100%"` | Editor width on mobile; exactly the same rules as `scopeWidth`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; same rules as `scopeHeight`: a percentage or `"auto"` takes that percentage of the current actual crop box width, sh and `mobileScopeWidth` both fixed numbers scale by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw directly uses sh's value with no upper limit; the default `100%` gives a square matching the crop width; only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | Mobile-only preview configuration: defaults to `false`, which disables previews on mobile (desktop is unaffected); set it to `"auto"` to follow the global `preview`; numbers, percentages, `[width, height]` and arrays follow exactly the same rules as `preview`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
+| `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
+| `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
+
+> `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile. All four accept a number, percentage or `"auto"`. For **width (sw)**, percentages and `"auto"` are based on the mount container width (not the viewport), and `"auto"` equals `"100%"`. **Height (sh)** follows three rules: a percentage or `"auto"` sh directly takes that percentage of the current actual crop box width; when sh and sw are both fixed numbers, height is scaled with the current crop box width by `sh / sw`; when sh is a fixed number and sw is a percentage / `"auto"`, height directly uses sh's value with no upper limit.
+>
+> When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
+>
+> `max` defaults to `"auto"`: the working image takes the largest size that fits inside the crop area (small images are upscaled proportionally) and is recalculated when the window / container size changes. Set a number to cap the longest edge instead, which never upscales.
+
+---
+
+## Multi-language
+
+Built-in language and language packs:
+
+| Code | Language | Loading |
+| --- | --- | --- |
+| `zh` | Simplified Chinese | Built into the main file, no extra script |
+| `zh-TW` | Traditional Chinese | On demand |
+| `en` | English | On demand |
+| `ja` | Japanese | On demand |
+| `ko` | Korean | On demand |
+| `ru` | Russian | On demand |
+| `de` | German | On demand |
+
+All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/lang/` and are loaded on demand by the core — no manual `<script>` include is needed:
+
+```html
+<script src="shearphoto_common/core/shearphoto.js"></script>
+<script>
+  var photo = new shearphoto;
+  photo.init({
+    container: "my-photo",
+    outputSizes: [250, 100, 50],
+    lang: "en" // the core loads the en pack on demand; omit lang to request none
+  });
+</script>
+```
+
+`init({ lang })` or a language switch requests only the selected `lang/<code>.mjs` (a non-Chinese `lang` passed to `init` requests its pack only after the plugin has finished loading (`ready`)). With no `lang`, no pack is requested at all; you can also call `shearphoto.loadLang(code)` to preload a pack.
+
+Packs use the same keys as the built-in `LANG.zh`, and loading them twice is idempotent (same-key merge).
+
+Each language module also writes its dictionary to `window.shearphotos.langPacks`. A module script executes only once per page, so after a dev hot update or when a second core appears, `loadLang` checks the registry first and re-registers directly from it **without requesting the pack again**. Only when nothing was registered after `onload` does it fail; it never retries with a different URL or re-downloads the pack.
+
+No copying is required: runtime modules (including language packs) shipped in the npm package are loaded on demand through dynamic `import()`, and a native page that deploys `shearphoto_common` already has the language packs under `lang/` next to `pluginUrl`. To register a pack manually, import its `.mjs` module directly and pass it to `addLang`:
+
+```js
+import { shearphoto, addLang } from "shearphoto";
+// Native ESM / repository demos can import by path without copying files
+import en from "./shearphoto_common/core/shearphoto-plugin/lang/en.mjs";
+
+addLang("en", en);
+
+const photo = new shearphoto();
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  lang: "en" //when not registered, the core loads only en on demand
+});
+```
+
+For runtime switching you do not need to import every language: let the core load on demand — `init({ lang: "ja" })` fetches only Japanese.
+
+For a custom language, register a dictionary; missing keys fall back to `zh`:
+
+```js
+shearphoto.addLang("fr", { "ui.save": "Enregistrer" });
+shearphoto.setLang("fr");
+shearphoto.langs(); // registered languages, always includes "zh"
+```
+
+- `setLang` only refreshes `data-shearphoto-lang` text nodes, `title` / `aria-label` and effect-panel labels; it never rebuilds the DOM;
+- Lookup order: `t(key, { lang })` → current language → `zh` → return the key itself;
+- The language is global: with multiple instances, the last one set wins;
+- To switch one instance only, use the instance method; the pack loads on demand and only that instance is refreshed:
+
+```js
+photo.setLang("ja").then(function () {
+  //switched successfully
+});
+```
+
+- Global switching still uses `shearphoto.setLang(code)` (returns true / false); `shearphoto.setLang(code, scope)` refreshes only that scope without changing the global language;
+- ESM users: after `import "core/shearphoto-plugin/lang/<code>.mjs"`, register it with `addLang(code, dict)`; `init({ lang })` then applies it directly, and `setLang` works the same.
+
+---
+
+## Options in Detail
+
+> The overview above lists every option and its default; below we only expand the options that need extra explanation. The rest can be used as shown in the overview tables.
+
+### `container`
+
+You can pass an id string or a DOM object directly:
+
+```js
+photo.init({ container: "my-photo", outputSizes: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 100, 50] });
+```
+
+The plugin does not center, float or add margins to the container, nor does it modify the container's existing inline styles or class names; plugin content starts from the left edge of the container by default. If you need centering, handle it in your own container, for example:
+
+```html
+<div style="display:flex; justify-content:center;">
+  <div id="my-photo"></div>
+</div>
+```
+
+### `pluginUrl`
+
+Specifies the **runtime module directory** (effects, gif, heic, worker, shared and `lang/`), defaulting to `"shearphoto-plugin"`. All plugin package and Worker filenames are hardcoded under this directory and concatenated directly after it, with no other path inference; it is independent of the backend endpoint `uploadUrl`.
+
+- Relative paths are fixed against the directory containing `shearphoto.js` (defaults to `shearphoto-plugin/` next to the core); root paths (`/static/core/shearphoto-plugin`) and CDN URLs are also supported;
+- Image URLs for `run` / `load` and album `src` / `url` are used as-is and are never joined with `pluginUrl`.
+
+```js
+photo.init({
+  container: "my-photo",
+  pluginUrl: "/static/core/shearphoto-plugin",
+  outputSizes: [250, 100, 50]
+});
+```
+
+<a id="api-contract"></a>
+
+### `uploadUrl` and the API contract
+
+`uploadUrl` is the address of your upload endpoint. The plugin only handles frontend cropping and submission and does not restrict the backend language, as long as the endpoint follows the contract below. `uploadUrl` is required when saving screenshots: without it you can still initialize, pick and crop, but clicking save shows a tip; when `localSave: true` is enabled, no backend or `uploadUrl` is needed.
+
+Integration takes three steps:
+
+| Step | What you need to do |
+| --- | --- |
+| 1 | Provide a backend endpoint that accepts `POST multipart/form-data` |
+| 2 | Read the image and parameters using the field table below, save them, and return a JSON array |
+| 3 | Put the endpoint address into `uploadUrl`, and the frontend can save screenshots |
+
+> When no backend is needed, set `localSave: true` and skip the three steps above; screenshots are generated locally and `complete` still receives an array with the same shape.
+
+#### Request
+
+- Method: `POST`
+- Type: `multipart/form-data`
+- Address: the full path configured in `uploadUrl`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `upImg` | Blob | Used when there is only 1 output; the cropped image file |
+| `upImg[]` | Blob[] | Used for multiple outputs; repeated in `outputSizes` order, with no count limit |
+| Fields in `extraParams` | Any | Attached and submitted as-is |
+
+The demo backends also accept numbered fields such as `upImg1`, `upImg2`…`upImgN`; empty slots, 0-byte files and duplicated numbers are handled slightly differently per backend, so see the matching backend manual under [Backend Documentation](#backend-documentation) for the details.
+
+#### Success response
+
+Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (the count matches `outputSizes`, with no limit, in the same order):
+
+```json
+[
+  {
+    "ImgUrl": "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg",
+    "ImgName": "shearphoto_6b16365d9fe72271821228_310_1.jpg",
+    "ImgWidth": 150,
+    "ImgHeight": 150
+  }
+]
+```
+
+| Field | Description |
+| --- | --- |
+| `ImgUrl` | Image URL; relative paths, root paths and full URLs are supported |
+| `ImgName` | File name |
+| `ImgWidth` / `ImgHeight` | Image dimensions |
+
+The built-in completion screen uses the backend `ImgUrl` directly and adds no prefix, so the backend must return a fully accessible address (a root path or a full URL). The `serverdata` passed to the `complete` callback / event stays exactly as returned by the backend and is not rewritten.
+
+```js
+ImgUrl = "/static/file/shearphoto_file/a.jpg"
+//final URL in the built-in completion screen: /static/file/shearphoto_file/a.jpg
+```
+
+Layout rules of the built-in completion screen:
+
+- Every output shares one scale factor and is laid out left-aligned in rows from the top-left corner, so size differences such as `750 / 250 / 100` stay proportional; images smaller than the area keep their natural size and are never enlarged.
+- The success card sits at the upper-right outside the actual result image area (directly below the images and right-aligned with the image list's right edge, covering no images and not pinned to the bottom of the whole panel); the image area still reserves room for the card, and the card is kept inside the completion layer in very small containers.
+- With many or very large outputs the scale stops at the readable floor (0.25x); if they still do not fit, the image area scrolls vertically with a black, always-visible scrollbar. Output files are never cropped, resized or re-encoded.
+- When the completion layer is shorter than 320px the card switches to a compact style; if `ImgWidth / ImgHeight` are missing, the layout runs again after the images load.
+- Desktop and mobile share the same completion layout: mobile takes its initial size from `mobileScopeWidth / mobileScopeHeight`, and crossing the breakpoint re-reads the current mode's size and lays out again.
+
+#### Failure response
+
+Return HTTP 200 with this body:
+
+```json
+{ "erro": "错误原因" }
+```
+
+The plugin displays the content of `erro` directly in the UI. For cross-origin endpoints the server must allow CORS; when using cross-origin images in the album or via `run`, the image server must also return `Access-Control-Allow-Origin`. If saving still reports a tainted canvas, switch to a same-origin URL or proxy the image through your backend.
+
+When saving fails, the UI distinguishes two cases:
+
+| Case | UI message |
+| --- | --- |
+| No response at all: offline, connection refused, timeout, or a static server returning an empty response to POST | 无法连接服务器 (Cannot reach the server) |
+| The backend responded, but the body cannot be parsed, contains `erro`, or an HTTP error carries a response body | 截图保存失败 (Screenshot save failed) |
+
+To inspect the exact cause, read `detail` from [`fail`](#events-and-hooks-overview) (network error code, HTTP status code, or the raw backend response).
+
+### `proportional`
+
+Format: `[aspect ratio, initial crop box width, initial crop box height]`
+
+> When the first value is not `0`, the height is derived from the width and the third value “initial crop box height” is ignored; the third value only takes effect when the first value is `0`.
+
+Numeric width/height values keep the original fixed-pixel behavior. Percentage strings are relative to the **crop-area width** and update responsively when that width changes (PC follows `scopeWidth`; mobile follows the actual crop-area width determined by `mobileScopeWidth`). Height percentages are also based on the crop-area width, not its height.
+
+```js
+proportional: [1, "35%", "35%"]    // default: 1:1, width = 35% of crop-area width
+proportional: [1, 130, 130]        // 1:1, fixed 130px
+proportional: [3 / 4, 100, 100]    // 3:4, fixed 100px
+proportional: [0, 100, 100]        // no ratio limit
+proportional: [1, "37%", "37%"]    // 1:1, width = 37% of crop-area width
+proportional: [0, "50%", "25%"]    // free ratio, width = 50%, height = 25% of crop-area width
+```
+
+It can also be changed at runtime:
+
+```js
+photo.SetProportional(3 / 4);
+```
+
+### `selectImage` and `camera`
+
+These control the “选择照片” (Choose Photo) and “拍摄照片” (Take Photo) entries respectively. Configure the button text in these same options instead of adding extra text parameters:
+
+```js
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  // Boolean: visibility only, default text
+  selectImage: true,
+  // String: show the entry and use this as the button text
+  // camera: "Take a photo",
+  // Object: set visibility and text together
+  camera: { show: true, text: "Take a photo" }
+});
+```
+
+The album entry works the same way: `album` still accepts the array form, or `{ list, text, title, show }` to keep the data, text, title and visibility in one option (see [album](#album)).
+
+The three entries default to “选择图片”, “相册选取” and “拍摄照片”; passing an empty string as `text` shows the icon only.
+
+The remaining entries reflow automatically: three are spaced as before, two are centered vertically, and one is vertically centered; when all are disabled the whole picker layer is hidden.
+
+`camera: false` hides the camera entry completely; it is also hidden on HTTP desktop browsers or when `getUserMedia` is unsupported.
+
+### `preview`
+
+```js
+preview: [150]                              // one 150×150 preview
+preview: 150                                // one 150×150 preview, non-array form
+preview: "10%"                              // one preview, 10% of the mount container width in both dimensions, non-array form
+preview: [[150, 200]]                       // one 150×200 preview
+preview: [[150, 200], [160, 210]]           // two previews
+preview: [["10%", "12%"], ["12%", "15%"]]   // two previews, both dimensions relative to the mount container width
+preview: ["10%"]                            // one preview, 10% of the mount container width in both dimensions, array form
+preview: false                              // disable previews
+previewRound: true                          // circular previews (a true circle at 1:1)
+```
+
+A number is a square; use `[width, height]` for a rectangle. An array means multiple previews, while a single non-array number or percentage is the same as one square preview. Percentage width and height are both relative to the mount container width (not the viewport width, and not the container height) and are recalculated when the container width changes.
+
+Previews fill the first column from top to bottom with 10px spacing; when a column exceeds the crop-area height, the remaining previews continue in a new column to the right, also with 10px column spacing. The same rule applies to PC and mobile, and mobile previews also sit to the right of the editor.
+
+If there are too many previews to fit horizontally, the tiles are scaled down proportionally so the editor is never pushed out of the container.
+
+Previews always show the complete image range inside the crop box; when the preview and crop box aspect ratios differ, the image is scaled proportionally and centered, with background filling the remaining space.
+
+To use the plugin as a product image magnifier, set `preview` to a larger size such as `[240]`. Dragging the image or calling `Zoom` updates the enlarged preview in real time; when saving is not needed, combine it with `hideSaveAndAgain: true` to hide the “重新选择 / 保存截图” buttons and use it as a display-only component.
+
+### `album`
+
+```js
+// The sample images live in the repo demo (shearphoto_common/static/file/shearphoto-photo); the npm package does not ship them.
+// Use your own image URLs in production:
+album: album
+
+// Or write it yourself; src and url are full addresses
+album: [
+  { src: "photo/1.jpg", url: "photo/1.jpg" },
+  { src: "photo/2.jpg", url: "photo/2.jpg" }
+]
+
+// url may also be a function or a Promise: the address is resolved on click, which suits large images
+album: [
+  { src: "photo/thumb-1.jpg", url: function () { return fetchPhotoUrl(1); } }
+]
+
+// Keep the album entry text, dialog title, visibility and image data in one option
+album: {
+  list: [
+    { src: "photo/1.jpg", url: "photo/1.jpg" }
+  ],
+  text: "Albums",                    // button text, defaults to “相册选取”
+  title: "点击图片即可载入截图",      // dialog title, defaults to “点击图片即可载入截图”; pass an empty string to leave it blank
+  show: true                         // whether to show the album entry, defaults to true
+}
+```
+
+`src` is the image URL shown on the page, while `url` is the image URL loaded when an album item is clicked; both are used as-is with no prefix, so write full addresses. `url` may also be a function or a Promise, in which case the address is resolved on click. The default is `false` (album disabled). The sample images live in the repo demo (`shearphoto_common/static/file/shearphoto-photo`); use your own image URLs in production.
+
+To replace or append album items after the instance has started, use [ImportAlbum / importAlbum](#method-importalbum).
+
+### `localSave`
+
+Default `false`. When set to `true`, the plugin does not use the backend at all: after cropping it creates local Blob URLs and never sends `uploadUrl`, so `uploadUrl` is not required. If both are configured, `localSave: true` takes priority.
+
+```js
+localSave: true
+```
+
+- `beforeSubmit` still fires; you can modify `postData.upImg` or return `false` to cancel saving;
+- `complete` still fires with an array that mimics the backend response: `[{ ImgUrl, ImgName, ImgWidth, ImgHeight }]`, where `ImgUrl` is a local `blob:` URL;
+- The built-in completion screen still displays the local images, and the `complete` event also fires;
+- Local result URLs are released on the next save, when a new image is selected, or on `again()` / `destroy()`; download or move the data to your own storage if it must persist.
+
+### `extraParams`
+
+The default is `false`, meaning no business fields are attached. Pass an object when needed:
+
+```js
+extraParams: {
+  userId: 1,
+  token: "abc"
+}
+```
+
+`extraParams` is only used by the plugin's built-in save button; if you use your own button and call [SendServer / save](#method-sendserver), pass business fields through `postData` instead.
+
+### `cropChange`
+
+Crop-box change hook, `false` (disabled) by default. Signature `(crop, image)`; it fires when:
+
+- the crop box is dragged;
+- the crop box is resized (when resize handles are available);
+- the crop box is pinch-zoomed;
+- the image is rotated;
+- the crop ratio is changed (`SetProportional` / `setProportional`);
+- the layout is recalculated after a window / container size change.
+
+The same crop/image data is only emitted once; an exception thrown inside the callback is caught and never interrupts dragging, zooming or cropping. This hook fires frequently, so read the arguments directly instead of redrawing or transcoding inside it.
+
+```js
+cropChange: function (crop, image) {
+  //crop: crop-box position and size (including the Border), relative to the crop area
+  console.log(crop.left, crop.top, crop.width, crop.height);
+
+  //image: original size + theoretical crop range on the canvas + preview / original packages
+  console.log(image.width, image.height);               //original canvas size
+  console.log(image.left, image.top);                   //theoretical crop origin
+  console.log(image.cropWidth, image.cropHeight);       //theoretical crop size
+  console.log(image.displayWidth, image.displayHeight); //displayed size in the editor
+  console.log(image.previewPackage);                    //preview image package
+  console.log(image.originalPackage);                   //original image package
+}
+```
+
+#### `crop` fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` / `top` | `number` | Crop-box top-left corner relative to the crop area (pixels) |
+| `width` / `height` | `number` | Crop-box size, including the `Border` |
+
+#### `image` fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` / `height` | `number` | Original canvas size (pixels) |
+| `left` / `top` | `number` | Theoretical crop origin, already converted to original-canvas coordinates |
+| `cropWidth` / `cropHeight` | `number` | Theoretical crop size on the original canvas |
+| `displayWidth` / `displayHeight` | `number` | Displayed image size in the editor |
+| `previewPackage` | `Blob \| string \| false` | Preview image package: the raw reference of the current preview |
+| `originalPackage` | `Blob \| string \| false` | Original image package: the raw reference of the current original |
+
+`image.left` / `image.top` / `image.cropWidth` / `image.cropHeight` can be used directly for your own drawing, overlays or backend payloads; `displayWidth` / `displayHeight` are useful for converting to screen coordinates.
+
+#### Preview and original packages
+
+Both packages are the raw references captured at import time. The plugin never transcodes or re-encodes them, and the hook never generates base64 or redraws the image:
+
+| Import method | `previewPackage` | `originalPackage` |
+| --- | --- | --- |
+| Local file + `HTML5ZIP` | Compressed preview `Blob` | Original `File` |
+| `HTML5ZIP` disabled | Preview `Blob` | Same as `previewPackage` |
+| Image URL + `HTML5ZIP` | Compressed preview `Blob` | Downloaded original `Blob` |
+| Image URL, no compression | Original URL string | Same as `previewPackage` |
+| base64 import | The `Blob` actually used for preview | The input base64 string |
+| GIF | Compressed preview `Blob` or the original file | Original `File` or URL |
+| After applying an effect | Current effect output | The original when an original baseline exists; otherwise follows the preview |
+
+> When there is no separate original (no `HTML5ZIP`, or loaded directly by URL), `originalPackage` is the same package as `previewPackage`. The plugin releases these references after an image change, choosing another image or `destroy()`, so do not cache them long-term.
+
+### `beforeSubmit`
+
+Hook before submitting to the backend, signature `(postData, instance)`. `postData` is exactly the final submission payload, with fields matching the [API contract](#api-contract); modify it directly to take effect, no `return postData` needed.
+
+```js
+beforeSubmit: function (postData) {
+  postData.userId = 1001;
+  postData.token = "abc";
+
+  if (!postData.token) {
+    return false; //cancel this submission; no request is sent
+  }
+
+  return true; //continue; omitting return also continues
+}
+```
+
+- Returning `false` blocks the submission; the UI shows “已取消提交” (submission cancelled) and no request is sent;
+- `postData` contains only the fields from `extraParams` and `upImg`;
+- Returning an object replaces `postData` entirely; make sure the object contains the business fields you need;
+- `upImg` can be a single `Blob` / `File` or an array of them; the array order matches `outputSizes`;
+- An exception thrown inside the hook aborts the submission and is reported through `fail` as `SAVE_HOOK_ERROR`.
+
+### `complete`
+
+Fired after a successful backend save, or after a local save when `localSave: true`. Signature `(serverdata)`. `serverdata` is an **array** (not `{ serverdata: [...] }`), and each item contains `ImgUrl`, `ImgName`, `ImgWidth` and `ImgHeight`; in local mode `ImgUrl` is a `blob:` URL.
+
+```js
+complete: function (serverdata) {
+  console.log(serverdata);
+
+  //The built-in completion screen is shown by default; return false to take over
+  //return false;
+}
+```
+
+- `complete` does not take over the built-in completion screen: the hook runs first, then the built-in result screen is shown by default;
+- Return `false` from the hook to skip the built-in screen; the editor and bottom toolbar stay available, and you can keep applying effects or save again;
+- `this` points to the current shearphoto instance;
+- It can also be assigned after initialization: `photo.complete = function (serverdata) {...}`;
+- `photo.on("complete", fn)` is an event subscription that can be used together with the `complete` hook; the built-in completion screen is shown by default;
+- Saving failures do not trigger it; failures go through `fail`.
+
+### `imageTypes`
+
+Restricts which image types can be imported. It applies to the built-in “选择照片” picker, external `loadFile` and URL-based `run`; the `accept` of the built-in picker input is synced automatically as well.
+
+```js
+imageTypes: ["jpg", "png", "webp"] //only these three
+imageTypes: ["jpg", "heic"]        //allow common phone photos
+imageTypes: ["image/png"]          //MIME notation is also supported
+imageTypes: "jpg,png"              //comma-separated string
+imageTypes: false                  //do not use a custom extension allowlist
+```
+
+`false` only means “do not use the custom allowlist from `imageTypes`”; it does **not** mean any file can be uploaded:
+
+- The built-in picker still filters by the extensions the plugin supports, so `.txt` cannot be selected;
+- `loadFile` still validates the file MIME type, and non-image types such as `text/plain` are rejected outright;
+- `run` does not pre-check extensions (to support extensionless or dynamic URLs), but the browser must be able to decode the content as an image; a real `.txt` reports `LOAD_ERROR` and never reaches the save flow.
+
+The default is every type the plugin supports:
+
+```js
+["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "avifs", "jxl", "apng", "bmp", "heic", "heif", "hif", "heics", "heifs"]
+```
+
+Notes:
+
+- Extensions are case-insensitive and may have a leading dot, such as `.jpg`;
+- `jpg` automatically covers `jpeg`, `jpe` and `jfif`; `heic` automatically covers `heif` and `hif`; `avif` automatically covers `avifs`;
+- The `accept` of the built-in picker is generated from `imageTypes`, so only allowed types are visible in the file dialog;
+- The file input used for camera fallback uses the same `accept`;
+- Local files outside the allowlist show the tip “当前仅允许导入：…” (only these types can be imported: …);
+- `run` only restricts URLs whose extension can be recognized; `data:` / `blob:` URLs are not type-restricted;
+- Formats the browser itself cannot decode cannot be imported even if added to the allowlist.
+
+### `excludeImageTypes`
+
+Excludes disallowed types on top of `imageTypes`. If a type is present in both `imageTypes` and `excludeImageTypes`, it is not allowed for import.
+
+```js
+imageTypes: ["jpg", "png", "gif"],
+excludeImageTypes: ["gif"] //only JPG and PNG remain allowed
+```
+
+```js
+//no type restriction, but exclude GIF and HEIC individually
+imageTypes: false,
+excludeImageTypes: ["gif", "heic"]
+```
+
+Rules:
+
+- Final allowed types = `imageTypes` − `excludeImageTypes`;
+- With `imageTypes: false`, exclusion applies to all types the plugin supports;
+- Excluding `jpg` also excludes `jpeg`, `jpe` and `jfif`; excluding `heic` also excludes variants such as `heif` and `hif`;
+- The built-in picker `accept`, the camera fallback input, `loadFile` and `run` all use the final excluded result;
+- If every type is excluded, the final allowlist is empty, no image can be imported, and the tip shows “当前仅允许导入：无” (only these types can be imported: none);
+- `excludeImageTypes: false` (the default) excludes nothing.
+
+<a id="outputsizes"></a>
+### `outputSizes`
+
+**Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (no limit; add as many entries as you need); each number caps both width and height for that image, and `0` means unlimited.
+
+```js
+outputSizes: [250, 100, 50]      //generate and upload 3 images
+outputSizes: [250, 100, 50, 40]  //generate and upload 4 images; keep adding as needed
+outputSizes: [250, 100]          //generate and upload only 2 images
+outputSizes: 200             //same as [200]: one image with a 200 width/height limit
+outputSizes: [0]             //1 image, no size limit
+```
+
+Rules:
+
+- Required; missing, an empty array or an invalid type makes init fail;
+- A plain number is shorthand for a single image, so `outputSizes: 200` equals `[200]`;
+- No limit on the number of items; the array length is the output count;
+- Scales proportionally and never upscales; redraws only when the image must become smaller;
+- When `proportional` is configured, output dimensions are aligned to that ratio, so 1:1 always produces a square (for example, `100×100`) and never `100×99`;
+- Each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the previous Blob without redrawing or re-encoding;
+- GIF also produces the matching number of animated GIFs from this array;
+- With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here still comes from the original bitmap before compression, never upscaled from the preview; the base tier is controlled by `baseTier`;
+- Keep it consistent with the backend `upMaxWH`. The default 250 is a uniform cap; with a non-square ratio each limit caps both width and height, so height may hit the limit first. For example, a 3:4 image at 250 wide is about 333 high, so raise `upMaxWH` to about 333 or switch to an array per image.
+
+### `HTML5ZIP`
+
+```js
+HTML5ZIP: [1200, 0.9]  //default: cap the longest edge of large images at 1200, quality 0.9
+HTML5ZIP: [800, 0.9]   //a smaller compression size
+HTML5ZIP: false        //no compression; keep the original resolution
+```
+
+The default quality is `0.9`; only same-type images that need no scaling and use quality `1` skip re-encoding and keep the original image.
+GIF animations also follow `HTML5ZIP`: every frame is scaled to the longest-edge limit and re-encoded, keeping the frame count, delays and loop count; the original is kept as-is when it already fits. See the GIF notes under [loadFile](#method-loadfile) for the full rules.
+`HTML5ZIP` only affects the editor preview: when saving, `outputSizes` still comes from the original bitmap before compression (GIF reads the original GIF), the base tier is controlled by `baseTier`, and the original is released only after a successful save.
+Images imported by URL also follow `HTML5ZIP`: same-origin or CORS is required, and the plugin falls back to loading the original URL directly when the download or decode fails.
+Desktop H5 camera captures also build their preview through `HTML5ZIP` and keep the captured original as the save baseline; mobile camera captures use the local file flow and follow the same setting.
+
+<a id="basetier"></a>
+### `baseTier`
+
+Controls which size is used as the **base tier**, which determines where the other tiers are scaled from. Default: `"output"`.
+
+```js
+baseTier: "output"  //default: use the largest actual output as the base
+baseTier: "native"  //use the native crop size as the base
+```
+
+Rules:
+
+- `"output"`: first scale the original crop region down to the largest actual output in `outputSizes` (never upscale), then produce the other tiers from it. Lower memory and CPU cost; best for avatars, thumbnails and GIF.
+- `"native"`: first crop the original to its native size, then produce the other tiers from it. Smaller tiers skip one resample and are slightly sharper, but the intermediate canvas is larger and costs more memory on large images and multi-frame GIF.
+- With effects: apply the effect to the whole original image first (whole frame for GIF), then crop the base tier according to `baseTier`, and scale the other tiers from it.
+- Limits larger than the native size still never upscale; the base tier falls back to the native size automatically.
+- Output order and reuse do not depend on `baseTier`: output always follows the `outputSizes` order, and only identical target sizes reuse a Blob.
+
+Example: native crop 500×500, `outputSizes: [250, 100, 50]`
+
+| baseTier | Base tier | Where 100 / 50 come from |
+| --- | --- | --- |
+| `"output"` | 250×250 | 250 → 100, 250 → 50 |
+| `"native"` | 500×500 | 500 → 100, 500 → 50 |
+
+> On photos the difference is tiny (PSNR about 47–51 dB, sharpness difference about 1%); for text and line art around 50px, `"native"` is slightly sharper.
+
+<a id="output-alpha"></a>
+### Output format and transparency
+
+The screenshot format follows the imported image type, and transparency support follows the format:
+
+| Imported format | Output | Transparent |
+| --- | --- | :---: |
+| JPG / JPEG | JPEG | No, flattened onto white |
+| PNG | PNG | Yes |
+| WebP | WebP | Yes |
+| GIF | Animated GIF | — |
+| AVIF / JPEG XL / APNG / BMP | JPEG | No, flattened onto white |
+| HEIC / HEIF | JPEG | No, flattened onto white |
+
+- PNG / WebP outputs keep the alpha channel; JPEG and formats forced to JPEG are flattened onto white so transparent areas do not turn black.
+- GIF keeps its animation frames, delays and loop count; transparent-pixel handling depends on the GIF encoder.
+- `HTML5Quality` only affects lossy JPEG / WebP compression; PNG is lossless and ignores it.
+- Use PNG / WebP when you need transparent avatars, icons or stickers.
+
+### Full configuration example
+
+```js
+window.shearphoto.MINGGE(function () {
+  var photo = new shearphoto;
+
+  photo.init({
+    container: "my-photo",
+    uploadUrl: "/api/crop",
+    localSave: false, //optional: when true, screenshots are generated locally and shown without a backend
+    scopeWidth: 500,
+    scopeHeight: 500,
+    proportional: [1, "35%", "35%"],
+    min: 50,
+    max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
+    preview: [[150, 200], [160, 210]],
+    outputSizes: [250, 100, 50], //required: generate 3 images in order, with 250 / 100 / 50 width and height limits; 0 means unlimited
+    HTML5Quality: 1,
+    HTML5FilesSize: 50,
+    //imageTypes: ["jpg", "png"], //optional: restrict import types; default is all supported types
+    //excludeImageTypes: ["gif"], //optional: exclude GIF from imageTypes
+    HTML5Effects: true,
+    HTML5ZIP: [1200, 0.9],
+    selectImage: true,
+    camera: true,
+    album: false,
+    extraParams: { userId: 1 }
+    //see the matching sections of this document for cropChange / beforeSubmit / complete
+  });
+});
+```
+
+---
+
+## Callbacks and Events
+
+shearphoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. The table below lists argument shapes only; full usage is in [Options in detail](#options-in-detail).
+
+### Events and hooks overview
+
+| Name | Configuration / invocation | When it fires | Callback argument | Example argument |
+| --- | --- | --- | --- | --- |
+| `afterLoad` | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded, before entering cropping | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `ready` | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
+| `cropChange` | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag, resize, pinch zoom, image rotation, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { width: 1600, height: 1200, left: 320, top: 213, cropWidth: 347, cropHeight: 347, displayWidth: 600, displayHeight: 450, previewPackage: Blob, originalPackage: File } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
+| `fail` | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
+| `complete` | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns success | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
+
+`photo.on("name", fn)` returns the instance itself and supports chaining. `ready` fires inside `init`, so it must be registered before `init`; all other events can be registered before or after `init`. Event listeners and same-named options do not affect each other: events are enough for notification, while controls that need a return value (replace the image, cancel submission, skip the completion screen) still require the option (`afterLoad` listeners cannot replace the image, `beforeSubmit` listeners cannot cancel submission).
+
+Exceptions thrown inside `afterLoad`, `ready`, `cropChange`, `fail`, `complete` and `beforeSubmit` event listeners are caught silently; they do not interrupt the plugin flow or affect other listeners. The `beforeSubmit` **hook** (the `init` option) is the exception: an exception thrown there aborts the submission and is reported through `fail` as `SAVE_HOOK_ERROR`.
+
+If `afterLoad` calls `run` / `again` / `destroy` again, the old loading flow is aborted automatically; calling `again` / `destroy` inside `beforeSubmit` cancels the current submission.
+
+For `fail`, `type` is `"load"` (image load failure) or `"save"` (screenshot save failure).
+
+<a id="onerror-codes"></a>
+
+#### `fail` error codes
+
+| `type` | `code` | Meaning |
+| --- | --- | --- |
+| `load` | `INVALID_URL` | Invalid image URL (`run` received an empty or non-string value) |
+| `load` | `INVALID_FILE` | `loadFile` did not receive a valid file |
+| `load` | `UNSUPPORTED_TYPE` | The browser cannot recognize or does not support the image type |
+| `load` | `TYPE_NOT_ALLOWED` | The image is not allowed by `imageTypes` |
+| `load` | `GIF_UNSUPPORTED` | GIF animation is not supported by the current browser |
+| `load` | `HEIC_UNSUPPORTED` | HEIC / HEIF is not supported by the current browser |
+| `load` | `HEIC_DECODE_ERROR` | Failed to decode the HEIC / HEIF image |
+| `load` | `HEIC_LOAD_ERROR` | Failed to read the HEIC / HEIF image (URL or CORS) |
+| `load` | `LOAD_ERROR` | Other loading failures (network, decode, size, etc.) |
+| `save` | `SAVE_BUSY` | A save operation is already running |
+| `save` | `SAVE_NO_IMAGE` | No image has been loaded yet |
+| `save` | `SAVE_COMPLETED` | The completion screen is still open |
+| `save` | `SAVE_LOCKED` | An effect is being processed |
+| `save` | `SAVE_NO_UPLOAD_URL` | `uploadUrl` is not configured |
+| `save` | `SAVE_PROCESS_ERROR` | Cropping / processing failed |
+| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` threw an error |
+| `save` | `SAVE_LOCAL_ERROR` | Local `localSave` generation failed |
+| `save` | `SAVE_BAD_RESPONSE` | The backend response cannot be parsed or has an invalid structure |
+| `save` | `SAVE_BACKEND_ERROR` | The backend returned `erro` |
+| `save` | `SAVE_NETWORK_ERROR` | Network error, no response, or HTTP error |
+| `save` | `SAVE_SEND_ERROR` | The request could not be created or sent |
+| `save` | `GIF_ENCODE_ERROR` | Failed to generate the GIF animation |
+
+---
+
+## External API
+
+Besides clicking the plugin UI, you can call instance methods from your own buttons, forms or business logic. Below is the complete external API in the order “import image → edit image → save screenshot → clean up”.
+
+### Method overview
+
+| Purpose | Native call | Vue component ref call | Returns | Description |
+| --- | --- | --- | :---: | --- |
+| Initialize | `photo.init(options)` | Called automatically by the component | none | Mounts the plugin; see [Options Overview](#options-overview) |
+| Import an image by URL | `photo.run(url, callback)` | `photoRef.value.load(url, callback)` | `boolean` | The URL is loaded as-is; `true` means loading started, `false` means the arguments or type are not allowed; see [run / load](#method-run) |
+| Import from an external input | `photo.loadFile(file, callback)` | `photoRef.value.loadFile(file, callback)` | `boolean` | Validates type and size, compresses automatically; see [loadFile](#method-loadfile) |
+| Import album items at runtime | `photo.ImportAlbum(album, options)` | `photoRef.value.importAlbum(album, options)` | `boolean` | Replaces or appends album items and can update the button text, dialog title and visibility; see [ImportAlbum / importAlbum](#method-importalbum) |
+| Zoom in / out | `photo.Zoom(factor)` | `photoRef.value.zoom(factor)` | `boolean` | Relative factor, such as `1.2` or `0.8`; see [Zoom / zoom](#method-zoom) |
+| Apply an effect | `photo.ApplyEffect(name)` | `photoRef.value.applyEffect(name)` | `boolean` | Accepts an effect key or display name; see [ApplyEffect / applyEffect](#method-applyeffect) |
+| Rotate the image | `photo.Rotate(direction)` | `photoRef.value.rotate(direction)` | none | `"left"` / `"right"`; see [Rotate / rotate](#method-rotate) |
+| Change the crop box ratio | `photo.SetProportional(value)` | `photoRef.value.setProportional(value)` | none | Number: `1`, `3 / 4`, `0`; array: `[1, "35%", "35%"]`, `[0, "35%", "35%"]`; see [SetProportional / setProportional](#method-setproportional) |
+| Save the screenshot | `photo.SendServer(postData, uploadUrl?)` | `photoRef.value.save(postData, uploadUrl?)` | none | Asynchronous save; the result goes through `complete`; works with the backend or `localSave`; `uploadUrl` overrides the endpoint for this call; see [SendServer / save](#method-sendserver) |
+| Choose again | `photo.again()` | `photoRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
+| Show the top tip | `photo.showTip(text, options)` | `photoRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
+| Hide the top tip | `photo.hideTip()` | `photoRef.value.hideTip()` | `boolean` | Hides a tip shown by `showTip` using the original animation; see [showTip / hideTip](#method-showtip) |
+| Subscribe to events | `photo.on(name, fn)` | `photoRef.value.instance.on(name, fn)` | the instance | `ready`, `complete`, `cropChange`, `fail`, `afterLoad`, `beforeSubmit`; see [on / destroy](#method-on) |
+| Destroy the instance | `photo.destroy()` | Called automatically when the component unmounts | none | Releases requests, images and DOM; see [on / destroy](#method-on) |
+| Load external JS on demand | `window.shearphoto.loadScript(url, options)` | N/A (static API) | `Promise` | A static API for loading your own JS scripts / third-party dependencies, with dedupe and readiness checks; see [Static API: loadScript](#method-loadscript) |
+| Run once the DOM is ready | `window.shearphoto.MINGGE(fn)` | N/A (static API) | none | Runs `fn` once the DOM is ready, so the plugin can be initialized after mounting; see [Quick Start](#quick-start) |
+
+> Native method names follow the plugin's historical naming with a capital first letter; the Vue wrapper uses lower camelCase consistently. Both styles are fully equivalent — pick whichever fits your project.
+
+<a id="method-run"></a>
+### `run` / `load`: Import an image by URL
+
+Hand an image URL to the plugin and it enters the cropping screen immediately. The URL is given to the browser as-is, **with no prefix added**.
+
+```js
+photo.run("photo/1.jpg");
+photo.run("https://example.com/photo.jpg");
+
+photo.run("photo/1.jpg", function (image) {
+  if (image) {
+    console.log(image.naturalWidth, image.naturalHeight);
+  } else {
+    console.log("Import failed");
+  }
+});
+
+//Vue component
+photoRef.value.load("photo/3.jpg");
+photoRef.value.load("https://example.com/photo.jpg", function (image) {
+  console.log(image);
+});
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `url` | `string` | yes | Image URL, handed to the browser as-is |
+| `callback` | `function` | no | Called as `callback(image)`. On success `image` is the fully loaded `Image` object; on failure it is `false` |
+
+URL rules:
+
+- Relative URLs are resolved against the **current page URL**, for example `"images/a.jpg"` means `images/a.jpg` next to the current page;
+- URLs starting with `http://`, `https://`, `//`, `/`, `data:` or `blob:` are used as-is;
+- Image URLs and album `src` / `url` values are used as-is; the plugin never joins them;
+
+Notes:
+
+- `callback` fires only after the image has actually finished loading; if `afterLoad` is configured, `afterLoad` runs first and then `callback` fires; if `afterLoad` replaced the image, `callback` receives the final successfully loaded image;
+- `run` returns `true` when loading has started; it returns `false` when the URL is empty, is not a string, or has an extension excluded by the allowlist; if the browser cannot decode the image, the failure is reported during loading through `callback(false)` and `fail`;
+- On failure, `callback(false)` is called and the specific error is available through `fail` (such as `LOAD_ERROR`);
+- Before importing a new image, any unfinished save is cancelled and the previous completion screen is closed automatically;
+- With rapid consecutive calls only the last one wins; late results from older images are discarded;
+- URLs ending in `.heic` / `.heif` are downloaded and converted to PNG before cropping; use `loadFile` for variants such as `.hif` / `.heics` / `.heifs`; cross-origin URLs need CORS on the image server, and if saving still reports a tainted canvas, switch to a same-origin URL or proxy it through your backend;
+- If the image is unreachable, the tip “无法读取图片…” (cannot read the image) appears; check the image URL;
+- `run` only accepts string URLs; use `loadFile` for local `File` / `Blob` objects.
+
+<a id="method-loadfile"></a>
+### `loadFile`: Import a local file from an external input
+
+Useful when you want the image picker outside the plugin. Pass a browser `File` object and the plugin handles validation, compression and loading.
+
+```html
+<input id="picker" type="file" accept="image/*,.heic,.heif" hidden />
+
+<script>
+  var picker = document.getElementById("picker");
+
+  //trigger file selection from your own button
+  document.getElementById("my-btn").addEventListener("click", function () {
+    picker.click();
+  });
+
+  picker.addEventListener("change", function () {
+    var file = picker.files && picker.files[0];
+    if (file) {
+      photo.loadFile(file, function (image) {
+        console.log(image ? "Loaded" : "Import failed");
+      });
+    }
+    picker.value = ""; //clear it so the same file can be selected again
+  });
+</script>
+```
+
+```js
+//Vue component
+photoRef.value.loadFile(file, function (image) {
+  console.log(image);
+});
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `file` | `File` | yes | An image file from `<input type="file">` or drag-and-drop |
+| `callback` | `function` | no | Called as `callback(image)`. On success `image` is the fully loaded `Image` object; on failure it is `false` |
+
+Return values:
+
+- `true`: the file passed validation and reading has started;
+- `false`: the file is empty, exceeds the size limit or has an unsupported type; the plugin has already shown a tip.
+
+Notes:
+
+- `callback` fires only after the image has actually finished loading, not when reading starts;
+- If `afterLoad` is configured, it runs first and then `callback` fires; if `afterLoad` replaced the image, `callback` receives the final successfully loaded image;
+- With rapid consecutive file selections, only the last load triggers `callback`;
+- Failure details are available through `fail(error, instance)`; `callback` only receives `false`.
+
+Validation and processing rules:
+
+- Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`, `.heics` and `.heifs`);
+- The size limit is controlled by `HTML5FilesSize`, 50MB by default; compression is controlled by `HTML5ZIP`, `[1200, 0.9]` by default;
+- The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
+- GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/shearphoto-gif.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
+- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/shearphoto-heic.js` (about 1.3MB) loads on the first import, and `shearphoto_common/core/` must be deployed with the project;
+- AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
+
+> With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
+
+<a id="method-importalbum"></a>
+### `ImportAlbum` / `importAlbum`: Import album items at runtime
+
+Replace or append album data after the instance has started, which fits albums returned by an API. The first argument is the image list or the complete config; the second controls the import mode and this call's button text, dialog title and visibility.
+
+```js
+//List format: src is the thumbnail shown in the list, url is the full image loaded on click; url falls back to src
+photo.ImportAlbum([
+  { src: "photo/thumb-1.jpg", url: "photo/1.jpg" },
+  { src: "photo/thumb-2.jpg", url: function () { return fetchPhotoUrl(2); } }
+]);
+
+//Replace (default) or append
+photo.ImportAlbum(list);                       //replace
+photo.ImportAlbum(list, { mode: "append" });   //append to the current album
+
+//A plain string array also works; src and url use the same URL
+photo.ImportAlbum(["photo/1.jpg", "photo/2.jpg"]);
+
+//Text, title and visibility can live in the first argument
+photo.ImportAlbum({
+  list: list,
+  text: "My album",
+  title: "Pick an image",
+  show: true
+});
+
+//...or in the second argument, which takes precedence
+photo.ImportAlbum(list, {
+  mode: "append",
+  text: "My album",
+  title: "Pick an image",
+  show: true
+});
+
+//Vue component
+photoRef.value.importAlbum(list, { mode: "append" });
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `album` | `array \| { list, text, title, show }` | yes | `[{ src, url }]`, an array of URL strings, or a complete config with text / title / visibility |
+| `options` | `{ mode, text, title, show }` | no | `mode`: `replace` (default, replaces) / `append` (appends); `text` / `title` / `show` override the button text, dialog title and visibility for this import |
+
+Notes:
+
+- `src` / `url` are used as-is; write full URLs;
+- `url` accepts a string, a function returning a URL, or a Promise; it is resolved on click, which suits on-demand full images;
+- An empty array clears the album and hides the entry; `show: false` only hides the entry while keeping the data, and a later `show: true` brings it back;
+- Returns `true` when the import is applied; returns `false` when the instance is not initialized or has been destroyed;
+- If the album dialog is open, thumbnails are filled in immediately and the dialog stays open;
+- The repo demo's `shearphoto_common/static/file/shearphoto-photo` only contains sample images; in production pass your own server image URLs.
+
+<a id="method-zoom"></a>
+### `Zoom` / `zoom`: Enlarge or shrink the loaded image
+
+`factor` is a multiplier relative to the current size, not an absolute size.
+
+```js
+photo.Zoom(1.2); //zoom in by 20%
+photo.Zoom(0.8); //zoom out by 20%
+
+photoRef.value.zoom(1.2);
+photoRef.value.zoom(1 / 1.2);
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `factor` | `number` | yes | A multiplier greater than 0; `1.2` means zoom in by 20% |
+
+Returns: `true` when zoomed; `false` when no image is loaded (the initial screen shows no tip), the completion screen is still open, an effect is being processed, or `factor` is invalid.
+
+Limits:
+
+- The minimum size is limited by the `min` option;
+- The maximum is 3× the original image, consistent with the plugin's built-in zoom bar;
+- After a 90° rotation, scaling still follows the correct width/height ratio;
+- The magnifier buttons on both sides of the toolbar zoom bar are equivalent to `Zoom(1 / 1.2)` and `Zoom(1.2)`.
+
+<a id="method-applyeffect"></a>
+### `ApplyEffect` / `applyEffect`: Apply an effect
+
+Applies an effect from the left effects bar by name, equivalent to the user clicking that effect manually.
+
+```js
+photo.ApplyEffect("美肤");
+photo.ApplyEffect("美肤效果"); //the display name also works
+photo.ApplyEffect("原图");     //restore the original image
+```
+
+```js
+//Vue component
+photoRef.value.applyEffect("美肤");
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `name` | `string` | yes | Effect key or display name; leading and trailing spaces are trimmed automatically |
+
+Available effects:
+
+| Effect key | Display name (also accepted) | Description |
+| --- | --- | --- |
+| `原图` | `原图` | Restores the unprocessed original and clears the current effect |
+| `美肤` | `美肤效果` | Softens skin detail and brightens skin tone |
+| `素描` | `素描效果` | Pencil-sketch line style |
+| `自然增强` | `自然增强` | Slightly boosts color and contrast while staying natural |
+| `紫调` | `紫调效果` | Adds a purple filter |
+| `柔焦` | `柔焦效果` | Softens the image with a slight haze |
+| `复古` | `复古效果` | Yellowish, low-saturation film look |
+| `黑白` | `黑白效果` | Converts to black and white |
+| `仿lomo` | `仿lomo` | High contrast, vignetting and other Lomo traits |
+| `亮白增强` | `亮白增强` | Brightens the image and boosts a fair look |
+| `灰白` | `灰白效果` | Low-saturation gray-white tone |
+| `灰色` | `灰色效果` | Overall gray tone |
+| `暖秋` | `暖秋效果` | Warm orange-yellow tone |
+| `木雕` | `木雕效果` | Woodcut / relief texture |
+| `粗糙` | `粗糙效果` | Adds grain and a coarse texture |
+
+Returns:
+
+- `true`: the effect was found and applied;
+- `false`: no image is loaded (the initial screen shows no tip), the completion screen is still open, an effect is being processed, the name is empty or does not exist; except for the no-image case, the UI shows the corresponding tip.
+
+Notes:
+
+- Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `HTML5Effects: false` hides the effects bar, `ApplyEffect` still works; saving applies the effect to the whole original image first, then crops the base tier according to `baseTier` (largest output by default, or the native crop size) and scales the other tiers from it;
+- The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
+- Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
+- Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
+
+<a id="method-rotate"></a>
+### `Rotate` / `rotate`: Rotate the image
+
+```js
+photo.Rotate("left");  //rotate 90° to the left
+photo.Rotate("right"); //rotate 90° to the right
+
+photoRef.value.rotate("left");
+photoRef.value.rotate("right");
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `direction` | `string` | yes | `"left"` rotates left, `"right"` rotates right |
+
+Notes:
+
+- Each call rotates 90°, and calls can be chained;
+- Rotation updates the live preview and the final screenshot together;
+- On the initial screen the call returns without a tip; if the completion screen is still open or an effect is being processed, only a tip is shown and no rotation happens.
+
+<a id="method-setproportional"></a>
+### `SetProportional` / `setProportional`: Change the crop box ratio
+
+```js
+photo.SetProportional(1);                  //1:1 (keeps the current crop width)
+photo.SetProportional(3 / 4);              //3:4
+photo.SetProportional(0);                  //free ratio (keeps the current crop box)
+photo.SetProportional([1, "35%", "35%"]);  //same arguments as init's proportional
+photo.SetProportional([0, "35%", "35%"]);  //free ratio with explicit sizes
+photo.SetProportional([3 / 4, 240, 320]);  //numeric sizes in pixels
+
+photoRef.value.setProportional([0, "35%", "35%"]);
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `value` | `number \| array` | yes | A number only changes the ratio; an array `[ratio, width, height]` is parsed exactly like `init.proportional` |
+
+Notes:
+
+- A number keeps the current crop width (legacy behavior); an array re-applies the configured width/height, and `0` means a free ratio;
+- Missing array items keep the current configuration (for example `[0]` only switches to a free ratio);
+- Percentage sizes keep recalculating on viewport changes; numeric sizes stay fixed in pixels;
+- When an image is loaded, the crop box size and position are adjusted in place; the image is not reloaded and live previews are not interrupted;
+- The crop box is resized around its current center and clamped to the image bounds and minimum crop size automatically;
+- With a free ratio, dragging and resizing no longer lock width and height together;
+- When no image is loaded, the configuration is only recorded and takes effect on the next import;
+- Returns `true` when the configuration or crop box changed, `false` for invalid input or an identical configuration;
+- It is the same configuration as `proportional` in `init` and can be read via `photo.arg.proportional`.
+
+<a id="method-sendserver"></a>
+### `SendServer` / `save`: Save the screenshot
+
+Submits the current crop result to `uploadUrl`; when `localSave: true` is enabled, nothing is uploaded and local results go through `complete`.
+
+```js
+photo.SendServer({ userId: 1, token: "abc" });
+
+//The second argument overrides the endpoint from init for this call only
+photo.SendServer({ userId: 1 }, "/api/upload/avatar");
+
+//Vue component
+photoRef.value.save({ userId: 1 }, "/api/upload/avatar");
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `postData` | `object` | no | Business fields attached to this submission, sent to the backend together with `upImg` |
+| `uploadUrl` | `string` | no | Endpoint used for this save, taking precedence over `init.uploadUrl`; falls back to `init.uploadUrl`, not needed in `localSave` mode |
+
+Submission fields match the [API contract](#api-contract): the fields in `postData`, plus `upImg` / `upImg[]` (the cropped image; a single Blob for 1 output, an array of Blobs for multiple outputs).
+
+Notes:
+
+- Submission is asynchronous; the result is obtained through the [`complete`](#complete) callback or `photo.on("complete", fn)`;
+- On the initial screen the call returns without a tip (saving still reports `SAVE_NO_IMAGE` through `fail`); if the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured while `localSave` is off, a tip is shown and the submission is blocked;
+- With `localSave: true`, `complete` still receives an array; only `ImgUrl` becomes a local `blob:` URL;
+- Rapid consecutive clicks submit only once;
+- `extraParams` in `init` is only used by the plugin's built-in save button; when calling `SendServer` / `save` externally, pass business fields through `postData`;
+- To add parameters globally, modify them in [`beforeSubmit`](#beforesubmit), see [Callbacks and Events](#callbacks-and-events).
+
+If `extraParams` is already configured in `init` and you want to submit both when calling externally, merge them first:
+
+```js
+var postData = Object.assign({}, photo.arg.extraParams || {}, {
+  userId: 1,
+  token: "abc"
+});
+photo.SendServer(postData);
+```
+
+`upImg` is attached by the plugin automatically; it need not and should not be passed manually.
+
+<a id="method-again"></a>
+### `again`: Choose another image
+
+```js
+photo.again();
+photoRef.value.again();
+```
+
+After calling it:
+
+- Cancels any in-progress save request;
+- Closes the completion screen;
+- Closes live previews and resets the effects bar;
+- Releases the Blob URL of the old image;
+- Returns to the initial image picker.
+
+> The plugin's built-in “重新选择” (Choose Again) button runs the same method. If you are already on the initial picker screen, the call only performs cleanup and does not show the picker tip again. If your Vue example keeps the crop result itself, remember to clear it too.
+
+<a id="method-showtip"></a>
+### `showTip` / `hideTip`: Control the plugin's top tip
+
+Controls the plugin's **existing top tip**, the one shown at initialization saying “请选择本地照片、相册、拍照……” (choose a local photo, album, or take a photo…). Its position, entrance animation, slide-up dismissal and styles all come from the original plugin — this is not an extra popup layer.
+
+```js
+//Shown persistently; close it manually
+photo.showTip("请先选择一张图片");
+
+//Called again while visible: updates the text in place with a light transition
+photo.showTip("正在上传，请稍候……");
+
+//Auto-hide after 3 seconds
+photo.showTip("截图已保存", { type: "success", duration: 3000 });
+
+//Custom background and text color
+photo.showTip("自定义提示", { type: "error", background: "#222", color: "#ffd166" });
+
+//Dismiss with the plugin's original slide-up animation
+photo.hideTip();
+```
+
+```js
+//Vue component
+photoRef.value.showTip("当前为 3:4 比例", { duration: 3000 });
+photoRef.value.hideTip();
+```
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `text` | `string \| number` | yes | Tip text, displayed as plain text |
+| `options` | `object \| number` | no | Configuration object; you can also pass a number meaning the auto-hide delay in milliseconds |
+| `options.type` | `string` | no | `info` (default), `success`, `wait`, `error`, each with its own icon and colors |
+| `options.duration` | `number` | no | Auto-hide time (ms); the default `0` means persistent, requiring `hideTip()` |
+| `options.background` | `string` | no | Custom background color, overriding the `type` default |
+| `options.color` | `string` | no | Custom text color, overriding the `type` default |
+
+Returns:
+
+- `showTip`: `true` when shown or updated successfully; `false` when the instance is not initialized, has been destroyed, or the text is empty;
+- `hideTip`: `true` when dismissal starts; `false` when there is no tip currently shown by `showTip`.
+
+Notes:
+
+- Calling `showTip` again while a tip is visible updates the text in place with a light transition; without `type` the current style is kept, while a new `type` switches the icon and colors in place;
+- Default `type` styles: `info` is a blue “i”, `success` a green “✓”, `wait` a yellow “clock”, `error` a red “×”, all with white text;
+- When `duration` is greater than `0` the tip auto-hides; `0` or omitted keeps it visible; both manual and automatic dismissal use the original slide-up animation;
+- It shares the same position as the plugin's built-in loading and error tips, so built-in messages may replace the current tip; `hideTip()` only closes tips shown by `showTip` and returns `false` when the current message is an internal one;
+- Text is written via `textContent`, so HTML is not parsed; the tip is an overlay at the top of the editor and does not change the plugin height;
+- Multiple instances are independent, and `destroy()` cleans up tips and pending timers.
+
+### `instance`: Access the raw instance (Vue wrapper only)
+
+```js
+var raw = photoRef.value.instance;
+
+raw.on("complete", function (serverdata) {
+  console.log(serverdata);
+});
+```
+
+`instance` is the raw `shearphoto` instance. Any method the Vue wrapper does not expose (such as `on`, `destroy`, `renderComplete`) can be called through it.
+
+<a id="method-on"></a>
+### `on` / `destroy`: Event subscription and disposal
+
+```js
+photo.on("complete", function (serverdata) {
+  console.log(serverdata);
+});
+
+photo.on("cropChange", function (crop, image) {
+  console.log(crop, image);
+});
+
+photo.on("fail", function (error, instance) {
+  console.error(error.code, error.message);
+});
+```
+
+`on` supports six events: `ready`, `complete`, `cropChange`, `fail`, `afterLoad`, `beforeSubmit`. It returns the instance itself, so calls can be chained; see [Callbacks and Events](#callbacks-and-events) for details.
+
+`photo.destroy()` fully disposes the current instance: it cancels unfinished saves and image loads, closes previews and the camera, aborts effect tasks, unbinds window and global events, releases Blob image URLs, and removes the `.shearphoto-widget` DOM generated by the plugin (your page container element remains, only its contents are cleared). The Vue component calls it automatically on unmount, so manual calls are usually unnecessary. A destroyed instance cannot be used again; create a new one with `new shearphoto` and call `init`. Calling `destroy()` repeatedly is safe.
+
+### Complete example
+
+```html
+<button id="load">导入图片</button>
+<button id="zoom-in">放大</button>
+<button id="zoom-out">缩小</button>
+<select id="effect" title="选择后立即调用特效">
+  <option value="" selected disabled>调用特效</option>
+  <option value="美肤">美肤</option>
+  <option value="原图">原图</option>
+</select>
+<button id="save">保存截图</button>
+
+<script>
+  document.getElementById("load").addEventListener("click", function () {
+    photo.run("photo/1.jpg");
+  });
+
+  document.getElementById("zoom-in").addEventListener("click", function () {
+    photo.Zoom(1.2);
+  });
+
+  document.getElementById("zoom-out").addEventListener("click", function () {
+    photo.Zoom(1 / 1.2);
+  });
+
+  document.getElementById("effect").addEventListener("change", function (event) {
+    photo.ApplyEffect(event.target.value);
+  });
+
+  document.getElementById("save").addEventListener("click", function () {
+    photo.SendServer({ userId: 1 });
+  });
+</script>
+```
+
+> Runnable versions of all of these APIs are available in the four examples: `index.html`, `index-module.html`, `index-vue.html` and `apps/shearphoto/src/views/index.vue`.
+
+<a id="method-loadscript"></a>
+### Static API: Load External Scripts on Demand
+
+A static API for loading your own JS scripts or third-party dependencies on demand, instead of hand-writing `<script>` injection:
+
+```js
+window.shearphoto.loadScript(url, {
+  type: "module",         // optional: load as an ES module; classic script by default
+  timeout: 20000,         // optional: timeout in ms, 20000 by default; pass 0 to disable
+  id: "my-dependency",    // optional: script tag id; an existing node with the same id is removed first
+  key: "my-dependency",   // optional: in-flight dedupe key, defaults to url
+  test: function () {     // optional: confirm the dependency really registered after loading
+    return !!window.MyLib;
+  },
+  error: "Dependency not ready after load" // optional: error text when test fails
+}).then(function () {
+  //dependency is ready
+});
+```
+
+- `test()` runs before injection; a hit resolves immediately without downloading again;
+- concurrent calls with the same `key` inject one tag and share one Promise;
+- `onload` only means the script finished executing; if `test()` fails it rejects without retrying another URL, and a throwing `test()` counts as not ready;
+- failures and timeouts remove the tag and clear the dedupe entry, so a later call can retry.
+
+> One `key` maps to one `test`; use different keys for different checks, otherwise a later call reuses the earlier result.
+
+`window.shearphoto` is the only entry point; demo pages pass plain `{ src, url }` image objects directly, so no extra album script is needed.
+
+---
+
+## Backend Documentation
+
+### Backend official manuals
+
+For detailed parameters, run commands and notes, see:
+
+- See the [Java backend official manual](shearphoto_common/server/java/Java后端官方开发手册.html)
+- See the [Python backend official manual](shearphoto_common/server/python/Python后端官方开发手册.html)
+- See the [Node.js backend official manual](shearphoto_common/server/node/Node.js后端官方开发手册.html)
+- See the [PHP backend official manual](shearphoto_common/server/php/PHP后端官方开发手册.html)
+- See the [Go backend official manual](shearphoto_common/server/go/Go后端官方开发手册.html)
+- See the [Rust backend official manual](shearphoto_common/server/rust/Rust后端官方开发手册.html)
+- See the [CSharp backend official manual](shearphoto_common/server/csharp/CSharp后端官方开发手册.html)
+- See the [ASPX backend official manual](shearphoto_common/server/aspx/ASPX后端官方开发手册.html)
+
+> A manual page renders the `README.md` next to it in the browser, so open it through a local HTTP server; opening it with `file://` is blocked and shows no content.
+
+### One-command backend startup
+
+Run one command from the project root; it starts the frontend (9527) plus that backend (default 59527). Only one backend can run at a time:
+
+| Backend | Frontend + backend | Backend only |
+| --- | --- | --- |
+| PHP | `npm run php-dev` | `npm run php` |
+| Python | `npm run py-dev` | `npm run py` |
+| Node.js | `npm run node-dev` | `npm run node` |
+| Go | `npm run go-dev` | `npm run go` |
+| Java | `npm run java-dev` | `npm run java` |
+| C# / ASP.NET Core | `npm run c#-dev` | `npm run c#` |
+| C# / ASPX (Windows only) | `npm run aspx-dev` | `npm run aspx` |
+| Rust | `npm run rust-dev` | `npm run rust` |
+
+The backend-only commands skip every frontend step and never stop a frontend that is already running, which makes them handy for restarting just the backend.
+
+
+What all demo backends share:
+
+- The same endpoint `POST /api/shearphoto` and the same default port `59527`, so switching backend does not change the frontend `uploadUrl`; only one backend can run at a time. The ASPX backend is the exception: `npm run aspx-dev` lets Vite rewrite `/api/shearphoto` to `/shearphotoupload.aspx` (still port `59527`), while a self-hosted IIS site decides its own endpoint and port.
+- The same validation order: count → size → real format → width/height → ratio → save as-is; one rejected image rejects the whole batch and leaves no partial files.
+- Screenshots are saved to `shearphoto_common/static/file/shearphoto_file` by default; the Vite dev server maps that directory, so previews display directly.
+
+### Backend parameter overview
+
+Backend options are mostly the same. This table only lists names and their purpose; defaults, path bases, complete syntax and notes are in the linked manuals.
+
+| Option | What it does |
+| --- | --- |
+| `saveDir` | Server directory for saved screenshots; the base for relative paths differs slightly per backend |
+| `saveUrl` | URL prefix returned to the frontend; must match `saveDir` |
+| `proportional` | Allowed crop ratios, for example `1`, `0.75`, `3/4` |
+| `proportionalTolerance` | Ratio tolerance; `auto` adapts, `0` is strict |
+| `imageTypes` | Allowed image formats, for example `jpg,png,gif,webp` |
+| `upMaxWH` | Width/height limit; a single number or a per-image array/comma-separated list |
+| `upMaxCount` | Maximum images per request; `0` means unlimited, ignored when `upMaxWH` is a list |
+| `uploadMaxSize` | Maximum size of one output image (MB) |
+| `cors` | Frontend origin for cross-origin requests; leave empty to omit CORS headers |
+| `host` / `port` | Listen address and port; demo backends default to `59527` |
+| `postMaxSize` | Maximum total request size (MB); controlled by PHP / IIS / ASPX config where applicable |
+
+Option names differ slightly per backend: PHP / Python / Node.js / Go / Rust write `saveDir` directly; Java uses `shearphoto.save-dir` (kebab-case); C# nests it as `shearphoto.saveDir` in `appsettings.json`; ASPX puts it in `web.config` `appSettings`. See the matching manual for the complete syntax.
+
+
+---
+
+## Multiple Instances
+
+```html
+<div id="photo-a"></div>
+<div id="photo-b"></div>
+
+<script>
+  window.shearphoto.MINGGE(function () {
+    var a = new shearphoto;
+    a.init({
+      container: "photo-a",
+      outputSizes: [250, 100, 50],
+      uploadUrl: "/api/crop"
+    });
+
+    var b = new shearphoto;
+    b.init({
+      container: "photo-b",
+      outputSizes: [250, 100, 50],
+      uploadUrl: "/api/crop",
+      proportional: [3 / 4, 100, 100],
+      preview: [120]
+    });
+  });
+</script>
+```
+
+Each instance has its own internal state, random `id` prefix and `.shearphoto-widget` root node; CSS is scoped under `.shearphoto-*`, so multiple instances do not affect each other.
+
+---
+
+## Mobile Adaptation
+
+The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, based on the viewport width).
+
+### Layout rules
+
+| Area | Mobile behavior |
+| --- | --- |
+| Effects bar | Pinned to the left of the crop area; its width comes from `effectsWidth` (`"auto"` by default, sized by its content) and its height always matches the crop area; takes no width when `HTML5Effects: false` or the effects bar is disabled |
+| Crop area | PC uses `scopeWidth` / `scopeHeight`; mobile uses `mobileScopeWidth` / `mobileScopeHeight`; width percentages and `"auto"` are based on the container width; height percentages and `"auto"` are based on the current actual crop box width, a fixed sh with a fixed sw scales by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw uses sh's value with no height limit |
+| Toolbar | Fills the whole row; rotate, zoom and save buttons wrap automatically |
+| Live preview | Defaults to `mobilePreview: false`, so no previews are shown on mobile; set it to `"auto"` to follow the global `preview`, or give it mobile-specific sizes |
+| Picker entries | The remaining entries are vertically centered in the picker area; buttons are 168×56 and the gap adapts to screen width (max 40px) to reduce mis-taps |
+| Completion screen | Shares the desktop layout: replaces the editor, takes its width from the initial picker size and lays images out left-aligned; with too many outputs it scrolls vertically with a black scrollbar |
+
+### Gestures
+
+- Drag the image or the crop box with one finger;
+- Resize the crop box by dragging its four corners / four edges;
+- Pinch to zoom the image with two fingers;
+- The crop area sets `touch-action: none` to prevent browser gestures from hijacking drags;
+- After screen rotation or window resizing the layout is rebuilt automatically, keeping the loaded image and effects.
+
+### Common adjustments
+
+```js
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  mobile: true,
+  mobileBreakpoint: 760,
+  mobileScopeWidth: 420,   //mobile editor width; same rules as scopeWidth
+  mobilePreview: "auto",   //follow the global preview on mobile; defaults to false (no mobile preview)
+  translate3d: true        //recommended on mobile for smoother dragging
+});
+```
+
+## Camera Capture
+
+### Requirements
+
+Browsers only allow `getUserMedia` in a **secure context**:
+
+| Address | In-page camera |
+| --- | :---: |
+| `https://` domain | Available |
+| `http://localhost` / `http://127.0.0.1` | Available |
+| `http://192.168.x.x` (LAN) | Unavailable |
+
+### Automatic fallback
+
+The plugin chooses a strategy based on the environment automatically; no extra configuration is needed:
+
+| Environment | Behavior |
+| --- | --- |
+| HTTPS or localhost + supported browser | Opens the in-page camera and crops right after taking the photo |
+| HTTP LAN + mobile | Switches to the system camera (`capture="environment"`) automatically |
+| HTTP + desktop browser | Hides the “拍摄照片” (Take Photo) entry automatically |
+| `camera: false` | Hides the camera entry in every environment |
+
+If the entry does not appear, first make sure `camera` is not set to `false`; if the environment should support it, check whether the browser supports `getUserMedia` and whether camera permission was denied.
+
+If you only want one kind of entry:
+
+```js
+photo.init({
+  container: "my-photo",
+  outputSizes: [250, 100, 50],
+  selectImage: false,  //only camera + album
+  camera: true
+});
+```
+
+> We recommend serving the site over HTTPS in production, so both the in-page camera and the system camera fallback work properly.
+
+---
+
+## FAQ
+
+<details>
+<summary><b>Q1: Nothing appears on the page after initialization?</b></summary>
+
+1. Does the element referenced by `container` exist?
+2. Does `pluginUrl` point to the directory containing effects / gif / heic / worker / lang?
+3. Is the `shearphoto.js` path correct?
+4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
+
+</details>
+
+<details>
+<summary><b>Q2: Clicking save does nothing?</b></summary>
+
+Check in order:
+
+1. Does `uploadUrl` point to a working endpoint?
+2. In the browser Network panel, what are the status code and response body of that request (success should be a JSON array, failure should be `{ "erro": "..." }`)?
+3. Does the Console show CORS or JavaScript errors?
+
+</details>
+
+<details>
+<summary><b>Q3: Image paths return 404?</b></summary>
+
+Check whether `pluginUrl` points to the correct runtime module directory; in CDN scenarios, make sure `uploadUrl` and `pluginUrl` are configured separately.
+
+</details>
+
+<details>
+<summary><b>Q4: Multiple instances affect each other?</b></summary>
+
+Give each instance a different `container`, and do not call `init` repeatedly on the same container.
+
+</details>
+
+<details>
+<summary><b>Q5: Effects stutter or have no visible result?</b></summary>
+
+- Make sure `shearphoto-effects.js`, `shearphoto-gif.js` and `shearphoto-gif-effects-worker.js` are deployed;
+- Make sure the `pluginUrl` path is correct;
+- Open the console and check whether the Worker failed to load;
+- If you do not need effects, set `HTML5Effects: false`.
+
+</details>
+
+<details>
+<summary><b>Q6: Changing options in Vue has no effect?</b></summary>
+
+`options` is only read when the component mounts; remount the component after changing it. See the notes in [Vue 3 Usage](#vue-3-usage).
+
+</details>
+
+<details>
+<summary><b>Q7: How do I disable the album or previews?</b></summary>
+
+```js
+album: false
+preview: false
+```
+
+</details>
+
+<details>
+<summary><b>Q8: Tapping “拍摄照片” (Take Photo) on a phone does nothing?</b></summary>
+
+See [Camera Capture](#camera-capture) first: HTTPS / localhost uses the in-page camera, HTTP mobile switches to the system camera, and HTTP desktop browsers hide the entry. Then check whether the phone allows the browser to access the camera.
+
+</details>
+
+<details>
+<summary><b>Q9: The crop box and buttons are misaligned on mobile?</b></summary>
+
+The plugin recenters the crop box based on the actual crop area size and uses a flexible layout for the picker buttons on mobile. Custom container styles (such as changed padding, width or `overflow`) may affect the calculation; restore the default styles before troubleshooting.
+
+</details>
+
+<details>
+<summary><b>Q10: Not all results are visible after saving?</b></summary>
+
+On mobile the completion screen replaces the editor and grows with its content, keeping result images at their original size. If the page container itself limits height or sets `overflow: hidden`, adjust the outer styles.
+
+</details>
+
+<details>
+<summary><b>Q11: Saving reports a tainted canvas?</b></summary>
+
+When loading cross-origin album or `run` images, the image server must return `Access-Control-Allow-Origin`; if the tainted canvas error persists, switch to a same-origin URL or proxy the image through your backend. Local picking and camera capture are unaffected.
+
+</details>
+
+<details>
+<summary><b>Q12: Can iPhone HEIC photos be imported?</b></summary>
+
+Yes. `loadFile` supports HEIC / HEIF and `.hif`, converting them losslessly to PNG in the browser before cropping, compressing and saving; `run` only converts URLs ending in `.heic` / `.heif` automatically, so use `loadFile` for `.hif` URLs; see [loadFile](#method-loadfile) for conversion and output rules.
+
+The decoder `shearphoto-heic.js` (about 1.3MB) loads on the first import and is reused afterwards. If conversion fails, check in order: whether the decoder is deployed under `pluginUrl`, whether the page is opened over HTTP(S), whether cross-origin URLs allow CORS, and whether CSP permits WebAssembly and same-origin Workers. Converted images are submitted as JPEG, so the PHP endpoint needs no adaptation.
+
+</details>
+
+<details>
+<summary><b>Q13: Can newer formats such as AVIF and JPEG XL be imported?</b></summary>
+
+Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with no plugin or extra decoder files. AVIF is supported by Chrome / Edge / Firefox / Safari 16.4+; JXL depends on the browser version and Chrome has removed support. When unsupported, the plugin reports that the image cannot be read; switch to JPG / PNG. For conversion and compression rules, see [loadFile](#method-loadfile).
+
+</details>
+
+<details>
+<summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
+
+Yes. GIF keeps the original frames, frame delays and loop count, plays directly in the editor, and is saved as the corresponding number of animated GIFs per `outputSizes`; see [loadFile](#method-loadfile) for import compression, effects and save limits.
+
+</details>
+
+<details>
+<summary><b>Q15: Why did my PNG screenshot lose transparency?</b></summary>
+
+Make sure the imported image is PNG / WebP. JPG and AVIF / JPEG XL / APNG / BMP / HEIC are forced to JPEG, which has no alpha channel, so transparent areas are flattened onto white. PNG / WebP outputs keep the alpha channel. See [Output format and transparency](#output-alpha).
+
+</details>
+
+---
+
+## Browser Compatibility
+
+| Browser | Support |
+| --- | :---: |
+| Chrome / Edge | 90+ |
+| Firefox | 90+ |
+| Safari (desktop / iOS) | 15.4+ |
+| Android browser / WebView | System Chromium 90+ |
+| Internet Explorer | Not supported |
+
+---
+
+## License
+
+**Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
+
+- Version: shearphoto 3.0.18
+- License: MIT
+
+> shearphoto was built with the author's dedication and hard work.
+> You are free to build on shearphoto in any way, but please keep the copyright notices in the source code!
+
+<div align="center">
+
+<table class="author-card">
+	<tr>
+		<td align="left" valign="middle">
+			<strong>shearphoto Author</strong><br />
+			<small>明哥（大头仔 / Mingge "Datouzi")</small>
+		</td>
+		<td align="right" valign="middle">
+			<strong>QQ: 399195513</strong><br />
+			<small>Copyright © 2026 shearphoto</small>
+		</td>
+	</tr>
+</table>
+
+</div>
