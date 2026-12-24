@@ -52,16 +52,6 @@ import (
 
 const apiPath = "/api/shearphoto"
 
-/*routeHandler 路由处理方法：统一签名，查表后直接分发*/
-type routeHandler func(s *shearphoto, w http.ResponseWriter, r *http.Request)
-
-/*路由表：请求方法 + 接口地址 -> 处理方法；没登记的组合统一回 405，不在代码里逐个 if 判断*/
-var routes = map[string]routeHandler{
-	http.MethodOptions + " " + apiPath: (*shearphoto).preflight,
-	http.MethodGet + " " + apiPath:     (*shearphoto).probe,
-	http.MethodPost + " " + apiPath:    (*shearphoto).upload,
-}
-
 const (
 	/*先只读文件头：绝大多数图片在前 64KB 内就能识别，不必把整张图读进内存*/
 	headerPeek = 64 << 10
@@ -178,7 +168,12 @@ func newshearphoto() *shearphoto {
 /*Handle 建 HTTP 服务并开始监听。*/
 func (s *shearphoto) Handle() {
 	mux := http.NewServeMux()
-	mux.Handle(apiPath, s)
+	/*真路由交给标准库 ServeMux（Go 1.22+）：方法 + 路径一起匹配，方法不符由它自己处理*/
+	mux.HandleFunc("OPTIONS "+apiPath, s.preflight)
+	mux.HandleFunc("GET "+apiPath, s.probe)
+	mux.HandleFunc("POST "+apiPath, s.upload)
+	/*未登记的方法（PUT / DELETE 等）统一回 JSON 405，保持与其它后端一致*/
+	mux.HandleFunc(apiPath, s.methodNotAllowed)
 
 	addr := fmt.Sprintf("%s:%d", s.cfg.Host, s.cfg.Port)
 	fmt.Printf("[go] 接口服务已启动：http://%s%s\n", addr, apiPath)
@@ -189,30 +184,28 @@ func (s *shearphoto) Handle() {
 	}
 }
 
-/*ServeHTTP 是接口入口：CORS 头之后按路由表分发，成功和失败都返回 JSON。*/
-func (s *shearphoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+/*methodNotAllowed 未登记的方法统一回 405，并给出允许的方法列表*/
+func (s *shearphoto) methodNotAllowed(w http.ResponseWriter, _ *http.Request) {
 	s.applyCORS(w)
-	handler, ok := routes[r.Method+" "+r.URL.Path]
-	if !ok {
-		w.Header().Set("Allow", "GET, POST, OPTIONS")
-		s.writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"erro": "仅支持 GET / POST / OPTIONS"})
-		return
-	}
-	handler(s, w, r)
+	w.Header().Set("Allow", "GET, POST, OPTIONS")
+	s.writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"erro": "仅支持 GET / POST / OPTIONS"})
 }
 
 /*preflight CORS 预检：204 无正文*/
-func (*shearphoto) preflight(w http.ResponseWriter, _ *http.Request) {
+func (s *shearphoto) preflight(w http.ResponseWriter, _ *http.Request) {
+	s.applyCORS(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 /*probe 环境探测：直接返回名称，不读请求体、不写文件、不产生上传日志*/
 func (s *shearphoto) probe(w http.ResponseWriter, _ *http.Request) {
+	s.applyCORS(w)
 	s.writeJSON(w, http.StatusOK, map[string]string{"backend": "go", "name": "Go"})
 }
 
 /*upload 上传接口：解析 multipart -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应*/
 func (s *shearphoto) upload(w http.ResponseWriter, r *http.Request) {
+	s.applyCORS(w)
 	payload, err := s.handleRequest(w, r)
 	if err != nil {
 		var expected *shearphotoerror
