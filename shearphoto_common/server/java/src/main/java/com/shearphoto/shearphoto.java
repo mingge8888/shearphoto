@@ -10,6 +10,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,8 +55,6 @@ public class shearphoto {
     private static final Set<String> SUPPORTED_TYPES = Set.of("jpg", "png", "gif", "webp");
     private static final Pattern LIST_SEPARATOR = Pattern.compile("[,;\\s]+");
     private static final Pattern NUMBERED_FIELD = Pattern.compile("^upImg([1-9][0-9]*)$");
-    private static final String METHOD_GET = "GET";
-    private static final String METHOD_OPTIONS = "OPTIONS";
 
     @Autowired
     private Environment environment;
@@ -117,30 +117,6 @@ public class shearphoto {
             return Integer.parseInt(raw);
         } catch (NumberFormatException error) {
             throw new shearphotoexception("shearphoto.config.yml 的 " + key + " 必须是整数");
-        }
-    }
-
-    /**
-     * 所有请求的总入口：统一 CORS、统一 JSON、统一异常。
-     */
-    public ResponseEntity<?> handle(HttpServletRequest request, HttpServletResponse response) {
-        applyCors(response);
-        String method = request.getMethod();
-        if (METHOD_OPTIONS.equalsIgnoreCase(method)) {
-            return ResponseEntity.noContent().build();
-        }
-        /* 后端环境探测：GET 直接返回名称，不读文件、不写文件、不产生上传日志 */
-        if (METHOD_GET.equalsIgnoreCase(method)) {
-            response.setHeader("Content-Type", "application/json; charset=utf-8");
-            return ResponseEntity.ok(Map.of("backend", "java", "name", "Java"));
-        }
-        try {
-            return ResponseEntity.ok(process(request));
-        } catch (shearphotoexception error) {
-            return ResponseEntity.ok(Map.of("erro", error.getMessage()));
-        } catch (Exception error) {
-            error.printStackTrace();
-            return ResponseEntity.ok(Map.of("erro", "服务器处理失败，请查看后端日志"));
         }
     }
 
@@ -568,10 +544,12 @@ public class shearphoto {
     }
 
     /**
-     * HTTP 控制器：只负责收请求、转给 shearphoto.handle()。
+     * HTTP 控制器：接口地址和方法都交给 Spring 路由，一个方法对应一条路由。
      */
     @RestController
     static class Api {
+
+        private static final String API_PATH = "/api/shearphoto";
 
         private final shearphoto shearphoto;
 
@@ -579,10 +557,31 @@ public class shearphoto {
             this.shearphoto = shearphoto;
         }
 
-        @RequestMapping(value = "/api/shearphoto",
-                method = { RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS })
-        public ResponseEntity<?> handle(HttpServletRequest request, HttpServletResponse response) {
-            return shearphoto.handle(request, response);
+        @RequestMapping(value = API_PATH, method = RequestMethod.OPTIONS)
+        public ResponseEntity<?> options(HttpServletResponse response) {
+            shearphoto.applyCors(response);
+            return ResponseEntity.noContent().build();
+        }
+
+        /* 环境探测：直接返回名称，不读文件、不写文件、不产生上传日志 */
+        @GetMapping(API_PATH)
+        public ResponseEntity<?> probe(HttpServletResponse response) {
+            shearphoto.applyCors(response);
+            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            return ResponseEntity.ok(Map.of("backend", "java", "name", "Java"));
+        }
+
+        @PostMapping(API_PATH)
+        public ResponseEntity<?> upload(HttpServletRequest request, HttpServletResponse response) {
+            shearphoto.applyCors(response);
+            try {
+                return ResponseEntity.ok(shearphoto.process(request));
+            } catch (shearphotoexception error) {
+                return ResponseEntity.ok(Map.of("erro", error.getMessage()));
+            } catch (Exception error) {
+                error.printStackTrace();
+                return ResponseEntity.ok(Map.of("erro", "服务器处理失败，请查看后端日志"));
+            }
         }
 
         @ExceptionHandler(MaxUploadSizeExceededException.class)

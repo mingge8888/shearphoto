@@ -52,6 +52,16 @@ import (
 
 const apiPath = "/api/shearphoto"
 
+/*routeHandler 路由处理方法：统一签名，查表后直接分发*/
+type routeHandler func(s *shearphoto, w http.ResponseWriter, r *http.Request)
+
+/*路由表：请求方法 + 接口地址 -> 处理方法；没登记的组合统一回 405，不在代码里逐个 if 判断*/
+var routes = map[string]routeHandler{
+	http.MethodOptions + " " + apiPath: (*shearphoto).preflight,
+	http.MethodGet + " " + apiPath:     (*shearphoto).probe,
+	http.MethodPost + " " + apiPath:    (*shearphoto).upload,
+}
+
 const (
 	/*先只读文件头：绝大多数图片在前 64KB 内就能识别，不必把整张图读进内存*/
 	headerPeek = 64 << 10
@@ -179,24 +189,30 @@ func (s *shearphoto) Handle() {
 	}
 }
 
-/*ServeHTTP 是接口入口：只接受 POST / OPTIONS，成功和失败都返回 JSON。*/
+/*ServeHTTP 是接口入口：CORS 头之后按路由表分发，成功和失败都返回 JSON。*/
 func (s *shearphoto) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.applyCORS(w)
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	/*仅探测后端环境：GET 直接返回名称，不读请求体、不写文件、不产生上传日志*/
-	if r.Method == http.MethodGet {
-		s.writeJSON(w, http.StatusOK, map[string]string{"backend": "go", "name": "Go"})
-		return
-	}
-	if r.Method != http.MethodPost {
+	handler, ok := routes[r.Method+" "+r.URL.Path]
+	if !ok {
 		w.Header().Set("Allow", "GET, POST, OPTIONS")
 		s.writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"erro": "仅支持 GET / POST / OPTIONS"})
 		return
 	}
+	handler(s, w, r)
+}
 
+/*preflight CORS 预检：204 无正文*/
+func (*shearphoto) preflight(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
+}
+
+/*probe 环境探测：直接返回名称，不读请求体、不写文件、不产生上传日志*/
+func (s *shearphoto) probe(w http.ResponseWriter, _ *http.Request) {
+	s.writeJSON(w, http.StatusOK, map[string]string{"backend": "go", "name": "Go"})
+}
+
+/*upload 上传接口：解析 multipart -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应*/
+func (s *shearphoto) upload(w http.ResponseWriter, r *http.Request) {
 	payload, err := s.handleRequest(w, r)
 	if err != nil {
 		var expected *shearphotoerror
