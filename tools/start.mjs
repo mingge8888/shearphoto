@@ -65,7 +65,7 @@ import { phpServerArgs } from "./php-runtime.mjs";
 import { connectHost, normalizeProxyPaths, SETTINGS, useNpmPackage, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
 import { killProcessTree, stopServices } from "./stop-servers.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
-import { ensureExecutable, findInPath, isFile, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
+import { ensureExecutable, findInPath, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
 /*类型判断工具*/
 const hasOwn = Object.prototype.hasOwnProperty;
@@ -610,29 +610,7 @@ function mavenInstallDirs() {
 	return installs.sort().reverse();
 }
 
-/*macOS / Linux 系统 Maven 所在目录：MVN_BIN -> MAVEN_HOME -> 常见安装目录 -> PATH（便携版由 ensureMavenHome 优先处理）*/
-function findPosixMavenHome() {
-	const bins = [];
-	if (process.env.MVN_BIN) bins.push(process.env.MVN_BIN);
-	if (process.env.MAVEN_HOME) bins.push(path.join(process.env.MAVEN_HOME, "bin", "mvn"));
-	for (const dir of mavenInstallDirs()) bins.push(path.join(dir, "bin", "mvn"));
-	bins.push("/opt/homebrew/opt/maven/bin/mvn", "/usr/local/opt/maven/bin/mvn", "/usr/share/maven/bin/mvn");
-	const fromPath = findInPath(process.env, "mvn");
-	if (fromPath) bins.push(fromPath);
-	for (const bin of bins) {
-		if (!isFile(bin)) continue;
-		const home = path.dirname(path.dirname(bin));
-		if (isMavenHome(home)) return home;
-	}
-	return "";
-}
-
-/* ── Windows 上直接启动 Maven（不经过 .cmd 批处理）────────────────────────────
-   Windows 的 cmd.exe 执行 mvn.cmd / mvnw.cmd 时收到 Ctrl+C 会弹出
-  “终止批处理操作吗(Y/N)?” 询问；这里定位 Maven 分发目录后直接调用 java.exe
-  运行 classworlds 入口（与 mvn.cmd 等价），Ctrl+C 由 start.mjs 统一结束进程树。*/
-const MAVEN_LAUNCHER = "org.codehaus.plexus.classworlds.launcher.Launcher";
-
+/*Maven 目录校验：bin/m2.conf 与 boot/plexus-classworlds-*.jar 都在才算可用的 Maven 分发*/
 function isMavenHome(dir) {
 	if (!dir || !fs.existsSync(path.join(dir, "bin", "m2.conf"))) return false;
 	try {
@@ -644,21 +622,13 @@ function isMavenHome(dir) {
 	}
 }
 
-/*系统 Maven 所在目录：MVN_BIN / MAVEN_HOME / 常见安装目录 / PATH 里的 mvn.cmd*/
-function findWindowsMavenHome() {
-	const candidates = [];
-	if (process.env.MVN_BIN) candidates.push(process.env.MVN_BIN);
-	if (process.env.MAVEN_HOME) candidates.push(path.join(process.env.MAVEN_HOME, "bin", "mvn.cmd"));
-	for (const dir of mavenInstallDirs()) candidates.push(path.join(dir, "bin", "mvn.cmd"));
-	for (const rootDir of winProgramRoots) candidates.push(path.join(rootDir, "Apache", "maven", "bin", "mvn.cmd"));
-	const fromPath = findInPath(process.env, "mvn.cmd");
-	if (fromPath) candidates.push(fromPath);
+/*候选可执行文件（或 Maven 目录）倒推两级得到 Maven 根目录，第一个通过校验的就是系统 Maven*/
+function firstMavenHome(candidates) {
 	for (const bin of candidates) {
-		if (!bin) continue;
 		let file = bin;
 		try {
-			if (!fs.existsSync(file)) continue;
-			if (fs.statSync(file).isDirectory()) file = path.join(file, "bin", "mvn.cmd");
+			if (!file || !fs.existsSync(file)) continue;
+			if (fs.statSync(file).isDirectory()) file = path.join(file, "bin", isWin ? "mvn.cmd" : "mvn");
 		} catch {
 			continue;
 		}
@@ -666,6 +636,23 @@ function findWindowsMavenHome() {
 		if (isMavenHome(home)) return home;
 	}
 	return "";
+}
+
+/*系统 Maven 所在目录：MVN_BIN -> MAVEN_HOME -> 常见安装目录 -> PATH；便携版在 runtime/java/maven-<版本>，由 ensureMavenHome 优先取用*/
+function findSystemMavenHome() {
+	const name = isWin ? "mvn.cmd" : "mvn";
+	const candidates = [
+		process.env.MVN_BIN,
+		process.env.MAVEN_HOME ? path.join(process.env.MAVEN_HOME, "bin", name) : ""
+	];
+	for (const dir of mavenInstallDirs()) candidates.push(path.join(dir, "bin", name));
+	if (isWin) {
+		for (const rootDir of winProgramRoots) candidates.push(path.join(rootDir, "Apache", "maven", "bin", name));
+	} else {
+		candidates.push("/opt/homebrew/opt/maven/bin/mvn", "/usr/local/opt/maven/bin/mvn", "/usr/share/maven/bin/mvn");
+	}
+	candidates.push(findInPath(process.env, name));
+	return firstMavenHome(candidates);
 }
 
 function readMavenWrapper(backendCwd) {
@@ -755,7 +742,7 @@ async function downloadPortableMaven(maven) {
 async function ensureMavenHome(backendCwd) {
 	const maven = mavenLayout(backendCwd);
 	if (isMavenHome(maven.home)) return maven.home;
-	const system = isWin ? findWindowsMavenHome() : findPosixMavenHome();
+	const system = findSystemMavenHome();
 	if (system) return system;
 	return downloadPortableMaven(maven);
 }
@@ -800,7 +787,11 @@ function splitCommandLine(value) {
 	return result;
 }
 
-/*与 Maven 自带 mvn.cmd 的 java 调用保持一致：.mvn/jvm.config + MAVEN_OPTS + classworlds 入口*/
+/*Windows 不走 mvn.cmd / mvnw.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”，
+  这里直接调用 java.exe 跑 classworlds 入口（与 mvn.cmd 等价），Ctrl+C 由 start.mjs 统一结束进程树*/
+const MAVEN_LAUNCHER = "org.codehaus.plexus.classworlds.launcher.Launcher";
+
+/*与 Maven 自带 mvn.cmd 的 java 调用保持一致：.mvn/jvm.config + MAVEN_OPTS + classworlds 入口（仅 Windows 使用）*/
 function mavenJavaArgs(javaEnv, mavenHome, backendCwd, mavenArgs) {
 	const args = [];
 	const jvmConfig = path.join(backendCwd, ".mvn", "jvm.config");
@@ -910,12 +901,10 @@ const BACKENDS = Object.assign(Object.create(null), {
 			/*Maven 本地仓库、临时文件与构建产物都收在 runtime/java/cache，便携 Maven 放 runtime/java/maven-<版本>，
 			  不写 ~/.m2，也不在后端目录生成 target*/
 			const cache = backendCache("java");
-			const m2 = path.join(cache.dir, "m2");
-			javaEnv.MAVEN_USER_HOME = m2;
 			const entryPath = path.resolve(backendCwd, backendOptions.entry);
 			const mavenArgs = [
 				"-f", entryPath,
-				"-Dmaven.repo.local=" + path.join(m2, "repository"),
+				"-Dmaven.repo.local=" + path.join(cache.dir, "m2", "repository"),
 				"-Dspring-boot.run.arguments=--server.port=" + backendPort,
 				"spring-boot:run"
 			];
@@ -929,7 +918,6 @@ const BACKENDS = Object.assign(Object.create(null), {
 				return;
 			}
 			if (isWin) {
-				/*不走 mvn.cmd / mvnw.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
 				run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenHome, backendCwd, mavenArgs), env, backendCwd);
 				return;
 			}
