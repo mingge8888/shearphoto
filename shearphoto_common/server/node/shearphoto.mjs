@@ -43,12 +43,6 @@ const isArray = Array.isArray;
 // 接口路径：与其它后端保持一致
 const API_PATH = "/api/shearphoto";
 
-/** 路由表：`请求方法 + 接口地址` -> 类里的处理方法；没登记的组合统一按接口不存在回应 */
-const ROUTES = new Map([
-	["GET " + API_PATH, "_probe"],
-	["POST " + API_PATH, "_upload"]
-]);
-
 /** 允许通过校验的图片类型 */
 const SUPPORTED_TYPES = new Set(["jpg", "png", "gif", "webp"]);
 
@@ -165,7 +159,7 @@ let shearphoto = class shearphoto {
 	/* ── 以下为校验与保存实现，业务开发一般不用改 ─────────────────────── */
 
 	/**
-	 * 单次请求的处理流程：OPTIONS 预检 -> 路由匹配 -> 交给对应处理方法
+	 * 单次请求的处理流程：传输 -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应
 	 */
 	async _handleRequest(req, res) {
 		this._ensureInit();
@@ -181,14 +175,44 @@ let shearphoto = class shearphoto {
 				reply.noContent();
 				return;
 			}
-			// 路由分发：地址与方法都查表，不在代码里逐个 if 判断
 			const pathname = (req.url || "").split("?")[0];
-			const action = ROUTES.get(req.method + " " + pathname);
-			if (!action) {
+			if (pathname !== API_PATH) {
 				reply.json({ erro: "接口不存在：" + pathname }, 404);
 				return;
 			}
-			await this[action]({ req: req, reply: reply });
+
+			// 后端环境探测：GET 直接返回名称，不读请求体、不写文件
+			if (req.method === "GET") {
+				reply.json({ backend: "node", name: "Node.js" });
+				return;
+			}
+
+			const body = await this._readBody(req);
+			const parsed = this._parseUploads(req, body);
+			// 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
+			if (!parsed.hasFields && body.length) throw new shearphotoerror(POST_MAX_MESSAGE);
+
+			// 1) 校验：任意一张不合格整批拒绝，此时磁盘上还没有本次的文件
+			const checked = this.validate(parsed.uploads);
+
+			// 2) 业务前置：返回 false 或抛错即整批拒绝，磁盘上不会留下文件
+			const accepted = await this.beforeSave({
+				fields: parsed.fields,
+				files: this.describe(checked)
+			});
+			if (accepted === false) throw new shearphotoerror("业务校验未通过");
+
+			// 3) 落盘：全部校验通过后才写文件，中途失败会回滚本批
+			const result = this.save(checked);
+
+			// 4) 业务后置：这里出错只记日志，不影响已经成功的上传
+			try {
+				await this.afterSave({ fields: parsed.fields, result: result });
+			} catch (error) {
+				console.error("[node] afterSave 失败：" + (error && error.message ? error.message : error));
+			}
+
+			reply.json(result);
 		} catch (error) {
 			if (error instanceof shearphotoerror) {
 				reply.json({ erro: error.message });
@@ -197,43 +221,6 @@ let shearphoto = class shearphoto {
 				reply.json({ erro: "服务器处理失败，请查看后端日志" });
 			}
 		}
-	}
-
-	/** 环境探测：GET 直接返回后端名称，不读请求体、不写文件 */
-	_probe({ reply }) {
-		reply.json({ backend: "node", name: "Node.js" });
-	}
-
-	/**
-	 * 上传接口：传输 -> 校验 -> 业务前置 -> 落盘 -> 业务后置 -> 响应
-	 */
-	async _upload({ req, reply }) {
-		const body = await this._readBody(req);
-		const parsed = this._parseUploads(req, body);
-		// 请求体非空却解析不出任何表单字段，按 postMaxSize 截断处理
-		if (!parsed.hasFields && body.length) throw new shearphotoerror(POST_MAX_MESSAGE);
-
-		// 1) 校验：任意一张不合格整批拒绝，此时磁盘上还没有本次的文件
-		const checked = this.validate(parsed.uploads);
-
-		// 2) 业务前置：返回 false 或抛错即整批拒绝，磁盘上不会留下文件
-		const accepted = await this.beforeSave({
-			fields: parsed.fields,
-			files: this.describe(checked)
-		});
-		if (accepted === false) throw new shearphotoerror("业务校验未通过");
-
-		// 3) 落盘：全部校验通过后才写文件，中途失败会回滚本批
-		const result = this.save(checked);
-
-		// 4) 业务后置：这里出错只记日志，不影响已经成功的上传
-		try {
-			await this.afterSave({ fields: parsed.fields, result: result });
-		} catch (error) {
-			console.error("[node] afterSave 失败：" + (error && error.message ? error.message : error));
-		}
-
-		reply.json(result);
 	}
 
 	/** 绑定到一个响应对象上的输出器：直接复用启动时缓存的 CORS 头 */
