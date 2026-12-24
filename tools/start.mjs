@@ -33,8 +33,9 @@
  * Rust 没有官方便携包，同样由 toolchain.mjs 引导：没装 cargo 时下载官方 rustup-init，
  *   把 stable 工具链以 minimal profile 装进 runtime/rust/rustup（RUSTUP_HOME / CARGO_HOME 都在里面）；
  *   可用 CARGO_BIN 指定 cargo 路径。
- * Maven：Windows 优先用 runtime/java/maven-<版本> 或系统 Maven，直接调用 java.exe（避免批处理 Ctrl+C 询问）；
- *   macOS / Linux 优先读 MVN_BIN / MAVEN_HOME / 常见安装目录 / PATH，都没装时用项目自带的 mvnw。
+ * Maven：优先用 runtime/java/maven-<版本> 便携版，其次系统 Maven（MVN_BIN / MAVEN_HOME / 常见安装目录 / PATH），
+ *   都没有就下载便携版到 runtime/java/；Windows 直接调用 java.exe 跑 classworlds（避免批处理 Ctrl+C 询问），
+ *   macOS / Linux 调用便携目录里的 bin/mvn。
  * Node.js 后端直接用当前 node 进程运行，不需要额外环境。
  * 各后端的运行环境设置放在 runtime/<后端>/config/ 下：runtime/php/config/php.ini、runtime/python/config/python.env、
  *   runtime/node/config/node.env、runtime/go/config/go.env、runtime/csharp/config/csharp.env、runtime/java/config/java.env、
@@ -64,7 +65,7 @@ import { phpServerArgs } from "./php-runtime.mjs";
 import { connectHost, normalizeProxyPaths, SETTINGS, useNpmPackage, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
 import { killProcessTree, stopServices } from "./stop-servers.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
-import { canRun, ensureExecutable, findInPath, firstExisting, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
+import { ensureExecutable, findInPath, isFile, isWin, listDirs, portOpen, prependEnvPath, sleep, winProgramRoots } from "./util.mjs";
 
 /*类型判断工具*/
 const hasOwn = Object.prototype.hasOwnProperty;
@@ -609,26 +610,21 @@ function mavenInstallDirs() {
 	return installs.sort().reverse();
 }
 
-/*macOS / Linux 查找 Maven：MVN_BIN -> MAVEN_HOME -> 常见安装目录 -> PATH -> 项目自带的 mvnw*/
-function findPosixMaven() {
-	const explicit = firstExisting([
-		process.env.MVN_BIN,
-		process.env.MAVEN_HOME ? path.join(process.env.MAVEN_HOME, "bin", "mvn") : ""
-	]);
-	if (explicit) return explicit;
-	const installed = firstExisting(mavenInstallDirs().map(function (dir) {
-		return path.join(dir, "bin", "mvn");
-	}).concat([
-		"/opt/homebrew/opt/maven/bin/mvn",
-		"/usr/local/opt/maven/bin/mvn",
-		"/usr/share/maven/bin/mvn"
-	]));
-	if (installed) return installed;
-	if (canRun("mvn", ["-v"])) return "mvn";
-	/*项目自带的 mvnw：ZIP 下载或从 Windows 拷贝到 Linux/macOS 可能丢失可执行位，启动前补回*/
-	const mvnw = path.resolve(mainPath, SETTINGS.backendLang.java.dir, "mvnw");
-	ensureExecutable(mvnw);
-	return mvnw;
+/*macOS / Linux 系统 Maven 所在目录：MVN_BIN -> MAVEN_HOME -> 常见安装目录 -> PATH（便携版由 ensureMavenHome 优先处理）*/
+function findPosixMavenHome() {
+	const bins = [];
+	if (process.env.MVN_BIN) bins.push(process.env.MVN_BIN);
+	if (process.env.MAVEN_HOME) bins.push(path.join(process.env.MAVEN_HOME, "bin", "mvn"));
+	for (const dir of mavenInstallDirs()) bins.push(path.join(dir, "bin", "mvn"));
+	bins.push("/opt/homebrew/opt/maven/bin/mvn", "/usr/local/opt/maven/bin/mvn", "/usr/share/maven/bin/mvn");
+	const fromPath = findInPath(process.env, "mvn");
+	if (fromPath) bins.push(fromPath);
+	for (const bin of bins) {
+		if (!isFile(bin)) continue;
+		const home = path.dirname(path.dirname(bin));
+		if (isMavenHome(home)) return home;
+	}
+	return "";
 }
 
 /* ── Windows 上直接启动 Maven（不经过 .cmd 批处理）────────────────────────────
@@ -718,13 +714,8 @@ function findMavenHomeIn(dir, depth) {
 	return "";
 }
 
-/*没有系统 Maven 时把 Maven 下载解压到 runtime/java/maven-<版本>，全程走 Node + 系统 tar，不执行批处理脚本*/
-async function ensureWindowsMavenHome(backendCwd) {
-	const system = findWindowsMavenHome();
-	if (system) return system;
-	const maven = mavenLayout(backendCwd);
-	if (isMavenHome(maven.home)) return maven.home;
-
+/*没有 Maven 时把便携版下载解压到 runtime/java/maven-<版本>，全程走 Node + 系统 tar，不执行批处理脚本*/
+async function downloadPortableMaven(maven) {
 	fs.mkdirSync(path.dirname(maven.home), { recursive: true });
 	const staging = path.join(runtimeRoot, "java", "cache", "tmp", ".maven-download-" + process.pid);
 	fs.rmSync(staging, { recursive: true, force: true });
@@ -758,6 +749,15 @@ async function ensureWindowsMavenHome(backendCwd) {
 	} finally {
 		fs.rmSync(staging, { recursive: true, force: true });
 	}
+}
+
+/*Maven 目录：runtime/java/maven-<版本> 便携版优先（与 JDK 并列），其次系统 Maven，都没有就下载便携版*/
+async function ensureMavenHome(backendCwd) {
+	const maven = mavenLayout(backendCwd);
+	if (isMavenHome(maven.home)) return maven.home;
+	const system = isWin ? findWindowsMavenHome() : findPosixMavenHome();
+	if (system) return system;
+	return downloadPortableMaven(maven);
 }
 
 function findJavaExe(javaEnv) {
@@ -919,23 +919,24 @@ const BACKENDS = Object.assign(Object.create(null), {
 				"-Dspring-boot.run.arguments=--server.port=" + backendPort,
 				"spring-boot:run"
 			];
-			if (isWin) {
-				/*不走 mvnw.cmd / mvn.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
-				let mavenDist;
-				try {
-					mavenDist = await ensureWindowsMavenHome(backendCwd);
-				} catch (error) {
-					console.error("[java] " + error.message);
-					shutdown(1);
-					return;
-				}
-				run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenDist, backendCwd, mavenArgs),
-					withTempEnv(javaEnv, cache.tmp), backendCwd);
-			} else {
-				/*-B 关闭 Maven 的交互式传输进度，-Dstyle.color=never 去掉颜色码，方便把下载日志压成一行进度*/
-				const posixArgs = ["-B", "-Dstyle.color=never"].concat(mavenArgs);
-				run("java", findPosixMaven(), posixArgs, withTempEnv(javaEnv, cache.tmp), backendCwd, pipeMavenOutput);
+			const env = withTempEnv(javaEnv, cache.tmp);
+			let mavenHome;
+			try {
+				mavenHome = await ensureMavenHome(backendCwd);
+			} catch (error) {
+				console.error("[java] " + error.message);
+				shutdown(1);
+				return;
 			}
+			if (isWin) {
+				/*不走 mvn.cmd / mvnw.cmd：批处理收到 Ctrl+C 会让 cmd.exe 弹出“终止批处理操作吗(Y/N)?”*/
+				run("java", findJavaExe(javaEnv), mavenJavaArgs(javaEnv, mavenHome, backendCwd, mavenArgs), env, backendCwd);
+				return;
+			}
+			/*-B 关闭 Maven 的交互式传输进度，-Dstyle.color=never 去掉颜色码，方便把下载日志压成一行进度*/
+			const mvn = path.join(mavenHome, "bin", "mvn");
+			ensureExecutable(mvn);
+			run("java", mvn, ["-B", "-Dstyle.color=never"].concat(mavenArgs), env, backendCwd, pipeMavenOutput);
 		}
 	},
 	csharp: {
