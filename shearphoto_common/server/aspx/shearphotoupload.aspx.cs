@@ -383,7 +383,7 @@ namespace shearphoto.Aspx
                     "宽和高不能超过 " + limit.ToString(CultureInfo.InvariantCulture) + "px（当前 " +
                     info.Width.ToString(CultureInfo.InvariantCulture) + "x" +
                     info.Height.ToString(CultureInfo.InvariantCulture) +
-                    "），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
+                    "），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致");
             }
             if (options.Proportions.Count > 0 && !options.AcceptsProportion(info.Width, info.Height))
             {

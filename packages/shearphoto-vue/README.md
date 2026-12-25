@@ -36,8 +36,8 @@ import { shearphoto } from "shearphoto-vue";
 const photoRef = ref(null);
 const options = {
 	uploadUrl: "/api/shearphoto",
-	outputSizes: [250, 100, 50],
-	HTML5Effects: true
+	saveImgDimension: [250, 100, 50],
+	isEffects: true
 };
 const onComplete = (serverdata) => {
 	console.log(serverdata);

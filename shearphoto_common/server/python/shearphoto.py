@@ -348,7 +348,7 @@ class shearphoto(object):
         if limit > 0 and (info["width"] > limit or info["height"] > limit):
             self._file_error(
                 index,
-                "宽和高不能超过 %dpx（当前 %dx%d），请检查前端 outputSizes 是否与后端 upMaxWH 一致"
+                "宽和高不能超过 %dpx（当前 %dx%d），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致"
                 % (limit, info["width"], info["height"])
             )
         if self.proportions:

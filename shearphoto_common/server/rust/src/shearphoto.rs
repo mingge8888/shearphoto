@@ -337,7 +337,7 @@ impl shearphoto {
         }
         if limit > 0 && (info.width > limit || info.height > limit) {
             return Err(at(format!(
-                "宽和高不能超过 {}px（当前 {}x{}），请检查前端 outputSizes 是否与后端 upMaxWH 一致",
+                "宽和高不能超过 {}px（当前 {}x{}），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致",
                 limit, info.width, info.height
             )));
         }

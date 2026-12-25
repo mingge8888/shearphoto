@@ -187,7 +187,7 @@ upMaxCount: 3,
 
 - `0` 表示不限制张数。
 - 仅当 `upMaxWH` 是数字时生效；`upMaxWH` 是数组时由数组长度决定。
-- 前端 `outputSizes` 配了几项就提交几张，两边要一致。
+- 前端 `saveImgDimension` 配了几项就提交几张，两边要一致。
 
 #### `uploadMaxSize`：单张大小上限
 

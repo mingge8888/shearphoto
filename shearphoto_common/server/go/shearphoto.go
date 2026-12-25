@@ -390,7 +390,7 @@ func (s *shearphoto) validateFile(file uploadedFile, limit int) (imageInfo, erro
 	}
 	if limit > 0 && (info.width > limit || info.height > limit) {
 		return imageInfo{}, s.fileError(index,
-			"宽和高不能超过 %dpx（当前 %dx%d），请检查前端 outputSizes 是否与后端 upMaxWH 一致",
+			"宽和高不能超过 %dpx（当前 %dx%d），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致",
 			limit, info.width, info.height)
 	}
 	if len(s.proportions) > 0 {

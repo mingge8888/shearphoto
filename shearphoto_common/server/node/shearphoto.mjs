@@ -399,7 +399,7 @@ let shearphoto = class shearphoto {
 			throw this._fileError(
 				index,
 				"宽和高不能超过 " + limit + "px（当前 " + info.width + "x" + info.height +
-				"），请检查前端 outputSizes 是否与后端 upMaxWH 一致"
+				"），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致"
 			);
 		}
 		if (this.proportions.length) {

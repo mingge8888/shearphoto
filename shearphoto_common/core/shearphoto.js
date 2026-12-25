@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0.18 正式版
+ *  shearphoto 3.0.19 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -32,13 +32,14 @@ const CORE_BASE = (function() {
 	return "";
 })();
 /*__shearphoto_esm_base_end__*/
-/*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js 时同步升级*/
-const WORKER_VERSION = "3.0.18";
+/*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动 shearphoto-effects*.js / shearphoto-gif.js / shearphoto-heic*.js / shearphoto-ua.js 时同步升级*/
+const WORKER_VERSION = "3.0.19";
 /*插件包与依赖文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
 const PLUGIN_FILES = {
 	effects: "shearphoto-effects.js",
 	gif: "shearphoto-gif.js",
 	heic: "shearphoto-heic.js",
+	ua: "shearphoto-ua.js",
 	effectWorker: "shearphoto-gif-effects-worker.js",
 	heicWorker: "shearphoto-heic-worker.js",
 	langDir: "lang/"
@@ -49,11 +50,13 @@ const PLUGIN_VERSION_QUERY = "?v=" + WORKER_VERSION;
 const MIN_SCOPE_WIDTH = 140;
 /*预览格之间的间隔：CSS 与排列计算共用同一个值*/
 const PREVIEW_GAP = 10;
+/*预览区与截图区的左间距：宽度计算与 DOM 内联边距共用*/
+const PREVIEW_MARGIN = 8;
 /*预览单格宽高上限占容器可用宽度的比例*/
 const PREVIEW_MAX_RATIO = 0.3;
 /*完成界面图片间距：与 CSS 的 gap 同值，用于算出图片行总宽，判断要不要横向滚动*/
 const COMPLETE_GAP = 10;
-/*单张图显示长边的上限：用户把 outputSizes 设得离谱时（如 25000）先压到这里，
+/*单张图显示长边的上限：用户把 saveImgDimension 设得离谱时（如 25000）先压到这里，
   避免一张图就把界面撑破；各档之间的大小关系仍保留，用户能看出是不同尺寸*/
 const COMPLETE_MAX_SIZE = 320;
 /*单张图显示尺寸的下限：宽高都不小于这个值，太小的图看不见。
@@ -132,7 +135,7 @@ function isPlainObject(value) {
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/shearphoto.css，改完执行 npm run css:merge；标记之间由脚本生成，勿手改*/
 /*__shearphoto_css_start__*/
-const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;--shearphoto-preview-border: 2px;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview a{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round a{border-radius:50%}.shearphoto-preview a img{position:relative;will-change:transform}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-root{visibility:hidden;--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-selectbox{background-color:#e6e6e6;background:var(--shearphoto-checker);position:absolute;z-index:180;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-scope.shearphoto-select-mode,.shearphoto-widget.shearphoto-effects-off .shearphoto-scope,.shearphoto-widget:not(.shearphoto-mobile).shearphoto-completed .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{height:74px;width:224px;opacity:0;position:absolute;cursor:pointer}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:0 18px 0 20px;gap:10px;height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:nowrap;font-size:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget .shearphoto-selectbox form{display:contents}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 74px}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava{grid-area:save}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);border:1px solid #0d93c6;box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none;background-color:#e6e6e6;background:var(--shearphoto-checker);overflow:hidden;position:relative;z-index:50;border:1px solid #CCC;float:left;border-radius:0 8px 8px 0;-ms-touch-action:none;touch-action:none}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51}.shearphoto-scope .shearphoto-bigimg img{will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;bottom:-5px;cursor:nw-resize;display:block;height:8px;opacity:.5;overflow:hidden;position:absolute;right:-5px;width:8px;z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:-5px;cursor:ne-resize;left:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:-5px;cursor:n-resize;left:50%;margin-left:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{cursor:e-resize;margin-top:-5px;right:-5px;top:50%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{cursor:e-resize;left:-5px;margin-top:-5px;top:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-no-resize .shearphoto-handle{display:none}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:-5px 0 0 -5px}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;font-size:12px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg, transparent);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{color:#fff;display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8);box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;font-size:12px;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative;-ms-touch-action:none;touch-action:none}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0;width:100%;height:100%}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width, 124px);box-sizing:border-box;max-width:var(--shearphoto-effects-max-width, none);display:none;float:left;border:1px solid rgba(255,255,255,.1);border-right:0;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);box-shadow:0 8px 24px #0f141c2e;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%;--shearphoto-preview-border: 1px}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;position:absolute;left:50%;top:0;transform:translate(-50%);width:100%!important;max-width:var(--shearphoto-mobile-select-width, 100%)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 56px;width:168px;height:56px;padding:0 10px 0 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-selectimage input{width:100%;height:100%;left:0;top:0}@media(max-width:280px){.shearphoto-mobile .shearphoto-effects{display:none!important}}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%!important;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%;box-sizing:border-box}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width, 104px))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible;touch-action:none}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width, 104px);float:none;width:var(--shearphoto-effects-width, 104px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid rgba(255,255,255,.08);border-radius:10px;box-shadow:0 6px 18px #0f141c29}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-mobile .shearphoto-effects a.Aclick{background:#0e9bd1;color:#fff;font-weight:600}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none!important}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;margin:0 0 0 8px!important;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width, 100%);width:var(--shearphoto-mobile-row-width, 100%)!important;max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset, 0px)!important;padding:21px 0 0}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;width:auto;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{flex:1 1 auto;min-width:0;max-width:none;height:40px;min-height:40px;margin:2px 0 0;touch-action:none}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;touch-action:none;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;width:100%;height:8px;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{grid-area:save;gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;flex:0 1 auto;min-width:112px;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{left:50%;right:auto;top:50%;width:auto;max-width:100%;max-height:30vh;max-height:30dvh;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-photoalbum ul{grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;padding:0 10px;font-size:12px}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto!important;order:1}.shearphoto-mobile .shearphoto-shearbar{order:2}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto!important}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;flex:0 0 100%;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none!important}";
+const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;--shearphoto-preview-border: 2px;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview a{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round a{border-radius:50%}.shearphoto-preview a img{position:relative;will-change:transform}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-root{visibility:hidden;--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-selectbox{background-color:#e6e6e6;background:var(--shearphoto-checker);position:absolute;z-index:180;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-widget.shearphoto-effects-off .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{height:74px;width:224px;opacity:0;position:absolute;cursor:pointer}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:0 18px 0 20px;gap:10px;height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:nowrap;font-size:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget .shearphoto-selectbox form{display:contents}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 74px}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava{grid-area:save}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);border:1px solid #0d93c6;box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none;background-color:#e6e6e6;background:var(--shearphoto-checker);overflow:hidden;position:relative;z-index:50;float:left;border-radius:0 8px 8px 0}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51}.shearphoto-scope .shearphoto-bigimg img{will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;bottom:-5px;cursor:nw-resize;display:block;height:8px;opacity:.5;overflow:hidden;position:absolute;right:-5px;width:8px;z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:-5px;cursor:ne-resize;left:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:-5px;cursor:n-resize;left:50%;margin-left:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{cursor:e-resize;margin-top:-5px;right:-5px;top:50%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:-5px;top:-5px}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{cursor:e-resize;left:-5px;margin-top:-5px;top:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-no-resize .shearphoto-handle{display:none}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:-5px 0 0 -5px}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;font-size:12px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg, transparent);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{color:#fff;display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8);box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;font-size:12px;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0;width:100%;height:100%}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width, 124px);max-width:var(--shearphoto-effects-max-width, none);display:none;float:left;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%;--shearphoto-preview-border: 1px}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;position:absolute;left:50%;top:0;transform:translate(-50%);width:100%!important;max-width:var(--shearphoto-mobile-select-width, 100%)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 56px;width:168px;height:56px;padding:0 10px 0 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-selectimage input{width:100%;height:100%;left:0;top:0}@media(max-width:280px){.shearphoto-mobile .shearphoto-effects{display:none!important}}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%!important;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width, 104px))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width, 104px);float:none;width:var(--shearphoto-effects-width, 104px);overflow-y:auto;-webkit-overflow-scrolling:touch}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-mobile .shearphoto-effects a.Aclick{background:#0e9bd1;color:#fff;font-weight:600}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none!important}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width, 100%);width:var(--shearphoto-mobile-row-width, 100%)!important;max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset, 0px)!important;padding:21px 0 0}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;width:auto;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{flex:1 1 auto;min-width:0;max-width:none;height:40px;min-height:40px;margin:2px 0 0}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;width:100%;height:8px;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{grid-area:save;gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;flex:0 1 auto;min-width:112px;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{left:50%;right:auto;top:50%;width:auto;max-width:100%;max-height:30vh;max-height:30dvh;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-photoalbum ul{grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;padding:0 10px;font-size:12px}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto!important;order:1}.shearphoto-mobile .shearphoto-shearbar{order:2}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto!important}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;flex:0 0 100%;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none!important}";
 /*__shearphoto_css_end__*/
 let cssInjected = false;
 /*注入一次即可：多实例、多次 init 共用同一份样式*/
@@ -204,6 +207,7 @@ const LANG = Object.assign(Object.create(null), {
 		"error.heic.decoderBroken": "HEIC 解码器返回异常",
 		"error.heic.convert": "HEIC 图片转换失败",
 		"error.gif.libLoad": "GIF 编解码库加载失败",
+		"error.ua.load": "UA 设备判断插件加载失败",
 		"error.file.unsupported": "当前浏览器不支持读取文件",
 		"error.file.read": "文件读取失败",
 		"error.gif.unsupported": "当前浏览器不支持读取 GIF",
@@ -262,7 +266,7 @@ const LANG = Object.assign(Object.create(null), {
 		"error.init.invalid": "shearphoto: init 参数无效",
 		"error.init.duplicated": "shearphoto: 实例已初始化，如需重新初始化请先调用 destroy()",
 		"error.init.destroyed": "shearphoto: 实例已销毁，请重新 new shearphoto",
-		"error.init.outputSizes": "shearphoto: init 必须配置 outputSizes（输出尺寸上限数组，例如 [250, 100, 50]）",
+		"error.init.saveImgDimension": "shearphoto: init 必须配置 saveImgDimension（输出尺寸上限数组，例如 [250, 100, 50]）",
 		"error.upload.unsupported": "shearphoto: 当前浏览器不支持 HTML5 上传，请升级浏览器",
 		"error.init.containerScope": "shearphoto: 缺少 container 或 scope 对象",
 		"error.upload.noUrl": "请先在 init 的 uploadUrl 中配置截图接口地址，或调用时传入",
@@ -840,6 +844,8 @@ function bindLoadError(obj, onLoad, onError) {
 /*拖拽按下公共前导：阻止默认行为、过滤双指/空触点、记录事件模式与起点坐标。
   返回 null 表示本次按下应忽略；active=false 表示非左键需走结束流程*/
 function dragGestureStart(this_, event) {
+	/*保存期间不启动裁剪拖动，不拦截默认行为，页面仍可正常滚动*/
+	if (this_._saving) return null;
 	const mold = dragEventMold(event);
 	preventDefaultEvent(event);
 	/*双指手势交给 bindPinch，异常空触点直接忽略*/
@@ -1097,8 +1103,8 @@ function subtractImageTypes(allowed, exclude) {
 }
 
 /*输出尺寸上限数组：每项表示一张图的宽和高上限，0 表示该张不限制；数组长度就是输出数量。
-  init 已校验 outputSizes 非空，这里只做数值归一化，不再准备默认值*/
-function normalizeOutputSizes(value) {
+  init 已校验 saveImgDimension 非空，这里只做数值归一化，不再准备默认值*/
+function normalizeSaveImgDimension(value) {
 	let list;
 	const result = [];
 	let i;
@@ -1115,8 +1121,8 @@ function normalizeOutputSizes(value) {
 	return result;
 }
 
-/*按 outputSizes 顺序计算每档目标尺寸；每档独立计算，不受顺序影响*/
-function planOutputSizes(baseW, baseH, limits, pair) {
+/*按 saveImgDimension 顺序计算每档目标尺寸；每档独立计算，不受顺序影响*/
+function planSaveImgDimension(baseW, baseH, limits, pair) {
 	const plan = [];
 	let i;
 	let limit;
@@ -1176,9 +1182,9 @@ function resolveSaveUrl(arg, uploadUrl) {
 	return url || arg.uploadUrl;
 }
 
-/*按 outputSizes 顺序执行：目标尺寸相同才复用，和顺序无关*/
+/*按 saveImgDimension 顺序执行：目标尺寸相同才复用，和顺序无关*/
 function runOutputLimits(limits, baseW, baseH, pair, produce, done) {
-	const plan = planOutputSizes(baseW, baseH, limits, pair);
+	const plan = planSaveImgDimension(baseW, baseH, limits, pair);
 	const outputs = [];
 	const generated = Object.create(null);
 	let index = 0;
@@ -1271,18 +1277,6 @@ const BUILTIN_SUBMIT_FIELDS = Object.assign(Object.create(null), {
 	shearphotop: true,
 	upImg: true
 });
-
-function calcSmallerSize(width, height, ratio) {
-	if (width < 1) {
-		width = 1;
-		height = Math.round(1 / ratio);
-	}
-	if (height < 1) {
-		height = 1;
-		width = Math.round(ratio);
-	}
-	return [width, height];
-}
 
 function isBlobOrFile(value) {
 	const type = objectToString.call(value);
@@ -1409,7 +1403,7 @@ function applyFrozenGifFrame(instance, image, frozen) {
 		return inputUrl || false;
 	}
 	const oldSource = html5.originalSource;
-	/*撤销旧 GIF 的临时 blob URL（dataURL GIF / afterLoad / 本地转码生成）；远端 http(s) 原地址不撤销*/
+	/*撤销旧 GIF 的临时 blob URL（dataURL GIF / 本地转码生成）；远端 http(s) 原地址不撤销*/
 	if (html5.originalObjectUrl) revokeBlobUrl(URLFun, oldSource);
 	/*兜底：若旧 _gifUrl 仍指向另一个 blob: 地址，也一并撤销（正常 detachGifAnimation 已清空）*/
 	const oldGifUrl = instance._gifUrl;
@@ -1450,7 +1444,7 @@ function encodeCanvasBlob(html5, instance, canvas, success, fail) {
 	const width = canvas.width,
 		height = canvas.height,
 		type = html5.ImagesType,
-		quality = instance.arg.HTML5Quality;
+		quality = instance.arg.saveImgQuality;
 
 	function fallback() {
 		try {
@@ -1492,29 +1486,37 @@ function gcdInt(a, b) {
 	return a || 1;
 }
 
+/*比例对写入指定对象：未传入时新建，高频路径可复用对象*/
+function writeRatioPair(out, a, b) {
+	if (!out) return { a: a, b: b };
+	out.a = a;
+	out.b = b;
+	return out;
+}
+
 /*配置比例转约分整数对：在分母上限内找误差不超过容差的最简分数，找不到则保留浮点比例*/
-function ratioPairFromNumber(p) {
+function ratioPairFromNumber(p, out) {
 	for (let d = 1; d <= RATIO_PAIR_MAX_DENOMINATOR; d++) {
 		const n = Math.round(p * d);
 		if (n > 0 && Math.abs(p * d - n) <= RATIO_PAIR_EPSILON * d) {
 			const g = gcdInt(n, d);
-			return { a: n / g, b: d / g };
+			return writeRatioPair(out, n / g, d / g);
 		}
 	}
-	return { a: p, b: 1 };
+	return writeRatioPair(out, p, 1);
 }
 
 /*规范比例对：配置了锁定比例取配置值，自由比例取截框整数外框约分；宽高无效时按 1:1*/
-function resolveRatioPair(proportion, frameW, frameH) {
+function resolveRatioPair(proportion, frameW, frameH, out) {
 	const p = safeParseFloat(proportion);
-	if (p > 0 && isFinite(p)) return ratioPairFromNumber(p);
+	if (p > 0 && isFinite(p)) return ratioPairFromNumber(p, out);
 	frameW = Math.round(safeParseFloat(frameW) || 0);
 	frameH = Math.round(safeParseFloat(frameH) || 0);
 	if (frameW > 0 && frameH > 0) {
 		const g = gcdInt(frameW, frameH);
-		return { a: frameW / g, b: frameH / g };
+		return writeRatioPair(out, frameW / g, frameH / g);
 	}
-	return { a: 1, b: 1 };
+	return writeRatioPair(out, 1, 1);
 }
 
 /*从 sendArray 取比例对：优先用采样写入的 RW/RH；外部构造的 sendArray 按 P 或 IW:IH 推导*/
@@ -1535,6 +1537,120 @@ function fitSizeFromBase(baseW, baseH, pair, limit) {
 	longSide = Math.max(1, Math.round(longSide));
 	const shortSide = Math.max(1, Math.round(longSide * shortPart / longPart));
 	return wide ? [longSide, shortSide] : [shortSide, longSide];
+}
+
+/*是否双图模式：原图与压缩预览分离，保存时需把预览坐标映射到原图坐标*/
+function hasSeparateOriginal(html5) {
+	return !!(html5 && html5.separateOriginal && html5.originalSource &&
+		html5.originalWidth > 0 && html5.originalHeight > 0);
+}
+
+/*读取当前截框/图片显示状态，写入预览坐标系裁剪参数；CoordinateData 与 cropChange 共用同一份几何口径*/
+function readCropSend(instance, send, pairOut) {
+	const arg = instance.arg;
+	const proportion = arg.proportional[0];
+	const formW = instance.formAllW;
+	const formH = instance.formAllH;
+	const rotate = SEND_ROTATION_MAP[instance.rotate] || instance.rotate;
+	const coordScale = instance.ImgOWidth / (rotate % 180 === 0 ? instance.ImgWidth : instance.ImgHeight);
+	const pair = resolveRatioPair(proportion, formW, formH, pairOut);
+	let x = Math.round((Math.abs(instance.ImgDomL) - instance.Border) * coordScale);
+	let y = Math.round((Math.abs(instance.ImgDomT) - instance.Border) * coordScale);
+	const img = arg.ImgMain;
+	const form = arg.form;
+	let longCss = Math.max(formW, formH);
+	let scale = coordScale;
+	/*未旋转时按实际渲染尺寸换算，避免外部 CSS 缩放图片导致输出宽高偏差*/
+	if (rotate === 0 && img && form && isFunction(img.getBoundingClientRect) && isFunction(form.getBoundingClientRect)) {
+		const imgRect = img.getBoundingClientRect();
+		const formRect = form.getBoundingClientRect();
+		if (imgRect.width > 0 && imgRect.height > 0 && formRect.width > 0 && formRect.height > 0) {
+			scale = instance.ImgOWidth / imgRect.width;
+			x = Math.round((formRect.left - imgRect.left) * scale);
+			y = Math.round((formRect.top - imgRect.top) * scale);
+			longCss = Math.max(formRect.width, formRect.height);
+		}
+	}
+	const size = fitSizeFromBase(longCss * scale, longCss * scale, pair, 0);
+	send.R = rotate;
+	send.X = x;
+	send.Y = y;
+	send.IW = size[0];
+	send.IH = size[1];
+	send.P = proportion;
+	send.RW = pair.a;
+	send.RH = pair.b;
+	return send;
+}
+
+/*把预览坐标系裁剪参数映射到原图坐标系；target 传入时复用对象*/
+function mapCropSend(send, previewWidth, baseWidth, pair, target) {
+	const scale = baseWidth / (previewWidth || send.IW);
+	const size = fitSizeFromBase(send.IW * scale, send.IH * scale, pair, 0);
+	const out = target || {};
+	out.R = send.R;
+	out.X = Math.round(send.X * scale);
+	out.Y = Math.round(send.Y * scale);
+	out.IW = size[0];
+	out.IH = size[1];
+	out.P = send.P;
+	out.RW = pair.a;
+	out.RH = pair.b;
+	return out;
+}
+
+/*GIF 保存映射：预览工作图坐标 → 原始 GIF 坐标，与 cropChange 共用 mapCropSend；尺寸缺失时保持原坐标兜底*/
+function mapGifCropSend(send, previewWidth, sourceWidth, pair, target) {
+	if (!(previewWidth > 0) || !(sourceWidth > 0)) {
+		target = target || {};
+		target.R = send.R;
+		target.X = send.X;
+		target.Y = send.Y;
+		target.IW = send.IW;
+		target.IH = send.IH;
+		target.P = send.P;
+		target.RW = send.RW;
+		target.RH = send.RH;
+		return target;
+	}
+	return mapCropSend(send, previewWidth, sourceWidth, pair, target);
+}
+
+/*按保存画布的旋转映射反推原图坐标系下的裁剪矩形，结果直接写入 image 参数对象*/
+function writeCropRect(send, baseWidth, baseHeight, image) {
+	const width = send.IW;
+	const height = send.IH;
+	let cropWidth;
+	let cropHeight;
+	let left;
+	let top;
+	if (send.R === 90) {
+		left = baseWidth - send.Y - height;
+		top = send.X;
+		cropWidth = height;
+		cropHeight = width;
+	} else if (send.R === 180) {
+		left = baseWidth - send.X - width;
+		top = baseHeight - send.Y - height;
+		cropWidth = width;
+		cropHeight = height;
+	} else if (send.R === 270) {
+		left = send.Y;
+		top = baseHeight - send.X - width;
+		cropWidth = height;
+		cropHeight = width;
+	} else {
+		left = send.X;
+		top = send.Y;
+		cropWidth = width;
+		cropHeight = height;
+	}
+	cropWidth = clampRange(cropWidth, 1, baseWidth);
+	cropHeight = clampRange(cropHeight, 1, baseHeight);
+	image.cropWidth = cropWidth;
+	image.cropHeight = cropHeight;
+	image.cropX = clampRange(left, 0, baseWidth - cropWidth);
+	image.cropY = clampRange(top, 0, baseHeight - cropHeight);
 }
 
 /*释放静态图的全部原图/预览对象地址与真身引用；只处理静态图字段，GIF 的 BOLBID/_gifUrl 由 releaseGifSource 管*/
@@ -1594,6 +1710,9 @@ function releaseGifSource(instance) {
 	instance._gifSource = false;
 	instance._gifUrl = false;
 	instance._gifRemoteUrl = false;
+	instance._gifOriginalWidth = 0;
+	instance._gifOriginalHeight = 0;
+	instance._gifPreviewPackage = false;
 }
 
 /*主图换 Blob 地址：同一个 Blob 直接复用已有 BOLBID，避免同图重新建 URL/重新解码；换了 Blob 才撤销旧的*/
@@ -1712,7 +1831,7 @@ function applyOriginDelivery(html5, delivery) {
 const openImageSource = async function(options) {
 	const instance = options.instance, html5 = options.html5, arg = options.arg || {},
 		source = options.source,
-		zip = options.zip !== undefined ? options.zip : arg.HTML5ZIP,
+		zip = options.zip !== undefined ? options.zip : arg.loadImgZip,
 		info = ImageSource.detect(source, options.mime),
 		/*data: 形式不走 HEIC 特判（按普通图尝试解码）*/
 		isHeicSource = info.isHeic && info.kind !== "data",
@@ -1786,7 +1905,7 @@ const openImageSource = async function(options) {
 	};
 	/*
 	 * 静态图统一交付：原图 File/Blob 是唯一真身（零拷贝，只建 1 个 objectURL）；
-	 * HTML5ZIP 判定命中压缩时，额外产出唯一 1 份 previewBlob 与其 objectURL。
+	 * loadImgZip 判定命中压缩时，额外产出唯一 1 份 previewBlob 与其 objectURL。
 	 */
 	const deliverStatic = async function(blob, sourceMime, targetType, keepOriginal) {
 		if (!isBlobOrFile(blob)) { fail(REASON_ZIP); return; }
@@ -1814,9 +1933,9 @@ const openImageSource = async function(options) {
 			previewUrl: originUrl,
 			separateOriginal: false
 		};
-		/*未开启 HTML5ZIP 且需要保留原图：纯直通，内存里只有这一份原图*/
+		/*未开启 loadImgZip 且需要保留原图：纯直通，内存里只有这一份原图*/
 		if (!zip && keepOriginal) { deliver(delivery, originUrl); return; }
-		/*需要探测尺寸：HTML5ZIP 压缩判定 / 强制静态 GIF 转码*/
+		/*需要探测尺寸：loadImgZip 压缩判定 / 强制静态 GIF 转码*/
 		let measured;
 		try { measured = await measure(originUrl); } catch (error) {
 			releaseDelivery(delivery, html5);
@@ -1828,8 +1947,8 @@ const openImageSource = async function(options) {
 		delivery.width = width;
 		delivery.height = height;
 		const maxOut = isArray(zip) && isNumber(zip[0]) && zip[0] > 0 ? zip[0] : 0;
-		/*质量口径：HTML5ZIP=false 时 quality 走 0.85；数组未给质量时取 defaults.HTML5ZIP[1]*/
-		const quality = isArray(zip) ? (isNumber(zip[1]) ? zip[1] : window.shearphoto.defaults.HTML5ZIP[1]) : 0.85;
+		/*质量口径：loadImgZip=false 时 quality 走 0.85；数组未给质量时取 defaults.loadImgZip[1]*/
+		const quality = isArray(zip) ? (isNumber(zip[1]) ? zip[1] : window.shearphoto.defaults.loadImgZip[1]) : 0.85;
 		/*拍照预览只用于编辑展示：配置 quality=1 重编码可能比原图更大，按调用方上限收敛预览质量*/
 		const encodeQuality = isNumber(options.previewQuality) && options.previewQuality > 0 && quality > options.previewQuality ?
 			options.previewQuality : quality;
@@ -1897,7 +2016,7 @@ const openImageSource = async function(options) {
 		let pngBlob;
 		try { pngBlob = await decodeHeic(blob); } catch (error) { fail(REASON_CONVERT, error); return; }
 		if (blocked()) return;
-		/*原图包 = 转出的 PNG Blob；HTML5ZIP 决定是否再压缩预览*/
+		/*原图包 = 转出的 PNG Blob；loadImgZip 决定是否再压缩预览*/
 		await deliverStatic(pngBlob, (pngBlob && pngBlob.type) || "image/png",
 			saveImgMime(heicForced, "image/png"), options.originalBlob !== null);
 	}
@@ -1923,6 +2042,7 @@ const openImageSource = async function(options) {
 			instance._gifUrl = objectUrl; html5.BOLBID = objectUrl;
 		}
 		setPreviewPackage(html5, blob || file, objectUrl);
+		instance._gifPreviewPackage = blob || file;
 		done(objectUrl, false);
 	}
 	try {
@@ -1983,16 +2103,16 @@ const openImageSource = async function(options) {
 /*
  * ImageSource：图片读取 / 解码统一入口。
  * 本地文件、Blob、base64、远端地址、HEIC、GIF 都先在这里归一成同一份来源描述，
- * 再走同一条「读取 → HTML5ZIP → 记录原图基准」管线；Stage 只接收可加载的地址。
+ * 再走同一条「读取 → loadImgZip → 记录原图基准」管线；Stage 只接收可加载的地址。
  *
  * open(options):
  *   instance     剪切实例（GIF 动画源等实例级状态需要）
  *   html5        剪切实例的 HTML5 对象
- *   arg          实例配置（saveImgType / HTML5ZIP）
+ *   arg          实例配置（saveImgType / loadImgZip）
  *   source       File / Blob / 字符串地址
  *   mime         来源 MIME；省略时从 source 或扩展名推断
  *   type         目标输出 MIME
- *   zip          HTML5ZIP 参数；省略时取 arg.HTML5ZIP
+ *   zip          loadImgZip 参数；省略时取 arg.loadImgZip
  *   originalBlob 需要保留的原图；null 表示不保留（强制静态 GIF）；省略时保留源本身
  *   direct       true 时不写 pendingDelivery，交付对象直接交给 success 回调（远端压缩场景）
  *   keepGif      true 时 GIF 走动画管线（本地文件导入）
@@ -2128,7 +2248,7 @@ function applyStageRotation(this_, IfRotate, ImgMain, rotate) {
 
 /*
  * StageSource：Stage 取图分流。
- * 已归一的地址在这里决定解码方式：远端 GIF 先压缩、普通远端图按 HTML5ZIP 压缩、
+ * 已归一的地址在这里决定解码方式：远端 GIF 先压缩、普通远端图按 loadImgZip 压缩、
  * 其余直接交给 Image 解码。只写 image.src 与实例的取图状态，不碰裁剪、保存与特效。
  */
 const StageSource = {
@@ -2146,7 +2266,7 @@ const StageSource = {
 			image.src = src;
 		}
 		if (instance._gifRemoteUrl) {
-			compressGifSource(instance, arg.HTML5ZIP, function(blob) {
+			compressGifSource(instance, arg.loadImgZip, function(blob) {
 				if (!alive()) return;
 				if (blob) {
 					const URLFun = html5.URL || window.URL;
@@ -2159,6 +2279,7 @@ const StageSource = {
 						instance._gifUrl = objectUrl;
 						html5.BOLBID = objectUrl;
 						setPreviewPackage(html5, blob, objectUrl);
+						instance._gifPreviewPackage = blob;
 						assign(objectUrl);
 						return;
 					}
@@ -2167,8 +2288,8 @@ const StageSource = {
 			});
 			return;
 		}
-		/*普通 URL 图片按 HTML5ZIP 压缩；blob/data 预览、GIF、HEIC 直接解码*/
-		if (arg.HTML5ZIP && !isGifUrl(relatImgUrl) && !isHeicUrl(relatImgUrl) &&
+		/*普通 URL 图片按 loadImgZip 压缩；blob/data 预览、GIF、HEIC 直接解码*/
+		if (arg.loadImgZip && !isGifUrl(relatImgUrl) && !isHeicUrl(relatImgUrl) &&
 			!/^(blob|data):/i.test(String(relatImgUrl)) && isFunction(window.fetch)) {
 			let urlType = instance.getImageType(relatImgUrl);
 			if (urlType !== "image/png" && urlType !== "image/webp") urlType = "image/jpeg";
@@ -2261,9 +2382,13 @@ const Uploader = {
 	/*本地保存分支：createLocalSaveResults 回调即完成结果，不再多包一层 Promise*/
 	saveLocal: function(instance, session, outputs) {
 		const failLocal = function(error) {
-			if (session.settled || session.token !== instance._saveToken) return;
+			if (session.settled || session.token !== instance._saveToken) {
+				releaseSavePayload(session);
+				return;
+			}
 			session.settled = true;
 			instance.endSaving();
+			releaseSavePayload(session);
 			const fallbackText = t("error.save.localFailed");
 			notifySaveError(instance, "SAVE_LOCAL_ERROR", fallbackText, error, t("error.prefix") + (error && error.message ? error.message : fallbackText));
 		};
@@ -2272,13 +2397,15 @@ const Uploader = {
 				/*回调回来复查：期间可能已换图或取消保存，过期结果地址立即撤销*/
 				if (session.settled || session.token !== instance._saveToken) {
 					revokeObjectUrls(local.urls);
+					releaseSavePayload(session);
 					return;
 				}
 				session.settled = true;
 				instance.endSaving();
+				releaseSavePayload(session);
 				releaseLocalResults(instance);
 				instance._localResultUrls = local.urls;
-				finishSaveSuccess(instance, session, local.results);
+				finishSaveSuccess(instance, local.results);
 			}, failLocal);
 		} catch (error) {
 			failLocal(error);
@@ -2309,6 +2436,7 @@ const Uploader = {
 			if (!session.settled) {
 				session.settled = true;
 				instance.endSaving();
+				releaseSavePayload(session);
 				notifySaveError(instance, "SAVE_SEND_ERROR", t("error.save.sendFailed"), sendError);
 			}
 			return;
@@ -2316,6 +2444,7 @@ const Uploader = {
 		if (carryState === false && !session.settled && session.token === instance._saveToken) {
 			session.settled = true;
 			instance.endSaving();
+			releaseSavePayload(session);
 			notifySaveError(instance, "SAVE_SEND_ERROR", t("error.save.sendFailed"), null);
 		}
 	},
@@ -2331,9 +2460,13 @@ const Uploader = {
 
 /*上传成功：校验后端 JSON、业务错误与数组结构后走统一完成态*/
 function handleUploadSuccess(instance, session, rawServerdata) {
-	if (session.settled || session.token !== instance._saveToken) return;
+	if (session.settled || session.token !== instance._saveToken) {
+		releaseSavePayload(session);
+		return;
+	}
 	session.settled = true;
 	instance.endSaving();
+	releaseSavePayload(session);
 	const serverdata = window.shearphoto.JsonString.StringToJson(rawServerdata);
 	if (serverdata === false) {
 		notifySaveError(instance, "SAVE_BAD_RESPONSE", t("error.save.badResponse"), null);
@@ -2355,14 +2488,18 @@ function handleUploadSuccess(instance, session, rawServerdata) {
 	}
 	/*上传成功显示的是后端结果地址，释放上一轮本地保存遗留的结果图地址*/
 	releaseLocalResults(instance);
-	finishSaveSuccess(instance, session, serverdata);
+	finishSaveSuccess(instance, serverdata);
 }
 
 /*上传网络失败：0/504/505 或响应体为空都按“没收到响应”提示*/
 function handleUploadFailure(instance, session, code, text) {
-	if (session.settled || session.token !== instance._saveToken) return;
+	if (session.settled || session.token !== instance._saveToken) {
+		releaseSavePayload(session);
+		return;
+	}
 	session.settled = true;
 	instance.endSaving();
+	releaseSavePayload(session);
 	/*0/504/505 为完全没收到响应；非 2xx 但响应体为空（如静态服务器对 POST 返回 405）同样视为服务端没返回数据；
 	  只有后端真正返回了内容（错误页、报错 JSON 等）才用统一保存失败文案*/
 	const noResponse = code === 0 || code === 504 || code === 505 ||
@@ -2370,11 +2507,11 @@ function handleUploadFailure(instance, session, code, text) {
 	notifySaveError(instance, "SAVE_NETWORK_ERROR", t("error.save.network"), code, noResponse ? t("error.save.noResponse") : t("error.save.failed"));
 }
 
-/*载入压缩参数：[最大边, 质量]；false 表示不缩放；非法值回退 defaults.HTML5ZIP，不再重复写默认值*/
-function normalizeHTML5ZIP(value) {
+/*载入压缩参数：[最大边, 质量]；false 表示不缩放；非法值回退 defaults.loadImgZip，不再重复写默认值*/
+function normalizeLoadImgZip(value) {
 	let maxEdge;
 	let quality;
-	const fallback = window.shearphoto.defaults.HTML5ZIP;
+	const fallback = window.shearphoto.defaults.loadImgZip;
 	if (value === false) return false;
 	if (isArray(value) && value.length) {
 		maxEdge = safeParseFloat(value[0]);
@@ -2388,10 +2525,10 @@ function normalizeHTML5ZIP(value) {
 	return fallback.slice(0);
 }
 
-/*输出质量：限制在 0~1；非法值回退 defaults.HTML5Quality*/
+/*输出质量：限制在 0~1；非法值回退 defaults.saveImgQuality*/
 function normalizeQuality(value) {
 	const quality = safeParseFloat(value);
-	if (!isFinite(quality)) return window.shearphoto.defaults.HTML5Quality;
+	if (!isFinite(quality)) return window.shearphoto.defaults.saveImgQuality;
 	return Math.min(1, Math.max(0, quality));
 }
 
@@ -2442,8 +2579,8 @@ function resolveMaxSize(instance) {
 	const rotate = isQuarterTurn(instance && instance.rotate);
 	let max;
 	if (isAutoMax(arg)) {
-		if (!(boxW > 0) && arg.scope) boxW = arg.scope.offsetWidth - 2;
-		if (!(boxH > 0) && arg.scope) boxH = arg.scope.offsetHeight - 2;
+		if (!(boxW > 0) && arg.scope) boxW = arg.scope.offsetWidth;
+		if (!(boxH > 0) && arg.scope) boxH = arg.scope.offsetHeight;
 		if (!(boxW > 0) || !(boxH > 0)) return null;
 		boxW = Math.round(boxW);
 		boxH = Math.round(boxH);
@@ -2853,45 +2990,35 @@ function fitPreviewToSpace(sizes, available, limit, previewBorder) {
 /*设定尺寸本身占满可用宽度（例如 100% / auto）时的排版：
    预览换列取决于截图区高度，截图区高度又取决于预览宽度，从设定高度起算，迭代到尺寸稳定。
    先按设定高度初排，再按最终高度收尾；只缩不放，保证预览占位和截图区预留宽度一致*/
-function fitPreviewScope(options) {
-	const pixels = options.pixels;
-	const baseWidth = options.baseWidth;
-	const baseHeight = options.baseHeight;
-	const containerWidth = options.containerWidth;
-	const chromeWidth = options.chromeWidth;
-	const previewBorder = options.previewBorder;
-	const budget = Math.max(0, containerWidth - chromeWidth - MIN_SCOPE_WIDTH);
-	let limit = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth)).height;
-	let layout = false;
-	let size = false;
-	let preview = false;
+function fitPreviewScope(pixels, baseWidth, baseHeight, containerWidth, chromeWidth, previewBorder) {
+	let layout;
+	let size;
+	let preview;
 	let sizes;
 	let next;
 	if (!pixels || !pixels.length) return { preview: [], size: false, layout: false };
+	const budget = Math.max(0, containerWidth - chromeWidth - MIN_SCOPE_WIDTH);
+	let limit = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth)).height;
 	for (let pass = 0; pass < 4; pass++) {
 		sizes = clonePreview(pixels);
 		layout = shrinkPreviewToWidth(sizes, budget, limit, previewBorder);
-		if (!layout) return { preview: [], size: false, layout: false };
 		preview = sizes;
 		size = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth - layout.width));
 		if (size.height === limit) break;
 		limit = size.height;
 	}
 	/*收尾：按最终高度重新排列并按新宽度重算，沿用上一轮的尺寸继续缩，重复到尺寸稳定*/
-	if (layout && size) {
-		for (let pass = 0; pass < 6; pass++) {
-			layout = shrinkPreviewToWidth(sizes, budget, size.height, previewBorder);
-			if (!layout) break;
-			preview = sizes;
-			next = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth - layout.width));
-			if (next.width === size.width && next.height === size.height) {
-				size = next;
-				break;
-			}
+	for (let pass = 0; pass < 6; pass++) {
+		layout = shrinkPreviewToWidth(sizes, budget, size.height, previewBorder);
+		preview = sizes;
+		next = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth - layout.width));
+		if (next.width === size.width && next.height === size.height) {
 			size = next;
+			break;
 		}
+		size = next;
 	}
-	return { preview: preview || [], size: size, layout: layout };
+	return { preview: preview, size: size, layout: layout };
 }
 
 /*预览尺寸是否已是像素：每一项都必须是「宽高两个纯整数且为正数」。
@@ -2958,7 +3085,6 @@ function syncPreviewDom(instance, arg) {
 		preview.isW = [];
 		preview.isH = [];
 		preview.domWidth = 0;
-		preview.parentNodes = false;
 		/*释放旧预览节点与参数引用，共享 handle/close_ 自动退回基础分支*/
 		preview._arg = false;
 		preview._main = false;
@@ -2990,6 +3116,12 @@ function syncPreviewDom(instance, arg) {
   source 保持原样（Blob / File / base64 / URL），这里只存引用，不做编码或格式转换*/
 function setPreviewPackage(html5, source, url) {
 	if (!html5 || !url) return;
+	const pack = html5.previewPackage;
+	if (pack) {
+		pack.source = source || url;
+		pack.url = url;
+		return;
+	}
 	html5.previewPackage = {
 		source: source || url,
 		url: url
@@ -3002,29 +3134,25 @@ function ensurePreviewPackage(html5, url) {
 	if (!html5.previewPackage || html5.previewPackage.url !== url) setPreviewPackage(html5, url, url);
 }
 
-/*当前预览图包：地址对得上返回记录的 Blob / File / base64 / URL，对不上时原样返回当前预览地址。
-  地址优先用 run 记录的原始字符串，避免 ImgMain.src 把相对地址解析成绝对地址*/
-function currentPreviewPackage(instance) {
-	const list = instance && instance.runImgUrl;
+/*当前预览图包：地址对得上返回记录的 Blob / File / base64 / URL，对不上时原样返回当前预览地址*/
+function currentPreviewPackage(instance, url) {
 	const img = instance && instance.arg && instance.arg.ImgMain;
 	const pack = instance && instance.HTML5 && instance.HTML5.previewPackage;
-	const url = (list && isString(list[0]) && list[0]) ||
-		(img && isString(img.src) && img.src) || false;
 	if (pack) {
 		if (pack.url === url) return pack.source;
 		/*压缩后的预览地址可能只写在 ImgMain.src 上（如远端 GIF），同样按地址匹配*/
 		if (img && pack.url === img.src) return pack.source;
 	}
-	return url;
+	return url || false;
 }
 
 /*当前原图包：优先压缩前记录的原图，其次 GIF 原文件/原地址；没有独立原图时与预览图包是同一张图*/
-function currentOriginalPackage(instance) {
+function currentOriginalPackage(instance, previewPackage) {
 	const html5 = instance && instance.HTML5;
 	if (html5 && html5.originalPackage) return html5.originalPackage;
 	if (instance && instance._gifSource) return instance._gifSource;
 	if (instance && instance._gifRemoteUrl) return instance._gifRemoteUrl;
-	return currentPreviewPackage(instance);
+	return previewPackage;
 }
 
 /*“原图”特效：直接切回真原图，不重新编码、不写特效缓存。
@@ -3043,66 +3171,168 @@ function restoreOriginalPreview(instance) {
 	return true;
 }
 
-/*事件是否有监听器：没有监听器时跳过昂贵的裁剪数据计算*/
-function hasEventListener(instance, name) {
-	const list = instance && instance._events && instance._events[`ev:${name}`];
-	return !!(list && list.length);
+/*截图框变化钩子缓存复位：清空去重键，并释放基准图描述里持有的图包引用*/
+function resetCropHookState(instance) {
+	const crop = instance._cropHookCrop;
+	const image = instance._cropHookImage;
+	const rect = instance._cropHookRect;
+	instance._cropHookKey = false;
+	if (crop) {
+		crop.left = crop.top = crop.width = crop.height = 0;
+	}
+	if (rect) {
+		rect.cropWidth = rect.cropHeight = rect.cropX = rect.cropY = 0;
+	}
+	if (image) {
+		image.cropWidth = image.cropHeight = image.cropX = image.cropY = image.originalWidth = image.originalHeight = 0;
+		image.rotate = 0;
+		image.effectName = "";
+		image.previewPackage = false;
+		image.originalPackage = false;
+	}
 }
 
-/*截图框变化钩子：拖动、拉伸、双指缩放、旋转、布局变化都会汇总到这里。
+/*截图框变化钩子：拖动、拉伸、图片缩放、旋转、切换特效和布局变化都会汇总到这里。
   同一组截框/图片数据只触发一次，避免一次操作里多个调用点重复回调*/
 function notifyCropChange(instance) {
 	const arg = instance && instance.arg;
-	let scale;
 	let last;
 	let crop;
 	let image;
-	if (!instance || !arg) return;
-	if (!isFunction(arg.cropChange) && !hasEventListener(instance, "cropChange")) return;
+	let rect;
+	let html5;
+	let baseWidth;
+	let baseHeight;
+	let previewUrl;
+	let effectName;
+	let rotate;
+	let hasOriginal;
+	let hasGifOriginal;
+	let send;
+	let pair;
+	let baseSend;
+	let optionHook;
+	let listeners;
+	let previewPackage;
+	let originalPackage;
+	let cropLeft;
+	let cropTop;
+	let len;
+	let i;
+	if (!instance || !instance._cropHookActive || !arg) return;
 	/*整段布局（如 resizeLayout）会多次写截框，这里只在最终状态统一触发一次*/
 	if (instance._cropQuiet) return;
 	if (!(instance.ImgWidth > 0) || !(instance.ImgHeight > 0) || !(instance.formAllW > 0) || !(instance.formAllH > 0)) return;
-	/*逐项比较缓存：拖动/拉伸每帧都会走到这里，状态没变时不再拼数组和字符串*/
+	html5 = instance.HTML5;
+	/*画布剪裁的基准图尺寸与保存链一致：双图模式用原图尺寸，压缩 GIF 用原图尺寸，其余用当前工作图尺寸*/
+	hasOriginal = hasSeparateOriginal(html5);
+	hasGifOriginal = !hasOriginal && !!(instance._gifSource || instance._gifRemoteUrl) &&
+		instance._gifOriginalWidth > 0 && instance._gifOriginalHeight > 0;
+	if (hasOriginal) {
+		baseWidth = html5.originalWidth;
+		baseHeight = html5.originalHeight;
+	} else if (hasGifOriginal) {
+		baseWidth = instance._gifOriginalWidth;
+		baseHeight = instance._gifOriginalHeight;
+	} else {
+		baseWidth = instance.ImgOWidth;
+		baseHeight = instance.ImgOHeight;
+	}
+	if (!(baseWidth > 0) || !(baseHeight > 0)) return;
+	/*地址优先用 run 记录的原始字符串，避免 ImgMain.src 把相对地址解析成绝对地址*/
+	previewUrl = (instance.runImgUrl && isString(instance.runImgUrl[0]) && instance.runImgUrl[0]) ||
+		(arg.ImgMain && isString(arg.ImgMain.src) && arg.ImgMain.src) || "";
+	effectName = html5 && isString(html5._effectName) ? html5._effectName : "";
+	rotate = instance.rotate % 360;
+	if (!isFinite(rotate)) rotate = 0;
+	if (rotate < 0) rotate += 360;
+	/*高频钩子：复用几何对象，和 CoordinateData / buildStatic 共用同一套裁剪计算*/
+	send = instance._cropHookSend || (instance._cropHookSend = { R: 0, X: 0, Y: 0, IW: 0, IH: 0, P: 0, RW: 1, RH: 1 });
+	pair = instance._cropHookPair || (instance._cropHookPair = { a: 1, b: 1 });
+	readCropSend(instance, send, pair);
+	if (hasOriginal || hasGifOriginal) {
+		baseSend = instance._cropHookBaseSend || (instance._cropHookBaseSend = { R: 0, X: 0, Y: 0, IW: 0, IH: 0, P: 0, RW: 1, RH: 1 });
+		mapCropSend(send, instance.ImgOWidth, baseWidth, pair, baseSend);
+	} else {
+		baseSend = send;
+	}
+	rect = instance._cropHookRect || (instance._cropHookRect = { cropWidth: 0, cropHeight: 0, cropX: 0, cropY: 0 });
+	writeCropRect(baseSend, baseWidth, baseHeight, rect);
+	cropLeft = instance.formLeft - instance.ImgMainL;
+	cropTop = instance.formTop - instance.ImgMainT;
+	previewPackage = currentPreviewPackage(instance, previewUrl);
+	originalPackage = currentOriginalPackage(instance, previewPackage);
+	/*逐项比较最终输出：几何/旋转/特效/图包任一变化才触发，复用同一数组不逐帧分配*/
 	last = instance._cropHookKey;
 	if (last &&
-		last[0] === instance.formLeft && last[1] === instance.formTop &&
+		last[0] === cropLeft && last[1] === cropTop &&
 		last[2] === instance.formAllW && last[3] === instance.formAllH &&
-		last[4] === instance.ImgDomL && last[5] === instance.ImgDomT &&
-		last[6] === instance.ImgWidth && last[7] === instance.ImgHeight &&
-		last[8] === instance.ImgOWidth && last[9] === instance.ImgOHeight &&
-		last[10] === instance.rotate) return;
-	instance._cropHookKey = [
-		instance.formLeft, instance.formTop, instance.formAllW, instance.formAllH,
-		instance.ImgDomL, instance.ImgDomT, instance.ImgWidth, instance.ImgHeight,
-		instance.ImgOWidth, instance.ImgOHeight, instance.rotate
-	];
-	scale = instance.ImgOWidth / (instance.rotate % 180 === 0 ? instance.ImgWidth : instance.ImgHeight);
-	if (!isFinite(scale) || scale <= 0) scale = 1;
-	crop = {
-		left: instance.formLeft,
-		top: instance.formTop,
-		width: instance.formAllW,
-		height: instance.formAllH
-	};
-	image = {
-		width: instance.ImgOWidth,
-		height: instance.ImgOHeight,
-		left: Math.round((Math.abs(instance.ImgDomL) - instance.Border) * scale),
-		top: Math.round((Math.abs(instance.ImgDomT) - instance.Border) * scale),
-		cropWidth: Math.round(instance.formAllW * scale),
-		cropHeight: Math.round(instance.formAllH * scale),
-		displayWidth: instance.ImgWidth,
-		displayHeight: instance.ImgHeight,
-		/*预览图包 / 原图包：Blob 就是 Blob、base64 就是字符串、URL 就是地址，全部原样引用*/
-		previewPackage: currentPreviewPackage(instance),
-		originalPackage: currentOriginalPackage(instance)
-	};
-	try {
-		if (isFunction(arg.cropChange)) arg.cropChange.call(instance, crop, image);
-	} catch (error) {
-		/*钩子异常不影响截框流程*/
+		last[4] === rect.cropWidth && last[5] === rect.cropHeight &&
+		last[6] === rect.cropX && last[7] === rect.cropY &&
+		last[8] === baseWidth && last[9] === baseHeight &&
+		last[10] === rotate && last[11] === effectName &&
+		last[12] === previewPackage && last[13] === originalPackage &&
+		last[14] === previewUrl) return;
+	if (!last) last = instance._cropHookKey = new Array(15);
+	last[0] = cropLeft;
+	last[1] = cropTop;
+	last[2] = instance.formAllW;
+	last[3] = instance.formAllH;
+	last[4] = rect.cropWidth;
+	last[5] = rect.cropHeight;
+	last[6] = rect.cropX;
+	last[7] = rect.cropY;
+	last[8] = baseWidth;
+	last[9] = baseHeight;
+	last[10] = rotate;
+	last[11] = effectName;
+	last[12] = previewPackage;
+	last[13] = originalPackage;
+	last[14] = previewUrl;
+	/*高频钩子：复用同一份参数对象，原地更新字段，不逐帧新建副本*/
+	crop = instance._cropHookCrop || (instance._cropHookCrop = { left: 0, top: 0, width: 0, height: 0 });
+	image = instance._cropHookImage || (instance._cropHookImage = {
+		cropWidth: 0, cropHeight: 0, cropX: 0, cropY: 0,
+		originalWidth: 0, originalHeight: 0, effectName: "", rotate: 0,
+		previewPackage: false, originalPackage: false
+	});
+	/*crop 相对图片显示区域；ImgMainL/ImgMainT 是显示图相对截图区容器的偏移*/
+	crop.left = cropLeft;
+	crop.top = cropTop;
+	crop.width = instance.formAllW;
+	crop.height = instance.formAllH;
+	image.cropWidth = rect.cropWidth;
+	image.cropHeight = rect.cropHeight;
+	image.cropX = rect.cropX;
+	image.cropY = rect.cropY;
+	image.originalWidth = baseWidth;
+	image.originalHeight = baseHeight;
+	image.rotate = rotate;
+	image.effectName = effectName;
+	/*预览图包 / 原图包：Blob 就是 Blob、base64 就是字符串、URL 就是地址，全部原样引用*/
+	image.previewPackage = previewPackage;
+	image.originalPackage = originalPackage;
+	optionHook = arg.cropChange;
+	if (isFunction(optionHook)) {
+		try {
+			optionHook.call(instance, crop, image);
+		} catch (error) {
+			/*钩子异常不影响截框流程*/
+		}
 	}
-	instance.emit("cropChange", crop, image);
+	/*option 回调里可能新注册监听器，分发前统一取一次*/
+	listeners = instance._events && instance._events["ev:cropChange"];
+	/*高频事件直接分发：避免 emit 的 arguments/监听数组复制分配；先取长度保持本轮快照语义*/
+	if (isArray(listeners)) {
+		len = listeners.length;
+		for (i = 0; i < len; i++) {
+			try {
+				listeners[i].call(instance, crop, image);
+			} catch (error) {
+				/*单个监听器异常不影响其他监听器和截框流程*/
+			}
+		}
+	}
 }
 
 /*非负数值配置：0 合法；非法值回退 defaults 中同名参数*/
@@ -3498,7 +3728,6 @@ function loadHeicDecoder(success, fail) {
 		file: PLUGIN_FILES.heic,
 		key: "heic",
 		id: "shearphoto-heic-decoder",
-		timeout: 20000,
 		error: t("error.heic.decoderLoad")
 	}).then(success, fail);
 }
@@ -3567,7 +3796,6 @@ function loadGifCodec() {
 		file: PLUGIN_FILES.gif,
 		key: "gif-lib",
 		id: "shearphoto-gif-lib",
-		timeout: 20000,
 		error: t("error.gif.libLoad")
 	});
 }
@@ -3577,8 +3805,8 @@ const EFFECT_CACHE_LIMIT = 3;
 
 /*特效缓存读取：命中即置为最新，常用特效不会被淘汰*/
 function effectCacheGet(cache, name) {
-	if (!cache.has(name)) return false;
 	const value = cache.get(name);
+	if (value === undefined) return false;
 	/*Map 按插入顺序迭代，删后重写即可移到最新*/
 	cache.delete(name);
 	cache.set(name, value);
@@ -3592,7 +3820,18 @@ function effectCachePut(cache, name, value) {
 	while (cache.size > EFFECT_CACHE_LIMIT) {
 		cache.delete(cache.keys().next().value);
 	}
-	return value;
+}
+
+/*特效缓存名快照：普通图与 GIF 共用同一份键集合口径*/
+function effectCacheNames(cache) {
+	return Array.from(cache.keys());
+}
+
+/*按名字批量删除缓存项：只删快照里记过的，保存后新加的结果保留*/
+function effectCacheDrop(cache, names) {
+	for (let i = 0; i < names.length; i++) {
+		cache.delete(names[i]);
+	}
 }
 
 const GifEngine = (function() {
@@ -3612,21 +3851,26 @@ const GifEngine = (function() {
 	function stateOf(instance) {
 		let state = STATES.get(instance);
 		if (!state) {
-		state = {
-			sourceKey: null,
-			sourceId: 0,
-			meta: null,
-			effectName: "",
-			effectToken: 0,
-			effectUrl: false,
-			effectFrames: null,
-			effectMeta: null,
-			/*特效结果缓存池：按名字存编码结果，最多留三个，与普通图片同一套规则*/
-			effects: new Map()
-		};
+			state = {
+				sourceKey: null,
+				sourceId: 0,
+				meta: null,
+				effectName: "",
+				effectToken: 0,
+				effectUrl: false,
+				effectFrames: null,
+				effectMeta: null,
+				/*特效结果缓存池：按名字存编码结果，最多留三个，与普通图片同一套规则*/
+				effects: new Map()
+			};
 			STATES.set(instance, state);
 		}
 		return state;
+	}
+	/*推进任务令牌：新预览、命中缓存和切回原图都会让旧任务立即失效*/
+	function nextEffectToken(state) {
+		state.effectToken = state.effectToken + 1;
+		return state.effectToken;
 	}
 	/*释放帧画布像素，避免大图常驻内存*/
 	function releaseFrames(frames) {
@@ -3643,12 +3887,12 @@ const GifEngine = (function() {
 		const urlApi = window.URL;
 		return urlApi && isFunction(urlApi.createObjectURL) ? urlApi.createObjectURL(blob) : "";
 	}
-	function revokeUrl(url) {
-		if (!url)
-			return;
-		const urlApi = window.URL;
-		if (urlApi && isFunction(urlApi.revokeObjectURL))
-			urlApi.revokeObjectURL(url);
+	/*释放当前生效特效占用的地址与帧画布，保留缓存池；换特效、命中缓存、切原图共用*/
+	function releaseCurrent(state) {
+		revokeBlobUrl(window.URL, state.effectUrl);
+		releaseFrames(state.effectFrames);
+		state.effectUrl = false;
+		state.effectFrames = null;
 	}
 	/*帧数 / 总像素上限校验：口径由编解码库提供，与 Worker 侧一致*/
 	function validateMeta(codec, meta, limits) {
@@ -3972,7 +4216,7 @@ const GifEngine = (function() {
 	/*特效预览：优先 Worker，返回预览地址并缓存全分辨率处理后帧供保存复用*/
 	function preview(instance, name, success, fail) {
 		const state = stateOf(instance);
-		const token = state.effectToken = state.effectToken + 1;
+		const token = nextEffectToken(state);
 		function alive() {
 			return token === state.effectToken && !instance._destroyed;
 		}
@@ -3999,7 +4243,9 @@ const GifEngine = (function() {
 					if (!alive())
 						return;
 					const frames = res.frames && res.frames.length ? framesFromRaw(res.frames) : [];
-					commit(state, name, new Blob([res.gif], { type: "image/gif" }), frames, res.meta, success);
+					if (!commit(state, name, new Blob([res.gif], { type: "image/gif" }), frames, res.meta, success)) {
+						fail(effectUnsupportedError(instance));
+					}
 				}, function(error) {
 					if (!alive())
 						return;
@@ -4016,15 +4262,20 @@ const GifEngine = (function() {
 	}
 	/*写入预览缓存：结果进缓存池（最多三个），当前生效项单独登记，保存时复用帧数据*/
 	function commit(state, name, blob, frames, meta, success) {
-		revokeUrl(state.effectUrl);
-		releaseFrames(state.effectFrames);
-		effectCachePut(state.effects, name, { blob: blob, meta: meta });
+		/*先成功创建 Blob 地址再替换当前特效：创建失败时释放本次帧数据并保留原状态*/
 		const url = createUrl(blob);
+		if (!url) {
+			releaseFrames(frames);
+			return false;
+		}
+		releaseCurrent(state);
+		effectCachePut(state.effects, name, { blob: blob, meta: meta });
 		state.effectUrl = url;
 		state.effectFrames = frames;
 		state.effectMeta = meta;
 		state.effectName = name;
-		success(url);
+		success(url, blob);
+		return true;
 	}
 	/*主线程兜底预览：解码、逐帧特效、编码全在本地完成*/
 	function previewMain(instance, name, token, success, fail) {
@@ -4071,7 +4322,9 @@ const GifEngine = (function() {
 						releaseFrames(processed);
 						return;
 					}
-					commit(state, name, new Blob([buffer], { type: "image/gif" }), processed, meta, success);
+					if (!commit(state, name, new Blob([buffer], { type: "image/gif" }), processed, meta, success)) {
+						abort(effectUnsupportedError(instance));
+					}
 				}, function(error) {
 					releaseFrames(processed);
 					abort(error);
@@ -4085,15 +4338,17 @@ const GifEngine = (function() {
 		const entry = effectCacheGet(state.effects, name);
 		if (!entry)
 			return false;
-		revokeUrl(state.effectUrl);
-		releaseFrames(state.effectFrames);
+		/*先拿到可用地址再切换当前状态：不支持 Blob URL 的环境保持原特效不被破坏*/
 		const url = createUrl(entry.blob);
+		if (!url)
+			return false;
+		nextEffectToken(state);
+		releaseCurrent(state);
 		state.effectUrl = url;
 		/*帧数据不入池：内存占用大，保存时按特效名重新应用即可*/
-		state.effectFrames = null;
 		state.effectMeta = entry.meta;
 		state.effectName = name;
-		success(url);
+		success(url, entry.blob);
 		return true;
 	}
 	/*切回原图：只清当前生效的特效项，缓存池与源解码缓存都保留*/
@@ -4101,10 +4356,8 @@ const GifEngine = (function() {
 		const state = instance ? STATES.get(instance) : null;
 		if (!state)
 			return;
-		revokeUrl(state.effectUrl);
-		releaseFrames(state.effectFrames);
-		state.effectUrl = false;
-		state.effectFrames = null;
+		nextEffectToken(state);
+		releaseCurrent(state);
 		state.effectMeta = null;
 		state.effectName = "";
 	}
@@ -4118,22 +4371,12 @@ const GifEngine = (function() {
 	/*池里现有的特效名：保存完成后按名字清掉保留的那一份*/
 	function effectNames(instance) {
 		const state = instance ? STATES.get(instance) : null;
-		const names = [];
-		if (!state)
-			return names;
-		state.effects.forEach(function (value, key) {
-			names.push(key);
-		});
-		return names;
+		return state ? effectCacheNames(state.effects) : [];
 	}
 	/*按名字删除池内条目：只删快照里记过的，保存后新加的特效结果保留*/
 	function dropEffectCache(instance, names) {
 		const state = instance ? STATES.get(instance) : null;
-		if (!state)
-			return;
-		for (let i = 0; i < names.length; i++) {
-			state.effects.delete(names[i]);
-		}
+		if (state) effectCacheDrop(state.effects, names);
 	}
 	/*彻底释放：换源或销毁时连缓存池一起清掉*/
 	function release(instance) {
@@ -4142,7 +4385,6 @@ const GifEngine = (function() {
 		const state = STATES.get(instance);
 		if (!state)
 			return;
-		state.effectToken = state.effectToken + 1;
 		clearCurrentEffect(instance);
 		state.effects.clear();
 		state.meta = null;
@@ -4152,9 +4394,8 @@ const GifEngine = (function() {
 	function originalUrl(instance) {
 		if (instance._gifUrl)
 			return instance._gifUrl;
-		const urlApi = window.URL;
-		if (instance._gifSource && urlApi && isFunction(urlApi.createObjectURL))
-			instance._gifUrl = urlApi.createObjectURL(instance._gifSource);
+		if (instance._gifSource)
+			instance._gifUrl = createUrl(instance._gifSource);
 		else if (instance._gifRemoteUrl)
 			instance._gifUrl = instance._gifRemoteUrl;
 		return instance._gifUrl || false;
@@ -4196,13 +4437,10 @@ const GifEngine = (function() {
 			const sourceId = sourceIdOf(instance);
 			async function saveWithWorker(meta) {
 				const previewW = instance.ImgOWidth || 0;
-				const coordScale = previewW > 0 ? meta.width / previewW : 1;
 				const pair = ratioPairOf(SendArry);
-				const cropX = Math.max(0, Math.round(SendArry.X * coordScale));
-				const cropY = Math.max(0, Math.round(SendArry.Y * coordScale));
-				const cropSize = fitSizeFromBase(SendArry.IW * coordScale, SendArry.IH * coordScale, pair, 0);
-				const cropW = cropSize[0];
-				const cropH = cropSize[1];
+				const cropSend = mapGifCropSend(SendArry, previewW, meta.width, pair);
+				const cropW = cropSend.IW;
+				const cropH = cropSend.IH;
 				const baseSize = getOutputSize(cropW, cropH, getBaseLimit(instance.arg, sizes), pair);
 				const tiers = [];
 				for (let i = 0; i < sizes.length; i++)
@@ -4210,7 +4448,7 @@ const GifEngine = (function() {
 				const res = await worker.gifSave({
 					sourceId: sourceId,
 					buffer: await readBuffer(),
-					crop: { X: cropX, Y: cropY, IW: cropW, IH: cropH },
+					crop: { X: Math.max(0, cropSend.X), Y: Math.max(0, cropSend.Y), IW: cropW, IH: cropH },
 					rotation,
 					tiers,
 					name: state.effectName || "",
@@ -4266,26 +4504,14 @@ const GifEngine = (function() {
 			const sourceW = meta.width || sourceFrames[0] && sourceFrames[0].canvas.width || 0;
 			const sourceH = meta.height || sourceFrames[0] && sourceFrames[0].canvas.height || 0;
 			const previewW = instance.ImgOWidth || 0;
-			const coordScale = sourceW > 0 && previewW > 0 ? sourceW / previewW : 1;
-			let cropW = SendArry.IW;
-			let cropH = SendArry.IH;
 			const pair = ratioPairOf(SendArry);
-			const cropSend = Object.assign({}, SendArry);
-			cropSend.RW = pair.a;
-			cropSend.RH = pair.b;
+			const cropSend = mapGifCropSend(SendArry, previewW, sourceW, pair);
+			let cropW = cropSend.IW;
+			let cropH = cropSend.IH;
 			let baseWidth = 0;
 			let baseHeight = 0;
 			let targetCanvas = null;
 			let targetCtx = null;
-			if (coordScale !== 1) {
-				const cropSize = fitSizeFromBase(SendArry.IW * coordScale, SendArry.IH * coordScale, pair, 0);
-				cropW = cropSize[0];
-				cropH = cropSize[1];
-				cropSend.X = Math.round(SendArry.X * coordScale);
-				cropSend.Y = Math.round(SendArry.Y * coordScale);
-				cropSend.IW = cropW;
-				cropSend.IH = cropH;
-			}
 			function cleanup() {
 				releaseFrames(baseFrames);
 				baseFrames = [];
@@ -4491,6 +4717,12 @@ function compressGifSource(instance, zip, done) {
 		const width = img.width,
 			height = img.height;
 		probe = null;
+		/*探测的是压缩前的原始 GIF；记录原图尺寸，压缩预览只用于显示*/
+		if (!(instance._gifOriginalWidth > 0 && instance._gifOriginalHeight > 0) &&
+			width > 0 && height > 0 && (instance._gifUrl || instance._gifRemoteUrl) === sourceUrl) {
+			instance._gifOriginalWidth = width;
+			instance._gifOriginalHeight = height;
+		}
 		if (!(width > 0 && height > 0) || (width <= maxEdge && height <= maxEdge)) {
 			done(false);
 			return;
@@ -4503,13 +4735,6 @@ function compressGifSource(instance, zip, done) {
 	probe.src = sourceUrl;
 }
 
-/*GIF 原图可加载地址*/
-function ensureGifUrl(instance) {
-	const url = GifEngine.originalUrl(instance);
-	if (url) return url;
-	if (instance._gifUrl) return instance._gifUrl;
-	return instance._gifRemoteUrl || false;
-}
 /*--------------------------GIF 能力接口结束-------------------------------------------------------------------------------*/
 
 /*--------------------------特效引擎接口开始-------------------------------------------------------------------------------*/
@@ -4791,26 +5016,12 @@ function renderEffectBitmap(bitmap, name, type, quality, success, fail, recover)
 /*--------------------------特效落地与管线开始-------------------------------------------------------------------------------*/
 /*面板点击、外部 API、GIF 预览三条入口共用同一套落地与提示，避免各写一遍*/
 
-/*换预览图：GIF 已就绪的地址与普通特效结果都走这里*/
-function showEffectUrl(instance, url) {
+/*换预览图：GIF 已就绪的地址与普通特效结果都走这里；packageSource 为当前预览图对应的内存包*/
+function showEffectUrl(instance, url, packageSource) {
 	const HTML5 = instance.HTML5;
 	HTML5.SetSrc(url, instance.arg.ImgMain, instance.preview.domimg);
 	instance.runImgUrl = [url, null, true];
-	setPreviewPackage(HTML5, url, url);
-}
-
-/*普通特效结果落地：结果恒为 Blob，写缓存、Blob 转地址、换图；返回 false 表示无效结果或浏览器不支持 Blob 地址*/
-function commitEffectResult(instance, result, name) {
-	const HTML5 = instance.HTML5;
-	if (!isBlobOrFile(result)) return false;
-	/*结果按名字缓存：同名覆盖并置为最新，最多留三个*/
-	effectCachePut(HTML5.effectCache, name, result);
-	const url = setMainImageSource(HTML5, result);
-	if (!url) return false;
-	HTML5.SetSrc(url, instance.arg.ImgMain, instance.preview.domimg);
-	instance.runImgUrl = [url, null, true];
-	setPreviewPackage(HTML5, result, url);
-	return true;
+	setPreviewPackage(HTML5, packageSource || url, url);
 }
 
 /*特效回滚上下文：面板路径带高亮节点，外部 API 路径没有面板高亮，只回滚特效名*/
@@ -4854,14 +5065,19 @@ function failEffectTip(instance, error, options) {
 	instance.pointhandle(3000, options.flag || 0, error && error.message ? error.message : instanceT(instance, options.fallback || "error.effect.load"), 0, TIP_COLORS.error, "#fff");
 }
 
-/*特效应用成功提示：面板与外部 API 共用一条文案*/
-function tipEffectApplied(instance, name, flag) {
+/*特效落地成功后的统一收尾：换图、解锁、提示与预览刷新；普通图与 GIF 共用*/
+function finishEffectApplied(instance, name, flag, url, packageSource) {
+	showEffectUrl(instance, url, packageSource);
+	setEffectBusy(instance, false);
 	instance.pointhandle(1500, flag || 0, instanceT(instance, "tip.effectApplied", { effect: instanceEffectName(instance, name) }), 3, TIP_COLORS.success, "#fff");
+	instance.refreshPreview();
 }
 
-/*切回原图成功提示*/
-function tipOriginalRestored(instance, flag) {
+/*切回原图成功后的统一收尾*/
+function finishOriginalRestored(instance, flag) {
+	setEffectBusy(instance, false);
 	instance.pointhandle(1500, flag || 0, instanceT(instance, "tip.originalRestored"), 3, TIP_COLORS.success, "#fff");
+	instance.refreshPreview();
 }
 
 /*
@@ -4872,9 +5088,9 @@ function tipOriginalRestored(instance, flag) {
 function applyEffectPipeline(instance, name, options) {
 	if (!isObject(options)) throw new TypeError("applyEffectPipeline options 必须是对象");
 	const HTML5 = instance.HTML5;
-	/*令牌与源图在进入管线时固定：换图后旧结果直接丢弃*/
-	const token = HTML5.effectToken;
+	/*每发起一次特效/原图/缓存切换都推进任务令牌：旧任务的迟到结果与失败一律丢弃*/
 	const source = HTML5.Images;
+	const token = HTML5.effectToken = HTML5.effectToken + 1;
 
 	function alive() {
 		return !instance._destroyed && token === HTML5.effectToken && HTML5.Images === source;
@@ -4882,15 +5098,19 @@ function applyEffectPipeline(instance, name, options) {
 
 	function apply(result) {
 		if (!alive()) return;
-		if (!commitEffectResult(instance, result, name)) {
-			failEffectTip(instance, new Error(instanceT(instance, "error.effect.unsupportedThis")), options);
+		const url = isBlobOrFile(result) ? setMainImageSource(HTML5, result) : false;
+		if (!url) {
+			failEffectTip(instance, effectUnsupportedError(instance), options);
 			return;
 		}
-		tipEffectApplied(instance, name, options.flag);
-		setEffectBusy(instance, false);
+		/*结果按名字缓存：同名覆盖并置为最新，最多留三个*/
+		effectCachePut(HTML5.effectCache, name, result);
+		finishEffectApplied(instance, name, options.flag, url, result);
 	}
 
 	const fail = function(error) {
+		/*换图或发起新特效后，旧任务的失败回调同样直接丢弃*/
+		if (!alive()) return;
 		failEffectTip(instance, error, options);
 	};
 
@@ -4900,8 +5120,7 @@ function applyEffectPipeline(instance, name, options) {
 			failEffectTip(instance, new Error(instanceT(instance, "error.effect.failed")), options);
 			return false;
 		}
-		setEffectBusy(instance, false);
-		tipOriginalRestored(instance, options.flag);
+		finishOriginalRestored(instance, options.flag);
 		return true;
 	}
 
@@ -4934,27 +5153,22 @@ function applyGifEffectPipeline(instance, name, options) {
 		failEffectTip(instance, error, failOptions);
 	}
 
-	function applyUrl(url) {
+	function applyUrl(url, blob) {
 		if (instance._destroyed) return;
-		showEffectUrl(instance, url);
-		setEffectBusy(instance, false);
-		tipEffectApplied(instance, name, options.flag);
+		finishEffectApplied(instance, name, options.flag, url, blob);
 	}
 
 	if (isOriginalEffect(name)) {
 		/*切回原图只清当前生效项：特效缓存池保留，切回同一特效时不必重算*/
 		GifEngine.clearCurrentEffect(instance);
-		const originalUrl = ensureGifUrl(instance);
+		const originalUrl = GifEngine.originalUrl(instance);
 		if (!originalUrl) {
-			restoreEffectState(options.ctx);
-			setEffectBusy(instance, false);
-			instance.pointhandle(3000, options.flag || 0, t("error.gif.released"), 0, TIP_COLORS.error, "#fff");
+			failEffectTip(instance, new Error(t("error.gif.released")), failOptions);
 			return false;
 		}
 		HTML5.BOLBID = originalUrl;
-		showEffectUrl(instance, originalUrl);
-		setEffectBusy(instance, false);
-		tipOriginalRestored(instance, options.flag);
+		showEffectUrl(instance, originalUrl, instance._gifPreviewPackage || originalUrl);
+		finishOriginalRestored(instance, options.flag);
 		return true;
 	}
 
@@ -4990,7 +5204,7 @@ function releaseLocalResults(instance) {
 	const urls = instance && instance._localResultUrls;
 	if (!isArray(urls)) return;
 	revokeObjectUrls(urls);
-	instance._localResultUrls = [];
+	urls.length = 0;
 }
 
 /*脱离后端保存：把裁剪结果转成模拟服务端返回的数组*/
@@ -5010,18 +5224,30 @@ function createLocalSaveResults(blobs, outputs, success, fail) {
 		revokeObjectUrls(urls);
 		urls = [];
 		results = [];
+		blobs = null;
+		outputs = null;
 	}
 
-	function error(message) {
+	function error(failure) {
 		if (failed) return;
 		failed = true;
 		cleanup();
-		fail(new Error(message || t("error.save.localFailed")));
+		fail(failure && failure.message ? failure : new Error(failure || t("error.save.localFailed")));
+	}
+
+	function createUrl(blob) {
+		try {
+			return URLFun.createObjectURL(blob);
+		} catch (failure) {
+			error(failure);
+			return false;
+		}
 	}
 
 	function assign(index, blob, width, height) {
 		if (failed) return;
-		const url = URLFun.createObjectURL(blob);
+		const url = createUrl(blob);
+		if (!url) return;
 		urls.push(url);
 		results[index] = {
 			ImgUrl: url,
@@ -5039,30 +5265,39 @@ function createLocalSaveResults(blobs, outputs, success, fail) {
 	}
 
 	for (let i = 0; i < blobs.length; i++) {
+		if (failed) return;
 		const index = i;
 		const blob = blobs[i];
 		const output = outputs[index];
 		if (output && output.blob === blob && output.width > 0 && output.height > 0) {
 			assign(index, blob, output.width, output.height);
+			if (failed) return;
 			continue;
 		}
-		const url = URLFun.createObjectURL(blob);
-		const image = new Image();
-		bindLoadError(image, function(img) {
-			const width = img.naturalWidth || img.width;
-			const height = img.naturalHeight || img.height;
-			if (isFunction(URLFun.revokeObjectURL)) URLFun.revokeObjectURL(url);
-			if (failed) return;
-			if (!width || !height) {
-				error(t("error.local.sizeRead"));
-				return;
-			}
-			assign(index, blob, width, height);
-		}, function() {
-			if (isFunction(URLFun.revokeObjectURL)) URLFun.revokeObjectURL(url);
-			error(t("error.local.read"));
-		});
-		image.src = url;
+		const url = createUrl(blob);
+		if (!url) return;
+		try {
+			const image = new Image();
+			bindLoadError(image, function(img) {
+				const width = img.naturalWidth || img.width;
+				const height = img.naturalHeight || img.height;
+				revokeBlobUrl(URLFun, url);
+				if (failed) return;
+				if (!width || !height) {
+					error(t("error.local.sizeRead"));
+					return;
+				}
+				assign(index, blob, width, height);
+			}, function() {
+				revokeBlobUrl(URLFun, url);
+				error(t("error.local.read"));
+			});
+			image.src = url;
+		} catch (failure) {
+			revokeBlobUrl(URLFun, url);
+			error(failure);
+			return;
+		}
 	}
 }
 
@@ -5439,7 +5674,7 @@ function measureLayoutWidth(info, mobileLayout) {
   固定像素宽度沿用原有读取方式，保持容器随组件外框撑开的原行为；
   info 已由调用方测好时直接复用，避免重复读 clientWidth 触发强制重排*/
 function getScopeContainerWidth(arg, widget, mobileLayout, info) {
-	const setting = mobileLayout ? arg.mobileScopeWidth : (arg._spBaseWidth !== undefined ? arg._spBaseWidth : arg.scopeWidth);
+	const setting = responsiveBaseWidth(arg, mobileLayout);
 	let measured = info;
 	let width;
 	if (isString(setting)) {
@@ -5519,6 +5754,13 @@ function getTipStyle(type) {
 	return TIP_STYLES[type] || TIP_STYLES.info;
 }
 
+/*保存结算后立即断开提交负载引用，避免 Blob / FormData 被会话闭包继续持有*/
+function releaseSavePayload(session) {
+	session.blobs = null;
+	session.submitData = null;
+	session.resultData = null;
+}
+
 /*保存失败统一出口：顶部错误提示 + fail 上报，避免每个失败分支重复两条语句*/
 function notifySaveError(instance, code, message, detail, tipText) {
 	instance.SendUserMsg(tipText || t("error.save.failed"), 5e3, 0, TIP_COLORS.error, "#fff", false);
@@ -5532,33 +5774,25 @@ function releaseEffectWorkerIfIdle() {
 
 /*释放特效结果缓存：结果能按名字重新算出来，释放后不影响保存输出*/
 function releaseEffectCache(instance) {
-	instance.HTML5.effectCache = new Map();
+	instance.HTML5.effectCache.clear();
 	GifEngine.clearEffectCache(instance);
 }
 
 /*特效缓存快照：记下池里现有的特效名，保存完成后按名字清掉这一份*/
 function snapshotEffectCache(instance) {
-	const names = [];
-	instance.HTML5.effectCache.forEach(function (value, key) {
-		names.push(key);
-	});
-	return names.concat(GifEngine.effectNames(instance));
+	return effectCacheNames(instance.HTML5.effectCache).concat(GifEngine.effectNames(instance));
 }
 
 /*按名字删除特效缓存条目：只删快照里记过的，保存后新加的特效结果保留*/
 function dropEffectCache(instance, names) {
-	const cache = instance.HTML5.effectCache;
-	for (let i = 0; i < names.length; i++) {
-		cache.delete(names[i]);
-	}
+	effectCacheDrop(instance.HTML5.effectCache, names);
 	GifEngine.dropEffectCache(instance, names);
 }
 
 /*保存成功收尾：complete 钩子、内置完成界面、complete 事件与资源释放都在这里*/
-function finishSaveSuccess(instance, session, serverdata) {
-	if (session.token !== instance._saveToken) return;
+function finishSaveSuccess(instance, serverdata) {
 	/*保存成功：隐藏工具栏；交互恢复由上传/本地保存分支在调用前统一完成*/
-	if (instance.arg && instance.arg.Shearbar) instance.arg.Shearbar.style.display = "none";
+	instance.arg.Shearbar.style.display = "none";
 	/*成功时先收起“正在处理”提示；自定义 complete 不调用 renderComplete 时也能清理*/
 	instance.pointhandle(-1, 0, "");
 	/*记录旧图片和地址引用：complete 钩子或事件里可能已经导入新图，不能误删或覆盖*/
@@ -5603,6 +5837,22 @@ function finishSaveSuccess(instance, session, serverdata) {
 	}
 }
 
+/*保存流程是否已被取消：事件/钩子中重选、销毁或再次保存都会让令牌失效；
+  取消时顺手释放本轮提交负载，旧请求不再持有 Blob / FormData*/
+function submitAborted(instance, session) {
+	if (instance.arg && !instance._destroyed && session.token === instance._saveToken) return false;
+	releaseSavePayload(session);
+	return true;
+}
+
+/*beforeSubmit 事件监听器或 option 返回 false 时统一取消提交*/
+function cancelSubmitByHook(instance, session) {
+	instance.endSaving();
+	releaseSavePayload(session);
+	tipWithLang(instance, "tip.submitCancelled", { duration: 1500, speed: 2, color: TIP_COLORS.info });
+	return false;
+}
+
 /*整理最终提交内容：ExtendSubmitData → beforeSubmit 事件 / 钩子 → upImg 解析 → Uploader.prepare。
   返回 false 表示取消提交、令牌失效或已上报错误，调用方不要再继续上传*/
 function buildSubmitPayload(instance, session, outputs) {
@@ -5610,22 +5860,33 @@ function buildSubmitPayload(instance, session, outputs) {
 	try {
 		/*交给钩子的就是最终提交内容，字段与后端接收的一致*/
 		session.submitData = instance.ExtendSubmitData(session.postArgs, outputs);
-		/*beforeSubmit 事件先通知，监听器可直接修改提交内容；取消提交仍由 init 钩子返回 false*/
-		instance.emit("beforeSubmit", session.submitData, instance);
-		if (isFunction(instance.arg.beforeSubmit)) {
+		/*beforeSubmit 事件先通知：监听器可直接修改提交内容，返回 false 可取消提交*/
+		const eventResult = instance.emit("beforeSubmit", session.submitData, instance);
+		if (submitAborted(instance, session)) return false;
+		if (eventResult === false) {
+			return cancelSubmitByHook(instance, session);
+		}
+		const beforeSubmit = instance.arg.beforeSubmit;
+		if (isFunction(beforeSubmit)) {
 			session.stage = "hook";
-			const hookResult = instance.arg.beforeSubmit(session.submitData, instance);
+			const hookResult = beforeSubmit.call(instance, session.submitData, instance);
+			/*钩子里重选、销毁或再次保存会取消本次提交，不再按返回值继续*/
+			if (submitAborted(instance, session)) return false;
 			if (hookResult === false) {
-				instance.endSaving();
-				tipWithLang(instance, "tip.submitCancelled", { duration: 1500, speed: 2, color: TIP_COLORS.info });
-				return false;
+				return cancelSubmitByHook(instance, session);
 			}
 			/*只有普通对象才替换提交内容；Promise、数组等返回值不参与替换，避免误用时提交空数据*/
 			if (isPlainObject(hookResult)) session.submitData = hookResult;
 		}
+		/*截图已生成就触发钩子；需要提交后端时再校验上传地址，未配置则不再继续准备和发送*/
+		if (!instance.arg.localSave && !session.saveUrl) {
+			instance.endSaving();
+			releaseSavePayload(session);
+			tipWithLang(instance, "error.upload.noUrl", { duration: 3e3, lang: "instance" });
+			instance.emitError("save", "SAVE_NO_UPLOAD_URL", instanceT(instance, "error.upload.noUrl"));
+			return false;
+		}
 		session.stage = "render";
-		/*钩子/外部操作可能已经重选或导入新图，旧保存直接作废*/
-		if (session.token !== instance._saveToken) return false;
 		/*钩子可以替换 upImg：单张 Blob/File，或多张数组；未替换时使用本次生成结果*/
 		const upImg = session.submitData.upImg;
 		finalBlobs = [];
@@ -5645,7 +5906,10 @@ function buildSubmitPayload(instance, session, outputs) {
 		session.blobs = finalBlobs;
 		session.resultData = Uploader.prepare(instance, session.sendArray, session.submitData, finalBlobs, instance.arg.localSave);
 	} catch (e) {
+		/*钩子内先重选/销毁再抛异常时按已取消处理，不再补报保存失败*/
+		if (submitAborted(instance, session)) return false;
 		instance.endSaving();
+		releaseSavePayload(session);
 		notifySaveError(instance, session.stage === "hook" ? "SAVE_HOOK_ERROR" : "SAVE_PROCESS_ERROR", t("error.crop.fatal"), e, t("error.crop.fatal.ascii"));
 		return false;
 	}
@@ -5704,7 +5968,7 @@ function executeSave(instance, saveToken, postArgs, saveUrl) {
 	};
 	if (instance._gifSource || instance._gifRemoteUrl) {
 		tipWithLang(instance, "tip.gifBuilding", { duration: 0, speed: 1, color: TIP_COLORS.wait, mark: true });
-		GifEngine.save(HTML5, sendArray, instance, instance.arg.outputSizes, function(outputs) {
+		GifEngine.save(HTML5, sendArray, instance, instance.arg.saveImgDimension, function(outputs) {
 			if (saveToken !== instance._saveToken) return;
 			submit(outputs);
 		}, function(error) {
@@ -5715,7 +5979,7 @@ function executeSave(instance, saveToken, postArgs, saveUrl) {
 		});
 		return;
 	}
-	HTML5.buildStatic(sendArray, instance, instance.arg.outputSizes, function(outputs) {
+	HTML5.buildStatic(sendArray, instance, instance.arg.saveImgDimension, function(outputs) {
 		if (saveToken !== instance._saveToken) return;
 		submit(outputs);
 	}, function(error) {
@@ -6078,12 +6342,27 @@ function setEffectBusy(instance, busy) {
 	}
 }
 
-/*特效栏当前是否真正显示；未显示时不占用移动端宽度，避免右侧留白。
-  同一次布局 pass 内可由调用方传入已算好的结果，避免重复 getComputedStyle 强制样式计算*/
-function effectsVisible(arg, visible) {
-	if (visible !== undefined) return visible;
+/*特效栏配置是否启用：PC 读 isEffects；移动端 mobileIsEffects 为 auto 时跟随 isEffects*/
+function effectsEnabled(arg, mobileLayout) {
+	if (!arg) return false;
+	if (mobileLayout === undefined) mobileLayout = arg.mobileUI;
+	if (mobileLayout && arg.mobileIsEffects !== "auto") return arg.mobileIsEffects === true;
+	return arg.isEffects !== false;
+}
+
+/*特效栏显示状态：只在值变化时写 DOM，显示时回到列表顶部*/
+function syncEffectsDisplay(arg, visible) {
+	const effects = arg && arg.Effects;
+	const display = visible ? "block" : "none";
+	if (!effects || effects.style.display === display) return;
+	effects.style.display = display;
+	if (visible) effects.scrollTop = 0;
+}
+
+/*特效栏当前是否真正显示；未显示时不占用移动端宽度，避免右侧留白*/
+function effectsVisible(arg, mobileLayout) {
 	const effects = arg.Effects;
-	if (arg.HTML5Effects === false || !effects || !effects.ownerDocument) return false;
+	if (!effectsEnabled(arg, mobileLayout) || !effects || !effects.ownerDocument) return false;
 	return window.getComputedStyle(effects, null).display !== "none";
 }
 
@@ -6110,7 +6389,7 @@ function syncMobileMetrics(arg, widget, visible) {
 		setMobileVar(widget, "--shearphoto-mobile-preview-offset", null);
 		return;
 	}
-	width = (effectsVisible(arg, visible) ? arg._spEffectsWidth : 0) + (safeParseFloat(arg.scopeWidth) || 0);
+	width = (visible ? arg._spEffectsWidth : 0) + (safeParseFloat(arg.scopeWidth) || 0);
 	setMobileVar(widget, "--shearphoto-mobile-row-width", width > 0 ? Math.round(width) + "px" : null);
 	previewWidth = safeParseFloat(arg._spPreviewAreaWidth) || 0;
 	setMobileVar(widget, "--shearphoto-mobile-preview-offset", previewWidth > 0 ? Math.round(previewWidth) + "px" : null);
@@ -6121,8 +6400,6 @@ function syncMobileMetrics(arg, widget, visible) {
 	setMobileVar(widget, "--shearphoto-mobile-select-width", selectWidth > 0 ? Math.round(selectWidth) + "px" : null);
 }
 
-/*特效栏宽度：auto 不写固定宽度，交给 CSS 由内容撑开；数字/百分比写像素变量。
-  状态没变就不写 DOM：auto 分支紧接着测量宽度，避免写完再读触发强制同步布局*/
 /*当前模式下的截图区基宽：移动端用 mobileScopeWidth，桌面用初始化时的 _spBaseWidth*/
 function responsiveBaseWidth(arg, mobileLayout) {
 	return mobileLayout ? arg.mobileScopeWidth : (arg._spBaseWidth !== undefined ? arg._spBaseWidth : arg.scopeWidth);
@@ -6200,7 +6477,7 @@ function probeDesktopAutoWidth(instance, arg, widget, containerWidth) {
 	let prevWidgetMaxWidth;
 	let probedWidth;
 	if (!root || !widget) return containerWidth;
-	targetOuter = isNumber(arg._spBaseWidth) && arg._spBaseWidth > 0 ? arg._spBaseWidth + 2 : 0;
+	targetOuter = isNumber(arg._spBaseWidth) && arg._spBaseWidth > 0 ? arg._spBaseWidth : 0;
 	if (instance._spDesktopOuter > targetOuter) targetOuter = instance._spDesktopOuter;
 	if (!(targetOuter > containerWidth)) return containerWidth;
 	rootStyle = root.style;
@@ -6257,9 +6534,10 @@ function finishResponsiveLayout(instance, effectsShown, scopeUnchanged) {
 	instance._updateAlbumScroll && instance._updateAlbumScroll();
 }
 
+/*特效栏宽度：auto 不写固定宽度，交给 CSS 由内容撑开；数字/百分比写像素变量。
+  状态没变就不写 DOM：auto 分支紧接着测量宽度，避免写完再读触发强制同步布局*/
 function syncEffectsWidth(arg, widget, visible) {
 	if (!arg || !widget) return;
-	if (visible === undefined) visible = effectsVisible(arg);
 	const auto = arg.effectsWidth === "auto";
 	const width = auto ? 0 : (arg._spEffectsWidth > 0 ? Math.round(arg._spEffectsWidth) : 0);
 	const state = (visible ? "1" : "0") + "|" + (auto ? "auto" : width);
@@ -6268,6 +6546,10 @@ function syncEffectsWidth(arg, widget, visible) {
 	arg._spEffectsWidthState = state;
 	/*特效栏关闭时截图区左侧没有相邻栏：加类名让四角统一圆角*/
 	visible ? removeClass(widget, "shearphoto-effects-off") : addClass(widget, "shearphoto-effects-off");
+	/*显隐切换会改截图区圆角，实际渲染尺寸缓存同步失效*/
+	if (arg._spInstance) {
+		arg._spInstance._scopeRenderedW = 0;
+	}
 	if (auto) {
 		setMobileVar(widget, "--shearphoto-effects-width", null);
 		addClass(widget, "shearphoto-effects-auto");
@@ -6308,13 +6590,13 @@ function syncShearbarCompact(bar, width) {
 	}
 }
 
-/*工具条宽度 = 特效区宽 + 截图区宽 + 2；语言切换只改特效区宽度时也要同步，
+/*工具条宽度 = 特效区宽 + 截图区宽；语言切换只改特效区宽度时也要同步，
    外层容器宽度一起更新，避免特效区和截图区因为总宽不够而换行到上下两行*/
 function syncShearbarWidth(arg, effectsShown) {
 	const bar = arg && arg.Shearbar;
 	const instance = arg && arg._spInstance;
 	const preview = instance && instance.preview;
-	const scopeWidth = safeParseFloat(arg && arg.scopeWidth) || 0;
+	let scopeWidth;
 	let previewShown;
 	let primary;
 	let root;
@@ -6322,34 +6604,38 @@ function syncShearbarWidth(arg, effectsShown) {
 	let rootWidth;
 	let effects;
 	let width;
+	let styleWidth;
 	if (!bar) return;
+	scopeWidth = safeParseFloat(arg.scopeWidth) || 0;
 	/*特效区宽度直接复用本轮布局结果，不再读取 offsetWidth 触发强制同步布局*/
 	effects = effectsShown ? arg._spEffectsWidth || 0 : 0;
-	width = effects + scopeWidth + 2;
-	if (bar.style.width !== width + "px") bar.style.width = width + "px";
+	width = effects + scopeWidth;
+	styleWidth = width + "px";
+	if (bar.style.width !== styleWidth) bar.style.width = styleWidth;
 	syncShearbarCompact(bar, width);
-	/*移动端外层宽度由断点布局接管，不写固定像素*/
-	if (arg.mobileUI || !arg.scope) return;
+	/*同步截图区外层宽度：有预览时 = 截图区 + 预览区 + 间距；移动端根节点仍由 CSS 100% 接管*/
+	if (!arg.scope) return;
 	primary = arg.scope.parentNode;
 	root = primary && primary.parentNode;
 	if (!primary || !root) return;
-	/*预览显示时外层宽度 = 截图区 + 预览区 + 间隔；预览关闭时只留截图区边框*/
+	/*预览显示时外层宽度 = 截图区 + 预览区 + 间距*/
 	previewShown = preview && preview.dom && preview.dom.style.display !== "none";
-	primaryWidth = scopeWidth + (previewShown ? preview.domWidth + 10 : 2);
-	/*预览关闭时 primary 已经含了截图区边框，根容器不再重复加 2*/
-	rootWidth = previewShown ? primaryWidth + effects + 2 : primaryWidth + effects;
-	if (primary.style.width !== primaryWidth + "px") primary.style.width = primaryWidth + "px";
-	if (root.style.width !== rootWidth + "px") root.style.width = rootWidth + "px";
+	primaryWidth = scopeWidth + (previewShown ? preview.domWidth + PREVIEW_MARGIN : 0);
+	rootWidth = primaryWidth + effects;
+	styleWidth = primaryWidth + "px";
+	if (primary.style.width !== styleWidth) primary.style.width = styleWidth;
+	styleWidth = rootWidth + "px";
+	if (root.style.width !== styleWidth) root.style.width = styleWidth;
 }
 
-/*特效区高度始终等于截图区高度：必须在截图区高度算出来之后调用；
-   值没有变化时不写 DOM，避免 resize 期间重复触发布局*/
-function syncEffectsHeight(arg) {
+/*特效区高度始终等于截图区实际高度：值未变不写 DOM*/
+function syncEffectsHeight(arg, scopeHeight) {
 	const effects = arg && arg.Effects;
-	const height = arg && arg.scopeHeight;
-	let value;
-	if (!effects || !effects.style || !(height > 0)) return;
-	value = Math.round(height) + "px";
+	if (!effects || !effects.style) return;
+	const height = scopeHeight === undefined ? arg.scopeHeight : scopeHeight;
+	const total = safeParseFloat(height);
+	if (!Number.isFinite(total) || total <= 0) return;
+	const value = Math.round(total) + "px";
 	if (effects.style.height !== value) effects.style.height = value;
 }
 
@@ -6398,12 +6684,6 @@ function pluginGaps(arg, previewDom, effectsShown, previewShown) {
 	return gaps;
 }
 
-/*截图区左右边框合计：尺寸参数按内容宽计算，边框同样占容器宽度；
-  边框宽度由 scopeBorders() 按样式一次性量好并缓存，这里只做左右求和，不再读布局触发强制重排*/
-function scopeBorderWidth(borders) {
-	return borders ? borders[0] + borders[2] : 0;
-}
-
 /*宽度/其它横向尺寸共用：数字为像素，百分比与 auto 都以挂载容器宽度为基准（auto 等价 100%）*/
 function resolveScopeValue(value, containerWidth) {
 	if (value === "auto") return containerWidth;
@@ -6423,9 +6703,9 @@ function resolveScopeHeightValue(heightSetting, widthSetting, scopeWidth) {
 	return Math.max(1, Math.round(scopeWidth * safeParseFloat(heightSetting) / 100));
 }
 
-/*宽度收进有效范围：超过最大承载值时取最大值；算不出正数时保底最小可操作宽度*/
+/*宽度收进有效范围：向下取整后不超过最大承载值；算不出正数时保底最小可操作宽度*/
 function clampScopeValue(value, maxSize) {
-	const size = Math.round(Math.min(value, maxSize));
+	const size = Math.floor(Math.min(value, maxSize));
 	return size > 0 ? size : MIN_SCOPE_WIDTH;
 }
 
@@ -6433,20 +6713,6 @@ function clampScopeValue(value, maxSize) {
 function resolveScopeSize(widthSetting, heightSetting, containerWidth, maxWidth) {
 	const width = clampScopeValue(resolveScopeValue(widthSetting, containerWidth), maxWidth);
 	return { width: width, height: resolveScopeHeightValue(heightSetting, widthSetting, width) };
-}
-
-/*初始选图 / 完成界面宽度上限：桌面百分比/auto 宽度为 content-box 截框，
-  左右边框同样占容器宽度，先扣掉边框避免外框撑出容器引发回流*/
-function initialScopeMaxWidth(widthSetting, containerWidth, mobileLayout, borderWidth) {
-	if (isString(widthSetting) && !mobileLayout) {
-		return Math.max(0, Math.floor(containerWidth - (borderWidth || 2)));
-	}
-	return containerWidth;
-}
-
-/*预览单格宽高上限：(容器宽度 - 特效区宽度) × PREVIEW_MAX_RATIO；特效区关闭时按容器宽度算*/
-function previewMaxSize(containerWidth, effectsWidth) {
-	return Math.max(0, (containerWidth - effectsWidth) * PREVIEW_MAX_RATIO);
 }
 
 /*
@@ -6458,14 +6724,12 @@ function previewMaxSize(containerWidth, effectsWidth) {
 function completeImageTargetSize(size, limit) {
 	const w = size.w > 0 ? size.w : 0;
 	const h = size.h > 0 ? size.h : 0;
-	let long;
 	let ratio;
 	let short;
 	/*尺寸未知（后端没给也没加载完）：先不写尺寸，等加载完再排*/
 	if (!(w > 0) || !(h > 0)) return { w: 0, h: 0 };
 	/*长边：优先用这一档的上限；不限档用原图长边*/
-	long = limit > 0 ? limit : Math.max(w, h);
-	if (limit > 0 && long > limit) long = limit;
+	const long = limit > 0 ? limit : Math.max(w, h);
 	/*短边按原图比例跟着缩，长宽比不变；短边一定不超上限*/
 	ratio = w >= h ? h / w : w / h;
 	short = Math.max(1, Math.round(long * ratio));
@@ -6633,7 +6897,7 @@ function bindCompleteImageSize(instance, node, entry) {
 
 /*
  * 完成界面图片排版：
- * 1) 每张图按 outputSizes 里自己那一档的上限定目标尺寸（长边对齐上限，短边按比例，比例不变）；
+ * 1) 每张图按 saveImgDimension 里自己那一档的上限定目标尺寸（长边对齐上限，短边按比例，比例不变）；
  * 2) 目标长边再压进「显示尺度」内：上限设得离谱时（如 25000）不至于把界面撑破，
  *    但各档之间的大小关系仍然保留，用户能看出这几张图是不同尺寸的；
  * 3) 整组图共用一个缩放系数，二分求「排得下」的最大系数：宽是硬约束，
@@ -6647,7 +6911,7 @@ function layoutCompleteImages(instance) {
 	const card = instance._completeCard;
 	const sizes = instance._completeSizes;
 	const imgs = instance._completeImgs;
-	const limits = arg && isArray(arg.outputSizes) ? arg.outputSizes : [];
+	const limits = arg && isArray(arg.saveImgDimension) ? arg.saveImgDimension : [];
 	const lang = instance._lang || currentLang;
 	let completeW;
 	let completeH;
@@ -6919,12 +7183,12 @@ function syncAlbumEntry(instance) {
 	selectBox.style.display = count ? "" : "none";
 }
 
-/*当前断点是否允许拉伸截框：移动端优先 mobileAllowResize，"auto" 时跟随 allowResize*/
-function resolveAllowResize(arg) {
-	if (arg && arg.mobileUI && !followsGlobal(arg.mobileAllowResize)) {
-		return arg.mobileAllowResize !== false;
+/*当前断点是否允许拉伸截框：移动端优先 mobileIsStretchCrop，"auto" 时跟随 isStretchCrop*/
+function resolveStretchCrop(arg) {
+	if (arg && arg.mobileUI && !followsGlobal(arg.mobileIsStretchCrop)) {
+		return arg.mobileIsStretchCrop !== false;
 	}
-	return !arg || arg.allowResize !== false;
+	return !arg || arg.isStretchCrop !== false;
 }
 
 /*按当前断点同步 shearphoto-no-resize 类，控制 8 个拉伸手柄显隐*/
@@ -6933,7 +7197,7 @@ function syncResizeHandleState(instance) {
 		form = arg && arg.form,
 		box = form && form.parentNode;
 	if (!box || !isString(box.className)) return;
-	if (resolveAllowResize(arg)) removeClass(box, "shearphoto-no-resize");
+	if (resolveStretchCrop(arg)) removeClass(box, "shearphoto-no-resize");
 	else addClass(box, "shearphoto-no-resize");
 }
 
@@ -7064,9 +7328,9 @@ function pluginUrlOf(file) {
 
 const shearphotodefaults = {
 	/*是否允许拖动 8 个手柄拉伸截框；false 时隐藏手柄，只保留整体拖动*/
-	allowResize: true,
-	/*移动端是否允许拉伸截框；默认 false 禁止拉伸，显式 true 开启，"auto" 跟随全局 allowResize*/
-	mobileAllowResize: false,
+	isStretchCrop: true,
+	/*移动端是否允许拉伸截框；默认 false 禁止拉伸，显式 true 开启，"auto" 跟随全局 isStretchCrop*/
+	mobileIsStretchCrop: false,
 	/*移动端是否启用双指缩放截框；默认开启*/
 	mobilePinch: true,
 	/*截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，比例非 1:1 时为椭圆*/
@@ -7088,8 +7352,8 @@ const shearphotodefaults = {
 	mobileScopeHeight: "100%",
 	/*移动端专用预览：默认 false 关闭移动端预览；"auto" 跟随全局 preview；数字 / 百分比 / 数组规则与 preview 一致*/
 	mobilePreview: false,
-	HTML5Quality: 1,
-	HTML5FilesSize: 50,
+	saveImgQuality: 0.95,
+	selectImgSize: 50,
 	/*保存输出格式："auto" 跟随源格式；"jpg"/"png" 全部强制；也支持 {gif:"jpg", "*":"png"} 按源格式映射，"*" 表示其它未列出的格式*/
 	saveImgType: "auto",
 	/*允许导入的图片扩展名数组，如 ["jpg","png","heic"]；默认包含全部已支持类型，false 表示不做扩展名限制*/
@@ -7098,7 +7362,10 @@ const shearphotodefaults = {
 	excludeImageTypes: false,
 	/*特效栏宽度：auto 由内容自动撑开，数字为像素，百分比以挂载容器宽度为基准；默认 auto*/
 	effectsWidth: "auto",
-	HTML5Effects: true,
+	/*是否启用截图左侧特效栏（PC）；false 时移除特效栏，仍可通过外部 API 调用特效*/
+	isEffects: true,
+	/*移动端是否启用截图左侧特效栏：auto 跟随 isEffects，false 关闭，true 启用；默认 auto*/
+	mobileIsEffects: "auto",
 	/*是否显示“选择照片”入口，默认开启*/
 	selectImage: true,
 	/*是否显示“拍摄照片”入口，默认开启；页面内摄像头需要 HTTPS 或 localhost*/
@@ -7108,7 +7375,7 @@ const shearphotodefaults = {
 	/*初始化时移除底部工具栏的左右旋转和缩放条节点，适合只保留外部缩放/旋转控制*/
 	hideRotateAndZoom: false,
 	/*载入前压缩大图：[最大边, 质量]；默认 [1200, 0.9]*/
-	HTML5ZIP: [1200, 0.9],
+	loadImgZip: [1200, 0.9],
 	/*最大档基准：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸*/
 	baseTier: "output",
 	preview: [150],
@@ -7145,7 +7412,7 @@ const shearphotodefaults = {
 	extraParams: false,
 	/*提交后端前的钩子：可修改提交参数，返回 false 取消本次提交*/
 	beforeSubmit: false,
-	/*载入图片后的钩子：返回新地址/Blob/File/Image 可替换图片，返回原图或空则继续*/
+	/*载入图片并在截图区显示后的钩子：只做通知，返回 false 中止本次加载并回到初始界面*/
 	afterLoad: false,
 	/*截图框变化钩子：拖动、拉伸、缩放、旋转、布局变化时触发 (crop, image)*/
 	cropChange: false,
@@ -7153,6 +7420,8 @@ const shearphotodefaults = {
 	fail: false,
 	/*截图完成回调：等价于 photo.complete = fn，也可以直接在 init 里传*/
 	complete: false,
+	/*插件加载完毕回调：等价于 photo.on("ready", fn)，在 init 返回前触发一次*/
+	ready: false,
 	/*界面语言：默认空（中文）；语言是全局的，多实例不同 lang 时后设置者生效*/
 	lang: ""
 };
@@ -7455,11 +7724,11 @@ const shearphotohtml5 = {
 		previewPackage: false,
 		originalWidth: 0,
 		originalHeight: 0,
-		/*压缩预览（仅 HTML5ZIP 命中时存在）：独立 Blob 与其 objectURL*/
+		/*压缩预览（仅 loadImgZip 命中时存在）：独立 Blob 与其 objectURL*/
 		previewBlob: false,
 		previewObjectUrl: false,
 		separateOriginal: false,
-		/*一次性交付：openImageSource/afterLoad 写入，run 消费*/
+		/*一次性交付：openImageSource 写入，run 消费*/
 		pendingDelivery: false,
 		Aclick: false,
 		artwork: false,
@@ -7512,18 +7781,17 @@ const shearphotohtml5 = {
 			const newcanvas = document.createElement("canvas");
 			try {
 				this.CtxDrawImage(newcanvas.getContext("2d"), SendArry, newcanvas, this_, null, outputAlphaEnabled(this), outputMax);
-				return this.FormBlob(newcanvas.toDataURL(this.ImagesType, this_.arg.HTML5Quality));
+				return this.FormBlob(newcanvas.toDataURL(this.ImagesType, this_.arg.saveImgQuality));
 			} finally {
 				releaseCanvas(newcanvas);
 			}
 		},
-		/*按 outputSizes 顺序生成静态图；后续上限能装下前一张时直接复用，不重复绘制和编码*/
+		/*按 saveImgDimension 顺序生成静态图；后续上限能装下前一张时直接复用，不重复绘制和编码*/
 		buildStatic: function(SendArry, this_, limits, success, fail) {
 			const html5 = this;
-			/*双图模式（HTML5ZIP 命中压缩）：原图 File/Blob 仅指针保留，保存时按需解码原图；
+			/*双图模式（loadImgZip 命中压缩）：原图 File/Blob 仅指针保留，保存时按需解码原图；
 			  单图模式：直接使用当前显示的 ImgMain（无特效=原图；有特效=整张原图特效结果；强制静态 GIF=冻结首帧），不重新解码*/
-			const hasOriginal = !!(html5.separateOriginal && html5.originalSource &&
-				html5.originalWidth > 0 && html5.originalHeight > 0);
+			const hasOriginal = hasSeparateOriginal(html5);
 			const staticEffectName = hasOriginal ? (html5._effectName || "") : "";
 			const context = {
 				html5: html5,
@@ -7562,16 +7830,7 @@ const shearphotohtml5 = {
 			}
 			const mapOriginalSend = function(width) {
 				/*压缩只等比缩小，按预览图宽度换算一个统一比例即可，避免旋转时横纵轴错位*/
-				const scale = width / (this_.ImgOWidth || SendArry.IW);
-				const drawSend = shearClone(SendArry);
-				const drawSize = fitSizeFromBase(SendArry.IW * scale, SendArry.IH * scale, context.pair, 0);
-				drawSend.X = Math.round(SendArry.X * scale);
-				drawSend.Y = Math.round(SendArry.Y * scale);
-				drawSend.IW = drawSize[0];
-				drawSend.IH = drawSize[1];
-				drawSend.RW = context.pair.a;
-				drawSend.RH = context.pair.b;
-				return drawSend;
+				return mapCropSend(SendArry, this_.ImgOWidth, width, context.pair);
 			};
 			const workerReady = !!(window.shearphoto && window.shearphoto.effectWorker &&
 				isFunction(window.shearphoto.effectWorker.supported) && window.shearphoto.effectWorker.supported());
@@ -7599,7 +7858,7 @@ const shearphotohtml5 = {
 								img.style.width = width + "px";
 								img.style.height = height + "px";
 							} catch (styleError) {}
-							applyEffectMain(img, staticEffectName, html5.ImagesType, this_.arg.HTML5Quality, true).then(function(effectCanvas) {
+							applyEffectMain(img, staticEffectName, html5.ImagesType, this_.arg.saveImgQuality, true).then(function(effectCanvas) {
 								image.src = "";
 								if (settled) { releaseCanvas(effectCanvas); return; }
 								finish(effectCanvas, true, width, height, drawSend);
@@ -7635,7 +7894,7 @@ const shearphotohtml5 = {
 						window.createImageBitmap(img).then(function(bitmap) {
 							/*位图已独立持有原图数据：尽早清掉原图 Image 的解码占用*/
 							image.src = "";
-							renderEffectBitmap(bitmap, staticEffectName, html5.ImagesType, this_.arg.HTML5Quality, function(effectCanvas) {
+							renderEffectBitmap(bitmap, staticEffectName, html5.ImagesType, this_.arg.saveImgQuality, function(effectCanvas) {
 								/*effectCanvas 是全尺寸特效结果画布；ownsSource=true 由 buildStaticFromSource 用完释放*/
 								if (settled) { releaseCanvas(effectCanvas); return; }
 								finish(effectCanvas, true, width, height, drawSend);
@@ -7666,7 +7925,7 @@ const shearphotohtml5 = {
 				/*Worker 失败且位图已 transfer 时：直接再从原图 Blob 解码一张，无需重新加载 Image*/
 				const recoverBitmap = function() { return window.createImageBitmap(originalBlob); };
 				window.createImageBitmap(originalBlob).then(function(bitmap) {
-					renderEffectBitmap(bitmap, staticEffectName, html5.ImagesType, this_.arg.HTML5Quality, function(effectCanvas) {
+					renderEffectBitmap(bitmap, staticEffectName, html5.ImagesType, this_.arg.saveImgQuality, function(effectCanvas) {
 						if (settled) { releaseCanvas(effectCanvas); return; }
 						finish(effectCanvas, true, width, height, drawSend);
 					}, failOnce, recoverBitmap);
@@ -7690,7 +7949,7 @@ const shearphotohtml5 = {
 					}
 				}
 			}
-			/*单张沿用 upImg；多张使用 upImg[]，顺序与 outputSizes 一致*/
+			/*单张沿用 upImg；多张使用 upImg[]，顺序与 saveImgDimension 一致*/
 			const field = list.length > 1 ? "upImg[]" : "upImg";
 			for (let i = 0; i < list.length; i++) {
 				const ext = getExtensionByType(list[i] && list[i].type) || "jpg";
@@ -7764,7 +8023,7 @@ const shearphotopreview = {
 			const previewDom = document.createElement("div");
 			previewDom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
 			previewDom.style.display = "none";
-			previewDom.style.marginLeft = "8px";
+			previewDom.style.marginLeft = PREVIEW_MARGIN + "px";
 			/*排列方式与间隔固定，只在创建时写一次；后续布局只更新宽高*/
 			previewDom.style.flexDirection = "column";
 			previewDom.style.flexWrap = "wrap";
@@ -7779,7 +8038,7 @@ const shearphotopreview = {
 			}
 			this.dom = previewDom;
 			this.dom.innerHTML = HTML;
-			this.dom.parentNode.style.width = arg.scopeWidth + 2 + "px";
+			this.dom.parentNode.style.width = arg.scopeWidth + "px";
 			const imgNodes = this.dom.getElementsByTagName("img");
 			const tileNodes = this.dom.getElementsByTagName("a");
 			/*裁切层与图片节点一起缓存，布局时直接复用*/
@@ -7797,8 +8056,6 @@ const shearphotopreview = {
 		domWidth: 0,
 		domimg: false,
 		WH: new Array(2),
-		parentNodes: false,
-		EffTrue: false,
 		handle: function(state, True, openArg) {
 			if (!this.dom || !this.domimg || !this._main || !this._arg) {
 				True && this.open_(openArg);
@@ -7850,67 +8107,65 @@ const shearphotopreview = {
 		close_: function() {
 			const arg = this._arg || this.arg;
 			const domimg = this.domimg;
+			const liveDom = !!(this.dom && domimg && this._arg);
+			let widthValue;
 			let domimgi;
 			if (!arg) return;
-			if (this.dom && domimg && this._arg) {
+			widthValue = arg.scopeWidth + "px";
+			if (liveDom) {
 				for (let i = 0; i < domimg[1]; i++) {
 					domimgi = domimg[0][i];
 					domimgi.src = BLANK_IMAGE;
 					domimgi.style.cssText = "";
 				}
 				this.dom.style.display = "none";
-				this.dom.parentNode.style.width = arg.scopeWidth + 2 + "px";
-				this.dom.parentNode.parentNode.style.width = arg.scopeWidth + 2 + "px";
-			} else {
-				if (this.dom) {
-					this.dom.parentNode.style.width = arg.scopeWidth + 2 + "px";
-					this.dom.parentNode.parentNode.style.width = arg.scopeWidth + 2 + "px";
-				} else if (this.parentNodes) {
-					this.parentNodes.style.width = arg.scopeWidth + 2 + "px";
-				}
-				if (arg.Shearbar) {
-					arg.Shearbar.style.width = arg.scopeWidth + 2 + "px";
-					syncShearbarCompact(arg.Shearbar, arg.scopeWidth + 2);
-				}
 			}
-			if (arg.Effects) arg.Effects.style.display = "none";
+			if (this.dom) {
+				this.dom.parentNode.style.width = widthValue;
+				this.dom.parentNode.parentNode.style.width = widthValue;
+			}
+			if (!liveDom && arg.Shearbar) {
+				arg.Shearbar.style.width = widthValue;
+				syncShearbarCompact(arg.Shearbar, arg.scopeWidth);
+			}
+			syncEffectsDisplay(arg, false);
 			if (arg._spInstance) arg._spInstance.syncEffectsLayout();
 		},
 		open_: function(arg) {
 			let efffwidth = 0,
-				primary, root, parentWidth;
+				primary, root, parentWidth, barWidth;
+			let scopeWidth;
+			let widthValue;
 			this.arg = arg;
-			if (this.EffTrue) {
-				/*面板从隐藏切到显示（载图 / 重新选择后）才回到顶部；单纯重排不打断用户浏览特效列表*/
-				if (arg.Effects.style.display !== "block") {
-					arg.Effects.style.display = "block";
-					arg.Effects.scrollTop = 0;
-				}
+			if (arg.Effects && effectsEnabled(arg)) {
+				syncEffectsDisplay(arg, true);
 				/*特效区高度只能跟随已经算好的截图区高度*/
 				syncEffectsHeight(arg);
 				/*移动端 CSS 强制隐藏特效栏时 offsetWidth 为 0，不会占布局宽度*/
 				efffwidth = arg.Effects.offsetWidth;
 			} else {
-				arg.Effects && (arg.Effects.parentNode.removeChild(arg.Effects), arg.Effects = false);
+				syncEffectsDisplay(arg, false);
 			}
+			/*特效栏显示后，移动端重新按实际占用宽度排版*/
+			arg._spInstance && arg._spInstance.syncEffectsLayout();
+			scopeWidth = safeParseFloat(arg.scopeWidth) || 0;
 			if (this.dom) {
 				this.dom.style.display = "flex";
 				primary = this.dom.parentNode;
 				root = primary.parentNode;
-				parentWidth = arg.scopeWidth + this.domWidth + 10;
-				primary.style.width = parentWidth + "px";
-				root.style.width = parentWidth + efffwidth + 2 + "px";
-				this.parentNodes = root;
+				parentWidth = scopeWidth + this.domWidth + PREVIEW_MARGIN;
+				widthValue = parentWidth + "px";
+				primary.style.width = widthValue;
+				root.style.width = parentWidth + efffwidth + "px";
 			} else if (arg.Effects) {
-				arg.Effects.parentNode.style.width = arg.scopeWidth + this.domWidth + efffwidth + 2 + "px";
+				arg.Effects.parentNode.style.width = scopeWidth + this.domWidth + efffwidth + "px";
 			}
 			/*工具条从插件左边缘延伸到截图区右边缘*/
 			if (arg.Shearbar) {
-				arg.Shearbar.style.width = (efffwidth + arg.scopeWidth + 2) + "px";
-				syncShearbarCompact(arg.Shearbar, efffwidth + arg.scopeWidth + 2);
+				barWidth = efffwidth + scopeWidth;
+				arg.Shearbar.style.width = barWidth + "px";
+				syncShearbarCompact(arg.Shearbar, barWidth);
 			}
-			/*特效栏显示后，移动端重新按实际占用宽度排版*/
-			arg._spInstance && arg._spInstance.syncEffectsLayout();
 		}
 	};
 
@@ -8019,6 +8274,10 @@ function tipWithLang(instance, key, options = {}) {
 const instanceT = function(instance, key, args) {
 	return translate(instance && instance._lang, key, args);
 };
+/*特效结果无法落地时的统一错误：普通图与 GIF 共用同一条文案*/
+const effectUnsupportedError = function(instance) {
+	return new Error(instanceT(instance, "error.effect.unsupportedThis"));
+};
 /*实例级特效名：同上，避免提示语言换了、特效名还是旧语言*/
 const instanceEffectName = function(instance, id) {
 	return effectName(id, instance && instance._lang);
@@ -8083,7 +8342,7 @@ function buildWidgetHTML(arg, p, effectsHTML, albumHTML, imageAccept) {
 		'<strong class="EffectsStrong shearphoto-effects-strong" data-shearphoto-lang="ui.effectsTitle">' + t("ui.effectsTitle") + '</strong>' + effectsHTML +
 		'</div>' +
 		'<div class="primary shearphoto-primary">' +
-		'<div class="shearphoto-scope shearphoto-select-mode" id="' + p + 'main">' +
+		'<div class="shearphoto-scope" id="' + p + 'main">' +
 		'<div class="point"></div>' +
 		'<div class="shearphoto-selectbox" id="' + p + 'SelectBox">' +
 		'<form id="' + p + 'shearphotoform" enctype="multipart/form-data" method="post">' +
@@ -8119,7 +8378,7 @@ function buildWidgetHTML(arg, p, effectsHTML, albumHTML, imageAccept) {
 		'</a>' +
 		'</div>' +
 		'<div class="shearphoto-relat" id="' + p + 'relat">' +
-		'<div class="shearphoto-movebox' + (resolveAllowResize(arg) === false ? ' shearphoto-no-resize' : '') + '" id="' + p + 'movebox">' +
+		'<div class="shearphoto-movebox' + (resolveStretchCrop(arg) === false ? ' shearphoto-no-resize' : '') + '" id="' + p + 'movebox">' +
 		'<div class="shearphoto-smallbox" id="' + p + 'smallbox">' +
 		'<svg class="shearphoto-dash" id="' + p + 'dashSvg" aria-hidden="true"><rect id="' + p + 'dashRect" x="0.5" y="0.5"></rect></svg>' +
 		'</div>' +
@@ -8198,15 +8457,14 @@ function applyInitLang(arg) {
 	applyLang(code).catch(noop);
 }
 
-/*插件加载完毕：先触发 ready 事件，再执行 init 里的 ready 回调，参数都是实例本身；回调异常不影响初始化*/
+/*插件加载完毕：先触发 ready 事件，再执行 init 里的 ready 回调，参数都是实例本身；回调异常不影响初始化，回调内销毁实例后不再继续*/
 function fireReady(instance, arg) {
 	instance.emit("ready", instance);
-	if (isFunction(arg.ready)) {
-		try {
-			arg.ready(instance);
-		} catch (readyError) {
-			/*ready 回调异常不影响初始化*/
-		}
+	if (instance._destroyed || !isFunction(arg.ready)) return;
+	try {
+		arg.ready.call(instance, instance);
+	} catch (readyError) {
+		/*ready 回调异常不影响初始化*/
 	}
 }
 
@@ -8234,19 +8492,19 @@ function normalizeInitOptions(arg) {
 	if (arg.excludeImageTypes) {
 		arg.imageTypes = subtractImageTypes(arg.imageTypes === false ? DEFAULT_UP_TYPES : arg.imageTypes, arg.excludeImageTypes);
 	}
-	/*outputSizes 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
-	if ((isNumber(arg.outputSizes) && (!isFinite(arg.outputSizes) || arg.outputSizes < 0)) ||
-		(isString(arg.outputSizes) && arg.outputSizes.replace(RE_TRIM, "") === "") ||
-		(isArray(arg.outputSizes) && arg.outputSizes.length === 0) ||
-		(!isNumber(arg.outputSizes) && !isString(arg.outputSizes) && !isArray(arg.outputSizes))) {
-		throw new Error(t("error.init.outputSizes"));
+	/*saveImgDimension 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
+	if ((isNumber(arg.saveImgDimension) && (!isFinite(arg.saveImgDimension) || arg.saveImgDimension < 0)) ||
+		(isString(arg.saveImgDimension) && arg.saveImgDimension.replace(RE_TRIM, "") === "") ||
+		(isArray(arg.saveImgDimension) && arg.saveImgDimension.length === 0) ||
+		(!isNumber(arg.saveImgDimension) && !isString(arg.saveImgDimension) && !isArray(arg.saveImgDimension))) {
+		throw new Error(t("error.init.saveImgDimension"));
 	}
-	arg.outputSizes = normalizeOutputSizes(arg.outputSizes);
-	arg.HTML5ZIP = normalizeHTML5ZIP(arg.HTML5ZIP);
+	arg.saveImgDimension = normalizeSaveImgDimension(arg.saveImgDimension);
+	arg.loadImgZip = normalizeLoadImgZip(arg.loadImgZip);
 	/*最大档基准：只接受 output / native，其它值回退 defaults.baseTier*/
 	if (arg.baseTier !== "output" && arg.baseTier !== "native") arg.baseTier = defaults.baseTier;
-	arg.HTML5Quality = normalizeQuality(arg.HTML5Quality);
-	arg.HTML5FilesSize = normalizePositiveNumber(arg.HTML5FilesSize, "HTML5FilesSize");
+	arg.saveImgQuality = normalizeQuality(arg.saveImgQuality);
+	arg.selectImgSize = normalizePositiveNumber(arg.selectImgSize, "selectImgSize");
 	arg.proportional = normalizeProportional(arg.proportional);
 	arg.preview = normalizePreview(arg.preview);
 	/*mobilePreview：auto / true 跟随全局 preview；未设置时用 defaults（默认 false，关闭移动端预览）；其它值按移动端自己的预览配置解析*/
@@ -8274,6 +8532,9 @@ function normalizeInitOptions(arg) {
 	arg.mobileScopeHeight = normalizeScopeSize(arg.mobileScopeHeight, "mobileScopeHeight", true);
 	/*特效栏宽度：auto 由内容自动撑开，数字为像素，百分比以容器宽度为基准*/
 	arg.effectsWidth = normalizeScopeSize(arg.effectsWidth, "effectsWidth", true);
+	/*特效栏开关：PC 读 isEffects；移动端 mobileIsEffects 为 auto 时跟随 isEffects*/
+	arg.isEffects = arg.isEffects !== false;
+	if (arg.mobileIsEffects !== true && arg.mobileIsEffects !== false) arg.mobileIsEffects = "auto";
 	/*记录原始尺寸，窗口变化时据此重新计算，避免百分比被反复解析成像素*/
 	if (arg._spBaseWidth === undefined) {
 		arg._spBaseWidth = arg.scopeWidth;
@@ -8294,8 +8555,7 @@ function normalizeInitOptions(arg) {
 		clampEffectsWidth(resolveScopeValue(arg.effectsWidth, containerWidth), containerWidth);
 	/*初始选图界面没有特效区和预览区：宽高按容器宽度解析并收进容器宽度上限*/
 	const initialBase = containerWidth || readLayoutViewportWidth();
-	const initialMax = initialScopeMaxWidth(widthSetting, initialBase, mobileLayout, 2);
-	const initialSize = resolveScopeSize(widthSetting, heightSetting, initialBase, initialMax);
+	const initialSize = resolveScopeSize(widthSetting, heightSetting, initialBase, initialBase);
 	arg.scopeWidth = initialSize.width;
 	arg.scopeHeight = initialSize.height;
 	arg.mobileUI = mobileLayout;
@@ -8324,8 +8584,8 @@ function normalizeInitOptions(arg) {
 	arg._albumTitleIsDefault = entryConfig.title === t("tip.albumPick");
 	arg.hideSaveAndAgain = !!arg.hideSaveAndAgain;
 	arg.hideRotateAndZoom = !!arg.hideRotateAndZoom;
-	arg.allowResize = arg.allowResize !== false;
-	arg.mobileAllowResize = followsGlobal(arg.mobileAllowResize) ? "auto" : arg.mobileAllowResize !== false;
+	arg.isStretchCrop = arg.isStretchCrop !== false;
+	arg.mobileIsStretchCrop = followsGlobal(arg.mobileIsStretchCrop) ? "auto" : arg.mobileIsStretchCrop !== false;
 	arg.mobilePinch = arg.mobilePinch !== false;
 	arg.loadTip = !!arg.loadTip;
 	arg.roundCrop = !!arg.roundCrop;
@@ -8384,6 +8644,7 @@ function bindToolbar(instance) {
 		this_.Zoom(1.2);
 	});
 	instance.addEvent(dom.againIMG, "click", function() {
+		if (this_._saving) return;
 		this_.again();
 		this_.pointhandle(3e3, 10, t("tip.cancelled"), 2, TIP_COLORS.info, "#fff");
 	});
@@ -8408,8 +8669,8 @@ function createUploader(instance) {
 		UpType: arg.imageTypes === false ? DEFAULT_UP_TYPES : arg.imageTypes,
 		accept: getImageAccept(arg.imageTypes),
 		HTML5: instance.HTML5,
-		HTML5FilesSize: arg.HTML5FilesSize,
-		HTML5ZIP: arg.HTML5ZIP,
+		selectImgSize: arg.selectImgSize,
+		loadImgZip: arg.loadImgZip,
 		instance: this_,
 		erro: function(msg) {
 			this_.pointhandle(3e3, 10, msg, 0, TIP_COLORS.error, "#fff");
@@ -8700,9 +8961,10 @@ function bindAlbumUI(instance, noCamera) {
 
 }
 
-/*载图解码完成：进入编辑界面。截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
+/*载图解码完成：进入编辑界面并显示图片，显示完成后再触发 afterLoad 钩子。
+  截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
   run 的 onload 只负责令牌校验与来源替换*/
-function enterEditStage(instance, arg, image, relatImgUrl, done) {
+function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skipAfterLoad) {
 	arg.ImgMain.src = relatImgUrl;
 	instance.ImgScales = StageGeometry.scale(image.width, image.height);
 	/*未压缩单图模式：原图尺寸 = 解码尺寸；双图模式已有探测尺寸，不覆盖*/
@@ -8710,9 +8972,14 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 		instance.HTML5.originalWidth = image.naturalWidth || image.width || 0;
 		instance.HTML5.originalHeight = image.naturalHeight || image.height || 0;
 	}
+	/*GIF 未走压缩探测时从当前原图补齐；压缩 GIF 已在探测阶段记下原图尺寸，保留不被预览尺寸覆盖*/
+	if ((instance._gifSource || instance._gifRemoteUrl) && !(instance._gifOriginalWidth > 0 && instance._gifOriginalHeight > 0)) {
+		instance._gifOriginalWidth = Math.max(0, Math.round(safeParseFloat(image.naturalWidth || image.width) || 0));
+		instance._gifOriginalHeight = Math.max(0, Math.round(safeParseFloat(image.naturalHeight || image.height) || 0));
+	}
 	instance.min = arg.min;
-	instance.BoxW = arg.scope.offsetWidth - 2;
-	instance.BoxH = arg.scope.offsetHeight - 2;
+	instance.BoxW = arg.scope.offsetWidth;
+	instance.BoxH = arg.scope.offsetHeight;
 	/*MaxMinLimit 读的是图片元素的 width / height，实例作为第二个参数传入*/
 	instance.MaxMinLimit.call(image, instance);
 	instance.Border = arg.Border;
@@ -8731,7 +8998,9 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	setPreviewWH(instance, instance.artworkW, instance.artworkH);
 	instance.formParent = arg.form.offsetParent;
 	instance.et();
-	instance._cropHookKey = false;
+	resetCropHookState(instance);
+	/*初始布框会多次调用 MovePhoto，先静默，到 ResponsiveLayout 后再统一通知一次*/
+	instance._cropQuiet = true;
 	instance.setinitial(arg);
 	/*进入编辑状态才切换成单图遮罩，选图界面继续沿用原黑遮罩外观*/
 	setCropMaskActive(instance, true);
@@ -8812,13 +9081,16 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	/*交给 CSS 决定布局：桌面 flex、移动端 grid*/
 	arg.Shearbar.style.display = "";
 	arg.SelectBox.style.visibility = "hidden";
-	/*进入编辑界面后截取区恢复方角，圆角只用于初始选图界面*/
-	removeClass(arg.scope, "shearphoto-select-mode");
-	/*截图区 class 变了，边框缓存一并失效*/
-	instance._scopeBorders = null;
 	instance.zoom();
-	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度*/
+	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度；
+	  这里先保持静默，等 afterLoad 通过后再统一通知初始裁剪位置，避免 afterLoad 中止或重入时先弹出 cropChange*/
 	instance.ResponsiveLayout();
+	/*图片已在截图区显示：此时触发 afterLoad，只做通知；钩子重入时跳过本轮后续通知与回调*/
+	instance.notifyAfterLoad(image, skipAfterLoad);
+	if (loadAborted(instance, loadToken)) return;
+	instance._cropQuiet = false;
+	instance.refreshPreview();
+	if (loadAborted(instance, loadToken)) return;
 	if (arg.loadTip) {
 		instance.pointhandle(2e3, 10, t("tip.dragHint"), 3, TIP_COLORS.success, "#fff");
 	} else {
@@ -8828,35 +9100,31 @@ function enterEditStage(instance, arg, image, relatImgUrl, done) {
 	if (isFunction(done)) done(image);
 }
 
-/*载图失败：清掉上一轮残留的冻结标记与原图包，提示并回调 done(false)*/
-function handleRunError(instance, relatImgUrl, done) {
+/*载图失败：清掉上一轮残留的冻结标记与原图包，提示、统一上报并回调 done(false)*/
+function handleRunError(instance, relatImgUrl, done, options) {
+	const config = isObject(options) ? options : {};
+	const detail = { url: errorUrlText(relatImgUrl) };
+	if (config.reason) detail.reason = config.reason;
 	/*新图没载入成功：丢弃本轮登记的原图/预览/特效字段，避免保存时误用为基准*/
 	instance.releaseMemory({ fail: true });
-	instance.pointhandle(0, 10, t("error.image.read"), 0, TIP_COLORS.error, "#fff");
-	instance.emitError("load", "LOAD_ERROR", t("error.image.readDetail"), {
-		url: errorUrlText(relatImgUrl)
-	});
+	instance.pointhandle(config.tipDuration || 0, 10, config.tip || t("error.image.read"), 0, TIP_COLORS.error, "#fff");
+	instance.emitError("load", config.code || "LOAD_ERROR", config.message || t("error.image.readDetail"), detail);
 	if (isFunction(done)) done(false);
 }
 
-/*载图解码完成后的钩子与 GIF 首帧冻结：返回本轮可用的图片地址。
-  afterLoad 换源（直接重新 run）、令牌失效或实例销毁时返回 null，调用方停止本轮初始化*/
-function resolveLoadedSource(instance, image, relatImgUrl, done, quick, loadToken) {
-	/*载入图片后的钩子：可在这里处理图片，返回新的图片地址/Blob/File/Image 替换*/
-	const hookSrc = instance.applyAfterLoad(image, relatImgUrl, quick);
-	/*钩子里可能调用 run / again / destroy，令牌变化或已销毁时立即停止旧加载*/
-	if (instance._destroyed || loadToken !== instance._loadToken) {
-		return null;
-	}
-	if (hookSrc) {
-		instance.run(hookSrc, done, false, true);
-		return null;
-	}
+/*载图解码完成后的 GIF 首帧冻结：返回本轮可用的图片地址。
+  afterLoad 钩子在图片进入截图区显示后执行，见 enterEditStage*/
+/*加载流程是否已被取消：销毁、重选或重新 run 都会让令牌失效*/
+function loadAborted(instance, loadToken) {
+	return !instance.arg || instance._destroyed || loadToken !== instance._loadToken;
+}
+
+function resolveLoadedSource(instance, image, relatImgUrl, loadToken) {
 	/*GIF 强制静态时用首帧替换源：直接 canvas.toBlob 得静态 PNG Blob，再统一建 Blob URL*/
 	if (instance._freezeGifFirstFrame) {
 		instance._freezeGifFirstFrame = false;
 		return freezeGifFirstFrameBlob(image, relatImgUrl).then(function(frozen) {
-			if (instance._destroyed || loadToken !== instance._loadToken) return null;
+			if (loadAborted(instance, loadToken)) return null;
 			return applyFrozenGifFrame(instance, image, frozen);
 		});
 	}
@@ -9035,6 +9303,11 @@ class shearphoto {
 		this.pinchState = false;
 		this.DivDownEVe = {};
 		this._events = {};
+		/*没有 cropChange 钩子时跳过整套裁剪钩子计算*/
+		this._cropHookActive = false;
+		/*GIF 原图像素尺寸：压缩预览只用于显示，裁剪钩子与保存链都以原图尺寸为画布基准*/
+		this._gifOriginalWidth = this._gifOriginalHeight = 0;
+		this._gifPreviewPackage = false;
 		/*通过实例 addEvent 绑定的 DOM 监听统一登记，destroy 时逐个解绑，避免卸载后仍持有回调*/
 		this._domEvents = [];
 		this._pointToken = 0;
@@ -9073,11 +9346,11 @@ class shearphoto {
 		this.HTML5.previewPackage = false;
 		this.HTML5.originalWidth = 0;
 		this.HTML5.originalHeight = 0;
-		/*压缩预览（仅 HTML5ZIP 命中时存在）：独立 Blob 与其 objectURL*/
+		/*压缩预览（仅 loadImgZip 命中时存在）：独立 Blob 与其 objectURL*/
 		this.HTML5.previewBlob = false;
 		this.HTML5.previewObjectUrl = false;
 		this.HTML5.separateOriginal = false;
-		/*一次性交付：openImageSource/afterLoad 写入，run 消费*/
+		/*一次性交付：openImageSource 写入，run 消费*/
 		this.HTML5.pendingDelivery = false;
 		this.HTML5.Aclick = false;
 		this.HTML5.artwork = false;
@@ -9091,12 +9364,10 @@ class shearphoto {
 		this.preview.domWidth = 0;
 		this.preview.domimg = false;
 		this.preview.WH = [];
-		this.preview.parentNodes = false;
 		this.preview.arg = false;
 		this.preview._arg = false;
 		this.preview._main = false;
 		this.preview._clipNodes = null;
-		this.preview.EffTrue = false;
 	}
 	transformFun() {
 		const Imgstyle = document.body.style,
@@ -9185,9 +9456,15 @@ class shearphoto {
 			}[this.rotate] || 0;
 			rotate = `rotate(${this.rotate}deg)`;
 			const IfRotate = this.rotate;
+			/*setinitial 内会刷新预览并触发钩子，此时旋转样式还没写进 ImgMain，0° 分支会量到旧 transform；
+			  先静默中间态，旋转样式写完后按最终几何补发一次 cropChange*/
+			const cropQuietBefore = this._cropQuiet;
+			this._cropQuiet = true;
 			this._exchange_();
 			this.setinitial(this.arg, true);
+			this._cropQuiet = cropQuietBefore;
 			const SL = applyStageRotation(this, IfRotate, this.arg.ImgMain, rotate);
+			if (this._cropHookActive) notifyCropChange(this);
 			this.preview.handle({
 				left: this.ImgDomL,
 				top: this.ImgDomT,
@@ -9200,24 +9477,6 @@ class shearphoto {
 			});
 		}
 	}
-	/*截图区边框四元组：宽度只随 class / 断点变化，取一次样式后缓存复用；
-	  display:none 时没有可视边框，按 0 处理且不写入缓存，避免隐藏后恢复仍读到旧值*/
-	scopeBorders() {
-		const scope = this.arg && this.arg.scope;
-		let borders = this._scopeBorders;
-		let scopeStyle;
-		if (borders) return borders;
-		if (!scope || !window.getComputedStyle) return [0, 0, 0, 0];
-		scopeStyle = window.getComputedStyle(scope, null);
-		if (scopeStyle.display === "none") return [0, 0, 0, 0];
-		borders = this._scopeBorders = [
-			safeParseFloat(scopeStyle.borderLeftWidth) || 0,
-			safeParseFloat(scopeStyle.borderTopWidth) || 0,
-			safeParseFloat(scopeStyle.borderRightWidth) || 0,
-			safeParseFloat(scopeStyle.borderBottomWidth) || 0
-		];
-		return borders;
-	}
 	/*提示裁剪层按当前截图区位置和尺寸重新对齐，避免布局切换后提示走位*/
 	positionPoint(clip) {
 		const arg = this.arg,
@@ -9225,18 +9484,12 @@ class shearphoto {
 		if (!arg || !arg.scope || !widget) return;
 		clip = clip || this._pointClip;
 		if (!clip || clip.parentNode !== widget) return;
-		/*边框宽度只随 class/布局切换变化，缓存四元组，避免逐帧对齐时重复 getComputedStyle*/
-		const borders = this.scopeBorders();
 		const scopeRect = arg.scope.getBoundingClientRect(),
 			widgetRect = widget.getBoundingClientRect(),
-			borderLeft = borders[0],
-			borderTop = borders[1],
-			borderRight = borders[2],
-			borderBottom = borders[3],
-			left = scopeRect.left - widgetRect.left + borderLeft,
-			top = scopeRect.top - widgetRect.top + borderTop,
-			width = Math.max(0, scopeRect.width - borderLeft - borderRight),
-			height = Math.max(0, scopeRect.height - borderTop - borderBottom);
+			left = scopeRect.left - widgetRect.left,
+			top = scopeRect.top - widgetRect.top,
+			width = Math.max(0, scopeRect.width),
+			height = Math.max(0, scopeRect.height);
 		if (clip.style.left !== left + "px") clip.style.left = left + "px";
 		if (clip.style.top !== top + "px") clip.style.top = top + "px";
 		if (clip.style.width !== width + "px") clip.style.width = width + "px";
@@ -9512,11 +9765,7 @@ class shearphoto {
 		this.ImgMainT = ImgMainT, this.ImgMainL = ImgMainL;
 		this.ImgDomL = ImgDomL, this.ImgDomT = ImgDomT;
 		HTML3D.setLT(ImgMain, ImgMainL + "px", ImgMainT + "px");
-		notifyCropChange(this);
-		/*预览隐藏时不做无效的 DOM 更新；没有预览 DOM 时仍记录参数，断点切换重建后可直接复用；
-		  重排期间中间态不写预览，末尾由 refreshPreview 按最终几何统一渲染一次*/
-		if (this._previewQuiet || (this.preview.dom && this.preview.dom.style.display === "none")) return;
-		this.preview.handle(previewStateFor(this, TF));
+		this.refreshPreview(TF, false);
 	}
 	AmendOffset(prevCenter) {
 		const HTML53D = this.HTML5;
@@ -9628,6 +9877,10 @@ class shearphoto {
 	refreshMaxLimit() {
 		if (!this.arg || this.arg.max !== "auto" || !(this.ImgOWidth > 0) || !(this.ImgOHeight > 0)) return false;
 		if (!(this.BoxW > 0) || !(this.BoxH > 0)) return false;
+		const key = this.ImgOWidth + "|" + this.ImgOHeight + "|" + this.BoxW + "|" + this.BoxH + "|" + this.rotate + "|" + this.arg.max + "|" + this.min + "|" + (this.arg.proportional ? (safeParseFloat(this.arg.proportional[0]) || 0) : 0);
+		/*同尺寸重复布局不再按四舍五入后的显示宽度二次反推缩放比例，避免 54/55 来回抖动*/
+		if (this._maxLimitKey === key) return false;
+		this._maxLimitKey = key;
 		applyMaxWorkingSize(this, this.ImgOWidth, this.ImgOHeight, true);
 		return true;
 	}
@@ -9772,7 +10025,7 @@ class shearphoto {
 		/*缓存、Worker/psLib 调度与结果落地都在统一管线里，这里只负责锁与返回值*/
 		applyEffectPipeline(this, name, {
 			ctx: ctx,
-			quality: arg.HTML5Quality,
+			quality: arg.saveImgQuality,
 			flag: 0
 		});
 		return true;
@@ -9848,68 +10101,31 @@ class shearphoto {
 		this.restoreZoom(scale);
 		return true;
 	}
-	/*载入图片后的钩子：返回新图片地址/Blob/File/Image 时替换，返回原图或空则继续；事件只做通知*/
-	applyAfterLoad(image, url, skip) {
-		if (skip) return false;
-		this.emit("afterLoad", image, this);
-		if (!this.arg || !isFunction(this.arg.afterLoad)) return false;
-		let result, src, type;
-		try {
-			result = this.arg.afterLoad.call(this, image, this);
-			if (!result) return false;
-			type = objectToString.call(result);
-			if (isString(result)) {
-				src = result;
-			} else if (type === "[object Blob]" || type === "[object File]") {
-				const URLFun = this.HTML5.URL || window.URL;
-				if (!URLFun || !isFunction(URLFun.createObjectURL)) return false;
-				src = URLFun.createObjectURL(result);
-				/*先确认真的换源：不换就把刚建的 URL 撤掉直接返回（此阶段还没动旧状态）*/
-				if (!src || src === image.src || src === url) {
-					revokeBlobUrl(URLFun, src);
-					return false;
-				}
-				/*确定换源后才释放旧图字段（releaseOrigin 会清 pendingDelivery）*/
-				releaseOrigin(this.HTML5);
-				if (isGifType(result.type)) {
-					const hookForced = resolveForcedSaveType(this.arg, "image/gif");
-					if (!hookForced) {
-						/*非强制 GIF：先彻底释放上一张 GIF（含旧 blob: 地址），再登记新 GIF 动画源，沿用 GIF 管线（BOLBID/_gifUrl 语义不变）*/
-						releaseGifSource(this);
-						this._gifSource = result;
-						this._gifUrl = src;
-						this._gifRemoteUrl = false;
-						this.HTML5.ImagesType = "image/gif";
-						this.HTML5.BOLBID = src;
-						setPreviewPackage(this.HTML5, result, src);
-						return src;
-					}
-					/*强制静态 GIF：切断动画源，交给下一轮 run 冻结首帧*/
-					detachGifAnimation(this, true);
-					this.HTML5.ImagesType = saveImgMime(hookForced, "image/gif");
-				}
-				/*非 GIF 与强制静态 GIF：Blob/File 交给下一次 run 作为唯一原图真身；不提前写 BOLBID*/
-				this.HTML5.pendingDelivery = {
-					blob: result, url: src, objectUrl: true, package: result,
-					width: 0, height: 0, previewBlob: false, previewUrl: src, separateOriginal: false
-				};
-				return src;
-			} else if (isString(result.src) && result.src) {
-				src = result.src;
-			}
-			if (!src || src === image.src || src === url) return false;
-			/*字符串 / Image 源：释放旧图字段，新图由 run 接管（字符串 URL 直通；dataURL 在 run 里一次性转 Blob）*/
-			releaseOrigin(this.HTML5);
-			setPreviewPackage(this.HTML5, isString(result) ? result :
-				(isString(result.src) && result.src ? result.src : result), src);
-			return src;
-		} catch (error) {
-			/*afterLoad 钩子异常时保持原图*/
-			return false;
+	/*图片已在截图区显示后的通知钩子：事件或 option 返回 false 时中止本次加载并回到初始界面；
+	  skipAfterLoad 用于 SetProportional 原地重跑，改比例不算重新载图，不重复触发*/
+	notifyAfterLoad(image, skipAfterLoad) {
+		if (skipAfterLoad) return;
+		const loadToken = this._loadToken;
+		const eventResult = this.emit("afterLoad", image, this);
+		if (loadAborted(this, loadToken)) return;
+		if (eventResult === false) {
+			this.again();
+			return;
 		}
+		const afterLoad = this.arg.afterLoad;
+		if (!isFunction(afterLoad)) return;
+		let optionResult;
+		try {
+			optionResult = afterLoad.call(this, image, this);
+		} catch (error) {
+			/*afterLoad 钩子异常不影响已显示的图片与后续流程*/
+			return;
+		}
+		if (loadAborted(this, loadToken)) return;
+		if (optionResult === false) this.again();
 	}
 	/*按地址导入图片：地址原样交给浏览器加载；done 收到加载完成的 Image 或 false*/
-	run(ImgUrl, done, SetPro, skipAfterLoad) {
+	run(ImgUrl, done, SetPro) {
 		if (!this.arg || this._destroyed) return false;
 		if (!isString(ImgUrl) || ImgUrl === "") {
 			tipWithLang(this, "error.image.badUrl", { duration: 2000 });
@@ -9932,15 +10148,16 @@ class shearphoto {
 		}
 		/*校验通过后才释放旧状态：无效地址/类型不影响当前图片、完成层与特效保留缓存*/
 		releaseLocalResults(this);
+		resetCropHookState(this);
 		/*换图后上一轮保留的特效名作废，避免新图同名特效被误删*/
 		this._keepEffectNames = [];
 		/*上一轮异常残留的冻结地址不带到下一张图*/
 		this._frozenGifUrl = false;
 		/*切换图片前关闭仍打开的相机弹窗，释放摄像头流与预览节点*/
 		this.releaseMemory({ camera: true });
-		/*接手交付信息：openImageSource / afterLoad 预置时直接消费；外部直接 run 时按入口类型现造*/
+		/*接手交付信息：openImageSource 预置时直接消费；外部直接 run 时按入口类型现造*/
 		const html5 = this.HTML5;
-		/*普通换图清掉上一轮中断残留的 GIF 冻结标记；afterLoad 预置的强制静态 GIF 通过 pendingDelivery 保留*/
+		/*普通换图清掉上一轮中断残留的 GIF 冻结标记；一次性交付的强制静态 GIF 通过 pendingDelivery 保留*/
 		if (!html5.pendingDelivery) this._freezeGifFirstFrame = false;
 		/*原地复跑识别：SetProportional 的 reset(true)→run(runImgUrl[0]) 或外部重复导入当前同一张图时，
 		  地址仍等于当前预览/原图/当前显示特效地址 → 沿用现有字段与 objectURL，不重新交付、不释放（reset 不释放原图）*/
@@ -10026,6 +10243,8 @@ class shearphoto {
 					this._gifSource = false;
 					this._gifUrl = false;
 					this._gifRemoteUrl = relatImgUrl;
+					/*远端 / data GIF 的预览包先记原始地址，命中压缩后由 StageSource 换成压缩预览 Blob*/
+					this._gifPreviewPackage = relatImgUrl;
 				} else {
 					/*换成静态图：GIF 状态已由 releaseGifSource 彻底释放，这里只需保持 _gifRemoteUrl=false*/
 					this._gifRemoteUrl = false;
@@ -10050,7 +10269,7 @@ class shearphoto {
 		this.defaultShear();
 		this.arg = arg;
 		if (isHeicUrl(relatImgUrl)) {
-			this.loadHeicUrl(relatImgUrl, loadToken, SetPro, skipAfterLoad, done);
+			this.loadHeicUrl(relatImgUrl, loadToken, SetPro, done);
 			return true;
 		}
 		bindLoadError(image, function() {
@@ -10058,18 +10277,27 @@ class shearphoto {
 				image = null;
 				return;
 			}
-			if (!(this.width = Math.round(this.width)) > 0 || !(this.height = Math.round(this.height)) > 0) {
-				this_.pointhandle(3e3, 10, t("error.image.wrongFile"), 0, TIP_COLORS.error, "#fff");
-				if (isFunction(done)) done(false);
+			this.width = Math.round(this.width);
+			this.height = Math.round(this.height);
+			if (!(this.width > 0) || !(this.height > 0)) {
+				handleRunError(this_, relatImgUrl, done, {
+					tip: t("error.image.wrongFile"),
+					tipDuration: 3e3,
+					code: "LOAD_INVALID_IMAGE",
+					message: t("error.image.wrongFile"),
+					reason: "empty"
+				});
 				return;
 			}
-			/*载入图片后的钩子与冻结首帧：返回本轮可用的地址，钩子换源或令牌失效时返回 null*/
-			const resolved = resolveLoadedSource(this_, image, relatImgUrl, done, SetPro || skipAfterLoad, loadToken);
+			/*GIF 首帧冻结：返回本轮可用的地址，冻结失败或令牌失效时返回 null*/
+			const resolved = resolveLoadedSource(this_, image, relatImgUrl, loadToken);
 			const finishEnter = function(resolvedUrl) {
 				if (loadToken !== this_._loadToken || this_._destroyed) { image = null; return; }
 				if (!resolvedUrl) { image = null; return; }
 				relatImgUrl = resolvedUrl;
-				enterEditStage(this_, arg, image, relatImgUrl, done);
+				enterEditStage(this_, arg, image, relatImgUrl, done, loadToken, SetPro);
+				/*afterLoad 内重新 run / again / destroy 或事件返回 false 回到初始界面时，旧流程已失效，不再碰新一轮状态*/
+				if (loadToken !== this_._loadToken || this_._destroyed) { image = null; return; }
 				/*强制静态 GIF 冻结成功时，loader Image（常规流程里同时是 HTML5.Images 特效源）切到静态首帧 URL，
 				   丢弃动图解码；尺寸已在 enterEditStage 内读旧 image 完成，重复 load 不会重跑回调（LoadErrorHandler 一次性解绑）*/
 				const frozenGifUrl = this_._frozenGifUrl;
@@ -10110,10 +10338,10 @@ class shearphoto {
 		});
 		return true;
 	}
-	/*桌面拍照结果按 HTML5ZIP 处理后再进入裁剪流程；原拍照图保留给保存*/
+	/*桌面拍照结果按 loadImgZip 处理后再进入裁剪流程；原拍照图保留给保存*/
 	loadCapturedImage(source) {
 		const this_ = this,
-			zip = this.arg.HTML5ZIP,
+			zip = this.arg.loadImgZip,
 			type = saveImgMime(resolveForcedSaveType(this.arg, "image/jpeg"), "image/jpeg");
 		const loadToken = this._loadToken = this._loadToken + 1;
 		this.releaseMemory({ camera: true });
@@ -10165,7 +10393,7 @@ class shearphoto {
 			}
 		});
 	}
-	/*普通 URL 图片按 HTML5ZIP：下载 → Blob → 前端压缩预览；失败交给调用方回退直连*/
+	/*普通 URL 图片按 loadImgZip：下载 → Blob → 前端压缩预览；失败交给调用方回退直连*/
 	zipRemoteImage(url, type, success, fail) {
 		if (!isFunction(window.fetch)) {
 			fail();
@@ -10177,14 +10405,14 @@ class shearphoto {
 			arg: this.arg,
 			source: url,
 			type: type,
-			zip: this.arg.HTML5ZIP,
+			zip: this.arg.loadImgZip,
 			direct: true,
 			success: success,
 			fail: fail
 		});
 	}
 	/*按地址导入 HEIC / HEIF：下载与转码都交给统一入口，转出的 PNG 再按普通图片走裁剪流程*/
-	loadHeicUrl(url, loadToken, SetPro, skipAfterLoad, done) {
+	loadHeicUrl(url, loadToken, SetPro, done) {
 		const this_ = this;
 		if (!isFunction(window.fetch)) {
 			tipWithLang(this, "error.heic.unsupported");
@@ -10200,12 +10428,12 @@ class shearphoto {
 			html5: this.HTML5,
 			arg: this.arg,
 			source: url,
-			zip: this.arg.HTML5ZIP,
+			zip: this.arg.loadImgZip,
 			guard: function() {
 				return !this_._destroyed && loadToken === this_._loadToken;
 			},
 			success: function(DataUrl) {
-				this_.run(DataUrl, done, SetPro, skipAfterLoad);
+				this_.run(DataUrl, done, SetPro);
 			},
 			fail: function(reason, detail) {
 				this_.releaseMemory({ fail: true });
@@ -10223,7 +10451,7 @@ class shearphoto {
 			}
 		});
 	}
-	/*从外部 input 的 File 对象导入图片：自动校验类型/大小，按 HTML5ZIP 压缩后载入；callback 收到加载完成的图片对象或 false*/
+	/*从外部 input 的 File 对象导入图片：自动校验类型/大小，按 loadImgZip 压缩后载入；callback 收到加载完成的图片对象或 false*/
 	loadFile(file, callback) {
 		const this_ = this;
 		let loadToken;
@@ -10238,7 +10466,7 @@ class shearphoto {
 			if (isFunction(callback)) callback(false);
 			return false;
 		}
-		maxSize = this.arg.HTML5FilesSize * 1024 * 1024;
+		maxSize = this.arg.selectImgSize * 1024 * 1024;
 
 		function fail(message, code, detail) {
 			this_.SendUserMsg(message, 5e3, 0, TIP_COLORS.error, "#fff", false);
@@ -10257,7 +10485,7 @@ class shearphoto {
 				mime: fileType,
 				type: type,
 				forcedSaveType: forcedSaveType,
-				zip: this_.arg.HTML5ZIP,
+				zip: this_.arg.loadImgZip,
 				keepGif: fileType === "image/gif" && !forcedSaveType,
 				originalBlob: originalBlob,
 				guard: function() {
@@ -10338,25 +10566,27 @@ class shearphoto {
 		if (isFunction(fun)) {
 			const key = `ev:${String(name)}`;
 			(this._events[key] || (this._events[key] = [])).push(fun);
+			if (key === "ev:cropChange") this._cropHookActive = true;
 		}
 		return this;
 	}
 	emit(name) {
 		let list = this._events[`ev:${String(name)}`],
 			i;
+		let canceled = false;
 		const args = Array.prototype.slice.call(arguments, 1);
 		if (isArray(list)) {
 			/*复制一份再遍历：监听器内部新增/移除监听不会影响本次触发*/
 			list = list.slice();
 			for (i = 0; i < list.length; i++) {
 				try {
-					list[i].apply(this, args);
+					if (list[i].apply(this, args) === false) canceled = true;
 				} catch (error) {
 					/*单个监听器异常不影响其他监听器和插件后续流程*/
 				}
 			}
 		}
-		return this;
+		return canceled ? false : this;
 	}
 	getImageType(url) {
 		const ext = getImageExtension(url);
@@ -10375,7 +10605,8 @@ class shearphoto {
 		let container = arg.container;
 		let html;
 		let wrap;
-		const effectsOn = arg.HTML5Effects !== false;
+		/*任一布局启用特效栏就保留面板节点，另一布局在布局切换时隐藏*/
+		const effectsOn = effectsEnabled(arg, false) || effectsEnabled(arg, true);
 		const imageAccept = getImageAccept(arg.imageTypes);
 		let albumHTML;
 		const albumItems = [];
@@ -10413,7 +10644,7 @@ class shearphoto {
 		if (arg.injectCss !== false) injectCss();
 		/*插件依赖目录：已在 normalizeInitOptions 归一化，页面内共享同一套静态资源*/
 		shearphoto.pluginUrl = arg.pluginUrl;
-		const mobileUI = arg.mobileUI, effectsShown = effectsVisible(arg);
+		const mobileUI = arg.mobileUI;
 		/*强制使用 HTML5，本地压缩、本地截图后直接提交*/
 		this.HTML5.IfHTML5(this.transform, true);
 		if (!this.HTML5.canvas) throw new Error(t("error.upload.unsupported"));
@@ -10429,16 +10660,17 @@ class shearphoto {
 		/*移动端布局由类名驱动，让 mobileBreakpoint / mobile 参数真正控制排版*/
 		if (mobileUI && this.dom && this.dom.root) {
 			const widget = this.dom.root.parentNode;
-			addClass(widget, "shearphoto-widget");
 			addClass(widget, "shearphoto-mobile");
-			if (effectsShown) addClass(widget, "shearphoto-mobile-effects");
 			if (previewEnabled(arg, true)) addClass(widget, "shearphoto-mobile-preview");
-			syncMobileMetrics(arg, widget, effectsShown);
+			syncMobileMetrics(arg, widget, false);
 		}
 		/*特效栏宽度变量桌面和移动端都要同步*/
-		syncEffectsWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false);
+		syncEffectsWidth(arg, this.dom && this.dom.root ? this.dom.root.parentNode : false, false);
 		if (!arg.scope) throw new Error(t("error.init.containerScope"));
 		this.arg = arg;
+		/*option 钩子或提前通过 on 订阅的 cropChange 监听器存在时才启用钩子计算*/
+		const cropListeners = this._events["ev:cropChange"];
+		this._cropHookActive = isFunction(arg.cropChange) || !!(cropListeners && cropListeners.length);
 		/*按参数与当前断点确定截框形状（圆形/矩形）*/
 		syncRoundCropState(this);
 		/*供预览/特效面板切换显示状态时回调，重新计算移动端宽度*/
@@ -10450,7 +10682,7 @@ class shearphoto {
 		arg.scope.style.width = arg.SelectBox.style.width = arg.scopeWidth + "px";
 		arg.scope.style.height = arg.SelectBox.style.height = arg.scopeHeight + "px";
 		const scopeparentNode = arg.scope.parentNode;
-		scopeparentNode.style.width = scopeparentNode.parentNode.style.width = arg.scopeWidth + 2 + "px";
+		scopeparentNode.style.width = scopeparentNode.parentNode.style.width = arg.scopeWidth + "px";
 		this.HTML5.HTML5LT(arg.translate3d && isString(this.transform) ? this.transform : "");
 		if (arg.Border > 0) {
 			/*自定义边框模式下隐藏 svg 虚线，尺寸恢复 content-box 保持原有 formAllW 算法*/
@@ -10478,7 +10710,7 @@ class shearphoto {
 				if (!(arg._spInstance && arg._spInstance._completed)) event.preventDefault();
 			}
 		});
-		if (this.preview.EffTrue = arg.HTML5Effects !== false && this.HTML5.canvas && arg.Effects) {
+		if (arg.Effects) {
 			const EffectsA = arg.Effects.getElementsByTagName("a");
 			let EffectsAi;
 			this.HTML5.artwork = this.HTML5.Aclick = EffectsA[0];
@@ -10497,8 +10729,8 @@ class shearphoto {
 		this.bindResponsive();
 		showSourceTip(this);
 		fireReady(this, arg);
-		/*语言包必须等插件加载完毕（ready 之后）再请求*/
-		applyInitLang(arg);
+		/*语言包必须等插件加载完毕（ready 之后）再请求；ready 回调内已销毁则不再切换语言*/
+		if (!this._destroyed) applyInitLang(arg);
 	}
 	/*监听窗口变化，动态切换移动端布局 / 调整编辑区尺寸*/
 	bindResponsive() {
@@ -10580,8 +10812,6 @@ class shearphoto {
 	ResponsiveLayout(containerWidth, retry = 0, frame) {
 		if (!isNumber(retry)) throw new TypeError("ResponsiveLayout retry 必须是数字");
 		const arg = this.arg;
-		/*完成界面占用截图区：按初始选图界面尺寸排版，不再为特效栏 / 预览区让位*/
-		const editing = responsiveEditing(this);
 		let preview;
 		let previewBase;
 		let previewBaseWidth;
@@ -10601,17 +10831,16 @@ class shearphoto {
 		let layout;
 		let size;
 		let previewSame = true;
-		let layoutInfo;
 		if (!arg || !arg.scope || arg._spBaseWidth === undefined) return;
-		/*测量帧只建一次：视口、布局模式、容器布局实测全部复用*/
+		/*测量帧只建一次：视口、布局模式、容器布局实测、编辑态与容器宽度全部复用*/
 		const measure = frame || this.measureResponsiveFrame(containerWidth);
 		mobileLayout = measure.mobileLayout;
 		const widget = measure.widget;
+		const editing = measure.editing;
 		/*PC 用 scopeWidth/scopeHeight，移动端用 mobileScopeWidth/mobileScopeHeight*/
 		baseWidth = measure.baseWidth;
 		baseHeight = mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
-		layoutInfo = resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, editing, containerWidth, measure.info);
-		containerWidth = layoutInfo.width;
+		containerWidth = measure.width;
 		if (mobileLayout && widget) containerWidth = probeMobileHostWidth(arg, widget, containerWidth);
 		if (arg.mobileUI && !mobileLayout && widget) containerWidth = probeDesktopAutoWidth(this, arg, widget, containerWidth);
 		syncMobileWidgetWidth(arg, widget, containerWidth, mobileLayout);
@@ -10623,8 +10852,10 @@ class shearphoto {
 		if (effectsSetting !== "auto") {
 			arg._spEffectsWidth = clampEffectsWidth(resolveScopeValue(effectsSetting, containerWidth), containerWidth);
 		}
+		/*特效栏先按目标布局同步显隐：选图/完成态隐藏，编辑态由 isEffects / mobileIsEffects 决定*/
+		syncEffectsDisplay(arg, effectsEnabled(arg, mobileLayout) && editing);
 		/*特效栏显隐、断点判定一次 pass 只算一次，向下复用*/
-		effectsShown = effectsVisible(arg);
+		effectsShown = effectsVisible(arg, mobileLayout);
 		syncEffectsWidth(arg, widget, effectsShown);
 		if (effectsSetting === "auto") {
 			/*syncEffectsWidth 只在状态变化时写 class/变量：稳态下这里读宽度不会触发写后读的强制同步布局*/
@@ -10634,30 +10865,26 @@ class shearphoto {
 		const previewBorder = previewBorderWidth(mobileLayout);
 		/*当前布局没有预览配置时，预览不占布局宽度，也不做排列计算*/
 		previewBase = editing ? previewBaseFor(arg, mobileLayout) : false;
-		hasPreview = editing && isArray(previewBase) && previewBase.length > 0;
-		/*特效区宽、两侧栏间隔、截图区边框都实时占容器宽度；关闭的侧栏对应部分为 0*/
+		hasPreview = isArray(previewBase) && previewBase.length > 0;
+		/*特效区宽、两侧栏间隔都实时占容器宽度；关闭的侧栏对应部分为 0*/
 		effectsWidth = effectsShown ? arg._spEffectsWidth : 0;
 		/*预览百分比使用稳定布局宽度作基准；否则固定 scopeWidth 的内容撑开型容器会被预览撑大后反复迭代。
 		  百分比判定与像素解析都按配置引用缓存：同一份配置每轮只解析一次*/
 		previewBaseWidth = containerWidth;
 		if (hasPreview && previewPercentFlag(this, previewBase)) {
-			previewBaseWidth = layoutInfo.layoutWidth || containerWidth;
+			previewBaseWidth = measure.layoutWidth || containerWidth;
 		}
-		/*第 2 步：预览区单格宽高上限 = (基准宽度 - 特效区宽度) × 0.3；特效区关闭时按基准宽度算*/
-		previewMax = previewMaxSize(previewBaseWidth, effectsWidth);
+		/*预览区单格宽高上限 = (基准宽度 - 特效区宽度) × PREVIEW_MAX_RATIO；特效区关闭时按基准宽度算*/
+		previewMax = Math.max(0, (previewBaseWidth - effectsWidth) * PREVIEW_MAX_RATIO);
 		/*预览配置解析成像素并封顶，两个排版分支和迭代过程共用，避免重复解析百分比*/
 		previewPixels = hasPreview ? capPreviewSizes(copyPreviewSizes(previewPixelsCache(this, previewBase, previewBaseWidth).sizes), previewMax) : [];
 		/*间隔只读一次：截图区排版用 total，移动端工具条占位直接复用 preview*/
 		gaps = pluginGaps(arg, this.preview.dom, effectsShown, hasPreview);
-		/*预览显示时外层宽度还要加 2px（与 preview.open_ 的 rootWidth 计算保持一致），
-		  避免每次布局把组件外框多撑出 2px 又触发下一轮 ResizeObserver 回流*/
-		chromeWidth = effectsWidth + gaps.total + scopeBorderWidth(this.scopeBorders()) +
-			(hasPreview ? 2 : 0);
+		chromeWidth = effectsWidth + gaps.total;
 		preview = hasPreview ? clonePreview(previewBase) : arg.preview;
 		if (!editing) {
 			/*初始选图界面没有特效区和预览区：宽高取设定值与容器宽度的较小值*/
-			size = resolveScopeSize(baseWidth, baseHeight, containerWidth,
-				initialScopeMaxWidth(baseWidth, containerWidth, mobileLayout, scopeBorderWidth(this.scopeBorders())));
+			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, containerWidth);
 		} else if (!hasPreview) {
 			/*预览关闭：只按特效区宽度排版，不进入预览排列*/
 			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, Math.max(0, containerWidth - chromeWidth));
@@ -10687,14 +10914,7 @@ class shearphoto {
 			}
 			if (!size) {
 				/*设定尺寸本身占满可用宽度（例如 100% / auto）：截图区和预览互相约束，迭代到稳定*/
-				const fitted = fitPreviewScope({
-					pixels: previewPixels,
-					baseWidth: baseWidth,
-					baseHeight: baseHeight,
-					containerWidth: containerWidth,
-					chromeWidth: chromeWidth,
-					previewBorder: previewBorder
-				});
+				const fitted = fitPreviewScope(previewPixels, baseWidth, baseHeight, containerWidth, chromeWidth, previewBorder);
 				preview = fitted.preview;
 				size = fitted.size;
 				layout = fitted.layout;
@@ -10705,7 +10925,7 @@ class shearphoto {
 		/*特效栏 auto 宽度在高度出现滚动条后会变宽：按最终截框高度复测一次，
 		  宽度变化时用新宽度重排，避免组件外框超出容器可用宽度*/
 		if (effectsSetting === "auto" && effectsShown && size && arg.Effects) {
-			arg.Effects.style.height = Math.round(size.height) + "px";
+			syncEffectsHeight(arg, size.height);
 			const finalEffectsWidth = clampEffectsWidth(measureEffectsWidth(arg, effectsShown), containerWidth);
 			if (finalEffectsWidth > 0 && Math.abs(finalEffectsWidth - arg._spEffectsWidth) > 1) {
 				arg._spEffectsWidth = finalEffectsWidth;
@@ -10765,7 +10985,7 @@ class shearphoto {
 		arg.preview = preview;
 		if (mobileLayout !== arg.mobileUI) {
 			arg.mobileUI = mobileLayout;
-			this.applyMobile(mobileLayout);
+			this.applyMobile(mobileLayout, effectsShown);
 		}
 		/*完成界面与初始选图界面不参与编辑态预览：完成层显示期间不断改视口（尤其跨断点）时，
 		  不能重建/打开预览 DOM，否则会把已隐藏的特效栏和预览区重新显示出来*/
@@ -10783,19 +11003,14 @@ class shearphoto {
 		this.commitResponsiveLayout(widget, containerWidth, mobileLayout);
 	}
 	/*切换移动端 / 桌面端标记，并调整选图层的归属*/
-	applyMobile(mobile) {
+	applyMobile(mobile, visible) {
 		const arg = this.arg,
 			widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		if (!widget) return;
-		/*class 切换可能改变截图区边框/盒模型，失效边框缓存*/
-		this._scopeBorders = null;
-		/*盒模型变了，截图区实际渲染尺寸也要重新量*/
+		/*跨断点后截图区实际渲染尺寸缓存失效*/
 		this._scopeRenderedW = 0;
 		this._scopeRenderedH = 0;
-		/*完成界面跨断点切换时，同步隐藏 / 显示编辑区；桌面端也保留类名，完成层圆角依赖它*/
-		if (this._completed) addClass(widget, "shearphoto-completed");
 		if (mobile) {
-			const visible = effectsVisible(arg);
 			addClass(widget, "shearphoto-mobile");
 			visible ? addClass(widget, "shearphoto-mobile-effects") : removeClass(widget, "shearphoto-mobile-effects");
 			previewEnabled(arg, true) ? addClass(widget, "shearphoto-mobile-preview") : removeClass(widget, "shearphoto-mobile-preview");
@@ -10807,7 +11022,7 @@ class shearphoto {
 			removeClass(widget, "shearphoto-mobile");
 			removeClass(widget, "shearphoto-mobile-effects");
 			removeClass(widget, "shearphoto-mobile-preview");
-			syncMobileMetrics(arg, widget);
+			syncMobileMetrics(arg, widget, visible);
 			if (arg.SelectBox && arg.SelectBox.parentNode !== arg.scope) {
 				arg.scope.insertBefore(arg.SelectBox, arg.relat);
 			}
@@ -10817,14 +11032,16 @@ class shearphoto {
 		syncRoundCropState(this);
 		syncPreviewRoundState(this);
 	}
-	/*特效栏显示/隐藏后，同步移动端预留宽度并重新排版*/
+	/*特效栏显示/隐藏后同步截图区圆角状态，移动端再按实际占用宽度重排*/
 	syncEffectsLayout() {
 		const arg = this.arg;
 		const widget = this.dom && this.dom.root ? this.dom.root.parentNode : false;
 		let visible;
 		let hasEffects;
-		if (!arg || !widget || !arg.mobileUI) return;
+		if (!arg || !widget) return;
 		visible = effectsVisible(arg);
+		syncEffectsWidth(arg, widget, visible);
+		if (!arg.mobileUI) return;
 		hasEffects = hasClass(widget, "shearphoto-mobile-effects");
 		/*特效栏显隐状态没有变化时不需要再重排，避免 resize 期间产生成倍的空重排*/
 		if (visible === hasEffects) return;
@@ -10849,37 +11066,24 @@ class shearphoto {
 		const oldScopeH = this._scopeRenderedH || scope.offsetHeight;
 		const oldFrameW = this.formAllW;
 		const oldFrameH = this.formAllH;
-		let primary;
-		let root;
 		let previewShown;
 		scope.style.width = arg.SelectBox.style.width = arg.scopeWidth + "px";
 		scope.style.height = arg.SelectBox.style.height = arg.scopeHeight + "px";
-		/*截图区高度写完后同步特效区高度，视口变化时一起响应*/
-		syncEffectsHeight(arg);
 		this.syncPreviewSize(arg);
 		/*没载入图片、已点“重新选择”，或当前布局没有预览配置时，预览处于隐藏状态，resize 不能把它重新显示出来*/
 		previewShown = this.preview.dom && this.preview.dom.style.display !== "none";
 		if (previewShown) {
 			this.preview.open_(arg);
 		} else {
-			primary = scope.parentNode;
-			root = primary.parentNode;
-			/*特效栏宽度本轮已量过：直接复用，避免再读 offsetWidth 触发强制布局*/
-			const effw = arg.Effects && arg.Effects.style.display !== "none" ? arg._spEffectsWidth : 0;
-			primary.style.width = arg.scopeWidth + 2 + "px";
-			/*有特效栏时把特效栏宽度也算进去，避免截图区被挤到下一行*/
-			root.style.width = arg.scopeWidth + 2 + effw + "px";
-			if (arg.Shearbar) {
-				arg.Shearbar.style.width = (effw + arg.scopeWidth + 2) + "px";
-				syncShearbarCompact(arg.Shearbar, effw + arg.scopeWidth + 2);
-			}
+			/*无预览时外层宽度、工具条宽度统一交给工具条布局同步*/
+			syncShearbarWidth(arg, !!(arg.Effects && arg.Effects.style.display !== "none"));
 		}
 		if (!this.ImgWidth) return;
 		/*按新的编辑区尺寸重新摆放图片和截框*/
 		const scopeW = scope.offsetWidth;
 		const scopeH = scope.offsetHeight;
-		this.BoxW = scopeW - 2;
-		this.BoxH = scopeH - 2;
+		this.BoxW = scopeW;
+		this.BoxH = scopeH;
 		/*记住本轮实际渲染尺寸：下一轮 resizeLayout 直接当旧尺寸用，省掉一次布局读取*/
 		this._scopeRenderedW = scopeW;
 		this._scopeRenderedH = scopeH;
@@ -10887,10 +11091,8 @@ class shearphoto {
 		this.refreshMaxLimit();
 		this.saveL = this.saveT = false;
 		this.formLeft = this.formTop = false;
-		const newScopeW = this.BoxW + 2;
-		const newScopeH = this.BoxH + 2;
-		const shrink = newScopeW < oldScopeW - 1 || newScopeH < oldScopeH - 1;
-		const grow = newScopeW > oldScopeW + 1 || newScopeH > oldScopeH + 1;
+		const shrink = scopeW < oldScopeW - 1 || scopeH < oldScopeH - 1;
+		const grow = scopeW > oldScopeW + 1 || scopeH > oldScopeH + 1;
 		let presetSize;
 		let maxW;
 		let maxH;
@@ -10930,7 +11132,8 @@ class shearphoto {
 			this.formH = CropBox.inner(restoreSize[1], this.Mdouble);
 		}
 		/*整段布局会多次移动截框（setinitial / SetCenter），静默中间态，只在最终位置触发一次钩子；
-		  预览同理：中间态不重复写预览 DOM，末尾由 refreshPreview 按最终几何渲染一次*/
+		  预览同理：中间态不重复写预览 DOM，末尾由 refreshPreview 按最终几何渲染一次；外层已静默时保持静默*/
+		const cropQuietBefore = this._cropQuiet;
 		this._cropQuiet = true;
 		this._previewQuiet = true;
 		this.setinitial(arg, true);
@@ -10944,12 +11147,11 @@ class shearphoto {
 			/*尺寸变化后重新居中截框，避免载图时移动端特效栏展开、截图区收缩后截框停在旧坐标*/
 			this.MoveDiv.SetCenter(this.MoveDiv.arg);
 		}
-		this._cropQuiet = false;
+		this._cropQuiet = cropQuietBefore;
 		this._previewQuiet = false;
-		notifyCropChange(this);
 		/*缩放条几何（可移动距离 / 轨道高度）变了才重建拖动映射并还原滑块位置，没变时保留当前位置*/
 		this.refreshZoomBar();
-		/*图片和截框都摆好后按当前几何再渲染一次预览，避免预览停留在旧的截框尺寸上*/
+		/*图片和截框都摆好后按当前几何再通知钩子并渲染一次预览*/
 		this.refreshPreview();
 		if (this._completed) this.layoutComplete();
 	}
@@ -11011,16 +11213,10 @@ class shearphoto {
 	/*视口切换后重新挂载截图完成层，避免跨断点后被旧的挂载点或旧高度卡住*/
 	layoutComplete() {
 		const arg = this.arg;
-		let scope;
-		let root;
-		let complete;
-		if (!arg) return;
-		scope = arg.scope;
-		root = scope.parentNode && scope.parentNode.parentNode;
-		complete = scope.querySelector(".shearphoto-complete");
-		if (!complete && root) complete = root.querySelector(".shearphoto-complete");
-		if (!complete) return;
-		/*桌面与移动端同一套：完成层始终挂回截图区，跨断点后由响应式布局重新给截图区定尺寸*/
+		const complete = this._completeNode;
+		if (!arg || !complete) return;
+		const scope = arg.scope;
+		/*完成层始终挂在截图区，跨断点后由响应式布局重新给截图区定尺寸*/
 		if (complete.parentNode !== scope) scope.insertBefore(complete, scope.childNodes[0]);
 		/*值没变时跳过写入，避免每次布局通知都触发样式失效*/
 		const height = arg.scopeHeight + "px";
@@ -11049,21 +11245,25 @@ class shearphoto {
 		applyPreviewLayout(preview, arg);
 	}
 	/*按当前图片实际显示尺寸和截框位置重新渲染预览：
-	   预览隐藏、DOM 重建或跨断点期间可能错过中间更新，避免预览图和截图框显示的区域不一致*/
-	refreshPreview() {
+	   裁剪钩子和右侧预览共用同一套刷新入口，预览关闭时也照常触发钩子*/
+	refreshPreview(TF = true, syncWH = true) {
 		const arg = this.arg;
 		const preview = this.preview;
-		const style = arg && (arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style));
+		let style;
 		let width;
-		if (!arg || !preview || !preview.dom || preview.dom.style.display === "none") return;
+		if (this._cropHookActive) notifyCropChange(this);
+		if (this._previewQuiet || !arg || !preview || !preview.dom || preview.dom.style.display === "none") return;
 		if (!(this.formAllW > 0) || !(this.formAllH > 0)) return;
 		if (!isNumber(this.ImgDomL) || !isNumber(this.ImgDomT)) return;
-		/*预览图按主图当前显示宽度映射：工作图可能被压缩/缩放，用原图尺寸会让预览画面和截框对不上*/
-		width = style ? safeParseFloat(style.width) : 0;
-		if (width > 0 && this.ImgScales > 0) {
-			setPreviewWH(this, Math.round(width), Math.max(1, Math.round(width / this.ImgScales)));
+		if (syncWH) {
+			/*预览图按主图当前显示宽度映射：工作图可能被压缩/缩放，用原图尺寸会让预览画面和截框对不上*/
+			style = arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style);
+			width = style ? safeParseFloat(style.width) : 0;
+			if (width > 0 && this.ImgScales > 0) {
+				setPreviewWH(this, Math.round(width), Math.max(1, Math.round(width / this.ImgScales)));
+			}
 		}
-		preview.handle(previewStateFor(this, true));
+		preview.handle(previewStateFor(this, TF));
 	}
 	/*根据当前缩放比例还原缩放条滑块位置*/
 	restoreZoom(scale) {
@@ -11240,6 +11440,8 @@ class shearphoto {
 			return Math.sqrt(dx * dx + dy * dy) || 1;
 		}
 		function start(e) {
+			/*保存期间不接管双指手势，避免修改截框并拦截页面滚动*/
+			if (this_._saving) return;
 			/*移动端关闭双指缩放后，不启动捏合手势，也不抢占页面触摸*/
 			if (this_.arg.mobilePinch === false && this_.arg.mobileUI) return;
 			if (!this_.formAllW || !e.touches || e.touches.length !== 2) return;
@@ -11486,36 +11688,22 @@ class shearphoto {
 			this.MyAjax.abort();
 		}
 	}
-	/*保存开始：保留工具栏和画面，只拦截交互，避免 pointer-events 变化导致 hover 样式闪烁*/
+	/*保存开始：先结束进行中的手势，只锁插件内操作，不拦截页面滚动*/
 	beginSaving() {
 		this._saving = true;
+		this.cancelPinch();
+		finishDrag(this);
+		if (this.MoveDiv) finishDrag(this.MoveDiv);
+		if (this._zoomState) {
+			finishDrag(this._zoomState.zoom);
+			zoomStopTrackDrag(this._zoomState);
+		}
 		const widget = this.dom && this.dom.root && this.dom.root.parentNode,
 			active = document.activeElement;
 		if (widget) {
 			addClass(widget, "shearphoto-saving");
 			/*把焦点移出插件，避免键盘 Enter 继续触发已禁用的按钮*/
 			if (active && widget.contains && widget.contains(active) && isFunction(active.blur)) active.blur();
-			if (!this._savingBlock) {
-				this._savingBlock = function(event) {
-					event.cancelable && event.preventDefault && event.preventDefault();
-					event.stopPropagation && event.stopPropagation();
-					event.stopImmediatePropagation && event.stopImmediatePropagation();
-					return false;
-				};
-			}
-			if (widget && !this._savingEvents) {
-				this._savingEvents = {
-					mousedown: [this._savingBlock, true],
-					click: [this._savingBlock, true],
-					keydown: [this._savingBlock, true],
-					pointerdown: [this._savingBlock, true],
-					wheel: [this._savingBlock, true],
-					contextmenu: [this._savingBlock, true],
-					touchstart: [this._savingBlock, { capture: true, passive: false }],
-					touchmove: [this._savingBlock, { capture: true, passive: false }]
-				};
-				on(widget, this._savingEvents);
-			}
 		}
 		syncBusyLocks(this);
 	}
@@ -11523,16 +11711,10 @@ class shearphoto {
 	endSaving() {
 		this._saving = false;
 		const widget = this.dom && this.dom.root && this.dom.root.parentNode;
-		if (widget) {
-			removeClass(widget, "shearphoto-saving");
-			if (this._savingEvents) {
-				off(widget, this._savingEvents);
-				this._savingEvents = null;
-			}
-		}
+		if (widget) removeClass(widget, "shearphoto-saving");
 		syncBusyLocks(this);
 	}
-	/*保存中禁用缩放条和四个按钮；结束后恢复原有 tabindex*/
+	/*保存中禁用工具栏控件；结束后恢复原有 tabindex*/
 	setToolbarDisabled(disabled) {
 		const dom = this.dom,
 			arg = this.arg;
@@ -11625,11 +11807,12 @@ class shearphoto {
 		if (opt.effect) {
 			if (html5.BOLBIDBlob) releaseBlobUrl(html5);
 			html5._effectName = "";
+			GifEngine.clearCurrentEffect(this);
 			releaseEffectCache(this);
 		}
-		if (opt.gif) releaseGifSource(this);
-		if (opt.blob) releaseBlobUrl(html5);
-		if (opt.origin) releaseOrigin(html5);
+		if (opt.gif || opt.fail) releaseGifSource(this);
+		if (opt.blob || opt.fail) releaseBlobUrl(html5);
+		if (opt.origin || opt.fail) releaseOrigin(html5);
 		if (opt.local) releaseLocalResults(this);
 		if (opt.editing) {
 			releaseEffectCache(this);
@@ -11645,12 +11828,10 @@ class shearphoto {
 			this._previewQuiet = false;
 			this._frozenGifUrl = false;
 			this._freezeGifFirstFrame = false;
+			resetCropHookState(this);
 		}
 		if (opt.image || opt.fail) html5.Images = false;
-		if (opt.fail) {
-			releaseOrigin(html5);
-			this.runImgUrl = false;
-		}
+		if (opt.fail) this.runImgUrl = false;
 		if (opt.drag) {
 			this.cancelPinch();
 			releaseCropDrag(this);
@@ -11674,14 +11855,13 @@ class shearphoto {
 		this._completeCardH = 0;
 		this._completeKey = false;
 		this._completeCompact = false;
-		if (this.dom && this.dom.root) {
-			removeClass(this.dom.root.parentNode, "shearphoto-completed");
-		}
 	}
 	again() {
 		if (!this.arg || this._destroyed) return;
-		/*已在初始界面时只做清理，不再重复弹出选图提示*/
+		/*已在初始界面时只做清理，不再重复弹出选图提示；载图中止时提示要恢复成选图提示*/
 		const initialNoImage = !this.artworkW || !this.artworkH;
+		const loadingTip = !!(this._pointTextNode && isFunction(this._pointTextNode.getAttribute) &&
+			this._pointTextNode.getAttribute("data-shearphoto-lang") === "tip.creating");
 		/*重置前先记下容器宽度：close_/reset 会按旧 scopeWidth 收窄节点，
 		  自适应宽度的外部容器会跟着变窄，之后再取宽就回不到初始尺寸；
 		  百分比/auto 宽度取稳定布局宽度，不受组件收窄影响*/
@@ -11697,8 +11877,8 @@ class shearphoto {
 		/*回到初始选图界面：恢复全宽，不再为特效栏/预览预留空间*/
 		this.ResponsiveLayout(containerWidth);
 		this.releaseMemory({ worker: true });
-		/*外部直接调用 again() 时同步回到选图提示；初始界面调用不再提示*/
-		if (!initialNoImage && this.arg.scope && this.arg.scope.children) {
+		/*外部直接调用 again() 时同步回到选图提示；初始界面调用且未在载图中止时不重复提示*/
+		if ((!initialNoImage || loadingTip) && this.arg.scope && this.arg.scope.children) {
 			showSourceTip(this);
 		}
 	}
@@ -11828,10 +12008,10 @@ class shearphoto {
 		setCropMaskActive(this, false);
 		this.releaseMemory({ drag: true });
 		this._cropRestore = false;
-		this._cropHookKey = false;
+		this._cropQuiet = false;
+		resetCropHookState(this);
 		this._loadToken = this._loadToken + 1;
 		this.arg.SelectBox.style.visibility = "visible";
-		addClass(this.arg.scope, "shearphoto-select-mode");
 		this.arg.Shearbar.style.display = "none";
 		this.runImgUrl = false;
 		this.HTML5.previewPackage = false;
@@ -11842,10 +12022,10 @@ class shearphoto {
 		this._keepEffectNames = [];
 		/*回到选图状态，清掉图片尺寸，resize 时不会再按旧图片重新排版*/
 		this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = false;
-		/*截图区 class 与尺寸都变了，缓存的边框和实际渲染尺寸一并失效*/
-		this._scopeBorders = null;
+		/*截图区 class 与尺寸都变了，实际渲染尺寸缓存一并失效*/
 		this._scopeRenderedW = 0;
 		this._scopeRenderedH = 0;
+		this._maxLimitKey = "";
 		this.arg.ImgMain.src = BLANK_IMAGE;
 	}
 	/*销毁实例：供 Vue 等组件卸载时调用*/
@@ -11962,7 +12142,6 @@ class shearphoto {
 		this.preview.dom = false;
 		this.preview.domimg = false;
 		this.preview.tileNodes = false;
-		this.preview.parentNodes = false;
 		this.preview.arg = false;
 		this.preview._arg = false;
 		this.preview._main = false;
@@ -11971,17 +12150,16 @@ class shearphoto {
 		this.preview.isW = [];
 		this.preview.isH = [];
 		this.preview.domWidth = 0;
-		this.preview.EffTrue = false;
 		/*释放大图、选择器、拖拽组件和业务回调对 DOM 的引用*/
 		this.runImgUrl = false;
 		this._previewBase = false;
-		this._cropHookKey = false;
+		resetCropHookState(this);
+		this._cropHookActive = false;
 		this._cropRestore = false;
 		this._cropQuiet = false;
-		this._scopeBorders = null;
 		this._scopeRenderedW = 0;
 		this._scopeRenderedH = 0;
-		this._savingBlock = false;
+		this._maxLimitKey = "";
 		this._updateAlbumScroll = false;
 		if (this.up && isFunction(this.up.destroy)) this.up.destroy();
 		this.up = false;
@@ -12001,8 +12179,7 @@ class shearphoto {
 		if (!isArray(serverdata)) return;
 		const arg = this.arg;
 		const scope = arg.scope;
-		const point = this._pointNode || scope.childNodes[0];
-		const pointClip = this._pointClip;
+		this.pointhandle(-1, 0, "");
 		const complete = document.createElement("div");
 		let length = 0;
 		const list = [];
@@ -12016,27 +12193,6 @@ class shearphoto {
 			if (isObject(item)) list.push(item);
 		}
 		length = list.length;
-		if (point && point.className === "point" && (point.parentNode || pointClip)) {
-			if (pointClip && pointClip.parentNode) pointClip.parentNode.removeChild(pointClip);
-			else if (point.parentNode) point.parentNode.removeChild(point);
-			this._pointClip = false;
-			if (this._pointNode === point) {
-				this._pointToken = this._pointToken + 1;
-				this._pointNode = false;
-				this._pointTextNode = false;
-				this._pointHide = false;
-				this._pointSwitch = false;
-			}
-			if (this._tipNode === point) {
-				this._tipNode = false;
-				this._tipTextNode = false;
-				this._tipStyle = false;
-				if (this._tipTimer) {
-					clearTimeout(this._tipTimer);
-					this._tipTimer = null;
-				}
-			}
-		}
 		this.clearComplete();
 		complete.className = withRoundClass("shearphoto-complete", CropBox.previewRound(arg));
 		this._completeNode = complete;
@@ -12047,9 +12203,7 @@ class shearphoto {
 		const completeBaseWidth = mobileLayout ? arg.mobileScopeWidth : arg._spBaseWidth;
 		const completeBaseHeight = mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
 		const containerWidth = getScopeContainerWidth(arg, widget, mobileLayout) || readLayoutViewportWidth();
-		const initialMax = initialScopeMaxWidth(completeBaseWidth, containerWidth, mobileLayout,
-			scopeBorderWidth(this.scopeBorders()));
-		const initial = resolveScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, initialMax);
+		const initial = resolveScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, containerWidth);
 		arg.scopeWidth = initial.width;
 		arg.scopeHeight = initial.height;
 		scope.style.width = initial.width + "px";
@@ -12057,6 +12211,7 @@ class shearphoto {
 		/*截图区尺寸已换，缓存的实际渲染尺寸失效*/
 		this._scopeRenderedW = 0;
 		this._scopeRenderedH = 0;
+		this._maxLimitKey = "";
 		/*选图界面被隐藏但保留在截图区内，尺寸同步恢复，避免回到选图界面时按钮按旧宽度居中*/
 		if (arg.SelectBox) {
 			arg.SelectBox.style.width = initial.width + "px";
@@ -12065,7 +12220,6 @@ class shearphoto {
 		scope.insertBefore(complete, scope.childNodes[0]);
 		complete.style.height = arg.scopeHeight + "px";
 		complete.style.minHeight = arg.scopeHeight + "px";
-		if (widget) addClass(widget, "shearphoto-completed");
 		/*图片放进独立列表：卡片区先预留，图片只在剩余区域里按统一比例排布*/
 		const imageList = document.createElement("div");
 		const imageSizes = [];
@@ -12105,43 +12259,8 @@ class shearphoto {
 		}, { once: true });
 	}
 	CoordinateData() {
-		const arg = this.arg;
-		const proportion = arg.proportional[0];
-		const formW = this.formAllW;
-		const formH = this.formAllH;
-		const rotate = SEND_ROTATION_MAP[this.rotate] || this.rotate;
-		const coordScale = this.ImgOWidth / (rotate % 180 === 0 ? this.ImgWidth : this.ImgHeight);
-		const pair = resolveRatioPair(proportion, formW, formH);
-		const sendArray = {
-			R: rotate,
-			X: Math.round((Math.abs(this.ImgDomL) - this.Border) * coordScale),
-			Y: Math.round((Math.abs(this.ImgDomT) - this.Border) * coordScale)
-		};
-		const img = arg.ImgMain;
-		const form = arg.form;
-		let longCss = Math.max(formW, formH);
-		let scale = coordScale;
-		/*未旋转时按实际渲染尺寸换算，避免外部 CSS 缩放图片导致输出宽高偏差*/
-		if (rotate === 0 && img && form && isFunction(img.getBoundingClientRect) && isFunction(form.getBoundingClientRect)) {
-			const imgRect = img.getBoundingClientRect();
-			const formRect = form.getBoundingClientRect();
-			if (imgRect.width > 0 && imgRect.height > 0 && formRect.width > 0 && formRect.height > 0) {
-				scale = this.ImgOWidth / imgRect.width;
-				sendArray.X = Math.round((formRect.left - imgRect.left) * scale);
-				sendArray.Y = Math.round((formRect.top - imgRect.top) * scale);
-				longCss = Math.max(formRect.width, formRect.height);
-			}
-		}
-		const size = fitSizeFromBase(longCss * scale, longCss * scale, pair, 0);
-		sendArray.IW = size[0];
-		sendArray.IH = size[1];
-		sendArray.P = proportion;
-		sendArray.RW = pair.a;
-		sendArray.RH = pair.b;
-		const ratio = formW / formH;
-		const smaller = calcSmallerSize(formW, formH, ratio);
-		sendArray.FW = smaller[0];
-		sendArray.FH = smaller[1];
+		const sendArray = {};
+		readCropSend(this, sendArray);
 		return sendArray;
 	}
 	/*组装最终提交内容：extraParams + upImg，钩子里看到的就是这份数据*/
@@ -12152,25 +12271,20 @@ class shearphoto {
 		for (let i = 0; i < list.length; i++) {
 			if (list[i] && list[i].blob) blobs.push(list[i].blob);
 		}
-		/*单张保持 upImg Blob；多张为 upImg 数组，顺序与 outputSizes 一致*/
+		/*单张保持 upImg Blob；多张为 upImg 数组，顺序与 saveImgDimension 一致*/
 		data.upImg = blobs.length === 1 ? blobs[0] : blobs;
 		return data;
 	}
 	/*保存截图并提交到后端；uploadUrl 可选，用于本次保存临时覆盖 init 里的接口地址*/
 	SendServer(postArgs, uploadUrl) {
 		if (!this.canEdit("save")) return;
-		/*uploadUrl 必填；开启 localSave 后不走后端，不需要 uploadUrl*/
+		/*uploadUrl 可选；localSave 不需要后端，上传地址在截图生成并触发 beforeSubmit 后再校验*/
 		const saveUrl = resolveSaveUrl(this.arg, uploadUrl);
-		if (!this.arg.localSave && !saveUrl) {
-			tipWithLang(this, "error.upload.noUrl", { duration: 3e3, lang: "instance" });
-			this.emitError("save", "SAVE_NO_UPLOAD_URL", instanceT(this, "error.upload.noUrl"));
-			return;
-		}
 		this._saveToken = this._saveToken + 1;
 		const saveToken = this._saveToken;
 		const this_ = this;
 		this.beginSaving();
-		/*保存中工具栏保持可见，只禁用全部交互；成功后由 finishSaveSuccess 隐藏*/
+		/*保存中工具栏保持可见，只禁用插件内交互；成功后由 finishSaveSuccess 隐藏*/
 		tipWithLang(this, "tip.processing", { duration: 0, speed: 1, color: TIP_COLORS.wait, lang: "instance", mark: true });
 		const startSave = function() {
 			if (saveToken !== this_._saveToken) return;
@@ -12192,6 +12306,46 @@ shearphoto.pluginUrl = shearphotodefaults.pluginUrl;
 shearphoto.prototype.HTML5 = shearphotohtml5;
 shearphoto.prototype.SetRote = shearphotosetrote;
 shearphoto.prototype.preview = shearphotopreview;
+
+/*设备判断静态方法：全部走 shearphoto-ua.js 插件；插件未就绪时触发按需加载并返回 false / null，需要立即获取准确结果前先 await loadUA()*/
+function uaEngine() {
+	const ns = window.shearphotos;
+	return ns && isObject(ns.uaEngine) ? ns.uaEngine : null;
+}
+function loadUAPlugin() {
+	return loadPluginResource("ua", uaEngine, {
+		file: PLUGIN_FILES.ua,
+		key: "ua",
+		id: "shearphoto-ua",
+		error: t("error.ua.load")
+	});
+}
+function queryUA(method) {
+	const engine = uaEngine();
+	if (!engine) {
+		loadUAPlugin().catch(noop);
+		return null;
+	}
+	const fn = engine[method];
+	return isFunction(fn) ? fn.call(engine) : null;
+}
+shearphoto.loadUA = function() {
+	return loadUAPlugin().then(function() {
+		return shearphoto;
+	});
+};
+shearphoto.deviceInfo = function() {
+	return queryUA("deviceInfo");
+};
+shearphoto.isTouch = function() {
+	return !!queryUA("isTouch");
+};
+shearphoto.isMobile = function() {
+	return !!queryUA("isMobile");
+};
+shearphoto.isIPad = function() {
+	return !!queryUA("isIPad");
+};
 
 /*--------------------------语言运行时开始-------------------------------------------------------------------------------*/
 /*语言代码只允许字母、数字、下划线和短横线，防止拼出越界路径*/
@@ -12814,9 +12968,9 @@ class frameUpImg {
 				this.options.erro(t("error.file.emptyWithPrefix"));
 				return;
 			}
-			if (files.size > this.options.HTML5FilesSize * 1024 * 1024) {
+			if (files.size > this.options.selectImgSize * 1024 * 1024) {
 				this.DelCreateUpfile();
-				this.options.erro(t("error.upload.tooBig") + this.options.HTML5FilesSize + "M");
+				this.options.erro(t("error.upload.tooBig") + this.options.selectImgSize + "M");
 				return;
 			}
 			/*HEIC 和 AVIF / JXL 等新格式统一交给实例 loadFile，处理转换、格式校验和错误提示*/
@@ -12841,7 +12995,7 @@ class frameUpImg {
 					html5: this_.options.HTML5,
 					arg: this_.options.instance && this_.options.instance.arg,
 					source: files,
-					zip: this_.options.HTML5ZIP,
+					zip: this_.options.loadImgZip,
 					type: type,
 					originalBlob: files,
 					success: function(previewUrl) {
@@ -13275,7 +13429,8 @@ shearphoto.loadScript = function(url, options = {}) {
 };
 
 /*运行时依赖按需加载：已就绪直接复用；同一依赖并发只加载一次，失败后清掉任务允许重试。
-  loader 存在时交给打包器动态 import，否则按 pluginUrl 加载脚本；ready 返回依赖登记的对象。*/
+  loader 存在时交给打包器动态 import，否则按 pluginUrl 加载脚本；ready 返回就绪对象或布尔值。
+  loader 同步抛错或返回非 Promise 统一转成 Promise 结果，loadScript 的 timeout 默认值只在 loadScript 里兜底。*/
 const pluginLoadTasks = Object.create(null);
 function loadPluginResource(name, ready, options) {
 	const current = ready();
@@ -13288,17 +13443,23 @@ function loadPluginResource(name, ready, options) {
 			if (!value) throw new Error(errorText);
 			return value;
 		};
-	const task = loader ?
-		loader.script(name).then(read) :
-		window.shearphoto.loadScript(pluginUrlOf(options.file), {
-			key: options.key || name,
-			id: options.id,
-			timeout: options.timeout || 20000,
-			test: function() {
-				return !!ready();
-			},
-			error: errorText
-		}).then(read);
+	let task;
+	try {
+		task = loader ?
+			loader.script(name) :
+			window.shearphoto.loadScript(pluginUrlOf(options.file), {
+				key: options.key || name,
+				id: options.id,
+				timeout: options.timeout,
+				test: function() {
+					return !!ready();
+				},
+				error: errorText
+			});
+	} catch (error) {
+		task = Promise.reject(error);
+	}
+	task = Promise.resolve(task).then(read);
 	pluginLoadTasks[name] = task;
 	const clear = function() {
 		pluginLoadTasks[name] = null;

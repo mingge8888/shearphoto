@@ -39,7 +39,7 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 
 > **插件核心源代码：`shearphoto_common/core/shearphoto.js`**
 >
-> **整个 shearphoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `shearphoto-effects.js`、GIF 编解码 `shearphoto-gif.js`、HEIC 解码器 `shearphoto-heic.js` 由它按需加载。
+> **整个 shearphoto 插件的核心源代码就是这一个文件。** 裁剪、截图、旋转、缩放、即时预览、特效调度、GIF 动画流程、HEIC 转换流程和保存提交都在这里实现；特效引擎 `shearphoto-effects.js`、GIF 编解码 `shearphoto-gif.js`、HEIC 解码器 `shearphoto-heic.js`、UA 设备判断 `shearphoto-ua.js` 由它按需加载。
 
 | 特性 | 说明 |
 | --- | --- |
@@ -185,7 +185,7 @@ npm install shearphoto
     photo.init({
       container: "my-photo",
       //输出尺寸上限：必填
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -195,6 +195,7 @@ npm install shearphoto
 > `shearphoto.MINGGE(fn)` 等价于在 DOM 就绪后执行 `fn`。
 > `shearphoto-effects.js`、`shearphoto-gif-effects-worker.js`、`shearphoto-gif.js` 不需要首屏引入：Worker 模式首次用特效或处理 GIF 时加载 `shearphoto-gif-effects-worker.js`（特效与 GIF 处理全在这一个文件）；主线程兜底才加载 `shearphoto-effects.js` / `shearphoto-gif.js`。
 > `shearphoto-heic.js` 同样不需要首屏引入，只有第一次导入 HEIC / HEIF 图片时才会加载。
+> `shearphoto-ua.js` 也不需要首屏引入，调用 `loadUA()` 或设备判断接口时按需加载；`deviceInfo()` / `isTouch()` / `isMobile()` / `isIPad()` 是同步接口，不会等待加载，首次需要准确结果时先 `await loadUA()`。
 > 若不需要等待 DOM 就绪，可省略 `MINGGE`，直接 `new shearphoto` 后调用 `init`。
 
 插件加载完毕时会触发 `ready`，参数是实例本身；用参数回调或事件注册都可以：
@@ -206,7 +207,7 @@ photo.on("ready", function (instance) {
 });
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   ready: function (instance) {
     //也可以直接在 init 参数里写
   }
@@ -234,7 +235,7 @@ photo.run("photo/1.jpg");
     photo.init({
       container: "my-photo",
       //输出尺寸上限：必填
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -279,7 +280,7 @@ npm install shearphoto
 ```js
 const options = {
   //输出尺寸上限：必填，数组长度就是生成并上传的数量
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   //截图接口：保存时必填
   uploadUrl: "/api/crop"
 };
@@ -314,7 +315,7 @@ import { ref } from "vue";
 const photoRef = ref(null);
 
 const options = {
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, "35%", "35%"],
   preview: [150]
@@ -388,7 +389,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / worker / shared / lang），插件包、Worker 与语言包文件名都固定写死在该目录下；相对核心 JS 所在目录解析（默认解析到核心同级 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / ua / worker / shared / lang），插件包、Worker 与语言包文件名都固定写死在该目录下；相对核心 JS 所在目录解析（默认解析到核心同级 shearphoto-plugin/），也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 第一次 `init` 时把内置样式注入 `<style id="shearphoto-style">`，页面不必再写 `<link>`；页面已自行引入样式时传 `false` 关闭 |
 | `lang` | `string` | `""` | 界面语言，可选 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de`（`zh` 内置；其它语言已注册时初始化时同步切换，未注册时**等插件加载完毕后再按需加载**对应语言包）；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效 |
 
@@ -408,8 +409,8 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | `ready` | `function \| false` | `false` | 插件加载完毕回调 `(instance)`，`init` 完成后触发一次；也可用 `photo.on("ready", fn)` 在 init 前注册；详细请看[事件与钩子总览](#事件与钩子总览) |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`，也可初始化后赋值 `photo.complete`；默认在显示内置完成界面前触发，返回 `false` 可跳过内置界面；详细请看[complete](#complete) |
 | `fail` | `function \| false` | `false` | 载入图片失败或保存截图失败时的钩子，签名 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`；详细请看[事件与钩子总览](#事件与钩子总览) |
-| `afterLoad` | `function \| false` | `false` | 载入图片后的钩子，签名 `(image, instance)`；返回新的图片地址 / `Blob` / `File` / `Image` 可替换图片，返回原图或空则继续；详细请看[事件与钩子总览](#事件与钩子总览) |
-| `cropChange` | `function \| false` | `false` | 截图框变化钩子，签名 `(crop, image)`；拖动、拉伸、缩放、旋转、布局变化时触发；`image` 内含原样带出的预览图包 / 原图包；详细请看[cropChange](#cropchange) |
+| `afterLoad` | `function \| false` | `false` | 图片载入并在截图区显示后的钩子，签名 `(image, instance)`；`image` 是当前截图区实际显示的图片（开启 `loadImgZip` 压缩或双图模式时为预览图，原图请取 `cropChange` 的 `image.originalPackage`）；不能替换图片；事件监听器或 `init` 里的 option 返回 `false` 会中止本次加载，回到初始界面并释放已加载的图片资源；详细请看[事件与钩子总览](#事件与钩子总览) |
+| `cropChange` | `function \| false` | `false` | 截图框变化钩子，签名 `(crop, image)`；拖动、拉伸截框、图片缩放、旋转、切换特效或恢复原图、修改比例、布局变化时触发；`image` 含基准画布裁剪数据与预览图包 / 原图包；详细请看[cropChange](#cropchange) |
 
 ### 编辑区与截框
 
@@ -420,7 +421,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；比例不为 `0` 时高度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `min` | `number` | `50` | 截框允许的最小尺寸 |
 | `max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比缩放到能取到的最大尺寸，并随视口 / 截图区变化自动调整 |
-| `allowResize` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
+| `isStretchCrop` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时只保留上下左右 4 个边中点手柄，四角手柄隐藏；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
 | `translate3d` | `boolean` | `false` | 是否用 `translate3d` 移动，移动端可开启以提升流畅度；详细请看[移动端适配](#移动端适配) |
@@ -454,8 +455,8 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | --- | --- | :---: | --- |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
-| `HTML5FilesSize` | `number` | `50` | 选择图片大小上限（MB） |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 0.9]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
+| `selectImgSize` | `number` | `50` | 选择图片大小上限（MB） |
+| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
 
 ### 输出与特效
 
@@ -463,11 +464,11 @@ photoRef.value.instance;                //原始 shearphoto 实例
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
-| `outputSizes` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[outputSizes](#outputsizes) |
-| `HTML5Quality` | `number` | `1` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
+| `saveImgDimension` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[saveImgDimension](#saveimgdimension) |
+| `saveImgQuality` | `number` | `0.95` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
 | `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
-| `HTML5Effects` | `boolean` | `true` | 是否启用截图特效；`false` 时直接移除特效栏，不占布局宽度 |
+| `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；`false` 时直接移除特效栏，不占布局宽度，仍可通过外部 API 调用特效；移动端开关见 `mobileIsEffects` |
 | `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名自动省略，不会溢出到截图区 |
 
 ### 移动端
@@ -477,17 +478,20 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | `mobile` | `boolean` | `true` | 是否启用移动端自适应布局；详细请看[移动端适配](#移动端适配) |
 | `mobileBreakpoint` | `number` | `760` | 触发移动端布局的视口宽度阈值（像素）；详细请看[移动端适配](#移动端适配) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | 强制设备：`"auto"` 按视口宽度自动判断；`"mobile"` 强制手机端布局；`"pc"` 强制 PC 布局；强制值优先于 `mobile: false`，视口变化不再切换布局 |
-| `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端；详细请看[移动端适配](#移动端适配) |
-| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑：百分比或 `"auto"` 取当前截框实际宽度的百分比，sh 与 `mobileScopeWidth` 都是固定数值时按 `sh / sw` 比例换算，sh 为固定数值而 sw 为百分比 / `"auto"` 时直接取 sh 参数值且不做上限限制；默认 `100%` 即与截框同宽的正方形；只影响移动端；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端；手机是响应式视口，建议使用百分比（默认 `"100%"`），固定像素只适合明确需要固定尺寸的场景；详细请看[移动端适配](#移动端适配) |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑：百分比或 `"auto"` 取当前截框实际宽度的百分比，sh 与 `mobileScopeWidth` 都是固定数值时按 `sh / sw` 比例换算，sh 为固定数值而 sw 为百分比 / `"auto"` 时直接取 sh 参数值且不做上限限制；默认 `100%` 即与截框同宽的正方形；手机是响应式视口，建议使用百分比（默认 `"100%"`），固定像素只适合明确需要固定尺寸的场景；只影响移动端；详细请看[移动端适配](#移动端适配) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览配置：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 才跟随全局 `preview`；也可直接写数字、百分比、`[宽, 高]` 或数组，规则与 `preview` 完全一致；详细请看[移动端适配](#移动端适配) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
-| `mobileAllowResize` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `allowResize`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
+| `mobileIsEffects` | `boolean \| "auto"` | `"auto"` | 移动端是否启用截图左侧特效栏；默认 `"auto"` 跟随全局 `isEffects`，显式 `true` / `false` 时移动端优先；`false` 时不显示特效栏、不占布局宽度，仍可通过外部 API 调用特效 |
+| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `isStretchCrop`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 
 > `scopeWidth` / `scopeHeight` 只作用于 PC，`mobileScopeWidth` / `mobileScopeHeight` 只作用于移动端。四个参数都可写数字、百分比或 `"auto"`。**宽度（sw）**的百分比与 `"auto"` 以挂载容器宽度（不是视口宽度）为基准，`"auto"` 等同 `"100%"`；**高度（sh）**按三条规则解析：sh 为百分比或 `"auto"` 时直接取当前截框实际宽度的百分比；sh 与 sw 都是固定数值时按 `sh / sw` 的比例随当前截框宽度换算；sh 为固定数值而 sw 为百分比 / `"auto"` 时高度直接取 sh 的参数值，不做上限限制。
 >
 > 窗口尺寸变化时会自动重算布局并即时切换 PC / 移动端，已载入的图片、旋转和特效都会保留。
+>
+> 手机是响应式视口，`mobileScopeWidth` / `mobileScopeHeight` 建议直接使用默认值 `"100%"` 或百分比，避免固定像素在不同屏幕宽度下比例失调；固定像素只适合明确需要固定尺寸的场景。
 >
 > `max` 默认 `"auto"`：编辑工作图在不超过截图区的前提下取最大尺寸（小图会等比放大），并在窗口 / 容器尺寸变化时自动重算；设为数字时按最长边限制，且不会放大。
 
@@ -515,7 +519,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
   var photo = new shearphoto;
   photo.init({
     container: "my-photo",
-    outputSizes: [250, 100, 50],
+    saveImgDimension: [250, 100, 50],
     lang: "en" // 核心按需加载 en 语言包；不写 lang 则不请求任何语言包
   });
 </script>
@@ -539,7 +543,7 @@ addLang("en", en);
 const photo = new shearphoto();
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   lang: "en" //未注册时核心按需加载 en，初始化只请求这一种
 });
 ```
@@ -579,8 +583,8 @@ photo.setLang("ja").then(function () {
 可传 id 字符串，也可直接传 DOM：
 
 ```js
-photo.init({ container: "my-photo", outputSizes: [250, 100, 50] });
-photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 100, 50] });
+photo.init({ container: "my-photo", saveImgDimension: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), saveImgDimension: [250, 100, 50] });
 ```
 
 插件不会给容器设置居中、浮动或外边距，也不会修改容器已有的行内样式和类名；插件内容默认从容器左侧开始。需要居中时，请由你的容器负责，例如：
@@ -602,7 +606,7 @@ photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 
 photo.init({
   container: "my-photo",
   pluginUrl: "/static/core/shearphoto-plugin",
-  outputSizes: [250, 100, 50]
+  saveImgDimension: [250, 100, 50]
 });
 ```
 
@@ -631,14 +635,14 @@ photo.init({
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `upImg` | Blob | 只有 1 张输出时使用；裁剪后的图片文件 |
-| `upImg[]` | Blob[] | 多张输出时使用；按 `outputSizes` 顺序重复提交，数组几项就提交几张，不限制数量 |
+| `upImg[]` | Blob[] | 多张输出时使用；按 `saveImgDimension` 顺序重复提交，数组几项就提交几张，不限制数量 |
 | `extraParams` 中的字段 | 任意 | 原样附加提交 |
 
 演示后端还兼容 `upImg1`、`upImg2`…`upImgN` 这种编号字段；空槽位、0 字节文件和重复编号字段的处理各后端略有差异，细节见[后端接口文档](#后端接口文档)里对应后端的手册。
 
 #### 成功响应
 
-返回 HTTP 200，响应体是一个 JSON 数组，每项对应一张输出图（项数与 `outputSizes` 一致，不限制数量，顺序也一致）：
+返回 HTTP 200，响应体是一个 JSON 数组，每项对应一张输出图（项数与 `saveImgDimension` 一致，不限制数量，顺序也一致）：
 
 ```json
 [
@@ -721,7 +725,7 @@ photo.SetProportional(3 / 4);
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   // 布尔：只控制显隐，文案用默认值
   selectImage: true,
   // 字符串：显示入口，同时把按钮文案改成这个值
@@ -828,8 +832,9 @@ extraParams: {
 
 - 拖动截框；
 - 拉伸截框（存在可拉伸的边角手柄时）；
-- 双指缩放截框；
+- 缩放图片（滚轮、按钮、缩放条、双指缩放）；
 - 旋转图片；
+- 图片切换特效或从特效恢复原图；
 - 修改截框比例（`SetProportional` / `setProportional`）；
 - 窗口 / 容器尺寸变化引起的重新布局。
 
@@ -837,16 +842,17 @@ extraParams: {
 
 ```js
 cropChange: function (crop, image) {
-  //crop：截框相对截图区的坐标和宽高（含 Border 边框）
+  //crop：截框相对图片显示区域的坐标和宽高（含 Border 边框）
   console.log(crop.left, crop.top, crop.width, crop.height);
 
-  //image：原图尺寸 + 画布上理论裁剪范围 + 预览图包 / 原图包
-  console.log(image.width, image.height);               //原图画布尺寸
-  console.log(image.left, image.top);                   //理论裁剪起点
-  console.log(image.cropWidth, image.cropHeight);       //理论裁剪宽高
-  console.log(image.displayWidth, image.displayHeight); //编辑区显示尺寸
-  console.log(image.previewPackage);                    //预览图包
-  console.log(image.originalPackage);                   //原图包
+  //image：基准画布尺寸 + 基准画布坐标下的裁剪范围 + 当前特效 / 旋转 + 预览图包 / 原图包
+  console.log(image.cropWidth, image.cropHeight);         //基准画布要裁剪的宽高（原生像素）
+  console.log(image.cropX, image.cropY);                  //基准画布要裁剪的起点
+  console.log(image.originalWidth, image.originalHeight); //裁剪基准画布的宽高
+  console.log(image.effectName);                          //当前特效标识，未使用特效时为空字符串
+  console.log(image.rotate);                              //当前旋转角度：0 / 90 / 180 / 270
+  console.log(image.previewPackage);                      //预览图包（原内存引用）
+  console.log(image.originalPackage);                     //原图包（原内存引用）
 }
 ```
 
@@ -854,37 +860,40 @@ cropChange: function (crop, image) {
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `left` / `top` | `number` | 截框左上角相对截图区的坐标（像素） |
+| `left` / `top` | `number` | 截框左上角相对图片显示区域的坐标（像素） |
 | `width` / `height` | `number` | 截框宽高，含 `Border` 边框 |
 
 #### `image` 字段
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `width` / `height` | `number` | 原图画布尺寸（像素） |
-| `left` / `top` | `number` | 画布上理论裁剪起点，已换算到原图坐标 |
-| `cropWidth` / `cropHeight` | `number` | 画布上理论裁剪宽高 |
-| `displayWidth` / `displayHeight` | `number` | 图片在编辑区里的显示尺寸 |
-| `previewPackage` | `Blob \| string \| false` | 预览图包，当前预览图的原始引用 |
-| `originalPackage` | `Blob \| string \| false` | 原图包，当前原图的原始引用 |
+| `cropWidth` / `cropHeight` | `number` | 按裁剪基准图画布换算后的裁剪宽高（原生像素） |
+| `cropX` / `cropY` | `number` | 按裁剪基准图画布换算后的裁剪起点 |
+| `originalWidth` / `originalHeight` | `number` | 裁剪基准画布尺寸：开启压缩双图或压缩 GIF 时为原图尺寸，其余为当前工作图尺寸；不随旋转变化 |
+| `effectName` | `string` | 当前特效标识；未使用特效时为空字符串 |
+| `rotate` | `number` | 当前旋转角度（0 / 90 / 180 / 270） |
+| `previewPackage` | `Blob \| string \| false` | 当前预览图的原始包引用：特效生效时为当前特效结果 `Blob`（普通特效与 GIF 特效相同）；切回原图后恢复为导入时的预览包（压缩模式为压缩预览 `Blob`） |
+| `originalPackage` | `Blob \| string \| false` | 当前原图包引用：压缩双图 / GIF 保留原 `File` / `Blob` / 原 URL；没有独立原图时与 `previewPackage` 相同 |
 
-`image.left` / `image.top` / `image.cropWidth` / `image.cropHeight` 可直接用于自己绘制、生成辅助图或提交给后端；`displayWidth` / `displayHeight` 用于换算屏幕坐标。
+`image.cropX` / `image.cropY` / `image.cropWidth` / `image.cropHeight` 已按当前旋转角度和裁剪基准图换算，可直接用于裁剪 `originalWidth × originalHeight` 的基准图、生成辅助图或提交给后端；屏幕坐标换算用 `crop`。
+
+`crop` 和 `image` 两个参数对象为高频触发原地复用，回调内直接读取即可；如需保留历史值请自行复制所需字段。`previewPackage` / `originalPackage` 始终是原内存引用，不会复制。
 
 #### 预览图包与原图包
 
-两个包都是导入时的原始引用，插件不做转码、不重新编码，钩子内也不会生成 base64 或重绘图片：
+钩子直接带出当前预览图包和原图包的原始对象引用，不复制、不转换格式；压缩预览 `Blob` 与特效结果由插件生成，`originalPackage` 始终保留原图包：
 
 | 导入方式 | `previewPackage` | `originalPackage` |
 | --- | --- | --- |
-| 本地文件 + `HTML5ZIP` | 压缩后的预览 `Blob` | 原 `File` |
-| 未开启 `HTML5ZIP` | 预览 `Blob` | 与 `previewPackage` 相同 |
-| 图片地址 + `HTML5ZIP` | 压缩后的预览 `Blob` | 下载到的原图 `Blob` |
+| 本地文件 + `loadImgZip` | 压缩后的预览 `Blob`（未命中压缩时为原 `File`） | 原 `File`（无独立预览时与 `previewPackage` 是同一引用） |
+| 未开启 `loadImgZip` | 原 `File`（预览包） | 与 `previewPackage` 相同 |
+| 图片地址 + `loadImgZip` | 压缩后的预览 `Blob`（未命中压缩时为下载到的原图 `Blob`） | 下载到的原图 `Blob` |
 | 图片地址且未压缩 | 原始 URL 字符串 | 与 `previewPackage` 相同 |
-| base64 导入 | 实际参与预览的 `Blob` | 输入的 base64 原字符串 |
-| GIF | 压缩预览 `Blob` 或原文件 | 原 `File` 或原 URL |
-| 应用特效后 | 当前特效输出 | 有原图基准时仍为原图，无基准时跟随预览 |
+| base64 导入 | 实际参与预览的 `Blob`（压缩后为压缩预览 `Blob`） | 转出的原图 `Blob`；没有独立原图时与 `previewPackage` 相同（输入字符串不保留） |
+| GIF | 压缩预览 `Blob` 或原 `File`（强制静态时为冻结首帧 `Blob`） | 原 `File` 或原 URL |
+| 应用特效后 | 当前特效结果 `Blob`（普通特效与 GIF 特效相同） | 保持原图包；未记录原图包时与 `previewPackage` 相同 |
 
-> 没有独立原图（未开启 `HTML5ZIP` 或按地址直接载入）时，`originalPackage` 与 `previewPackage` 是同一份包。换图、重新选择或销毁后，插件会释放对应引用，请不要长期缓存包对象。
+> 没有独立原图（未开启 `loadImgZip`、按地址直接载入或普通单图导入）时，`originalPackage` 与 `previewPackage` 是同一份包。换图、重新选择或销毁后，插件会释放对应引用，请不要长期缓存包对象。
 
 ### `beforeSubmit`
 
@@ -904,9 +913,11 @@ beforeSubmit: function (postData) {
 ```
 
 - 返回 `false` 会拦截提交，界面提示“已取消提交”，不会发送请求；
+- 用 `photo.on("beforeSubmit", fn)` 订阅时，监听器返回 `false` 同样取消提交，界面提示“已取消提交”，不会发送请求，也不再执行 `init` 里的 `beforeSubmit`；
+- 只要截图已生成就会触发；即使未配置 `uploadUrl` 且未开启 `localSave`，也会先触发 `beforeSubmit`，之后再通过 `fail` 上报 `SAVE_NO_UPLOAD_URL`，不会发送后端；
 - `postData` 只包含 `extraParams` 中的字段和 `upImg`；
 - 直接返回对象会整体替换 `postData`，请确保对象里包含你需要的业务字段；
-- `upImg` 可以是单个 `Blob` / `File`，也可以是 Blob / File 数组；数组顺序与 `outputSizes` 一致；
+- `upImg` 可以是单个 `Blob` / `File`，也可以是 Blob / File 数组；数组顺序与 `saveImgDimension` 一致；
 - 钩子内抛异常会中止提交，并通过 `fail` 上报 `SAVE_HOOK_ERROR`。
 
 ### `complete`
@@ -987,44 +998,44 @@ excludeImageTypes: ["gif", "heic"]
 - 如果所有类型都被排除，最终白名单为空，任何图片都无法导入，提示“当前仅允许导入：无”；
 - `excludeImageTypes: false`（默认）表示不排除任何类型。
 
-<a id="outputsizes"></a>
-### `outputSizes`
+<a id="saveimgdimension"></a>
+### `saveImgDimension`
 
 **必填。** 控制生成并上传几张图，以及每张图的宽高上限。数组写几项就生成几张，不限制数量；每项数字同时限制该张图的宽和高，`0` 表示该张不限制。
 
 ```js
-outputSizes: [250, 100, 50]      //生成并上传 3 张
-outputSizes: [250, 100, 50, 40]  //生成并上传 4 张，可以继续加
-outputSizes: [250, 100]          //只生成并上传 2 张
-outputSizes: 200             //等同 [200]：只生成并上传 1 张，宽高上限 200
-outputSizes: [0]             //1 张，不限制宽高
+saveImgDimension: [250, 100, 50]      //生成并上传 3 张
+saveImgDimension: [250, 100, 50, 40]  //生成并上传 4 张，可以继续加
+saveImgDimension: [250, 100]          //只生成并上传 2 张
+saveImgDimension: 200             //等同 [200]：只生成并上传 1 张，宽高上限 200
+saveImgDimension: [0]             //1 张，不限制宽高
 ```
 
 规则：
 
 - 必填，不传、传空数组或无效类型会初始化失败；
-- 可以直接传数字，此时等同只输出一张，例如 `outputSizes: 200` 等同 `[200]`；
+- 可以直接传数字，此时等同只输出一张，例如 `saveImgDimension: 200` 等同 `[200]`；
 - 不限项数，数组写几项就生成几张；
 - 等比缩放，不放大；只有需要变小时才重绘；
 - 配置了 `proportional` 时会按比例对齐输出宽高，1:1 始终输出正方形（例如 `100×100`），不会出现 `100×99`；
 - 各档目标尺寸独立计算，和数组顺序无关；只有目标尺寸完全相同时才复用上一张 Blob，不重复绘制和编码；
 - GIF 同样按数组生成对应数量的动画 GIF；
-- 开启 `HTML5ZIP` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为来源，不会把压缩图放大；基准档由 `baseTier` 决定；
+- 开启 `loadImgZip` 时，编辑区使用压缩后的预览图，但这里生成的每张图仍以压缩前的原图为来源，不会把压缩图放大；基准档由 `baseTier` 决定；
 - 建议与后端 `upMaxWH` 保持一致。默认 250 是统一上限；非正方形比例时每项上限同时限制宽和高，高度可能先达到上限；例如 3:4 图片想输出 250 宽，高度约 333，需要把 `upMaxWH` 调到约 333，或改用数组按张配置。
 
-### `HTML5ZIP`
+### `loadImgZip`
 
 ```js
-HTML5ZIP: [1200, 0.9]  //默认：大图最大边压到 1200，质量 0.9
-HTML5ZIP: [800, 0.9]   //更小的压缩尺寸
-HTML5ZIP: false        //不压缩，保留原图分辨率
+loadImgZip: [1200, 0.9]  //默认：大图最大边压到 1200，质量 0.9
+loadImgZip: [800, 0.9]   //更小的压缩尺寸
+loadImgZip: false        //不压缩，保留原图分辨率
 ```
 
 默认质量为 `0.9`；只有质量为 `1` 且无需缩放的同类型图片才会跳过重编码、直接使用原图。
-GIF 动画同样按 `HTML5ZIP` 压缩：逐帧缩放到最大边后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
-`HTML5ZIP` 只影响编辑区预览：保存时 `outputSizes` 仍以压缩前的原图为来源（GIF 读取压缩前的原 GIF），基准档由 `baseTier` 决定，保存成功后才会释放原图。
-按 URL 导入的图片同样会按 `HTML5ZIP` 压缩：需要同源或允许 CORS，下载/解码失败时会自动回退为直接加载原地址。
-桌面端 H5 拍照的结果同样按 `HTML5ZIP` 生成预览，并保留拍照原图作为保存基准；移动端拍照走本地文件流程，也受其控制。
+GIF 动画同样按 `loadImgZip` 压缩：逐帧缩放到最大边后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。完整规则见 [loadFile](#method-loadfile) 的 GIF 说明。
+`loadImgZip` 只影响编辑区预览：保存时 `saveImgDimension` 仍以压缩前的原图为来源（GIF 读取压缩前的原 GIF），基准档由 `baseTier` 决定，保存成功后才会释放原图。
+按 URL 导入的图片同样会按 `loadImgZip` 压缩：需要同源或允许 CORS，下载/解码失败时会自动回退为直接加载原地址。
+桌面端 H5 拍照的结果同样按 `loadImgZip` 生成预览，并保留拍照原图作为保存基准；移动端拍照走本地文件流程，也受其控制。
 
 <a id="basetier"></a>
 ### `baseTier`
@@ -1038,13 +1049,13 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 
 规则：
 
-- `"output"`：先把原图裁剪区缩到 `outputSizes` 中最大的实际输出档（原生不足时不放大），再以它为准输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
+- `"output"`：先把原图裁剪区缩到 `saveImgDimension` 中最大的实际输出档（原生不足时不放大），再以它为准输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
 - `"native"`：先把原图裁剪区裁到原生尺寸，再以它为准输出其他档；小档少一次重采样，清晰度略高，但中间画布更大，大图和 GIF 多帧更耗内存。
 - 有特效时：先把特效应用到整张原图（GIF 为整帧），再按 `baseTier` 裁基准档，其他档从基准档缩放。
 - 输出上限超过原生尺寸时仍然不会放大，基准档会自动回退到原生尺寸。
-- 输出顺序和复用规则与 `baseTier` 无关：始终按 `outputSizes` 顺序输出，目标尺寸相同才复用。
+- 输出顺序和复用规则与 `baseTier` 无关：始终按 `saveImgDimension` 顺序输出，目标尺寸相同才复用。
 
-示例：原生裁剪区 500×500，`outputSizes: [250, 100, 50]`
+示例：原生裁剪区 500×500，`saveImgDimension: [250, 100, 50]`
 
 | baseTier | 基准档 | 100 / 50 的来源 |
 | --- | --- | --- |
@@ -1069,7 +1080,7 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 
 - PNG / WebP 输出会保留 alpha；JPEG 以及强制转成 JPEG 的格式统一铺白，避免透明区域变黑或出现杂色。
 - GIF 保留动画帧、帧间隔和循环；透明像素的处理取决于 GIF 编码器。
-- `HTML5Quality` 只影响 JPEG / WebP 的有损压缩；PNG 无损，会忽略该参数。
+- `saveImgQuality` 只影响 JPEG / WebP 的有损压缩；PNG 无损，会忽略该参数。
 - 需要透明头像、图标或贴纸时，请导入 PNG / WebP。
 
 ### 完整配置示例
@@ -1088,13 +1099,14 @@ window.shearphoto.MINGGE(function () {
     min: 50,
     max: "auto", //默认：工作图不超出截图区并随视口调整；也可改为数字，如 500
     preview: [[150, 200], [160, 210]],
-    outputSizes: [250, 100, 50], //必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制
-    HTML5Quality: 1,
-    HTML5FilesSize: 50,
+    saveImgDimension: [250, 100, 50], //必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制
+    saveImgQuality: 0.95,
+    selectImgSize: 50,
     //imageTypes: ["jpg", "png"], //可选：限制导入类型；默认全部已支持类型
     //excludeImageTypes: ["gif"], //可选：从 imageTypes 中排除 GIF
-    HTML5Effects: true,
-    HTML5ZIP: [1200, 0.9],
+    isEffects: true,
+    //mobileIsEffects: "auto", //可选：移动端特效栏开关，auto 跟随 isEffects；false 关闭，true 启用
+    loadImgZip: [1200, 0.9],
     selectImage: true,
     camera: true,
     album: false,
@@ -1114,18 +1126,18 @@ shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`f
 
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入完成，进入裁剪前 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `afterLoad` | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入并在截图区显示后 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | `ready` | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | shearphoto 实例本身 |
-| `cropChange` | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、双指缩放、旋转图片、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { width: 1600, height: 1200, left: 320, top: 213, cropWidth: 347, cropHeight: 347, displayWidth: 600, displayHeight: 450, previewPackage: Blob, originalPackage: File } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前 | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
+| `cropChange` | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、图片缩放、旋转、切换特效 / 恢复原图、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前（无上传地址也先触发） | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `fail` | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功结果后 | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
+| `complete` | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功的图片数据后，或 `localSave: true` 本地保存成功后（失败只走 `fail`，不触发 `complete`） | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("名称", fn)` 返回实例本身，支持链式调用。`ready` 在 `init` 内触发，必须在 `init` 之前注册；其余事件在 `init` 前后注册都可以。事件监听与同名 option 互不影响：通知可以只走事件，需要“替换图片 / 取消提交 / 跳过完成界面”等带返回值的控制时仍要配置 option（`afterLoad` 事件不能替换图片，`beforeSubmit` 事件不能取消提交）。
+`photo.on("名称", fn)` 返回实例本身，支持链式调用。`ready` 在 `init` 内触发，必须在 `init` 之前注册；其余事件在 `init` 前后注册都可以。事件监听与同名 option 互不影响；`afterLoad` 不能替换图片：事件监听器或 option 返回 `false` 都会中止本次加载，回到初始界面并释放已加载的图片资源；事件监听器返回 `false` 时不再执行 `afterLoad` option；`beforeSubmit` 事件和 option 返回 `false` 都可以取消提交；跳过完成界面等其它带返回值的控制仍要配置 option。
 
 `afterLoad`、`ready`、`cropChange`、`fail`、`complete`、`beforeSubmit` 事件监听器内部抛出的异常会被捕获，不会中断插件流程，也不会影响其他监听器。`beforeSubmit` **钩子**（`init` 里的 option）抛出的异常例外：它会中止本次提交，并通过 `fail` 上报 `SAVE_HOOK_ERROR`。
 
-`afterLoad` 内如果再次调用 `run` / `again` / `destroy`，旧的加载流程会自动中止；`beforeSubmit` 内调用 `again` / `destroy` 会取消本次提交。
+`afterLoad` 内如果再次调用 `run` / `again` / `destroy`，旧的加载流程会自动中止；`afterLoad` 事件监听器或 option 返回 `false` 也会中止本次加载，回到初始界面并释放当前图片资源；`beforeSubmit` 内调用 `again` / `destroy` 会取消本次提交。
 
 `fail` 的 `type` 为 `"load"`（载入图片失败）或 `"save"`（保存截图失败）。
 
@@ -1150,7 +1162,7 @@ shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`f
 | `save` | `SAVE_LOCKED` | 特效处理中 |
 | `save` | `SAVE_NO_UPLOAD_URL` | 未配置 `uploadUrl` |
 | `save` | `SAVE_PROCESS_ERROR` | 裁剪 / 处理过程异常 |
-| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` 抛出异常 |
+| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` option 抛出异常 |
 | `save` | `SAVE_LOCAL_ERROR` | `localSave` 本地生成失败 |
 | `save` | `SAVE_BAD_RESPONSE` | 后端响应无法解析或结构不符 |
 | `save` | `SAVE_BACKEND_ERROR` | 后端返回 `erro` |
@@ -1184,6 +1196,11 @@ shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`f
 | 销毁实例 | `photo.destroy()` | 组件卸载时自动调用 | 无 | 释放请求、图片和 DOM；详细请看[on / destroy](#method-on) |
 | 按需加载外部 JS | `window.shearphoto.loadScript(url, options)` | 无（静态接口） | `Promise` | 提供给用户自己加载 JS 脚本 / 第三方依赖的接口，支持去重与就绪校验；详细请看[静态接口：loadScript](#method-loadscript) |
 | DOM 就绪后执行 | `window.shearphoto.MINGGE(fn)` | 无（静态接口） | 无 | DOM 就绪后执行 `fn`，用于等待页面可挂载再初始化插件；详细请看[快速开始](#快速开始) |
+| 准备设备检测 | `window.shearphoto.loadUA()` | 无（静态接口） | `Promise` | 等待设备检测就绪，返回 `window.shearphoto`；详细请看[静态接口：设备检测](#method-device) |
+| 获取设备信息 | `window.shearphoto.deviceInfo()` | 无（静态接口） | `object \| null` | 返回设备信息对象（`type` / `model` / `vendor`）；详细请看[静态接口：设备检测](#method-device) |
+| 是否支持触控 | `window.shearphoto.isTouch()` | 无（静态接口） | `boolean` | 判断设备是否支持触控（带触摸屏的 PC 也会返回 `true`）；详细请看[静态接口：设备检测](#method-device) |
+| 是否手机 | `window.shearphoto.isMobile()` | 无（静态接口） | `boolean` | 判断是否为手机，平板 / iPad 不算手机；详细请看[静态接口：设备检测](#method-device) |
+| 是否 iPad | `window.shearphoto.isIPad()` | 无（静态接口） | `boolean` | 判断是否为 iPad；详细请看[静态接口：设备检测](#method-device) |
 
 > 原生方法名沿用插件历史命名，首字母大写；Vue 封装统一为小驼峰。两套写法功能完全一致，按你的项目选一种即可。
 
@@ -1224,7 +1241,7 @@ photoRef.value.load("https://example.com/photo.jpg", function (image) {
 
 说明：
 
-- `callback` 在图片真正加载完成后才触发；配置了 `afterLoad` 时先执行 `afterLoad`，再触发 `callback`；`afterLoad` 替换了图片时，`callback` 收到最终加载成功的图片；
+- `callback` 在图片真正加载完成并在截图区显示后才触发；配置了 `afterLoad` 时会在显示后先执行 `afterLoad`，再触发 `callback`；如果 `afterLoad` 事件监听器或 option 返回 `false`，本次加载会回到初始界面并释放资源，不触发 `callback`；
 - `run` 返回 `true` 表示已开始加载；地址为空、不是字符串或扩展名被白名单排除时返回 `false`；浏览器无法解码时会在加载阶段通过 `callback(false)` 和 `fail` 报告；
 - 失败时 `callback(false)`，具体错误通过 `fail` 获取（如 `LOAD_ERROR`）；
 - 导入新图前会自动取消上一次未完成的保存、关闭上一次的截图完成界面；
@@ -1281,17 +1298,17 @@ photoRef.value.loadFile(file, function (image) {
 说明：
 
 - `callback` 在图片真正加载完成后才触发，不是“开始读取”就触发；
-- 如果配置了 `afterLoad`，会先执行 `afterLoad`，再触发 `callback`；`afterLoad` 替换了图片时，`callback` 收到的是最终加载成功的图片；
+- 如果配置了 `afterLoad`，图片在截图区显示后会先执行 `afterLoad`，再触发 `callback`；如果 `afterLoad` 事件监听器或 option 返回 `false`，本次加载会回到初始界面并释放资源，不触发 `callback`；
 - 连续快速选择文件时，只有最后一次载入会触发 `callback`；
 - 失败详情通过 `fail(error, instance)` 获取，`callback` 只给 `false`。
 
 校验与处理规则：
 
 - 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`、`.heics`、`.heifs`）；
-- 大小上限由 `HTML5FilesSize` 控制，默认 50MB；压缩参数由 `HTML5ZIP` 控制，默认 `[1200, 0.9]`；
+- 大小上限由 `selectImgSize` 控制，默认 50MB；压缩参数由 `loadImgZip` 控制，默认 `[1200, 0.9]`；
 - 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / APNG / BMP / HEIC / HEIF 强制转成 JPEG。PNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
-- GIF 载入时按 `HTML5ZIP` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `outputSizes` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 3000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/shearphoto-gif.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
-- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `HTML5ZIP`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/shearphoto-heic.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/core/`；
+- GIF 载入时按 `loadImgZip` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `saveImgDimension` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 3000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/shearphoto-gif.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
+- HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `loadImgZip`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/shearphoto-heic.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/core/`；
 - AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
 
 > 连续快速选择多个文件时只采用最后一次；`callback` 只在最终图片载入成功时收到 `Image`，失败收到 `false`。
@@ -1423,7 +1440,7 @@ photoRef.value.applyEffect("美肤");
 说明：
 
 - 推荐传“特效 key”，例如 `ApplyEffect("美肤")`；显示名称 `"美肤效果"` 也能识别，英文匹配不区分大小写（`仿LOMO` 与 `仿lomo` 等价）；
-- 名称必须完整匹配，写错会返回 `false` 并提示“未找到特效：xxx”；即使 `HTML5Effects: false` 关闭了特效栏，也可以直接调用，保存时会先把特效应用到整张原图，再按 `baseTier` 裁基准档（默认最大输出档，可设为原生最大档），其他档位从基准档缩放；
+- 名称必须完整匹配，写错会返回 `false` 并提示“未找到特效：xxx”；即使 `isEffects: false` 或移动端 `mobileIsEffects: false` 关闭了特效栏，也可以直接调用，保存时会先把特效应用到整张原图，再按 `baseTier` 裁基准档（默认最大输出档，可设为原生最大档），其他档位从基准档缩放；
 - 第一次使用某个特效会加载特效引擎，可能需要稍等；同一张图切回已用过的特效会直接复用结果，不会重复处理；
 - 特效会参与后续预览、裁剪和保存；换图或重新选择后特效状态会重置；
 - 不同图片、不同浏览器下的效果可能略有差异，以页面预览为准。
@@ -1504,7 +1521,7 @@ photoRef.value.save({ userId: 1 }, "/api/upload/avatar");
 说明：
 
 - 异步提交，结果通过 [`complete`](#complete) 回调或 `photo.on("complete", fn)` 获取；
-- 初始界面调用直接返回，不弹提示（保存仍会通过 `fail` 上报 `SAVE_NO_IMAGE`）；截图完成界面未关闭、正在保存、特效处理中，或未配置 `uploadUrl` 且未开启 `localSave` 时会提示并阻止提交；
+- 初始界面调用直接返回，不弹提示（保存仍会通过 `fail` 上报 `SAVE_NO_IMAGE`）；截图完成界面未关闭、正在保存或特效处理中时会提示并阻止提交；未配置 `uploadUrl` 且未开启 `localSave` 时，会在截图生成并触发 `beforeSubmit` 后提示并阻止提交；
 - `localSave: true` 时结果仍是 `complete` 数组，只是 `ImgUrl` 变成本地 `blob:` 地址；
 - 连续快速点击只会提交一次；
 - `init` 里的 `extraParams` 只用于插件内置的保存按钮；外部调用 `SendServer` / `save` 时，需要把业务字段通过 `postData` 传入；
@@ -1691,6 +1708,66 @@ window.shearphoto.loadScript(url, {
 
 `window.shearphoto` 是唯一入口；示例页的相册直接传 `{ src, url }` 普通图片地址，不再需要额外的相册脚本。
 
+<a id="method-device"></a>
+### 静态接口：设备检测
+
+```js
+//需要首次判断就准确，先等待设备检测就绪
+await window.shearphoto.loadUA();
+
+window.shearphoto.deviceInfo(); //设备信息对象（type / model / vendor）
+window.shearphoto.isTouch();    //是否支持触控，带触摸屏的 PC 也会返回 true
+window.shearphoto.isMobile(); //是否手机，平板 / iPad 不算手机
+window.shearphoto.isIPad();   //是否 iPad
+```
+
+- `deviceInfo()` / `isTouch()` / `isMobile()` / `isIPad()` 都是**同步接口**，调用后直接返回结果，不返回 Promise；
+- 设备检测插件按需加载：如果尚未就绪就直接调用上述接口，它们不会等待加载，只会在后台开始加载，并立即返回兜底值（`deviceInfo()` 返回 `null`，`isTouch()` / `isMobile()` / `isIPad()` 返回 `false`），本次结果可能不准确；
+- 需要首次调用就得到准确结果，必须先 `await window.shearphoto.loadUA()`，就绪后再调用这些同步接口；
+- 不要写 `await window.shearphoto.isMobile()`：`isMobile()` 本身不是异步接口，`await` 它不会等待设备检测加载完成，仍会直接拿到 `false`；
+- `loadUA()` 返回 `Promise`，等待设备检测就绪，成功后 resolve `window.shearphoto`；重复调用会复用同一次加载；
+- `deviceInfo()`：返回设备信息对象，`type` 为设备类型（`mobile` / `tablet` 等），`model` / `vendor` 可能为 `undefined`；
+- `isTouch()`：设备支持触控时返回 `true`，带触摸屏的笔记本也会返回 `true`，不等同于手机；
+- `isMobile()`：设备类型为 `mobile` 时返回 `true`，平板和 iPad 返回 `false`；
+- `isIPad()`：识别为 iPad 时返回 `true`。
+
+> 这些接口只做设备判断，不改变插件布局；需要强制切换 PC / 手机端布局时，可以配合 `forceDevice` 参数（`"auto"` / `"mobile"` / `"pc"`）使用。
+
+例如，手机 UA 强制手机端布局，其他设备保持自动判断：
+
+```js
+window.shearphoto.MINGGE(async function () {
+  await window.shearphoto.loadUA();
+  var photo = new shearphoto;
+  photo.init({
+    container: "my-photo",
+    saveImgDimension: [250, 100, 50],
+    uploadUrl: "/api/crop",
+    forceDevice: window.shearphoto.isMobile() ? "mobile" : "auto"
+  });
+});
+```
+
+> `MINGGE` 只负责在 DOM 就绪后执行回调，不会等待回调返回的 Promise；上面示例能拿到准确结果，是因为回调内先 `await loadUA()`，再同步调用 `isMobile()`。如果没先等待 `loadUA()`，直接在 `init` 参数里同步调用 `window.shearphoto.isMobile()`，首次可能得到 `false`。
+
+需要把平板也按移动端布局时，可以用 `deviceInfo()` 判断设备类型：
+
+```js
+await window.shearphoto.loadUA();
+var info = window.shearphoto.deviceInfo();
+var mobileLayout = !!(info && (info.type === "mobile" || info.type === "tablet"));
+var photo = new shearphoto;
+photo.init({
+  container: "my-photo",
+  saveImgDimension: [250, 100, 50],
+  uploadUrl: "/api/crop",
+  forceDevice: mobileLayout ? "mobile" : "pc"
+});
+```
+
+- `forceDevice: "mobile"` / `"pc"` 会锁定对应布局，不再随视口宽度切换；只需要强制手机端、桌面端仍自动响应时可以写 `"mobile"` / `"auto"`；
+- 示例中的 `await` 需要放在 `async` 函数或支持顶层 `await` 的 ESM 模块中使用。
+
 ---
 
 ## 后端接口文档
@@ -1768,14 +1845,14 @@ window.shearphoto.loadScript(url, {
     var a = new shearphoto;
     a.init({
       container: "photo-a",
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
     var b = new shearphoto;
     b.init({
       container: "photo-b",
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
       preview: [120]
@@ -1796,8 +1873,8 @@ window.shearphoto.loadScript(url, {
 
 | 区域 | 移动端表现 |
 | --- | --- |
-| 截图特效栏 | 固定在截图区左侧，宽度由 `effectsWidth` 决定（默认 `"auto"`，由内容自动撑开），高度与截图区一致；`HTML5Effects: false` 或特效栏关闭时不占宽度 |
-| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；宽度百分比与 `"auto"` 以容器宽度为基准；高度百分比与 `"auto"` 以当前截框实际宽度为基准，sh 与 sw 都是固定数值时按 `sh / sw` 比例换算，sh 固定而 sw 为百分比 / `"auto"` 时直接取 sh 值且不限制高度 |
+| 截图特效栏 | 固定在截图区左侧，宽度由 `effectsWidth` 决定（默认 `"auto"`，由内容自动撑开），高度与截图区一致；当前端特效栏关闭（PC 由 `isEffects` 控制，移动端由 `mobileIsEffects` 控制）时不占宽度 |
+| 截图区 | PC 用 `scopeWidth` / `scopeHeight`，移动端用 `mobileScopeWidth` / `mobileScopeHeight`；手机是响应式视口，移动端宽高建议使用百分比（默认 `"100%"`）；宽度百分比与 `"auto"` 以容器宽度为基准；高度百分比与 `"auto"` 以当前截框实际宽度为基准，sh 与 sw 都是固定数值时按 `sh / sw` 比例换算，sh 固定而 sw 为百分比 / `"auto"` 时直接取 sh 值且不限制高度 |
 | 操作工具条 | 占满整行，旋转、缩放、保存按钮自动换行 |
 | 即时预览 | 默认 `mobilePreview: false` 不显示移动端预览；设为 `"auto"` 跟随全局 `preview`，也可单独设置移动端尺寸 |
 | 选择入口 | 三个入口按剩余数量在选图区垂直居中排布；按钮 168×56，间距随屏幕宽度自适应（最大 40px），降低误触 |
@@ -1808,7 +1885,6 @@ window.shearphoto.loadScript(url, {
 - 单指拖动图片或截框；
 - 拉伸截框四角 / 四边调整大小；
 - 双指捏合缩放图片；
-- 截图区设置 `touch-action: none`，避免浏览器手势抢占拖动；
 - 屏幕旋转、窗口尺寸变化后自动重新排版，已载入图片和特效保留。
 
 ### 常用调整
@@ -1816,13 +1892,17 @@ window.shearphoto.loadScript(url, {
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
-  mobileScopeWidth: 420,   //移动端编辑区宽度，与 scopeWidth 同一套逻辑
+  mobileScopeWidth: "100%",  //移动端编辑区宽度；手机是响应式视口，建议用百分比（默认 "100%"）
+  mobileScopeHeight: "100%", //移动端编辑区高度；手机是响应式视口，建议用百分比（默认 "100%"）
   mobilePreview: "auto",   //移动端跟随全局 preview；默认 false 不显示移动端预览
   translate3d: true        //移动端建议开启，拖动更顺滑
 });
+```
+
+> `mobileScopeWidth` / `mobileScopeHeight` 建议直接使用默认值 `"100%"` 或百分比，因为手机是响应式视口；固定像素只适合明确需要固定尺寸的场景。
 ```
 
 ## 摄像头拍照
@@ -1855,7 +1935,7 @@ photo.init({
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   selectImage: false,  //只要拍照 + 相册
   camera: true
 });
@@ -1871,7 +1951,7 @@ photo.init({
 <summary><b>Q1：初始化后页面没有内容？</b></summary>
 
 1. `container` 对应的元素是否存在；
-2. `pluginUrl` 是否指向包含 effects / gif / heic / worker / lang 的运行时模块目录；
+2. `pluginUrl` 是否指向包含 effects / gif / heic / ua / worker / lang 的运行时模块目录；
 3. `shearphoto.js` 路径是否正确；
 4. 是否在 DOM 加载完成后才调用 `init`（可用 `shearphoto.MINGGE`）。
 
@@ -1908,7 +1988,7 @@ photo.init({
 - 确认 `shearphoto-effects.js`、`shearphoto-gif.js`、`shearphoto-gif-effects-worker.js` 已部署；
 - 确认 `pluginUrl` 路径正确；
 - 打开控制台查看 Worker 是否加载失败；
-- 不需要特效可设置 `HTML5Effects: false`。
+- 不需要特效可设置 `isEffects: false`；只在移动端关闭可设置 `mobileIsEffects: false`。
 
 </details>
 
@@ -1976,7 +2056,7 @@ preview: false
 <details>
 <summary><b>Q14：GIF 截图后还是动画吗？</b></summary>
 
-是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画，保存时按 `outputSizes` 生成对应数量的动画 GIF；导入压缩、特效和保存上限等完整规则见 [loadFile](#method-loadfile)。
+是。GIF 保留原始帧、帧间隔和循环，编辑器里直接播放动画，保存时按 `saveImgDimension` 生成对应数量的动画 GIF；导入压缩、特效和保存上限等完整规则见 [loadFile](#method-loadfile)。
 
 </details>
 
@@ -2005,7 +2085,7 @@ preview: false
 
 **Copyright © 2026 明哥（大头仔）**
 
-- 版本：shearphoto 3.0.18
+- 版本：shearphoto 3.0.19
 - 许可证：MIT
 
 > shearphoto 是作者心血与汗水开发而成，

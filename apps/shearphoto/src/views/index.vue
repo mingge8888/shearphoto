@@ -145,7 +145,7 @@
 			<div class="shearphoto-demo-panel">
 				<div class="shearphoto-demo-panel-head">
 					<strong>实例 3（3:4 长方形截框 · 关闭特效）</strong>
-					<span>proportional: [0.75, …] 与 preview: [["9%", "12%"]] 都是 3:4 长方形，HTML5Effects: false 移除截图特效栏，其余参数与实例 1 一致</span>
+					<span>proportional: [0.75, …] 与 preview: [["9%", "12%"]] 都是 3:4 长方形，isEffects: false 移除截图特效栏，其余参数与实例 1 一致</span>
 				</div>
 				<div class="shearphoto-demo-env">
 					<span class="shearphoto-demo-env-main">
@@ -219,13 +219,13 @@ const baseOptions = {
 	scopeWidth: 500,                             // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
 	scopeHeight: 500,                            // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制
 	proportional: [1, "35%", "35%"],             // [截框宽高比, 截框初始宽, 截框初始高]；宽高可写编辑区宽度的百分比，0 表示自由比例
-	outputSizes: [250, 100, 50],                 // 输出尺寸上限（必填）；数组长度就是生成并上传的截图张数
+	saveImgDimension: [250, 100, 50],                 // 输出尺寸上限（必填）；数组长度就是生成并上传的截图张数
 	preview: ["12%"],                            // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
 	previewRound: true,                          // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
 	roundCrop: true,                             // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
 	loadTip: false,                              // 外部接口操作时是否显示顶部 tip 提示（默认 false）
-	HTML5Effects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
-	HTML5ZIP: [1200, 0.9],                       // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
+	isEffects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
+	loadImgZip: [1200, 0.9],                       // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
 	translate3d: true,                           // 是否使用 translate3d 移动大图（GPU 加速）
 	beforeSubmit: function (postData) { return true; }, // 提交前钩子：可直接修改 postData；返回 false 取消提交
 	complete: function (result) { console.log("截图完成", result); } // 截图完成回调；参数 result 为后端返回数据或本地 Blob 结果
@@ -250,7 +250,7 @@ const noEffectsOptions = Object.assign({}, baseOptions, {
 	preview: [["9%", "12%"]],                    // 预览框尺寸：数字为固定像素，百分比按挂载容器可用宽度计算，也可写 [宽, 高]
 	roundCrop: false,                            // 截框是否圆形显示（只影响编辑界面，不影响输出尺寸）
 	previewRound: false,                         // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
-	HTML5Effects: false                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
+	isEffects: false                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 });
 
 /* 内置后端环境：GET 各实例的 uploadUrl 探测一次，后端返回 { backend, name }；探测不到显示“未检测到” */

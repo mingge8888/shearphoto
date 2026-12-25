@@ -497,7 +497,7 @@ class shearphoto {
 		$width = (int) $info[0];
 		$height = (int) $info[1];
 		if ($limit > 0 && ($width > $limit || $height > $limit)) {
-			$this->fileError($index, "宽和高不能超过 " . $limit . "px（当前 " . $width . "x" . $height . "），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
+			$this->fileError($index, "宽和高不能超过 " . $limit . "px（当前 " . $width . "x" . $height . "），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致");
 		}
 
 		if ($this->proportions) {

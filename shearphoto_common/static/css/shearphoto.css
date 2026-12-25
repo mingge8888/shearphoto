@@ -172,10 +172,8 @@
 	justify-content: center;
 }
 
-/*桌面端选图态 / 关闭特效 / 完成界面：截图区四角统一 8px 圆角*/
-.shearphoto-scope.shearphoto-select-mode,
-.shearphoto-widget.shearphoto-effects-off .shearphoto-scope,
-.shearphoto-widget:not(.shearphoto-mobile).shearphoto-completed .shearphoto-scope {
+/*没有特效区时：截图区四角统一 8px 圆角*/
+.shearphoto-widget.shearphoto-effects-off .shearphoto-scope {
 	border-radius: 8px;
 }
 
@@ -514,13 +512,9 @@
 	overflow: hidden;
 	position: relative;
 	z-index: 50;
-	border: 1px solid #CCC;
 	float: left;
-	/*编辑态：截图区右侧上下角圆角，与左侧特效栏相邻的一侧保持直角，圆角大小与特效栏一致*/
+	/*有特效区时：截图区左上角和左下角直角，右侧上下角圆角，圆角大小与特效栏一致*/
 	border-radius: 0 8px 8px 0;
-	/*触摸拖动时交给插件处理，避免浏览器手势抢占导致卡顿*/
-	-ms-touch-action: none;
-	touch-action: none;
 }
 
 .shearphoto-scope .shearphoto-bigimg {
@@ -867,7 +861,7 @@
 	background: url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #CCC;
 }
 
-/*完成界面图片列表：每张图的显示宽高由脚本写入（按 outputSizes 各档上限算好，再整组缩放排下），
+/*完成界面图片列表：每张图的显示宽高由脚本写入（按 saveImgDimension 各档上限算好，再整组缩放排下），
   这里只负责换行排列与间距；纵向排不下时列表滚动，图片不越界*/
 .shearphoto-complete .shearphoto-complete-list {
 	position: absolute;
@@ -1285,9 +1279,6 @@
 	aspect-ratio: 4 / 3;
 	/*启动提示层要贴着预览区定位*/
 	position: relative;
-	/*视频区双指不缩放页面*/
-	-ms-touch-action: none;
-	touch-action: none;
 }
 
 /*横屏 / 矮窗口：压低预览区高度，保证底部拍照按钮仍在弹窗内*/
@@ -1462,17 +1453,13 @@
 	/*宽度由 effectsWidth 参数按容器宽度解析后写入 CSS 变量*/
 	width: var(--shearphoto-effects-width, 124px);
 	/*特效区最大宽度 = 挂载容器宽度 × 0.2；超出时特效名用省略号截断*/
-	box-sizing: border-box;
 	max-width: var(--shearphoto-effects-max-width, none);
 	display: none;
 	float: left;
-	border: 1px solid rgba(255, 255, 255, .1);
-	border-right: 0;
 	border-radius: 8px 0 0 8px;
 	/*按钮列表区整体偏浅，与深色标题条拉开层次*/
 	background-color: #39414f;
 	background: linear-gradient(180deg, #3c4452 0%, #333b48 100%);
-	box-shadow: 0 8px 24px rgba(15, 20, 28, .18);
 	scrollbar-width: thin;
 	scrollbar-color: rgba(255, 255, 255, .28) transparent;
 }
@@ -1693,7 +1680,6 @@
 	flex: 0 0 auto;
 	float: none;
 	max-width: 100%;
-	box-sizing: border-box;
 }
 
 /*左侧特效栏存在时，截图区最大宽度扣除特效栏宽度，避免小数宽度把截图区挤到下一行*/
@@ -1704,7 +1690,6 @@
 /*八个手柄加透明热区，手指更容易按住；只扩大命中范围，不改变 8×8 的视觉尺寸*/
 .shearphoto-mobile .shearphoto-movebox .shearphoto-handle {
 	overflow: visible;
-	touch-action: none;
 }
 
 /*每个手柄约 46×46 的透明触摸区（Apple 建议不小于 44×44）*/
@@ -1733,9 +1718,6 @@
 	width: var(--shearphoto-effects-width, 104px);
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
-	border: 1px solid rgba(255, 255, 255, .08);
-	border-radius: 10px;
-	box-shadow: 0 6px 18px rgba(15, 20, 28, .16);
 }
 
 /*移动端 auto：不占固定 flex 宽度，截图区不再按固定特效栏宽度收窄*/
@@ -1795,8 +1777,6 @@
 	order: 1;
 	flex: 0 0 auto;
 	max-width: 100%;
-	/*覆盖 JS 写入的内联 margin-left（预览与截图区的间隔）*/
-	margin: 0 0 0 8px !important;
 	text-align: left;
 	align-self: flex-start;
 }
@@ -1850,7 +1830,6 @@
 	height: 40px;
 	min-height: 40px;
 	margin: 2px 0 0;
-	touch-action: none;
 }
 
 /*移动端放大镜保持足够触摸面积*/
@@ -1866,7 +1845,6 @@
 
 .shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar {
 	z-index: 3;
-	touch-action: none;
 	/*移动端轻微上移蓝色滑块，给下方中心三角留出空间*/
 	margin-top: -2px;
 }

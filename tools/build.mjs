@@ -38,6 +38,8 @@ function run(args) {
 	} else {
 		console.log("[build] 构建 GIF 库");
 		await run(["run", "build:gif"]);
+		console.log("[build] 构建 UA 库");
+		await run(["run", "build:ua"]);
 		console.log("[build] 构建 npm 包");
 		await run(["run", "build", "-w", "shearphoto"]);
 		console.log("[build] 构建演示站（消费 npm 包产物）");

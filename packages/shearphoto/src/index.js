@@ -15,7 +15,7 @@ const Core = window.shearphoto;
 const effectWorkerUrl = new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-gif-effects-worker.js", import.meta.url).href;
 const heicWorkerUrl = new URL(/* @vite-ignore */ "../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic-worker.js", import.meta.url).href;
 
-/*装上插件加载器：主线程兜底脚本 / 语言包走动态 import，Worker 只给地址；
+/*装上插件加载器：主线程兜底脚本 / 语言包 / UA 插件走动态 import，Worker 只给地址；
   支持 Worker 时核心不会调用 script 加载主线程插件，不支持时也不会创建 Worker*/
 Core.setPluginLoader({
 	script: function(name) {
@@ -26,6 +26,8 @@ Core.setPluginLoader({
 				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-effects.js");
 			case "heic":
 				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-heic.js");
+			case "ua":
+				return import("../../../shearphoto_common/core/shearphoto-plugin/shearphoto-ua.js");
 			default:
 				return Promise.reject(new Error("未知插件：" + name));
 		}
@@ -44,6 +46,13 @@ Core.setPluginLoader({
 /*确保特效能力就绪：支持 Worker 时核心直接完成，主线程无需下载 effects 脚本；
   只有浏览器不支持 Worker 或 Worker 失败时才按需加载 psLib 兜底*/
 export const loadEffects = Core.loadEffects;
+
+/*设备判断与 window.shearphoto 静态接口一致；未就绪时触发按需加载并返回 false / null*/
+export const loadUA = Core.loadUA;
+export const deviceInfo = Core.deviceInfo;
+export const isTouch = Core.isTouch;
+export const isMobile = Core.isMobile;
+export const isIPad = Core.isIPad;
 
 /*语言包注册：核心已随模块加载，直接写入即可*/
 export function addLang(code, dict) {

@@ -1,6 +1,6 @@
 {
 	"name": "shearphoto-workspace",
-	"version": "3.0.18",
+	"version": "3.0.19",
 	"private": true,
 	"description": "shearphoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
 	"workspaces": [
@@ -44,6 +44,7 @@
 		"css:merge": "node tools/css-merge.mjs",
 		"css:check": "node tools/css-consistency.mjs",
 		"build:gif": "node tools/build-gif-lib.mjs",
+		"build:ua": "node tools/build-ua-lib.mjs",
 		"prebuild:lib": "node tools/ensure-deps.mjs",
 		"build:lib": "npm run build -w shearphoto",
 		"prepreview": "node tools/ensure-deps.mjs",

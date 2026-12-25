@@ -39,7 +39,7 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 
 > **Plugin core source: `shearphoto_common/core/shearphoto.js`**
 >
-> **The entire shearphoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js` and HEIC decoder `shearphoto-heic.js` are loaded on demand by it.
+> **The entire shearphoto core is this single file.** Cropping, screenshots, rotation, zooming, live preview, effect scheduling, GIF animation, HEIC conversion and saving are all implemented here; the effects engine `shearphoto-effects.js`, GIF codec `shearphoto-gif.js`, HEIC decoder `shearphoto-heic.js` and UA device detection `shearphoto-ua.js` are loaded on demand by it.
 
 | Feature | Details |
 | --- | --- |
@@ -185,7 +185,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
     photo.init({
       container: "my-photo",
       //Output size limits: required
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -195,6 +195,7 @@ Place the whole `shearphoto_common` directory somewhere the site can access. The
 > `shearphoto.MINGGE(fn)` is equivalent to running `fn` once the DOM is ready.
 > `shearphoto-effects.js`, `shearphoto-gif-effects-worker.js` and `shearphoto-gif.js` do not need to be loaded up front: Worker mode loads `shearphoto-gif-effects-worker.js` (both effects and GIF processing live in this single file) on the first effect or GIF; main-thread fallback loads `shearphoto-effects.js` / `shearphoto-gif.js` only when needed.
 > `shearphoto-heic.js` is not required up front either; it loads only the first time a HEIC / HEIF image is imported.
+> `shearphoto-ua.js` is not required up front either; it loads on demand when `loadUA()` or the device detection APIs are called. `deviceInfo()` / `isTouch()` / `isMobile()` / `isIPad()` are synchronous and do not wait for loading; `await loadUA()` first when the first result must be accurate.
 > If DOM readiness does not matter, omit `MINGGE` and call `init` directly after `new shearphoto`.
 
 A `ready` hook fires when the plugin finishes loading; the callback receives the instance:
@@ -206,7 +207,7 @@ photo.on("ready", function (instance) {
 });
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   ready: function (instance) {
     //or pass it directly in init
   }
@@ -234,7 +235,7 @@ The native `<script src>` and ESM entry share the same core, so options, callbac
     photo.init({
       container: "my-photo",
       //Output size limits: required
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
   });
@@ -279,7 +280,7 @@ The corresponding options:
 ```js
 const options = {
   //Output size limits: required; the array length is the number of images generated and uploaded
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   //Screenshot endpoint: required when saving
   uploadUrl: "/api/crop"
 };
@@ -314,7 +315,7 @@ import { ref } from "vue";
 const photoRef = ref(null);
 
 const options = {
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   uploadUrl: "/api/crop",
   proportional: [1, "35%", "35%"],
   preview: [150]
@@ -388,7 +389,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
-| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / worker / shared / lang); all plugin package, Worker and language-pack filenames are hardcoded under this directory; resolved relative to the directory containing the core JS file (defaults to shearphoto-plugin/ next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
+| `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / ua / worker / shared / lang); all plugin package, Worker and language-pack filenames are hardcoded under this directory; resolved relative to the directory containing the core JS file (defaults to shearphoto-plugin/ next to the core); root paths and CDN URLs are also supported; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Injects the built-in styles into `<style id="shearphoto-style">` on the first `init`, so no `<link>` is needed; pass `false` when the page already includes the stylesheet |
 | `lang` | `string` | `""` | UI language: `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` (`zh` is built in; registered languages switch synchronously during init, unregistered ones load their pack **after the plugin finishes loading**). Empty means Chinese. The language is global: with multiple instances, the last one set wins |
 
@@ -408,8 +409,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `ready` | `function \| false` | `false` | Plugin-ready callback `(instance)`, fired once after `init` completes; alternatively register `photo.on("ready", fn)` before init; see [Events and hooks overview](#events-and-hooks-overview) |
 | `complete` | `function \| false` | `false` | Callback when cropping completes `(serverdata)`; can also be assigned as `photo.complete` after init. It runs before the built-in completion screen; return `false` to skip that screen; see [complete](#complete) |
 | `fail` | `function \| false` | `false` | Hook for image load failures or screenshot save failures, signature `(error, instance)`; `error` contains `type`, `code`, `message`, `detail`; see [Events and hooks overview](#events-and-hooks-overview) |
-| `afterLoad` | `function \| false` | `false` | Hook after an image loads, signature `(image, instance)`. Return a new image URL / `Blob` / `File` / `Image` to replace the image; return the original image or nothing to continue; see [Events and hooks overview](#events-and-hooks-overview) |
-| `cropChange` | `function \| false` | `false` | Crop-box change hook, signature `(crop, image)`; fires on drag, resize, zoom, rotation and layout changes; `image` also carries the raw preview / original packages; see [cropChange](#cropchange) |
+| `afterLoad` | `function \| false` | `false` | Hook after an image loads and is displayed in the crop area, signature `(image, instance)`. `image` is the image actually displayed in the crop area (the preview image when `loadImgZip` or dual-image mode is enabled; read `image.originalPackage` from `cropChange` for the original). It cannot replace the image; returning `false` from the event listener or the `init` option aborts this load, returns to the initial screen and releases the loaded image resources; see [Events and hooks overview](#events-and-hooks-overview) |
+| `cropChange` | `function \| false` | `false` | Crop-box change hook, signature `(crop, image)`; fires on crop-box drag / resize, image zoom / rotation, effect switch or restoring the original, ratio change, and layout changes; `image` carries the base-canvas crop data and the raw preview / original packages; see [cropChange](#cropchange) |
 
 ### Editor and crop box
 
@@ -420,7 +421,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `min` | `number` | `50` | Minimum size allowed for the crop box |
 | `max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image proportionally to the largest size that fits inside the crop area and adjusts automatically when the viewport / crop area changes |
-| `allowResize` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
+| `isStretchCrop` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
 | `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, only the 4 edge-middle handles remain and the corner handles are hidden; a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
 | `translate3d` | `boolean` | `false` | Whether to move using `translate3d`; enabling it on mobile can improve smoothness; see [Mobile Adaptation](#mobile-adaptation) |
@@ -454,8 +455,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
-| `HTML5FilesSize` | `number` | `50` | Maximum size of a selected image (MB) |
-| `HTML5ZIP` | `[number, number] \| false` | `[1200, 0.9]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
+| `selectImgSize` | `number` | `50` | Maximum size of a selected image (MB) |
+| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
 
 ### Output and effects
 
@@ -463,11 +464,11 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
-| `outputSizes` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [outputSizes](#outputsizes) |
-| `HTML5Quality` | `number` | `1` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
+| `saveImgDimension` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [saveImgDimension](#saveimgdimension) |
+| `saveImgQuality` | `number` | `0.95` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
 | `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
 | `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
-| `HTML5Effects` | `boolean` | `true` | Whether to enable screenshot effects; `false` removes the effects bar entirely, freeing its layout width |
+| `isEffects` | `boolean` | `true` | Whether to enable the effects bar on desktop; `false` removes the effects bar entirely, freeing its layout width, while external API effect calls still work; see `mobileIsEffects` for mobile |
 | `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
 
 ### Mobile
@@ -477,17 +478,20 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `mobile` | `boolean` | `true` | Whether to enable the responsive mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileBreakpoint` | `number` | `760` | Viewport width threshold (in pixels) that triggers the mobile layout; see [Mobile Adaptation](#mobile-adaptation) |
 | `forceDevice` | `"auto" \| "mobile" \| "pc"` | `"auto"` | Forced device: `"auto"` detects by viewport width; `"mobile"` forces the mobile layout; `"pc"` forces the desktop layout. A forced value takes priority over `mobile: false`, and viewport changes no longer switch the layout |
-| `mobileScopeWidth` | `number \| string` | `"100%"` | Editor width on mobile; exactly the same rules as `scopeWidth`, fills the container by default, and only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
-| `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; same rules as `scopeHeight`: a percentage or `"auto"` takes that percentage of the current actual crop box width, sh and `mobileScopeWidth` both fixed numbers scale by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw directly uses sh's value with no upper limit; the default `100%` gives a square matching the crop width; only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeWidth` | `number \| string` | `"100%"` | Editor width on mobile; exactly the same rules as `scopeWidth`, fills the container by default, and only affects mobile; mobile is a responsive viewport, so percentages are recommended (default `"100%"`), while fixed pixels are only for cases that truly need a fixed size; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileScopeHeight` | `number \| string` | `"100%"` | Editor height on mobile; same rules as `scopeHeight`: a percentage or `"auto"` takes that percentage of the current actual crop box width, sh and `mobileScopeWidth` both fixed numbers scale by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw directly uses sh's value with no upper limit; the default `100%` gives a square matching the crop width; mobile is a responsive viewport, so percentages are recommended (default `"100%"`), while fixed pixels are only for cases that truly need a fixed size; only affects mobile; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreview` | `"auto" \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | Mobile-only preview configuration: defaults to `false`, which disables previews on mobile (desktop is unaffected); set it to `"auto"` to follow the global `preview`; numbers, percentages, `[width, height]` and arrays follow exactly the same rules as `preview`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
-| `mobileAllowResize` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `allowResize`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileIsEffects` | `boolean \| "auto"` | `"auto"` | Whether to enable the effects bar on mobile; defaults to `"auto"`, which follows the global `isEffects`; an explicit `true` / `false` takes priority on mobile; `false` hides the effects bar and frees its layout width while external API effect calls still work |
+| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `isStretchCrop`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
 | `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 
 > `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile. All four accept a number, percentage or `"auto"`. For **width (sw)**, percentages and `"auto"` are based on the mount container width (not the viewport), and `"auto"` equals `"100%"`. **Height (sh)** follows three rules: a percentage or `"auto"` sh directly takes that percentage of the current actual crop box width; when sh and sw are both fixed numbers, height is scaled with the current crop box width by `sh / sw`; when sh is a fixed number and sw is a percentage / `"auto"`, height directly uses sh's value with no upper limit.
 >
 > When the window is resized, the layout is recalculated automatically and switches between desktop and mobile instantly; the loaded image, rotation and effects are preserved.
+>
+> Mobile is a responsive viewport, so `mobileScopeWidth` / `mobileScopeHeight` should use the default `"100%"` or percentages; fixed pixels are only for cases that truly need a fixed size and can look disproportionate across screen widths.
 >
 > `max` defaults to `"auto"`: the working image takes the largest size that fits inside the crop area (small images are upscaled proportionally) and is recalculated when the window / container size changes. Set a number to cap the longest edge instead, which never upscales.
 
@@ -515,7 +519,7 @@ All packs other than `zh` live under `shearphoto_common/core/shearphoto-plugin/l
   var photo = new shearphoto;
   photo.init({
     container: "my-photo",
-    outputSizes: [250, 100, 50],
+    saveImgDimension: [250, 100, 50],
     lang: "en" // the core loads the en pack on demand; omit lang to request none
   });
 </script>
@@ -539,7 +543,7 @@ addLang("en", en);
 const photo = new shearphoto();
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   lang: "en" //when not registered, the core loads only en on demand
 });
 ```
@@ -579,8 +583,8 @@ photo.setLang("ja").then(function () {
 You can pass an id string or a DOM object directly:
 
 ```js
-photo.init({ container: "my-photo", outputSizes: [250, 100, 50] });
-photo.init({ container: document.getElementById("my-photo"), outputSizes: [250, 100, 50] });
+photo.init({ container: "my-photo", saveImgDimension: [250, 100, 50] });
+photo.init({ container: document.getElementById("my-photo"), saveImgDimension: [250, 100, 50] });
 ```
 
 The plugin does not center, float or add margins to the container, nor does it modify the container's existing inline styles or class names; plugin content starts from the left edge of the container by default. If you need centering, handle it in your own container, for example:
@@ -602,7 +606,7 @@ Specifies the **runtime module directory** (effects, gif, heic, worker, shared a
 photo.init({
   container: "my-photo",
   pluginUrl: "/static/core/shearphoto-plugin",
-  outputSizes: [250, 100, 50]
+  saveImgDimension: [250, 100, 50]
 });
 ```
 
@@ -631,14 +635,14 @@ Integration takes three steps:
 | Field | Type | Description |
 | --- | --- | --- |
 | `upImg` | Blob | Used when there is only 1 output; the cropped image file |
-| `upImg[]` | Blob[] | Used for multiple outputs; repeated in `outputSizes` order, with no count limit |
+| `upImg[]` | Blob[] | Used for multiple outputs; repeated in `saveImgDimension` order, with no count limit |
 | Fields in `extraParams` | Any | Attached and submitted as-is |
 
 The demo backends also accept numbered fields such as `upImg1`, `upImg2`…`upImgN`; empty slots, 0-byte files and duplicated numbers are handled slightly differently per backend, so see the matching backend manual under [Backend Documentation](#backend-documentation) for the details.
 
 #### Success response
 
-Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (the count matches `outputSizes`, with no limit, in the same order):
+Return HTTP 200 with a JSON array as the body, where each item corresponds to one output image (the count matches `saveImgDimension`, with no limit, in the same order):
 
 ```json
 [
@@ -721,7 +725,7 @@ These control the “选择照片” (Choose Photo) and “拍摄照片” (Take
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   // Boolean: visibility only, default text
   selectImage: true,
   // String: show the entry and use this as the button text
@@ -828,8 +832,9 @@ Crop-box change hook, `false` (disabled) by default. Signature `(crop, image)`; 
 
 - the crop box is dragged;
 - the crop box is resized (when resize handles are available);
-- the crop box is pinch-zoomed;
+- the image is zoomed (wheel, buttons, zoom bar, pinch);
 - the image is rotated;
+- an effect is applied or the original image is restored from an effect;
 - the crop ratio is changed (`SetProportional` / `setProportional`);
 - the layout is recalculated after a window / container size change.
 
@@ -837,16 +842,17 @@ The same crop/image data is only emitted once; an exception thrown inside the ca
 
 ```js
 cropChange: function (crop, image) {
-  //crop: crop-box position and size (including the Border), relative to the crop area
+  //crop: crop-box position and size (including the Border), relative to the image display area
   console.log(crop.left, crop.top, crop.width, crop.height);
 
-  //image: original size + theoretical crop range on the canvas + preview / original packages
-  console.log(image.width, image.height);               //original canvas size
-  console.log(image.left, image.top);                   //theoretical crop origin
-  console.log(image.cropWidth, image.cropHeight);       //theoretical crop size
-  console.log(image.displayWidth, image.displayHeight); //displayed size in the editor
-  console.log(image.previewPackage);                    //preview image package
-  console.log(image.originalPackage);                   //original image package
+  //image: base canvas size + crop range in base-canvas coordinates + current effect / rotation + preview / original packages
+  console.log(image.cropWidth, image.cropHeight);         //crop width / height on the base canvas (native pixels)
+  console.log(image.cropX, image.cropY);                  //crop origin on the base canvas
+  console.log(image.originalWidth, image.originalHeight); //base canvas width / height
+  console.log(image.effectName);                          //current effect id; empty string when no effect is applied
+  console.log(image.rotate);                              //current rotation: 0 / 90 / 180 / 270
+  console.log(image.previewPackage);                      //preview image package (raw memory reference)
+  console.log(image.originalPackage);                     //original image package (raw memory reference)
 }
 ```
 
@@ -854,37 +860,40 @@ cropChange: function (crop, image) {
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `left` / `top` | `number` | Crop-box top-left corner relative to the crop area (pixels) |
+| `left` / `top` | `number` | Crop-box top-left corner relative to the image display area (pixels) |
 | `width` / `height` | `number` | Crop-box size, including the `Border` |
 
 #### `image` fields
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `width` / `height` | `number` | Original canvas size (pixels) |
-| `left` / `top` | `number` | Theoretical crop origin, already converted to original-canvas coordinates |
-| `cropWidth` / `cropHeight` | `number` | Theoretical crop size on the original canvas |
-| `displayWidth` / `displayHeight` | `number` | Displayed image size in the editor |
-| `previewPackage` | `Blob \| string \| false` | Preview image package: the raw reference of the current preview |
-| `originalPackage` | `Blob \| string \| false` | Original image package: the raw reference of the current original |
+| `cropWidth` / `cropHeight` | `number` | Crop width / height converted to the base canvas (native pixels) |
+| `cropX` / `cropY` | `number` | Crop origin converted to the base canvas |
+| `originalWidth` / `originalHeight` | `number` | Base canvas size: original-image size for compressed dual-image or compressed GIF mode, otherwise the current working image size; unchanged by rotation |
+| `effectName` | `string` | Current effect id; empty string when no effect is applied |
+| `rotate` | `number` | Current rotation angle (0 / 90 / 180 / 270) |
+| `previewPackage` | `Blob \| string \| false` | Raw package reference of the current preview: the effect result `Blob` while an effect is active (both regular and GIF effects); switching back to the original restores the import-time preview package (compressed preview `Blob` in compressed mode) |
+| `originalPackage` | `Blob \| string \| false` | Raw original package reference: compressed dual-image / GIF keeps the original `File` / `Blob` / URL; same as `previewPackage` when there is no separate original |
 
-`image.left` / `image.top` / `image.cropWidth` / `image.cropHeight` can be used directly for your own drawing, overlays or backend payloads; `displayWidth` / `displayHeight` are useful for converting to screen coordinates.
+`image.cropX` / `image.cropY` / `image.cropWidth` / `image.cropHeight` are already converted for the current rotation and base canvas, and can be used directly to crop the `originalWidth × originalHeight` base image, build overlays or send to the backend; use `crop` for screen-coordinate conversion.
+
+The `crop` and `image` argument objects are reused in place because the hook fires frequently; read them directly inside the callback, and copy any fields you need if you keep historical values. `previewPackage` / `originalPackage` are always raw memory references and are never copied.
 
 #### Preview and original packages
 
-Both packages are the raw references captured at import time. The plugin never transcodes or re-encodes them, and the hook never generates base64 or redraws the image:
+The hook passes the current preview and original packages by their raw object reference, without copying or converting formats; compressed preview `Blob`s and effect results are generated by the plugin, while `originalPackage` always keeps the original package:
 
 | Import method | `previewPackage` | `originalPackage` |
 | --- | --- | --- |
-| Local file + `HTML5ZIP` | Compressed preview `Blob` | Original `File` |
-| `HTML5ZIP` disabled | Preview `Blob` | Same as `previewPackage` |
-| Image URL + `HTML5ZIP` | Compressed preview `Blob` | Downloaded original `Blob` |
+| Local file + `loadImgZip` | Compressed preview `Blob` (original `File` when compression is skipped) | Original `File` (same reference as `previewPackage` when there is no separate preview) |
+| `loadImgZip` disabled | Original `File` (preview package) | Same as `previewPackage` |
+| Image URL + `loadImgZip` | Compressed preview `Blob` (downloaded original `Blob` when compression is skipped) | Downloaded original `Blob` |
 | Image URL, no compression | Original URL string | Same as `previewPackage` |
-| base64 import | The `Blob` actually used for preview | The input base64 string |
-| GIF | Compressed preview `Blob` or the original file | Original `File` or URL |
-| After applying an effect | Current effect output | The original when an original baseline exists; otherwise follows the preview |
+| base64 import | The `Blob` actually used for preview (compressed preview `Blob` when compressed) | Converted original `Blob`; same as `previewPackage` when there is no separate original (the input base64 string is not kept) |
+| GIF | Compressed preview `Blob` or original `File` (frozen first-frame `Blob` in forced-static mode) | Original `File` or URL |
+| After applying an effect | Current effect result `Blob` (both regular and GIF effects) | Keeps the original package; same as `previewPackage` when no original package was recorded |
 
-> When there is no separate original (no `HTML5ZIP`, or loaded directly by URL), `originalPackage` is the same package as `previewPackage`. The plugin releases these references after an image change, choosing another image or `destroy()`, so do not cache them long-term.
+> When there is no separate original (no `loadImgZip`, loaded directly by URL, or regular single-image import), `originalPackage` is the same package as `previewPackage`. The plugin releases these references after an image change, choosing another image or `destroy()`, so do not cache them long-term.
 
 ### `beforeSubmit`
 
@@ -904,9 +913,11 @@ beforeSubmit: function (postData) {
 ```
 
 - Returning `false` blocks the submission; the UI shows “已取消提交” (submission cancelled) and no request is sent;
+- When subscribed with `photo.on("beforeSubmit", fn)`, returning `false` from the listener also cancels the submission; the UI shows “已取消提交” and no request is sent, and the `init` `beforeSubmit` option is not executed;
+- It fires whenever the screenshot has been generated; even when `uploadUrl` is not configured and `localSave` is off, `beforeSubmit` still fires first, then `fail` reports `SAVE_NO_UPLOAD_URL` and nothing is sent to the backend;
 - `postData` contains only the fields from `extraParams` and `upImg`;
 - Returning an object replaces `postData` entirely; make sure the object contains the business fields you need;
-- `upImg` can be a single `Blob` / `File` or an array of them; the array order matches `outputSizes`;
+- `upImg` can be a single `Blob` / `File` or an array of them; the array order matches `saveImgDimension`;
 - An exception thrown inside the hook aborts the submission and is reported through `fail` as `SAVE_HOOK_ERROR`.
 
 ### `complete`
@@ -987,44 +998,44 @@ Rules:
 - If every type is excluded, the final allowlist is empty, no image can be imported, and the tip shows “当前仅允许导入：无” (only these types can be imported: none);
 - `excludeImageTypes: false` (the default) excludes nothing.
 
-<a id="outputsizes"></a>
-### `outputSizes`
+<a id="saveimgdimension"></a>
+### `saveImgDimension`
 
 **Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (no limit; add as many entries as you need); each number caps both width and height for that image, and `0` means unlimited.
 
 ```js
-outputSizes: [250, 100, 50]      //generate and upload 3 images
-outputSizes: [250, 100, 50, 40]  //generate and upload 4 images; keep adding as needed
-outputSizes: [250, 100]          //generate and upload only 2 images
-outputSizes: 200             //same as [200]: one image with a 200 width/height limit
-outputSizes: [0]             //1 image, no size limit
+saveImgDimension: [250, 100, 50]      //generate and upload 3 images
+saveImgDimension: [250, 100, 50, 40]  //generate and upload 4 images; keep adding as needed
+saveImgDimension: [250, 100]          //generate and upload only 2 images
+saveImgDimension: 200             //same as [200]: one image with a 200 width/height limit
+saveImgDimension: [0]             //1 image, no size limit
 ```
 
 Rules:
 
 - Required; missing, an empty array or an invalid type makes init fail;
-- A plain number is shorthand for a single image, so `outputSizes: 200` equals `[200]`;
+- A plain number is shorthand for a single image, so `saveImgDimension: 200` equals `[200]`;
 - No limit on the number of items; the array length is the output count;
 - Scales proportionally and never upscales; redraws only when the image must become smaller;
 - When `proportional` is configured, output dimensions are aligned to that ratio, so 1:1 always produces a square (for example, `100×100`) and never `100×99`;
 - Each tier's target size is computed independently, regardless of array order; only identical target sizes reuse the previous Blob without redrawing or re-encoding;
 - GIF also produces the matching number of animated GIFs from this array;
-- With `HTML5ZIP` enabled, the editor uses the compressed preview, but every image generated here still comes from the original bitmap before compression, never upscaled from the preview; the base tier is controlled by `baseTier`;
+- With `loadImgZip` enabled, the editor uses the compressed preview, but every image generated here still comes from the original bitmap before compression, never upscaled from the preview; the base tier is controlled by `baseTier`;
 - Keep it consistent with the backend `upMaxWH`. The default 250 is a uniform cap; with a non-square ratio each limit caps both width and height, so height may hit the limit first. For example, a 3:4 image at 250 wide is about 333 high, so raise `upMaxWH` to about 333 or switch to an array per image.
 
-### `HTML5ZIP`
+### `loadImgZip`
 
 ```js
-HTML5ZIP: [1200, 0.9]  //default: cap the longest edge of large images at 1200, quality 0.9
-HTML5ZIP: [800, 0.9]   //a smaller compression size
-HTML5ZIP: false        //no compression; keep the original resolution
+loadImgZip: [1200, 0.9]  //default: cap the longest edge of large images at 1200, quality 0.9
+loadImgZip: [800, 0.9]   //a smaller compression size
+loadImgZip: false        //no compression; keep the original resolution
 ```
 
 The default quality is `0.9`; only same-type images that need no scaling and use quality `1` skip re-encoding and keep the original image.
-GIF animations also follow `HTML5ZIP`: every frame is scaled to the longest-edge limit and re-encoded, keeping the frame count, delays and loop count; the original is kept as-is when it already fits. See the GIF notes under [loadFile](#method-loadfile) for the full rules.
-`HTML5ZIP` only affects the editor preview: when saving, `outputSizes` still comes from the original bitmap before compression (GIF reads the original GIF), the base tier is controlled by `baseTier`, and the original is released only after a successful save.
-Images imported by URL also follow `HTML5ZIP`: same-origin or CORS is required, and the plugin falls back to loading the original URL directly when the download or decode fails.
-Desktop H5 camera captures also build their preview through `HTML5ZIP` and keep the captured original as the save baseline; mobile camera captures use the local file flow and follow the same setting.
+GIF animations also follow `loadImgZip`: every frame is scaled to the longest-edge limit and re-encoded, keeping the frame count, delays and loop count; the original is kept as-is when it already fits. See the GIF notes under [loadFile](#method-loadfile) for the full rules.
+`loadImgZip` only affects the editor preview: when saving, `saveImgDimension` still comes from the original bitmap before compression (GIF reads the original GIF), the base tier is controlled by `baseTier`, and the original is released only after a successful save.
+Images imported by URL also follow `loadImgZip`: same-origin or CORS is required, and the plugin falls back to loading the original URL directly when the download or decode fails.
+Desktop H5 camera captures also build their preview through `loadImgZip` and keep the captured original as the save baseline; mobile camera captures use the local file flow and follow the same setting.
 
 <a id="basetier"></a>
 ### `baseTier`
@@ -1038,13 +1049,13 @@ baseTier: "native"  //use the native crop size as the base
 
 Rules:
 
-- `"output"`: first scale the original crop region down to the largest actual output in `outputSizes` (never upscale), then produce the other tiers from it. Lower memory and CPU cost; best for avatars, thumbnails and GIF.
+- `"output"`: first scale the original crop region down to the largest actual output in `saveImgDimension` (never upscale), then produce the other tiers from it. Lower memory and CPU cost; best for avatars, thumbnails and GIF.
 - `"native"`: first crop the original to its native size, then produce the other tiers from it. Smaller tiers skip one resample and are slightly sharper, but the intermediate canvas is larger and costs more memory on large images and multi-frame GIF.
 - With effects: apply the effect to the whole original image first (whole frame for GIF), then crop the base tier according to `baseTier`, and scale the other tiers from it.
 - Limits larger than the native size still never upscale; the base tier falls back to the native size automatically.
-- Output order and reuse do not depend on `baseTier`: output always follows the `outputSizes` order, and only identical target sizes reuse a Blob.
+- Output order and reuse do not depend on `baseTier`: output always follows the `saveImgDimension` order, and only identical target sizes reuse a Blob.
 
-Example: native crop 500×500, `outputSizes: [250, 100, 50]`
+Example: native crop 500×500, `saveImgDimension: [250, 100, 50]`
 
 | baseTier | Base tier | Where 100 / 50 come from |
 | --- | --- | --- |
@@ -1069,7 +1080,7 @@ The screenshot format follows the imported image type, and transparency support 
 
 - PNG / WebP outputs keep the alpha channel; JPEG and formats forced to JPEG are flattened onto white so transparent areas do not turn black.
 - GIF keeps its animation frames, delays and loop count; transparent-pixel handling depends on the GIF encoder.
-- `HTML5Quality` only affects lossy JPEG / WebP compression; PNG is lossless and ignores it.
+- `saveImgQuality` only affects lossy JPEG / WebP compression; PNG is lossless and ignores it.
 - Use PNG / WebP when you need transparent avatars, icons or stickers.
 
 ### Full configuration example
@@ -1088,13 +1099,14 @@ window.shearphoto.MINGGE(function () {
     min: 50,
     max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
     preview: [[150, 200], [160, 210]],
-    outputSizes: [250, 100, 50], //required: generate 3 images in order, with 250 / 100 / 50 width and height limits; 0 means unlimited
-    HTML5Quality: 1,
-    HTML5FilesSize: 50,
+    saveImgDimension: [250, 100, 50], //required: generate 3 images in order, with 250 / 100 / 50 width and height limits; 0 means unlimited
+    saveImgQuality: 0.95,
+    selectImgSize: 50,
     //imageTypes: ["jpg", "png"], //optional: restrict import types; default is all supported types
     //excludeImageTypes: ["gif"], //optional: exclude GIF from imageTypes
-    HTML5Effects: true,
-    HTML5ZIP: [1200, 0.9],
+    isEffects: true,
+    //mobileIsEffects: "auto", //optional: mobile effects bar switch; "auto" follows isEffects, false disables, true enables
+    loadImgZip: [1200, 0.9],
     selectImage: true,
     camera: true,
     album: false,
@@ -1114,18 +1126,18 @@ shearphoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, 
 
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded, before entering cropping | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| `afterLoad` | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded and displayed in the crop area | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | `ready` | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
-| `cropChange` | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag, resize, pinch zoom, image rotation, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { width: 1600, height: 1200, left: 320, top: 213, cropWidth: 347, cropHeight: 347, displayWidth: 600, displayHeight: 450, previewPackage: Blob, originalPackage: File } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
+| `cropChange` | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag / resize, image zoom / rotation, effect switch / restoring the original, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| `beforeSubmit` | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend (also fires first when no upload URL is configured) | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | `fail` | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns success | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
+| `complete` | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns successful image data, or after a local save succeeds with `localSave: true` (failures only go through `fail` and do not trigger `complete`) | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("name", fn)` returns the instance itself and supports chaining. `ready` fires inside `init`, so it must be registered before `init`; all other events can be registered before or after `init`. Event listeners and same-named options do not affect each other: events are enough for notification, while controls that need a return value (replace the image, cancel submission, skip the completion screen) still require the option (`afterLoad` listeners cannot replace the image, `beforeSubmit` listeners cannot cancel submission).
+`photo.on("name", fn)` returns the instance itself and supports chaining. `ready` fires inside `init`, so it must be registered before `init`; all other events can be registered before or after `init`. Event listeners and same-named options do not affect each other; `afterLoad` cannot replace the image: returning `false` from the event listener or the option aborts this load, returns to the initial screen and releases the loaded image resources; when an event listener returns `false`, the `afterLoad` option is not executed; returning `false` from either the `beforeSubmit` event listener or the `beforeSubmit` option cancels the submission; other controls that need a return value, such as skipping the completion screen, still require the option.
 
 Exceptions thrown inside `afterLoad`, `ready`, `cropChange`, `fail`, `complete` and `beforeSubmit` event listeners are caught silently; they do not interrupt the plugin flow or affect other listeners. The `beforeSubmit` **hook** (the `init` option) is the exception: an exception thrown there aborts the submission and is reported through `fail` as `SAVE_HOOK_ERROR`.
 
-If `afterLoad` calls `run` / `again` / `destroy` again, the old loading flow is aborted automatically; calling `again` / `destroy` inside `beforeSubmit` cancels the current submission.
+If `afterLoad` calls `run` / `again` / `destroy` again, the old loading flow is aborted automatically; returning `false` from an `afterLoad` event listener or the option also aborts this load, returns to the initial screen and releases the current image resources; calling `again` / `destroy` inside `beforeSubmit` cancels the current submission.
 
 For `fail`, `type` is `"load"` (image load failure) or `"save"` (screenshot save failure).
 
@@ -1150,7 +1162,7 @@ For `fail`, `type` is `"load"` (image load failure) or `"save"` (screenshot save
 | `save` | `SAVE_LOCKED` | An effect is being processed |
 | `save` | `SAVE_NO_UPLOAD_URL` | `uploadUrl` is not configured |
 | `save` | `SAVE_PROCESS_ERROR` | Cropping / processing failed |
-| `save` | `SAVE_HOOK_ERROR` | `beforeSubmit` threw an error |
+| `save` | `SAVE_HOOK_ERROR` | The `beforeSubmit` option threw an error |
 | `save` | `SAVE_LOCAL_ERROR` | Local `localSave` generation failed |
 | `save` | `SAVE_BAD_RESPONSE` | The backend response cannot be parsed or has an invalid structure |
 | `save` | `SAVE_BACKEND_ERROR` | The backend returned `erro` |
@@ -1184,6 +1196,11 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Destroy the instance | `photo.destroy()` | Called automatically when the component unmounts | none | Releases requests, images and DOM; see [on / destroy](#method-on) |
 | Load external JS on demand | `window.shearphoto.loadScript(url, options)` | N/A (static API) | `Promise` | A static API for loading your own JS scripts / third-party dependencies, with dedupe and readiness checks; see [Static API: loadScript](#method-loadscript) |
 | Run once the DOM is ready | `window.shearphoto.MINGGE(fn)` | N/A (static API) | none | Runs `fn` once the DOM is ready, so the plugin can be initialized after mounting; see [Quick Start](#quick-start) |
+| Prepare device detection | `window.shearphoto.loadUA()` | N/A (static API) | `Promise` | Waits until device detection is ready and resolves with `window.shearphoto`; see [Static API: Device Detection](#method-device) |
+| Get device info | `window.shearphoto.deviceInfo()` | N/A (static API) | `object \| null` | Returns the device info object (`type` / `model` / `vendor`); see [Static API: Device Detection](#method-device) |
+| Touch support check | `window.shearphoto.isTouch()` | N/A (static API) | `boolean` | Checks whether the device supports touch (touchscreen PCs also return `true`); see [Static API: Device Detection](#method-device) |
+| Phone check | `window.shearphoto.isMobile()` | N/A (static API) | `boolean` | Detects whether the device is a phone; tablets / iPads return `false`; see [Static API: Device Detection](#method-device) |
+| iPad check | `window.shearphoto.isIPad()` | N/A (static API) | `boolean` | Detects whether the device is an iPad; see [Static API: Device Detection](#method-device) |
 
 > Native method names follow the plugin's historical naming with a capital first letter; the Vue wrapper uses lower camelCase consistently. Both styles are fully equivalent — pick whichever fits your project.
 
@@ -1224,7 +1241,7 @@ URL rules:
 
 Notes:
 
-- `callback` fires only after the image has actually finished loading; if `afterLoad` is configured, `afterLoad` runs first and then `callback` fires; if `afterLoad` replaced the image, `callback` receives the final successfully loaded image;
+- `callback` fires only after the image has actually loaded and is displayed in the crop area; if `afterLoad` is configured, `afterLoad` runs after display and then `callback` fires; if the `afterLoad` event listener or option returns `false`, this load returns to the initial screen and releases resources without firing `callback`;
 - `run` returns `true` when loading has started; it returns `false` when the URL is empty, is not a string, or has an extension excluded by the allowlist; if the browser cannot decode the image, the failure is reported during loading through `callback(false)` and `fail`;
 - On failure, `callback(false)` is called and the specific error is available through `fail` (such as `LOAD_ERROR`);
 - Before importing a new image, any unfinished save is cancelled and the previous completion screen is closed automatically;
@@ -1281,17 +1298,17 @@ Return values:
 Notes:
 
 - `callback` fires only after the image has actually finished loading, not when reading starts;
-- If `afterLoad` is configured, it runs first and then `callback` fires; if `afterLoad` replaced the image, `callback` receives the final successfully loaded image;
+- If `afterLoad` is configured, it runs after the image is displayed in the crop area and then `callback` fires; if the `afterLoad` event listener or option returns `false`, this load returns to the initial screen and releases resources without firing `callback`;
 - With rapid consecutive file selections, only the last load triggers `callback`;
 - Failure details are available through `fail(error, instance)`; `callback` only receives `false`.
 
 Validation and processing rules:
 
 - Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`, `.heics` and `.heifs`);
-- The size limit is controlled by `HTML5FilesSize`, 50MB by default; compression is controlled by `HTML5ZIP`, `[1200, 0.9]` by default;
+- The size limit is controlled by `selectImgSize`, 50MB by default; compression is controlled by `loadImgZip`, `[1200, 0.9]` by default;
 - The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
-- GIF is scaled frame by frame to the `HTML5ZIP` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `outputSizes`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/shearphoto-gif.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
-- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `HTML5ZIP`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/shearphoto-heic.js` (about 1.3MB) loads on the first import, and `shearphoto_common/core/` must be deployed with the project;
+- GIF is scaled frame by frame to the `loadImgZip` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `saveImgDimension`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/shearphoto-gif.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
+- HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `loadImgZip`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/shearphoto-heic.js` (about 1.3MB) loads on the first import, and `shearphoto_common/core/` must be deployed with the project;
 - AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
 
 > With rapid consecutive selections only the last file is used; `callback` receives an `Image` only when the final image loads successfully, otherwise `false`.
@@ -1423,7 +1440,7 @@ Returns:
 Notes:
 
 - Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
-- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `HTML5Effects: false` hides the effects bar, `ApplyEffect` still works; saving applies the effect to the whole original image first, then crops the base tier according to `baseTier` (largest output by default, or the native crop size) and scales the other tiers from it;
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `isEffects: false` or mobile `mobileIsEffects: false` hides the effects bar, `ApplyEffect` still works; saving applies the effect to the whole original image first, then crops the base tier according to `baseTier` (largest output by default, or the native crop size) and scales the other tiers from it;
 - The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
 - Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
 - Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
@@ -1504,7 +1521,7 @@ Submission fields match the [API contract](#api-contract): the fields in `postDa
 Notes:
 
 - Submission is asynchronous; the result is obtained through the [`complete`](#complete) callback or `photo.on("complete", fn)`;
-- On the initial screen the call returns without a tip (saving still reports `SAVE_NO_IMAGE` through `fail`); if the completion screen is still open, a save is in progress, an effect is being processed, or `uploadUrl` is not configured while `localSave` is off, a tip is shown and the submission is blocked;
+- On the initial screen the call returns without a tip (saving still reports `SAVE_NO_IMAGE` through `fail`); if the completion screen is still open, a save is in progress, or an effect is being processed, a tip is shown and the submission is blocked; if `uploadUrl` is not configured while `localSave` is off, the screenshot is generated and `beforeSubmit` fires first, then a tip is shown and the submission is blocked;
 - With `localSave: true`, `complete` still receives an array; only `ImgUrl` becomes a local `blob:` URL;
 - Rapid consecutive clicks submit only once;
 - `extraParams` in `init` is only used by the plugin's built-in save button; when calling `SendServer` / `save` externally, pass business fields through `postData`;
@@ -1691,6 +1708,66 @@ window.shearphoto.loadScript(url, {
 
 `window.shearphoto` is the only entry point; demo pages pass plain `{ src, url }` image objects directly, so no extra album script is needed.
 
+<a id="method-device"></a>
+### Static API: Device Detection
+
+```js
+//Await device detection readiness first when the first result must be accurate
+await window.shearphoto.loadUA();
+
+window.shearphoto.deviceInfo(); //device info object (type / model / vendor)
+window.shearphoto.isTouch();    //whether the device supports touch; touchscreen PCs also return true
+window.shearphoto.isMobile(); //whether this is a phone; tablets / iPads return false
+window.shearphoto.isIPad();   //whether this is an iPad
+```
+
+- `deviceInfo()` / `isTouch()` / `isMobile()` / `isIPad()` are all **synchronous APIs**: they return a value directly, not a Promise;
+- The device detection plugin loads on demand. If it is not ready yet and you call these APIs directly, they do not wait for loading: they start loading in the background and immediately return fallback values (`deviceInfo()` returns `null`, and `isTouch()` / `isMobile()` / `isIPad()` return `false`), so that call may be inaccurate;
+- When the very first call must be accurate, `await window.shearphoto.loadUA()` first, then call these synchronous APIs;
+- Do not write `await window.shearphoto.isMobile()`: `isMobile()` itself is not async, so awaiting it does not wait for device detection to finish loading and still returns `false`;
+- `loadUA()` returns a `Promise` that resolves with `window.shearphoto` when device detection is ready; repeated calls reuse the same load;
+- `deviceInfo()`: returns the device info object, where `type` is the device type (`mobile` / `tablet` etc.) and `model` / `vendor` may be `undefined`;
+- `isTouch()`: returns `true` when the device supports touch; touchscreen laptops also return `true`, so it is not the same as being a phone;
+- `isMobile()`: returns `true` when the device type is `mobile`; tablets and iPads return `false`;
+- `isIPad()`: returns `true` when the device is an iPad.
+
+> These APIs only detect the device and do not change the layout; combine them with the `forceDevice` option (`"auto"` / `"mobile"` / `"pc"`) when you need to force a layout yourself.
+
+For example, force the mobile layout for phone UAs while keeping auto detection for other devices:
+
+```js
+window.shearphoto.MINGGE(async function () {
+  await window.shearphoto.loadUA();
+  var photo = new shearphoto;
+  photo.init({
+    container: "my-photo",
+    saveImgDimension: [250, 100, 50],
+    uploadUrl: "/api/crop",
+    forceDevice: window.shearphoto.isMobile() ? "mobile" : "auto"
+  });
+});
+```
+
+> `MINGGE` only runs the callback once the DOM is ready; it does not wait for the Promise returned by the callback. The example above gets an accurate result because it awaits `loadUA()` inside the callback before calling `isMobile()` synchronously. Without awaiting `loadUA()` first, calling `window.shearphoto.isMobile()` directly in the `init` options may return `false` on the first call.
+
+When tablets should also use the mobile layout, use `deviceInfo()` to inspect the device type:
+
+```js
+await window.shearphoto.loadUA();
+var info = window.shearphoto.deviceInfo();
+var mobileLayout = !!(info && (info.type === "mobile" || info.type === "tablet"));
+var photo = new shearphoto;
+photo.init({
+  container: "my-photo",
+  saveImgDimension: [250, 100, 50],
+  uploadUrl: "/api/crop",
+  forceDevice: mobileLayout ? "mobile" : "pc"
+});
+```
+
+- `forceDevice: "mobile"` / `"pc"` locks that layout and stops switching with the viewport; if you only want to force phones and keep desktop responsive, use `"mobile"` / `"auto"`;
+- The `await` in these examples must run inside an `async` function or an ESM module that supports top-level `await`.
+
 ---
 
 ## Backend Documentation
@@ -1768,14 +1845,14 @@ Option names differ slightly per backend: PHP / Python / Node.js / Go / Rust wri
     var a = new shearphoto;
     a.init({
       container: "photo-a",
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop"
     });
 
     var b = new shearphoto;
     b.init({
       container: "photo-b",
-      outputSizes: [250, 100, 50],
+      saveImgDimension: [250, 100, 50],
       uploadUrl: "/api/crop",
       proportional: [3 / 4, 100, 100],
       preview: [120]
@@ -1796,8 +1873,8 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, bas
 
 | Area | Mobile behavior |
 | --- | --- |
-| Effects bar | Pinned to the left of the crop area; its width comes from `effectsWidth` (`"auto"` by default, sized by its content) and its height always matches the crop area; takes no width when `HTML5Effects: false` or the effects bar is disabled |
-| Crop area | PC uses `scopeWidth` / `scopeHeight`; mobile uses `mobileScopeWidth` / `mobileScopeHeight`; width percentages and `"auto"` are based on the container width; height percentages and `"auto"` are based on the current actual crop box width, a fixed sh with a fixed sw scales by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw uses sh's value with no height limit |
+| Effects bar | Pinned to the left of the crop area; its width comes from `effectsWidth` (`"auto"` by default, sized by its content) and its height always matches the crop area; takes no width when the effects bar is disabled for the current layout (desktop via `isEffects`, mobile via `mobileIsEffects`) |
+| Crop area | PC uses `scopeWidth` / `scopeHeight`; mobile uses `mobileScopeWidth` / `mobileScopeHeight`; mobile is a responsive viewport, so mobile width and height should use percentages (default `"100%"`); width percentages and `"auto"` are based on the container width; height percentages and `"auto"` are based on the current actual crop box width, a fixed sh with a fixed sw scales by `sh / sw`, and a fixed sh with a percentage / `"auto"` sw uses sh's value with no height limit |
 | Toolbar | Fills the whole row; rotate, zoom and save buttons wrap automatically |
 | Live preview | Defaults to `mobilePreview: false`, so no previews are shown on mobile; set it to `"auto"` to follow the global `preview`, or give it mobile-specific sizes |
 | Picker entries | The remaining entries are vertically centered in the picker area; buttons are 168×56 and the gap adapts to screen width (max 40px) to reduce mis-taps |
@@ -1808,7 +1885,6 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, bas
 - Drag the image or the crop box with one finger;
 - Resize the crop box by dragging its four corners / four edges;
 - Pinch to zoom the image with two fingers;
-- The crop area sets `touch-action: none` to prevent browser gestures from hijacking drags;
 - After screen rotation or window resizing the layout is rebuilt automatically, keeping the loaded image and effects.
 
 ### Common adjustments
@@ -1816,13 +1892,17 @@ The mobile layout kicks in once `mobileBreakpoint` is met (760px by default, bas
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   mobile: true,
   mobileBreakpoint: 760,
-  mobileScopeWidth: 420,   //mobile editor width; same rules as scopeWidth
+  mobileScopeWidth: "100%",  //mobile editor width; responsive viewport, percentages recommended (default "100%")
+  mobileScopeHeight: "100%", //mobile editor height; responsive viewport, percentages recommended (default "100%")
   mobilePreview: "auto",   //follow the global preview on mobile; defaults to false (no mobile preview)
   translate3d: true        //recommended on mobile for smoother dragging
 });
+```
+
+> `mobileScopeWidth` / `mobileScopeHeight` should use the default `"100%"` or percentages because mobile is a responsive viewport; fixed pixels are only for cases that truly need a fixed size.
 ```
 
 ## Camera Capture
@@ -1855,7 +1935,7 @@ If you only want one kind of entry:
 ```js
 photo.init({
   container: "my-photo",
-  outputSizes: [250, 100, 50],
+  saveImgDimension: [250, 100, 50],
   selectImage: false,  //only camera + album
   camera: true
 });
@@ -1871,7 +1951,7 @@ photo.init({
 <summary><b>Q1: Nothing appears on the page after initialization?</b></summary>
 
 1. Does the element referenced by `container` exist?
-2. Does `pluginUrl` point to the directory containing effects / gif / heic / worker / lang?
+2. Does `pluginUrl` point to the directory containing effects / gif / heic / ua / worker / lang?
 3. Is the `shearphoto.js` path correct?
 4. Is `init` called after the DOM is ready (use `shearphoto.MINGGE` if needed)?
 
@@ -1908,7 +1988,7 @@ Give each instance a different `container`, and do not call `init` repeatedly on
 - Make sure `shearphoto-effects.js`, `shearphoto-gif.js` and `shearphoto-gif-effects-worker.js` are deployed;
 - Make sure the `pluginUrl` path is correct;
 - Open the console and check whether the Worker failed to load;
-- If you do not need effects, set `HTML5Effects: false`.
+- If you do not need effects, set `isEffects: false`; to disable them on mobile only, set `mobileIsEffects: false`.
 
 </details>
 
@@ -1976,7 +2056,7 @@ Yes. AVIF, JPEG XL (JXL), APNG and BMP are decoded natively by the browser, with
 <details>
 <summary><b>Q14: Does a GIF stay animated after cropping?</b></summary>
 
-Yes. GIF keeps the original frames, frame delays and loop count, plays directly in the editor, and is saved as the corresponding number of animated GIFs per `outputSizes`; see [loadFile](#method-loadfile) for import compression, effects and save limits.
+Yes. GIF keeps the original frames, frame delays and loop count, plays directly in the editor, and is saved as the corresponding number of animated GIFs per `saveImgDimension`; see [loadFile](#method-loadfile) for import compression, effects and save limits.
 
 </details>
 
@@ -2005,7 +2085,7 @@ Make sure the imported image is PNG / WebP. JPG and AVIF / JPEG XL / APNG / BMP 
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: shearphoto 3.0.18
+- Version: shearphoto 3.0.19
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.

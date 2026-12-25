@@ -207,7 +207,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 
 - `0` 表示不限制张数。
 - 仅当 `upMaxWH` 是数字时生效；`upMaxWH` 是数组时由数组长度决定。
-- 前端 `outputSizes` 配了几项就提交几张，两边要一致。
+- 前端 `saveImgDimension` 配了几项就提交几张，两边要一致。
 
 #### `uploadMaxSize`：单张大小上限
 
@@ -236,7 +236,7 @@ PHP 自身的请求体积限制在 `php.ini` 或启动参数里，不在这个�
 | `file_uploads` | `On` | 关闭后完全无法接收文件 |
 | `upload_max_filesize` | ≥ `uploadMaxSize` | 单个上传文件体积上限 |
 | `post_max_size` | ≥ `upload_max_filesize × max_file_uploads` | 整个 POST 请求体积上限 |
-| `max_file_uploads` | ≥ 前端 `outputSizes` 项数 | 单次请求允许的文件数 |
+| `max_file_uploads` | ≥ 前端 `saveImgDimension` 项数 | 单次请求允许的文件数 |
 | `max_execution_time` | 视图片大小调整 | 大图处理超时时间 |
 
 - 改完 `php.ini` 要重启 PHP；内置服务器按 `Ctrl+C` 后重新启动。

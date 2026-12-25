@@ -24,7 +24,7 @@ export const SETTINGS = {
 	/*shearphoto 包来源开关：
 	  true = dev / dist / build 全程使用 node_modules 里 npm 安装的 shearphoto 正式包（shearphoto-npm，版本在 apps/shearphoto/package.json 控制），不再构建 packages/shearphoto；
 	  false = 使用项目内 packages/shearphoto：dev 走源码热更新，build / dist 先构建包产物再构建演示站*/
-	"is-shearphoto-node_modules": true,
+	"is-shearphoto-node_modules": false,
 
 	/*前端开发服务器（npm run dev）：host 是监听地址（0.0.0.0 = 所有网卡）；
 	  strictPort 为 true 时端口被占用直接报错，不会自动换一个端口*/

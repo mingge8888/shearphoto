@@ -395,7 +395,7 @@ public sealed class ShearPhoto
         if (limit > 0 && (info.Width > limit || info.Height > limit))
         {
             throw ShearPhotoException.ForFile(indexed.Index,
-                $"宽和高不能超过 {limit}px（当前 {info.Width}x{info.Height}），请检查前端 outputSizes 是否与后端 upMaxWH 一致");
+                $"宽和高不能超过 {limit}px（当前 {info.Width}x{info.Height}），请检查前端 saveImgDimension 是否与后端 upMaxWH 一致");
         }
         if (_config.Proportions.Count > 0)
         {

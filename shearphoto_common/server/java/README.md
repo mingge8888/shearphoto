@@ -201,7 +201,7 @@ shearphoto:
 
 - `0` 表示不限制张数。
 - 仅当 `up-max-wh` 是数字时生效；`up-max-wh` 为数组时以数组长度为准。
-- 前端 `outputSizes` 配了几项就会提交几张，需和这里保持一致。
+- 前端 `saveImgDimension` 配了几项就会提交几张，需和这里保持一致。
 
 #### `upload-max-size`：单张大小上限
 

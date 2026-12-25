@@ -58,7 +58,7 @@ CONFIG = {
 
     # 单次最多可上传的图片数量：0 表示不限制
     # 仅当 upMaxWH 为数字时生效；upMaxWH 为列表时由列表长度决定最多张数
-    # 前端 outputSizes 配了几项就会提交几张，两边需要一致
+    # 前端 saveImgDimension 配了几项就会提交几张，两边需要一致
     "upMaxCount": 3,
 
     # 单张截图输出的大小上限（MB）：0 表示不限制
