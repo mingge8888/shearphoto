@@ -186,6 +186,8 @@ export interface shearphotooptions {
 	loadImgZip?: [number, number] | false;
 	/** 最大档基准：output = 最大实际输出档（默认）；native = 原图裁剪区原生尺寸 */
 	baseTier?: "output" | "native";
+	/** 保存静态图时特效与基准档裁剪顺序："crop-first"（默认）先裁基准档再加特效；"effect-first" 先对整张原图加特效再裁基准档 */
+	effectCropOrder?: "crop-first" | "effect-first";
 	/** 拍摄照片入口：false 隐藏；字符串只改按钮文案；对象同时设置显隐和文案 */
 	camera?: boolean | string | shearphotoentryconfig;
 	/** 选择图片入口：false 隐藏；字符串只改按钮文案；对象同时设置显隐和文案 */

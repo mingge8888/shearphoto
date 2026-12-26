@@ -44,7 +44,7 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | 特性 | 说明 |
 | --- | --- |
 | **GIF 动画** | 支持 GIF 导入与导出，保留帧、帧间隔和循环次数；裁剪、缩放、特效后仍输出动画。 |
-| **多格式支持** | 支持 JPEG、PNG、GIF、WebP、AVIF、JPEG XL、APNG、BMP、HEIC / HEIF；PNG / WebP 截图保留透明通道。 |
+| **多格式支持** | 支持 JPEG、PNG、GIF、WebP、AVIF、JPEG XL、APNG、BMP、HEIC / HEIF；PNG / APNG / WebP 截图保留透明通道。 |
 | **桌面 / 移动端** | 桌面支持鼠标拖动、截框拉伸和缩放条；移动端宽度 ≤ 760px 自动切换布局，支持双指缩放、单指拖动和八向拉伸。 |
 | **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效，优先在 Worker 中处理。 |
 | **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
@@ -402,7 +402,7 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
 | `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子 `(postData, instance)`；修改 `postData` 即生效，返回 `false` 取消提交；详细请看[beforeSubmit](#beforesubmit) |
 
-### 回调与事件
+### 回调与事件参数
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
@@ -466,8 +466,9 @@ photoRef.value.instance;                //原始 shearphoto 实例
 | --- | --- | :---: | --- |
 | `saveImgDimension` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[saveImgDimension](#saveimgdimension) |
 | `saveImgQuality` | `number` | `0.95` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
-| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto，其它值忽略；PNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，源格式键可用扩展名或 MIME（不区分大小写），`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto（`jpeg` 等同 `jpg`），其它值忽略；PNG / APNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
+| `effectCropOrder` | `"crop-first" \| "effect-first"` | `"crop-first"` | 保存静态图时特效与基准档裁剪的先后顺序：`"crop-first"`（默认）先按 `baseTier` 裁出基准档，再加特效；`"effect-first"` 先对整张原图加特效，再裁基准档；其他档统一从基准档缩放；详细请看[effectCropOrder](#effectcroporder) |
 | `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；`false` 时直接移除特效栏，不占布局宽度，仍可通过外部 API 调用特效；移动端开关见 `mobileIsEffects` |
 | `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名自动省略，不会溢出到截图区 |
 
@@ -826,6 +827,35 @@ extraParams: {
 
 `extraParams` 只用于插件内置的保存按钮；如果你用自己的按钮调用 [SendServer / save](#method-sendserver)，请通过 `postData` 传入业务字段。
 
+### `ready`
+
+默认 `false`。插件加载完毕、`init` 返回前触发一次，签名 `(instance)`，`this` 指向当前实例。
+
+```js
+ready: function (instance) {
+  // instance === this
+  console.log(instance);
+}
+```
+
+- 先触发 `photo.on("ready", fn)` 事件监听器，再执行 `init` 里的 `ready` 回调；
+- `photo.on("ready", fn)` 必须在 `init` 之前注册，其余事件在 `init` 前后注册都可以；
+- 回调异常会被捕获，不影响初始化；回调内调用 `destroy()` 后不再继续执行后续回调。
+
+### `afterLoad`
+
+默认 `false`。图片载入并已在截图区显示后触发，签名 `(image, instance)`，`this` 指向当前实例。`image` 是当前截图区实际显示的图片；开启 `loadImgZip` 压缩或双图模式时为预览图，原图请取 `cropChange` 的 `image.originalPackage`。
+
+```js
+afterLoad: function (image, instance) {
+  console.log(image, instance);
+}
+```
+
+- 事件监听器或 `init` 里的 option 返回 `false` 都会中止本次加载，回到初始界面并释放已加载的图片资源；事件监听器返回 `false` 时不再执行 `afterLoad` option；
+- 不能替换图片；需要换图请在回调内调用 `run` / `loadFile`，旧的加载流程会自动中止；
+- 回调异常会被捕获，不影响已显示的图片与后续流程。
+
 ### `cropChange`
 
 截图框变化钩子，默认 `false`（关闭）。签名 `(crop, image)`，以下操作都会触发：
@@ -940,6 +970,20 @@ complete: function (serverdata) {
 - `photo.on("complete", fn)` 是事件订阅，与 `complete` 钩子可以同时使用，内置完成界面默认显示；
 - 保存失败不会触发，失败走 `fail`。
 
+### `fail`
+
+默认 `false`。载入图片失败或保存截图失败时触发，签名 `(error, instance)`，`this` 指向当前实例；`photo.on("fail", fn)` 可同时使用。
+
+```js
+fail: function (error, instance) {
+  console.log(error.type, error.code, error.message, error.detail);
+}
+```
+
+- `error` 包含 `type`（`"load"` / `"save"`）、`code`、`message`、`detail`；完整错误码见 [`fail` 错误码](#onerror-codes)；
+- 载入失败（`run` / `loadFile` / 相册 / HEIC 等）与保存失败都会上报；取消提交、`afterLoad` 主动中止以及被新加载或销毁取代的过期任务不会触发；
+- 事件监听器与 option 回调内部异常会被捕获，不影响后续流程。
+
 ### `imageTypes`
 
 限制可以导入哪些图片类型。内置“选择照片”、外部 `loadFile` 和按地址 `run` 都会生效；内置选图 input 的 `accept` 也会自动同步。
@@ -967,7 +1011,7 @@ imageTypes: false                  //不启用自定义扩展名白名单
 说明：
 
 - 扩展名不区分大小写，可以带前导点，如 `.jpg`；
-- `jpg` 会自动兼容 `jpeg`、`jpe`、`jfif`；`heic` 自动兼容 `heif`、`hif`；`avif` 自动兼容 `avifs`；
+- `jpg` 会自动兼容 `jpeg`、`jpe`、`jfif`；`heic` 自动兼容 `heif`、`hif`、`heics`、`heifs`；`avif` 自动兼容 `avifs`；
 - 内置选图的 `accept` 会按 `imageTypes` 生成，文件选择器里只能看到允许的类型；
 - 拍照降级用的文件 input 也使用同一份 `accept`；
 - 不在白名单内的本地文件会提示“当前仅允许导入：…”；
@@ -1051,7 +1095,7 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 
 - `"output"`：先把原图裁剪区缩到 `saveImgDimension` 中最大的实际输出档（原生不足时不放大），再以它为准输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
 - `"native"`：先把原图裁剪区裁到原生尺寸，再以它为准输出其他档；小档少一次重采样，清晰度略高，但中间画布更大，大图和 GIF 多帧更耗内存。
-- 有特效时：先把特效应用到整张原图（GIF 为整帧），再按 `baseTier` 裁基准档，其他档从基准档缩放。
+- 有特效时：静态图默认（`effectCropOrder: "crop-first"`）先按 `baseTier` 裁出基准档，再在基准档上应用特效；`effectCropOrder: "effect-first"` 时先对整张原图应用特效再裁基准档；其他档统一从基准档缩放。GIF 动画逐帧保存仍按原 GIF 管线处理（逐帧先应用特效再裁剪）。
 - 输出上限超过原生尺寸时仍然不会放大，基准档会自动回退到原生尺寸。
 - 输出顺序和复用规则与 `baseTier` 无关：始终按 `saveImgDimension` 顺序输出，目标尺寸相同才复用。
 
@@ -1064,6 +1108,23 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 
 > 照片场景两种基准的差异很小（PSNR 约 47–51 dB，锐度差约 1%）；文字、线条等高频内容在 50px 左右的小档，`"native"` 会更锐一些。
 
+<a id="effectcroporder"></a>
+### `effectCropOrder`
+
+控制保存静态图时“裁基准档”和“加特效”的先后顺序，默认 `"crop-first"`。
+
+```js
+effectCropOrder: "crop-first"    //默认：先裁基准档，再在基准档上应用特效
+effectCropOrder: "effect-first"  //保留旧行为：整张原图先应用特效，再裁基准档
+```
+
+规则：
+
+- `"crop-first"`（默认）：先从原图（单图模式用未加特效的原图）裁出基准档，再对基准档画布应用特效，其他档统一从这张基准档缩放；特效只处理基准档大小，大图默认更省内存和耗时。
+- `"effect-first"`：保留旧行为，先对整张原图应用特效，再按 `baseTier` 裁出基准档，其他档从基准档缩放。
+- 两种顺序只调整特效与裁剪的先后，不影响 `saveImgDimension` 输出档位、`baseTier`、旋转裁剪和透明通道保留。
+- 没有应用特效时，两种配置结果一致；强制静态 GIF 的首帧也走这套静态保存流程。动画 GIF 的逐帧保存仍按 GIF 管线处理。
+
 <a id="output-alpha"></a>
 ### 输出格式与透明通道
 
@@ -1075,13 +1136,15 @@ baseTier: "native"  //以原图裁剪区原生尺寸为基准
 | PNG | PNG | 是 |
 | WebP | WebP | 是 |
 | GIF | 动画 GIF | — |
-| AVIF / JPEG XL / APNG / BMP | JPEG | 否，自动铺白 |
+| APNG | PNG | 是 |
+| AVIF / JPEG XL / BMP | JPEG | 否，自动铺白 |
 | HEIC / HEIF | JPEG | 否，自动铺白 |
 
-- PNG / WebP 输出会保留 alpha；JPEG 以及强制转成 JPEG 的格式统一铺白，避免透明区域变黑或出现杂色。
+- PNG / APNG / WebP 输出会保留 alpha；JPEG 以及强制转成 JPEG 的格式统一铺白，避免透明区域变黑或出现杂色。
+- APNG 默认输出 PNG 并保留透明，目前按静态首帧处理。
 - GIF 保留动画帧、帧间隔和循环；透明像素的处理取决于 GIF 编码器。
 - `saveImgQuality` 只影响 JPEG / WebP 的有损压缩；PNG 无损，会忽略该参数。
-- 需要透明头像、图标或贴纸时，请导入 PNG / WebP。
+- 需要透明头像、图标或贴纸时，请导入 PNG / APNG / WebP。
 
 ### 完整配置示例
 
@@ -1126,12 +1189,12 @@ shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`f
 
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入并在截图区显示后 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `ready` | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | shearphoto 实例本身 |
-| `cropChange` | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、图片缩放、旋转、切换特效 / 恢复原图、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前（无上传地址也先触发） | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
-| `fail` | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功的图片数据后，或 `localSave: true` 本地保存成功后（失败只走 `fail`，不触发 `complete`） | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
+| [`afterLoad`](#afterload)<br>[详情点击 #afterload](#afterload) | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入并在截图区显示后 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| [`ready`](#ready)<br>[详情点击 #ready](#ready) | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | shearphoto 实例本身 |
+| [`cropChange`](#cropchange)<br>[详情点击 #cropchange](#cropchange) | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、图片缩放、旋转、切换特效 / 恢复原图、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| [`beforeSubmit`](#beforesubmit)<br>[详情点击 #beforesubmit](#beforesubmit) | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前（无上传地址也先触发） | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
+| [`fail`](#fail)<br>[详情点击 #fail](#fail) | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
+| [`complete`](#complete)<br>[详情点击 #complete](#complete) | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功的图片数据后，或 `localSave: true` 本地保存成功后（失败只走 `fail`，不触发 `complete`） | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
 `photo.on("名称", fn)` 返回实例本身，支持链式调用。`ready` 在 `init` 内触发，必须在 `init` 之前注册；其余事件在 `init` 前后注册都可以。事件监听与同名 option 互不影响；`afterLoad` 不能替换图片：事件监听器或 option 返回 `false` 都会中止本次加载，回到初始界面并释放已加载的图片资源；事件监听器返回 `false` 时不再执行 `afterLoad` option；`beforeSubmit` 事件和 option 返回 `false` 都可以取消提交；跳过完成界面等其它带返回值的控制仍要配置 option。
 
@@ -1306,7 +1369,7 @@ photoRef.value.loadFile(file, function (image) {
 
 - 支持 JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF（含 `.hif`、`.heics`、`.heifs`）；
 - 大小上限由 `selectImgSize` 控制，默认 50MB；压缩参数由 `loadImgZip` 控制，默认 `[1200, 0.9]`；
-- 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / APNG / BMP / HEIC / HEIF 强制转成 JPEG。PNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
+- 输出格式跟随导入类型：JPG → JPEG、PNG → PNG、APNG → PNG、WebP → WebP、GIF → 动画 GIF；AVIF / JPEG XL / BMP / HEIC / HEIF 强制转成 JPEG。PNG / APNG / WebP 保留透明，JPEG 及强制转 JPEG 的格式会铺白，详见[输出格式与透明通道](#output-alpha)；
 - GIF 载入时按 `loadImgZip` 长边逐帧缩放后重新编码，保留帧数、帧间隔和循环；原图已满足限制时不重编码。压缩图只用于编辑预览，保存仍读取原 GIF，逐帧裁剪并按 `saveImgDimension` 生成对应数量的动画 GIF；特效上限 300 帧 / 约 3000 万像素，保存上限 500 帧 / 约 4000 万像素，`js/shearphoto-gif.js`（约 32KB）首次使用时按需加载；按地址导入需以 `.gif` 结尾并允许 CORS；文件末尾不完整时保留前面完整帧继续处理；
 - HEIC / HEIF 先无损转成 PNG，再按普通 PNG 图片走 `loadImgZip`：PNG 作为预览和原图基准，截图输出仍为 JPEG；`js/shearphoto-heic.js`（约 1.3MB）首次导入时按需加载，部署需带上 `shearphoto_common/core/`；
 - AVIF / JPEG XL / APNG / BMP 使用浏览器原生解码，浏览器不支持时会提示无法读取。
@@ -1440,7 +1503,7 @@ photoRef.value.applyEffect("美肤");
 说明：
 
 - 推荐传“特效 key”，例如 `ApplyEffect("美肤")`；显示名称 `"美肤效果"` 也能识别，英文匹配不区分大小写（`仿LOMO` 与 `仿lomo` 等价）；
-- 名称必须完整匹配，写错会返回 `false` 并提示“未找到特效：xxx”；即使 `isEffects: false` 或移动端 `mobileIsEffects: false` 关闭了特效栏，也可以直接调用，保存时会先把特效应用到整张原图，再按 `baseTier` 裁基准档（默认最大输出档，可设为原生最大档），其他档位从基准档缩放；
+- 名称必须完整匹配，写错会返回 `false` 并提示“未找到特效：xxx”；即使 `isEffects: false` 或移动端 `mobileIsEffects: false` 关闭了特效栏，也可以直接调用；保存静态图时默认先按 `baseTier` 裁基准档再加特效，设置 `effectCropOrder: "effect-first"` 可保留“整张原图先加特效再裁基准档”的旧行为，其他档位统一从基准档缩放；
 - 第一次使用某个特效会加载特效引擎，可能需要稍等；同一张图切回已用过的特效会直接复用结果，不会重复处理；
 - 特效会参与后续预览、裁剪和保存；换图或重新选择后特效状态会重置；
 - 不同图片、不同浏览器下的效果可能略有差异，以页面预览为准。
@@ -2063,7 +2126,7 @@ preview: false
 <details>
 <summary><b>Q15：PNG 截图后透明通道没了？</b></summary>
 
-先确认导入的是 PNG / WebP。JPG 以及 AVIF / JPEG XL / APNG / BMP / HEIC 会被强制转成 JPEG，JPEG 不支持透明，透明区域会自动铺白；PNG / WebP 输出会保留 alpha。详见[输出格式与透明通道](#output-alpha)。
+先确认导入的是 PNG / APNG / WebP。JPG 以及 AVIF / JPEG XL / BMP / HEIC 会被强制转成 JPEG，JPEG 不支持透明，透明区域会自动铺白；PNG / APNG / WebP 输出会保留 alpha。详见[输出格式与透明通道](#output-alpha)。
 
 </details>
 

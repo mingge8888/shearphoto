@@ -184,10 +184,11 @@ import "shearphoto/shearphoto.css";
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 `accept` 自动跟随；`false` 表示不启用自定义扩展名白名单，但仍会校验图片类型 |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
 | `saveImgDimension` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；各档目标尺寸独立计算，和顺序无关，只有尺寸完全相同时才复用；GIF 也按此数组生成对应数量的动画 GIF |
-| `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；设为 `false` 仍可通过 `applyEffect` / `ApplyEffect` 外部调用特效，保存时先把特效应用到整张原图，再按 `baseTier` 裁基准档并缩放其他档位；移动端开关见 `mobileIsEffects` |
+| `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；设为 `false` 仍可通过 `applyEffect` / `ApplyEffect` 外部调用特效，保存静态图时默认先按 `baseTier` 裁基准档再加特效（`effectCropOrder: "effect-first"` 可保留整张原图先加特效再裁基准档的旧行为）；移动端开关见 `mobileIsEffects` |
 | `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名省略，不溢出截图区 |
 | `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | 载入前压缩大图，仅影响编辑预览；GIF 会逐帧缩放后重新编码并保留动画，但压缩图仅用于预览；截图输出仍以压缩前的原图为基准（GIF 读取原 GIF）；URL 导入和桌面 H5 拍照同样尝试压缩，失败回退直连；只有实际压缩 / 重编码时才生成 `blob:` 预览，未压缩保留原地址；`false` 表示不压缩 |
 | `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放 |
+| `effectCropOrder` | `"crop-first" \| "effect-first"` | `"crop-first"` | 保存静态图时特效与基准档裁剪的先后顺序：`"crop-first"`（默认）先按 `baseTier` 裁出基准档再在基准档上应用特效；`"effect-first"` 先对整张原图应用特效再裁基准档；其他档统一从基准档缩放 |
 | `selectImage` | `boolean \| string \| { show, text }` | `true` | 选择图片入口：`false` 隐藏；字符串只改按钮文案；对象可同时设置 `show`（显隐）和 `text`（文案） |
 | `camera` | `boolean \| string \| { show, text }` | `true` | 拍摄照片入口：`false` 隐藏；字符串只改按钮文案；对象可同时设置 `show` 和 `text`。HTTP 桌面浏览器或浏览器不支持 `getUserMedia` 时也会自动隐藏，详细请看[摄像头拍照](#拍照入口) |
 | `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点，适合由外部界面接管保存 / 重选 |
@@ -209,7 +210,7 @@ import "shearphoto/shearphoto.css";
 - `"output"`：原图裁剪区先缩到最大的实际输出档，再输出其他档；内存和耗时更低，适合头像、缩略图和 GIF。
 - `"native"`：原图裁剪区先裁到原生尺寸，再输出其他档；小档少一次重采样，清晰度略高，但大图和 GIF 多帧更耗内存。
 
-有特效时先对整张原图应用特效，再按 `baseTier` 裁基准档。输出顺序和复用规则不受该参数影响。
+有特效时，静态图默认先按 `baseTier` 裁基准档，再在基准档上应用特效；设置 `effectCropOrder: "effect-first"` 可保留旧行为（先对整张原图应用特效，再按 `baseTier` 裁基准档）。输出顺序和复用规则不受该参数影响。
 
 ## 移动端与拍照
 

@@ -520,11 +520,8 @@
 .shearphoto-scope .shearphoto-bigimg {
 	float: left;
 	position: relative;
-	z-index: 51
-}
-
-.shearphoto-scope .shearphoto-bigimg img {
-	/*提前提升为合成层，触摸拖动时直接走 GPU 位移*/
+	z-index: 51;
+	/*提前提升为合成层，拖动时直接走 GPU 位移*/
 	will-change: transform;
 }
 

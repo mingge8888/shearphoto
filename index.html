@@ -76,10 +76,8 @@ window.shearphoto.MINGGE(function () {
 		container: "shearphoto_demo1",              // 挂载容器 id（页面中对应的空 DIV）
 		localSave: true,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
 		mobileIsEffects:false,                       //手机端是否开启特效
-		cropChange:function(a,b){
-console.log(b);
-		},
-		ready: demoReady                            // 初始化完成回调，参数为当前插件实例
+		ready: demoReady,                            // 初始化完成回调，参数为当前插件实例
+	    preview:['250','15%','15%','15%','15%','15%']
 	}));
 
 	// 实例 2：自由方形截框，截框初始宽高为编辑区的 25%

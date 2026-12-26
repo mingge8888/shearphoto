@@ -1398,23 +1398,19 @@ function handleGifSave(data) {
 				ctx = canvas.getContext("2d", { willReadFrequently: true });
 			ctx.imageSmoothingEnabled = true;
 			ctx.imageSmoothingQuality = "high";
-			let drawW = 0,
-				drawH = 0,
-				pivotX = 0,
-				pivotY = 0,
-				scale = 0;
+			const scaleX = tierW / cropW,
+				scaleY = tierH / cropH;
+			let pivotX = 0,
+				pivotY = 0;
 			if (rotation !== 0) {
-				/*与主线程 HandleRotation 完全一致的变换顺序：先平移到裁剪原点，再旋转绘制*/
-				scale = tierW / cropW;
-				drawW = Math.ceil(srcW * scale);
-				drawH = Math.ceil(srcH * scale);
+				/*与主线程 HandleRotation 保持同一套画布变换：按输出宽高分别缩放，旋转中心取原图尺寸*/
 				if (rotation === 90) {
-					pivotY = drawH;
+					pivotY = srcW;
 				} else if (rotation === 180) {
-					pivotX = drawW;
-					pivotY = drawH;
+					pivotX = srcW;
+					pivotY = srcH;
 				} else {
-					pivotX = drawH;
+					pivotX = srcH;
 				}
 			}
 			const enc = [];
@@ -1426,10 +1422,11 @@ function handleGifSave(data) {
 				if (rotation === 0) {
 					ctx.drawImage(src, cropX, cropY, cropW, cropH, 0, 0, tierW, tierH);
 				} else {
-					ctx.translate(-cropX * scale, -cropY * scale);
+					ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+					ctx.translate(-cropX, -cropY);
 					ctx.translate(pivotX, pivotY);
 					ctx.rotate(rotateRad);
-					ctx.drawImage(src, 0, 0, srcW, srcH, 0, 0, drawW, drawH);
+					ctx.drawImage(src, 0, 0, srcW, srcH, 0, 0, srcW, srcH);
 				}
 				enc.push({ data: ctx.getImageData(0, 0, tierW, tierH).data, width: tierW, height: tierH, delay: f.delay });
 			}
@@ -1547,6 +1544,14 @@ function processEffect(data) {
 		ctx = result.context;
 	/*只有原图画布才已是源像素；其余特效无论返回 this 还是克隆，画布都是旧的，必须回写*/
 	if (data.name !== EFFECT_ORIGINAL) ctx.putImageData(imgData, 0, 0);
+	/*输出格式不保留 alpha 时，先把透明区域垫到底色上再编码，避免 JPEG 把透明压成黑色*/
+	if (data.background) {
+		ctx.save();
+		ctx.globalCompositeOperation = "destination-over";
+		ctx.fillStyle = data.background;
+		ctx.fillRect(0, 0, width, height);
+		ctx.restore();
+	}
 	/*像素已进画布，提前释放整图 ImageData，异步编码期间不再多占一份 RGBA*/
 	result.imgData = null;
 	imgData = null;

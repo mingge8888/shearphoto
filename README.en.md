@@ -44,7 +44,7 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 | Feature | Details |
 | --- | --- |
 | **GIF animation** | Imports and exports GIF while preserving frames, frame delays and loop count; cropping, scaling and effects keep the animation. |
-| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF; PNG / WebP screenshots keep their alpha channel. |
+| **Broad format support** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, APNG, BMP and HEIC / HEIF; PNG / APNG / WebP screenshots keep their alpha channel. |
 | **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
 | **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more, processed in a Worker whenever possible. |
 | **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
@@ -466,8 +466,9 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | --- | --- | :---: | --- |
 | `saveImgDimension` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [saveImgDimension](#saveimgdimension) |
 | `saveImgQuality` | `number` | `0.95` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
-| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto are valid values and others are ignored; PNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
+| `saveImgType` | `"auto" \| "jpg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where source keys may be extensions or MIME types (case-insensitive), `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto (`jpeg` is treated as `jpg`) are valid values and others are ignored; PNG / APNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
 | `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
+| `effectCropOrder` | `"crop-first" \| "effect-first"` | `"crop-first"` | Order of effects and base-tier cropping when saving static images: `"crop-first"` (default) crops the base tier according to `baseTier` first, then applies the effect; `"effect-first"` applies the effect to the whole original image first, then crops the base tier; the other tiers are always scaled from the base tier; see [effectCropOrder](#effectcroporder) |
 | `isEffects` | `boolean` | `true` | Whether to enable the effects bar on desktop; `false` removes the effects bar entirely, freeing its layout width, while external API effect calls still work; see `mobileIsEffects` for mobile |
 | `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
 
@@ -826,6 +827,35 @@ extraParams: {
 
 `extraParams` is only used by the plugin's built-in save button; if you use your own button and call [SendServer / save](#method-sendserver), pass business fields through `postData` instead.
 
+### `ready`
+
+Default `false`. Fires once when the plugin finishes loading, before `init` returns, with signature `(instance)`; `this` points to the current instance.
+
+```js
+ready: function (instance) {
+  // instance === this
+  console.log(instance);
+}
+```
+
+- `photo.on("ready", fn)` event listeners run first, then the `ready` option callback in `init`;
+- `photo.on("ready", fn)` must be registered before `init`; other events can be registered before or after `init`;
+- Exceptions thrown by the callback are caught and do not affect initialization; calling `destroy()` inside the callback stops the remaining callbacks.
+
+### `afterLoad`
+
+Default `false`. Fires after an image is loaded and displayed in the crop area, with signature `(image, instance)`; `this` points to the current instance. `image` is the image actually displayed in the crop area (the preview image when `loadImgZip` or dual-image mode is enabled; read `image.originalPackage` from `cropChange` for the original).
+
+```js
+afterLoad: function (image, instance) {
+  console.log(image, instance);
+}
+```
+
+- Returning `false` from either an event listener or the `init` option aborts this load, returns to the initial screen and releases the loaded image resources; when an event listener returns `false`, the `afterLoad` option is not executed;
+- The image cannot be replaced; to load another image, call `run` / `loadFile` inside the callback, and the old loading flow is aborted automatically;
+- Exceptions thrown by the callback are caught and do not affect the displayed image or the following flow.
+
 ### `cropChange`
 
 Crop-box change hook, `false` (disabled) by default. Signature `(crop, image)`; it fires when:
@@ -940,6 +970,20 @@ complete: function (serverdata) {
 - `photo.on("complete", fn)` is an event subscription that can be used together with the `complete` hook; the built-in completion screen is shown by default;
 - Saving failures do not trigger it; failures go through `fail`.
 
+### `fail`
+
+Default `false`. Fires when an image fails to load or a screenshot fails to save, with signature `(error, instance)`; `this` points to the current instance, and `photo.on("fail", fn)` can be used together with it.
+
+```js
+fail: function (error, instance) {
+  console.log(error.type, error.code, error.message, error.detail);
+}
+```
+
+- `error` contains `type` (`"load"` / `"save"`), `code`, `message`, and `detail`; see [`fail` error codes](#onerror-codes) for the complete list;
+- Both load failures (`run` / `loadFile` / album / HEIC, etc.) and save failures are reported; cancelled submissions, loads aborted by `afterLoad`, and stale tasks superseded by a new load or `destroy` are not reported;
+- Exceptions thrown inside event listeners or the option callback are caught and do not affect the following flow.
+
 ### `imageTypes`
 
 Restricts which image types can be imported. It applies to the built-in “选择照片” picker, external `loadFile` and URL-based `run`; the `accept` of the built-in picker input is synced automatically as well.
@@ -967,7 +1011,7 @@ The default is every type the plugin supports:
 Notes:
 
 - Extensions are case-insensitive and may have a leading dot, such as `.jpg`;
-- `jpg` automatically covers `jpeg`, `jpe` and `jfif`; `heic` automatically covers `heif` and `hif`; `avif` automatically covers `avifs`;
+- `jpg` automatically covers `jpeg`, `jpe` and `jfif`; `heic` automatically covers `heif`, `hif`, `heics` and `heifs`; `avif` automatically covers `avifs`;
 - The `accept` of the built-in picker is generated from `imageTypes`, so only allowed types are visible in the file dialog;
 - The file input used for camera fallback uses the same `accept`;
 - Local files outside the allowlist show the tip “当前仅允许导入：…” (only these types can be imported: …);
@@ -1051,7 +1095,7 @@ Rules:
 
 - `"output"`: first scale the original crop region down to the largest actual output in `saveImgDimension` (never upscale), then produce the other tiers from it. Lower memory and CPU cost; best for avatars, thumbnails and GIF.
 - `"native"`: first crop the original to its native size, then produce the other tiers from it. Smaller tiers skip one resample and are slightly sharper, but the intermediate canvas is larger and costs more memory on large images and multi-frame GIF.
-- With effects: apply the effect to the whole original image first (whole frame for GIF), then crop the base tier according to `baseTier`, and scale the other tiers from it.
+- With effects: for static images, the default (`effectCropOrder: "crop-first"`) crops the base tier according to `baseTier` first, then applies the effect to the base tier; with `effectCropOrder: "effect-first"`, the effect is applied to the whole original image first and then the base tier is cropped; the other tiers are always scaled from the base tier. Animated GIF saving still uses the GIF pipeline (effect per frame first, then crop).
 - Limits larger than the native size still never upscale; the base tier falls back to the native size automatically.
 - Output order and reuse do not depend on `baseTier`: output always follows the `saveImgDimension` order, and only identical target sizes reuse a Blob.
 
@@ -1064,6 +1108,23 @@ Example: native crop 500×500, `saveImgDimension: [250, 100, 50]`
 
 > On photos the difference is tiny (PSNR about 47–51 dB, sharpness difference about 1%); for text and line art around 50px, `"native"` is slightly sharper.
 
+<a id="effectcroporder"></a>
+### `effectCropOrder`
+
+Controls whether static-image saving crops the base tier before or after applying an effect. Default: `"crop-first"`.
+
+```js
+effectCropOrder: "crop-first"    //default: crop the base tier first, then apply the effect
+effectCropOrder: "effect-first"  //keep the old order: effect on the whole original image first, then crop the base tier
+```
+
+Rules:
+
+- `"crop-first"` (default): crop the base tier from the original image first (the original without effects in single-image mode), then apply the effect to that base-tier canvas; all other tiers are scaled from it. The effect only processes the base-tier size, which reduces memory and CPU cost on large images.
+- `"effect-first"`: keep the old behavior: apply the effect to the whole original image first, then crop the base tier according to `baseTier`, and scale the other tiers from it.
+- The setting only changes the order of effects and cropping; output tiers from `saveImgDimension`, `baseTier`, rotated cropping and transparency preservation are unaffected.
+- Without an effect both settings behave the same; a static GIF (frozen first frame) also uses the static save flow. Animated GIF saving still uses the GIF frame pipeline.
+
 <a id="output-alpha"></a>
 ### Output format and transparency
 
@@ -1075,13 +1136,15 @@ The screenshot format follows the imported image type, and transparency support 
 | PNG | PNG | Yes |
 | WebP | WebP | Yes |
 | GIF | Animated GIF | — |
-| AVIF / JPEG XL / APNG / BMP | JPEG | No, flattened onto white |
+| APNG | PNG | Yes |
+| AVIF / JPEG XL / BMP | JPEG | No, flattened onto white |
 | HEIC / HEIF | JPEG | No, flattened onto white |
 
-- PNG / WebP outputs keep the alpha channel; JPEG and formats forced to JPEG are flattened onto white so transparent areas do not turn black.
+- PNG / APNG / WebP outputs keep the alpha channel; JPEG and formats forced to JPEG are flattened onto white so transparent areas do not turn black.
+- APNG outputs PNG by default and keeps transparency; only its first frame is currently used as a static image.
 - GIF keeps its animation frames, delays and loop count; transparent-pixel handling depends on the GIF encoder.
 - `saveImgQuality` only affects lossy JPEG / WebP compression; PNG is lossless and ignores it.
-- Use PNG / WebP when you need transparent avatars, icons or stickers.
+- Use PNG / APNG / WebP when you need transparent avatars, icons or stickers.
 
 ### Full configuration example
 
@@ -1126,12 +1189,12 @@ shearphoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, 
 
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
-| `afterLoad` | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded and displayed in the crop area | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
-| `ready` | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
-| `cropChange` | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag / resize, image zoom / rotation, effect switch / restoring the original, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
-| `beforeSubmit` | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend (also fires first when no upload URL is configured) | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
-| `fail` | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
-| `complete` | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns successful image data, or after a local save succeeds with `localSave: true` (failures only go through `fail` and do not trigger `complete`) | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
+| [`afterLoad`](#afterload)<br>[Details: #afterload](#afterload) | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded and displayed in the crop area | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
+| [`ready`](#ready)<br>[Details: #ready](#ready) | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
+| [`cropChange`](#cropchange)<br>[Details: #cropchange](#cropchange) | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag / resize, image zoom / rotation, effect switch / restoring the original, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| [`beforeSubmit`](#beforesubmit)<br>[Details: #beforesubmit](#beforesubmit) | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend (also fires first when no upload URL is configured) | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
+| [`fail`](#fail)<br>[Details: #fail](#fail) | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
+| [`complete`](#complete)<br>[Details: #complete](#complete) | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns successful image data, or after a local save succeeds with `localSave: true` (failures only go through `fail` and do not trigger `complete`) | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
 `photo.on("name", fn)` returns the instance itself and supports chaining. `ready` fires inside `init`, so it must be registered before `init`; all other events can be registered before or after `init`. Event listeners and same-named options do not affect each other; `afterLoad` cannot replace the image: returning `false` from the event listener or the option aborts this load, returns to the initial screen and releases the loaded image resources; when an event listener returns `false`, the `afterLoad` option is not executed; returning `false` from either the `beforeSubmit` event listener or the `beforeSubmit` option cancels the submission; other controls that need a return value, such as skipping the completion screen, still require the option.
 
@@ -1306,7 +1369,7 @@ Validation and processing rules:
 
 - Supports JPG / PNG / GIF / WebP / AVIF / JPEG XL / APNG / BMP / HEIC / HEIF (including `.hif`, `.heics` and `.heifs`);
 - The size limit is controlled by `selectImgSize`, 50MB by default; compression is controlled by `loadImgZip`, `[1200, 0.9]` by default;
-- The output format follows the imported type: JPG → JPEG, PNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / APNG / BMP / HEIC / HEIF are forced to JPEG. PNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
+- The output format follows the imported type: JPG → JPEG, PNG → PNG, APNG → PNG, WebP → WebP, GIF → animated GIF; AVIF / JPEG XL / BMP / HEIC / HEIF are forced to JPEG. PNG / APNG / WebP keep transparency, while JPEG and formats forced to JPEG are flattened onto white; see [Output format and transparency](#output-alpha);
 - GIF is scaled frame by frame to the `loadImgZip` longest edge and re-encoded on import, keeping the frame count, delays and loop; it is kept as-is when it already fits. The compressed animation is used for the editor preview only, while saving still reads the original GIF, crops frame by frame and produces the corresponding number of animated GIFs per `saveImgDimension`; effects support up to 300 frames / about 30 million pixels and saving up to 500 frames / about 40 million pixels, `js/shearphoto-gif.js` (about 32KB) loads on demand, URL imports must end with `.gif` and allow CORS, and an incomplete trailing frame is skipped while complete leading frames are kept;
 - HEIC / HEIF is first converted losslessly to PNG, then treated as a normal PNG image through `loadImgZip`: the PNG is used as the preview and original baseline, while screenshots are still output as JPEG; `js/shearphoto-heic.js` (about 1.3MB) loads on the first import, and `shearphoto_common/core/` must be deployed with the project;
 - AVIF / JPEG XL / APNG / BMP are decoded natively by the browser and report an error when unsupported.
@@ -1440,7 +1503,7 @@ Returns:
 Notes:
 
 - Passing the “effect key” is recommended, such as `ApplyEffect("美肤")`; the display name `"美肤效果"` is also recognized, and matching of the English part is case-insensitive (`仿LOMO` and `仿lomo` are equivalent);
-- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `isEffects: false` or mobile `mobileIsEffects: false` hides the effects bar, `ApplyEffect` still works; saving applies the effect to the whole original image first, then crops the base tier according to `baseTier` (largest output by default, or the native crop size) and scales the other tiers from it;
+- Names must match exactly; a typo returns `false` and shows “未找到特效：xxx”. Even when `isEffects: false` or mobile `mobileIsEffects: false` hides the effects bar, `ApplyEffect` still works; when saving static images, the default crops the base tier according to `baseTier` first and then applies the effect; set `effectCropOrder: "effect-first"` to keep the old behavior (effect on the whole original image first, then crop the base tier); the other tiers are always scaled from the base tier;
 - The first use of an effect loads the effects engine; switching back to an already-used effect on the same image reuses the cached result without reprocessing;
 - Effects apply to subsequent previews, cropping and saving; switching images or choosing again resets the effect state;
 - Actual results may differ slightly across images and browsers; the on-page preview is the source of truth.
@@ -2063,7 +2126,7 @@ Yes. GIF keeps the original frames, frame delays and loop count, plays directly 
 <details>
 <summary><b>Q15: Why did my PNG screenshot lose transparency?</b></summary>
 
-Make sure the imported image is PNG / WebP. JPG and AVIF / JPEG XL / APNG / BMP / HEIC are forced to JPEG, which has no alpha channel, so transparent areas are flattened onto white. PNG / WebP outputs keep the alpha channel. See [Output format and transparency](#output-alpha).
+Make sure the imported image is PNG / APNG / WebP. JPG and AVIF / JPEG XL / BMP / HEIC are forced to JPEG, which has no alpha channel, so transparent areas are flattened onto white. PNG / APNG / WebP outputs keep the alpha channel. See [Output format and transparency](#output-alpha).
 
 </details>
 
