@@ -16,6 +16,7 @@
 		<a href="https://mingge8888.github.io/shearphoto/index.html">基础示例</a>
 		<a href="https://mingge8888.github.io/shearphoto/index-module.html">ES Module 示例</a>
 		<a href="https://mingge8888.github.io/shearphoto/index-vue.html">Vue 3 示例</a>
+		<a href="https://mingge8888.github.io/shearphoto/magnifier.html">商品放大镜示例</a>
 	</span>
 </div>
 
@@ -141,6 +142,7 @@ npm install shearphoto
 | 原生 `<script>` | `index.html` | 直接引入 `shearphoto.js`（内置样式自动注入），无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) | 根目录静态页，需自行用静态服务器打开 |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `shearphoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
+| 商品放大镜 | `magnifier.html` | 商品主图放大镜与实时预览，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/magnifier.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[安装与运行](#安装与运行)。

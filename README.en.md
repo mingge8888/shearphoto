@@ -16,6 +16,7 @@ A zero-dependency, browser-side image cropping component with desktop and mobile
 		<a href="https://mingge8888.github.io/shearphoto/index.html">Basic example</a>
 		<a href="https://mingge8888.github.io/shearphoto/index-module.html">ES Module example</a>
 		<a href="https://mingge8888.github.io/shearphoto/index-vue.html">Vue 3 example</a>
+		<a href="https://mingge8888.github.io/shearphoto/magnifier.html">Product magnifier example</a>
 	</span>
 </div>
 
@@ -141,6 +142,7 @@ All examples are deployed to GitHub Pages; see [Installation and Running](#insta
 | Native `<script>` | `index.html` | Includes `shearphoto.js` directly (built-in styles are injected automatically), no build step | [Run online](https://mingge8888.github.io/shearphoto/index.html) | Static page in the repo root; serve the root yourself |
 | ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
+| Product magnifier | `magnifier.html` | Product-image magnifier with live preview, no build step | [Run online](https://mingge8888.github.io/shearphoto/magnifier.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Installation and Running](#installation-and-running).

@@ -2,7 +2,7 @@
 
 shearphoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图、压缩和上传。
 
-在线演示：<https://mingge8888.github.io/shearphoto/>
+在线演示：<https://mingge8888.github.io/shearphoto/> · 商品放大镜示例：<https://mingge8888.github.io/shearphoto/magnifier.html>
 
 - Vue 3
 - 原生 `index.html` 仍然可以直接使用 `shearphoto.js`
@@ -23,6 +23,7 @@ shearphoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、H
 | 原生 `<script>` | `index.html` | 直接引入 `shearphoto.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index.html) |
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) |
+| 商品放大镜 | `magnifier.html` | 商品主图放大镜与实时预览，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/magnifier.html) |
 | Vue 3（单文件组件） | `index.vue` | 通过 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/index.vue) |
 
 ## 安装
