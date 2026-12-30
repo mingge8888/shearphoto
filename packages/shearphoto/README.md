@@ -219,7 +219,7 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传；仅插件内置保存按钮自动使用，外部调用 `SendServer / save` 时请通过 `postData` 传入 |
 | `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，只包含你的 `extraParams` 字段和 `upImg`（单张为 Blob，多张为 Blob 数组，按 `saveImgDimension` 顺序）；截图生成后即触发，未配置 `uploadUrl` 且未开启 `localSave` 时也会先触发再以 `SAVE_NO_UPLOAD_URL` 中止；返回 `false` 取消提交，实例事件 `photo.on("beforeSubmit", fn)` 返回 `false` 同样取消提交（不再执行该 option） |
 | `afterLoad` | `function \| false` | `false` | 图片载入并在截图区显示后的钩子 `(image, instance)`；`image` 是当前截图区实际显示的图片（开启 `loadImgZip` 压缩或双图模式时为预览图，原图请取 `cropChange` 的 `image.originalPackage`）；不能替换图片；事件监听器或 `init` 里的 option 返回 `false` 会中止本次加载，回到初始界面并释放已加载的图片资源 |
-| `cropChange` | `function \| false` | `false` | 截图框变化钩子 `(crop, image)`：截框拖动、拉伸、图片缩放、旋转、切换特效 / 恢复原图、修改比例、布局变化时触发；`crop` 为相对图片显示区域的截框坐标/宽高；`image` 包含基准画布裁剪数据 `cropWidth`、`cropHeight`、`cropX`、`cropY`、`originalWidth`、`originalHeight`、当前 `effectName`、`rotate`，以及原样带出的 `previewPackage`、`originalPackage`（原内存引用，不复制） |
+| `cropChange` | `function \| false` | `false` | 截图框变化钩子 `(crop, image)`：截框拖动、拉伸、放大镜模式下鼠标移动带动截框、图片缩放、旋转、切换特效 / 恢复原图、修改比例、布局变化时触发；`crop` 为相对图片显示区域的截框坐标/宽高；`image` 包含基准画布裁剪数据 `cropWidth`、`cropHeight`、`cropX`、`cropY`、`originalWidth`、`originalHeight`、当前 `effectName`、`rotate`，以及原样带出的 `previewPackage`、`originalPackage`（原内存引用，不复制） |
 | `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；后端返回成功的图片数据后触发，`localSave: true` 本地保存成功后同样触发；保存失败只走 `fail`，不触发 `complete`；内置完成界面默认显示，返回 `false` 可跳过并保留底部工具栏；Vue 中通常直接用 `@complete` 事件 |
 | `ready` | `function \| false` | `false` | 插件加载完毕回调 `(instance)`，等价于 `photo.on("ready", fn)`；Vue 中也可用 `@ready` 事件 |
 | `fail` | `function \| false` | `false` | 载入图片失败或保存截图失败时触发 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`，错误码与示例见主项目 README 的“fail”章节 |
@@ -238,8 +238,8 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑：百分比或 `"auto"` 取当前截图区实际宽度的百分比，sh 与 `mobileScopeWidth` 都是固定数值时按 `sh / sw` 比例换算，sh 为固定数值而 sw 为百分比 / `"auto"` 时直接取 sh 参数值且不做上限限制；默认 `100%` 即与截图区同宽的正方形；手机是响应式视口，建议使用百分比（默认 `"100%"`），固定像素只适合明确需要固定尺寸的场景；只影响移动端 |
 | `mobilePreview` | `"auto" \| true \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 或 `true` 跟随全局 `preview`；数字 / 百分比 / `[宽, 高]` / 数组规则与 `preview` 一致 |
 | `mobileIsEffects` | `boolean \| "auto"` | `"auto"` | 移动端是否启用截图左侧特效栏；默认 `"auto"` 跟随全局 `isEffects`，显式 `true` / `false` 时移动端优先；`false` 时不显示特效栏、不占布局宽度，仍可通过 `applyEffect` / `ApplyEffect` 外部调用特效 |
-| `maskBgColor` | `string` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`） |
-| `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1` |
+| `maskBgColor` | `string \| false` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`、命名色）；`false`、空字符串或 `"transparent"` 表示关闭遮罩并清除阴影 CSS |
+| `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1`，与颜色自带透明度相乘；设为 `0` 时不显示遮罩并清除阴影 CSS |
 | `cropBgColor` | `string \| false` | `""` | 截框内背景颜色；默认空字符串表示无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示无颜色 |
 | `cropBorder` | `number \| false` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细，`false` 关闭边框 |
 | `cropBorderStyle` | `string` | `"solid"` | 静态边框样式；`cropBorder > 0` 时生效，支持 CSS `border-style` 值，如 `"solid"`、`"dashed"`、`"dotted"` |
@@ -249,7 +249,7 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `saveImgType` | `"auto" \| "jpg" \| "jpeg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制（`"jpeg"` 等同 `"jpg"`）；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，源格式键可用扩展名或 MIME（不区分大小写），`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。目标值只认 jpg / png / auto（`jpeg` 等同 `jpg`），其它值忽略；PNG / APNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的图片类型，如 `["jpg","png","heic"]`；默认是插件已支持的全部类型，内置选图 `accept` 自动跟随；`false` 表示不启用自定义扩展名白名单，但仍会校验图片类型 |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型 |
-| `saveImgDimension` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；也可传逗号分隔字符串，如 `"250,100,50"` 等同 `[250, 100, 50]`；各档目标尺寸独立计算，和顺序无关，只有尺寸完全相同时才复用；GIF 也按此数组生成对应数量的动画 GIF |
+| `saveImgDimension` | `number[] \| number \| string` | 裁剪必填；放大镜 `[0]` | 输出尺寸上限：每项对应一张图的宽和高上限，`0` 表示该张不限制，数组写几项就生成几张（不限数量，如 `[250, 100, 50, 40]` 生成 4 张），例如 `[250, 100]` 只生成并上传 2 张；传数字时等同只输出一张，例如 `200` 等同 `[200]`；也可传逗号分隔字符串，如 `"250,100,50"` 等同 `[250, 100, 50]`；裁剪模式必填，`mode: "magnifier"` 可省略；各档目标尺寸独立计算，和顺序无关，只有尺寸完全相同时才复用；GIF 也按此数组生成对应数量的动画 GIF |
 | `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；设为 `false` 时移除特效栏、不占布局宽度，仍可通过外部 API 调用特效（核心 `ApplyEffect` / Vue `applyEffect`）；移动端开关见 `mobileIsEffects` |
 | `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名省略，不溢出截图区 |
 | `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | 载入前压缩大图，仅影响编辑预览；GIF 会逐帧缩放后重新编码并保留动画，但压缩图仅用于预览；截图输出仍以压缩前的原图为基准（GIF 读取原 GIF）；URL 导入和桌面 H5 拍照同样尝试压缩，失败回退直连；只有实际压缩 / 重编码时才生成 `blob:` 预览，未压缩保留原地址；`false` 表示不压缩 |
@@ -261,6 +261,8 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `hideSaveAndAgain` | `boolean` | `false` | 初始化时移除底部工具栏的“重新选择”“保存截图”按钮节点（含外层容器），适合由外部界面接管保存 / 重选 |
 | `hideRotateAndZoom` | `boolean` | `false` | 初始化时移除底部工具栏的左右旋转按钮和整组缩放条（含两侧放大镜），适合由外部界面接管旋转 / 缩放 |
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | 预览尺寸：数字为正方形，`[宽, 高]` 为矩形，`"10%"` 宽高都按挂载容器宽度计算；非数组直接写数字或百分比时视为一张正方形预览；预览先上下排，一列超过截图区高度时换右侧新列，移动端同样在右侧 |
+| `mode` | `"crop" \| "magnifier"` | `"crop"` | 工作模式：`"crop"`（默认）正常裁剪；`"magnifier"` 为商品主图放大镜模式，鼠标移入或单指触摸图片自动显示截框，无需按键，截框中心实时跟随并限制在图片范围内，移出/抬手隐藏；保存功能禁用 |
+| `cursor` | `{ crop?: string, magnifier?: string }` | `{ crop: "move", magnifier: "" }` | 各模式主图与截框区域默认鼠标光标；值支持 CSS `cursor` 字符串，如 `"default"`、`"pointer"`、`"zoom-in"`、`"grab"`；空字符串表示不设置光标；省略或非字符串使用该模式默认值 |
 | `previewSource` | `"preview" \| "original"` | `"preview"` | 右侧预览区图片使用预览图还是原图：`"preview"`（默认）使用当前编辑预览图；`"original"` 优先使用原图，有生效特效时仍显示特效图 |
 | `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示 |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
@@ -296,10 +298,40 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 autoLoadImg: "./xxx.jpg"  //初始化后自动载入
 ```
 
+### 放大镜模式 `mode`
+
+默认 `"crop"` 正常裁剪；设为 `"magnifier"` 进入商品主图放大镜模式。`mode` 是 `init` 顶层参数，只影响主图区域的截框交互和保存，`preview`、`sp.preview()` 与 `cropChange` 钩子仍正常工作；放大镜模式下主图与截框区域默认不设置光标，需要时可通过 `cursor.magnifier` 自定义。
+
+- 鼠标移入图片显示区域后自动显示截框，不需要点击或按住鼠标键。
+- 鼠标移动时截框中心实时跟随；靠近图片边缘时自动夹紧在图片范围内。
+- 鼠标移出图片区域后截框自动隐藏；移动端同样支持单指触摸：按下显示截框，拖动跟随手指，抬起或触摸取消时隐藏，双指手势不驱动截框。
+- 截框位置变化时触发 `cropChange`，并按当前截框刷新 `preview` / `sp.preview()`。
+- 保存功能禁用：保存按钮以及 `SendServer()` / `save()` 都不会执行保存、上传或生成截图；可同时设置 `hideSaveAndAgain: true` 隐藏保存和重新选择按钮。
+- 截框尺寸和外观继续由 `proportional`、`cropBgColor`、`cropBorder*`、`roundCrop`、`cropHandleSize` 等参数控制；`cropBgColor: "rgba(255, 255, 255, 0.4)"` 可设置半透明白色镜框，`maskBgOpacity: 0` 可去掉框外阴影。
+
+```js
+photo.init({
+  mode: "magnifier",
+  proportional: [1, "35%", "35%"],          // 截框大小
+  cropBgColor: "rgba(255, 255, 255, 0.4)",  // 可选：截框半透明白底
+  maskBgColor: "#000",
+  maskBgOpacity: 0.7,
+  preview: [240]                            // 可选：右侧实时放大预览
+});
+```
+
+### 鼠标光标 `cursor`
+
+默认 `{ crop: "move", magnifier: "" }`：`crop` 控制裁剪模式主图与截框区域光标，`magnifier` 控制放大镜模式光标。值支持任意 CSS `cursor` 字符串（如 `"default"`、`"pointer"`、`"zoom-in"`、`"grab"`）；空字符串表示不设置光标，使用页面/浏览器默认样式；只写其中一个模式时另一个保持默认，非字符串或非法类型回退默认值；拖动拉伸手柄期间临时显示对应方向的拉伸光标，结束后恢复对应模式光标；拖动整个截框时保持对应模式默认光标。
+
+```js
+cursor: { magnifier: "zoom-in" } // 仅修改放大镜模式光标
+```
+
 ### 预览来源与截框外观
 
-- `maskBgColor`：遮罩背景颜色，默认 `"#000"`，支持 CSS 颜色。
-- `maskBgOpacity`：遮罩透明度，默认 `0.7`，范围 `0~1`。
+- `maskBgColor`：遮罩（截框外阴影）背景颜色，默认 `"#000"`，支持 `#hex`、`rgb()`、`rgba()`、百分比通道和命名色；颜色自带透明度会与 `maskBgOpacity` 相乘；`false`、`""` 或 `"transparent"` 表示关闭遮罩并清除阴影 CSS。
+- `maskBgOpacity`：遮罩透明度，默认 `0.7`，范围 `0~1`，超出范围夹紧，非数字回退默认值；设为 `0` 时不显示遮罩并清除阴影 CSS。
 - `previewSource`：默认 `"preview"` 使用当前编辑预览图；设为 `"original"` 时右侧预览优先使用原图，有生效特效时仍显示特效图。只复用已有图片地址/原图指针，不复制图片；右侧预览关闭时不执行该来源逻辑。
 - `cropBgColor`：默认 `""` 无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示关闭；重新选择、清理或退出编辑时自动清除。
 - `cropBorder`：默认 `0` 为动态边框；大于 `0` 为静态边框粗细，配合 `cropBorderStyle` / `cropBorderColor`；设为 `false` 关闭边框，隐藏动态虚线并清除截框 CSS 边框，不影响拖拽手柄。
@@ -310,6 +342,8 @@ autoLoadImg: "./xxx.jpg"  //初始化后自动载入
 ```js
 maskBgColor: "#000"                      // 遮罩背景色
 maskBgOpacity: 0.7                       // 遮罩透明度
+maskBgColor: false                       // 关闭遮罩并清除阴影 CSS
+maskBgOpacity: 0                         // 同样关闭遮罩并清除阴影 CSS
 previewSource: "original"                // 右侧预览优先显示原图
 cropBgColor: "rgba(255, 0, 0, 0.35)"     // 截框内半透明红色背景
 cropBorder: 2,                           // 静态边框，2px
@@ -392,8 +426,13 @@ spRef.value.rotate("right");        // 向右旋转
 spRef.value.again();                // 重新选择
 spRef.value.setProportional(3 / 4); // 动态修改比例
 spRef.value.setProportional([0, "35%", "35%"]); // 动态切自由比例 + 指定宽高
-spRef.value.setScope(320, 240);       // 动态设置并锁定截图区宽高，只接受正数像素，之后视口变化不再改变
-spRef.value.setScope("auto");         // 解除锁定，恢复默认响应式尺寸
+spRef.value.setScope(320, 240);       // 同步修改 scopeWidth / scopeHeight / mobileScopeWidth / mobileScopeHeight 四个尺寸参数
+spRef.value.setScope("50%", "50%");   // 支持百分比，之后继续跟随容器响应式调整
+spRef.value.setScope(false);          // 解除覆盖，恢复初始化时配置的四个尺寸参数
+spRef.value.preview({ container: "my-preview", width: 180, height: 180 }); // 创建/更新外部预览，不同容器可创建多个
+spRef.value.preview("my-preview", "hide"); // 按容器控制指定外部预览；单参数动作只控制第一条
+spRef.value.preview("my-preview", "show"); // 从隐藏或删除状态恢复指定容器预览
+spRef.value.preview("my-preview", "delete"); // 移除插件生成的预览节点，容器与配置保留
 spRef.value.showTip("图片已保存", { duration: 3000 }); // 插件顶部提示
 spRef.value.hideTip();              // 按原动画收起顶部提示
 spRef.value.setLang("en");          // 切换界面语言，支持语言代码或外挂语言包地址

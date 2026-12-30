@@ -14,3 +14,4 @@ dist/
 .codebuddy/settings.json
 .codebuddy/manual-agents/
 tests/
+demo/

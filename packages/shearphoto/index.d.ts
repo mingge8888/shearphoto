@@ -164,9 +164,9 @@ export interface shearphotooptions {
 	mobileScopeHeight?: number | string;
 	/** 移动端专用预览：默认 false 关闭移动端预览；"auto" 或 true 跟随全局 preview；也可写数字 / 百分比 / [宽, 高] / 数组，规则与 preview 一致 */
 	mobilePreview?: "auto" | true | false | number | string | Array<number | string | [number | string, number | string]>;
-	/** 遮罩背景色，支持 CSS 颜色，默认 "#000" */
-	maskBgColor?: string;
-	/** 遮罩透明度，范围 0~1，默认 0.7 */
+	/** 遮罩背景色，支持 CSS 颜色，默认 "#000"；false、空字符串或 "transparent" 关闭遮罩并清除阴影 CSS */
+	maskBgColor?: string | false;
+	/** 遮罩透明度，范围 0~1，默认 0.7，与颜色自带透明度相乘；0 关闭遮罩并清除阴影 CSS */
 	maskBgOpacity?: number;
 	/** 截框内背景颜色；默认空字符串无颜色；支持带透明度的 CSS 颜色，如 "rgba(255,0,0,0.3)"、"#ff000080" */
 	cropBgColor?: string | false;
@@ -186,8 +186,8 @@ export interface shearphotooptions {
 	imageTypes?: string[] | string | false;
 	/** 从 imageTypes 中排除的类型，如 ["gif"]；排除后内置选图、loadFile、run 都不允许该类型 */
 	excludeImageTypes?: string[] | string | false;
-	/** 输出尺寸上限数组，必填；每项对应一张图的宽和高上限，0 表示该张不限制；数组写几项就输出几张（不限数量），例如 [250, 100, 50, 40] 输出 4 张；传数字等同只输出一张，如 200 等同 [200]；逗号分隔字符串如 "250,100,50" 等同 [250, 100, 50] */
-	saveImgDimension: number[] | number | string;
+	/** 输出尺寸上限数组；每项对应一张图的宽和高上限，0 表示该张不限制；数组写几项就输出几张（不限数量），例如 [250, 100, 50, 40] 输出 4 张；传数字等同只输出一张，如 200 等同 [200]；逗号分隔字符串如 "250,100,50" 等同 [250, 100, 50]；裁剪模式必填，mode: "magnifier" 可省略 */
+	saveImgDimension?: number[] | number | string;
 	/** 是否启用截图左侧特效栏（PC）；false 时移除特效栏，仍可通过外部 API 调用特效；默认 true */
 	isEffects?: boolean;
 	/** 移动端是否启用截图左侧特效栏：auto 跟随 isEffects，false 关闭，true 启用；默认 "auto" */
@@ -212,6 +212,10 @@ export interface shearphotooptions {
 	hideRotateAndZoom?: boolean;
 	/** 即时预览尺寸：数字/百分比为正方形，[宽, 高] 为矩形，数组为多张预览；可直接传单个数字或百分比表示一张预览；宽高百分比都按挂载容器宽度计算；false 关闭；默认 [150] */
 	preview?: number | string | Array<number | string | [number | string, number | string]> | false;
+	/** 工作模式："crop"（默认）正常裁剪；"magnifier" 为商品主图放大镜模式：主图区域默认不设置光标，鼠标移入或单指触摸显示截框并实时跟随，移出/抬指隐藏 */
+	mode?: "magnifier" | "crop";
+	/** 各模式主图与截框区域默认鼠标光标：值支持 CSS cursor 字符串，空字符串表示不设置光标；默认 { crop: "move", magnifier: "" } */
+	cursor?: { crop?: string; magnifier?: string };
 	/** 右侧预览图来源："preview"（默认）使用当前编辑预览图；"original" 优先使用原图（有生效特效时仍显示特效图） */
 	previewSource?: "preview" | "original";
 	/** 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；默认 false */
@@ -231,6 +235,17 @@ export interface shearphotooptions {
 	[key: string]: unknown;
 }
 
+export interface shearphotoexternalpreviewoptions {
+	/** 外部预览容器：DOM 元素、元素 id 或 CSS 选择器 */
+	container: string | HTMLElement;
+	/** 预览外框宽度：像素数、纯数字串、百分比或 "auto"；缺省/auto 铺满容器 */
+	width?: number | string;
+	/** 预览外框高度：像素数、纯数字串、百分比或 "auto"；缺省/auto 铺满容器 */
+	height?: number | string;
+	/** 图源：preview 用当前编辑预览图，original（默认）优先原图、有生效特效时仍显示特效图 */
+	previewSource?: "preview" | "original";
+}
+
 export interface shearphotoinstance {
 	destroy(): void;
 	run(url: string, callback?: (image: HTMLImageElement | false) => void): boolean;
@@ -245,10 +260,13 @@ export interface shearphotoinstance {
 	again(): void;
 	/** 修改截框比例：数字只改比例（沿用当前宽度），数组与 init.proportional 同一套参数；返回是否有变化 */
 	SetProportional(value: number | (number | string)[]): boolean;
-	/** 动态修改并锁定截图区宽高（像素）；参数非法、未初始化或已销毁时返回 false */
-	setScope(width: number, height: number): boolean;
-	/** 解除尺寸锁定，恢复初始化配置的默认响应式尺寸 */
-	setScope(mode: "auto"): boolean;
+	/** 同步修改 scopeWidth / scopeHeight / mobileScopeWidth / mobileScopeHeight 四个尺寸参数，支持像素、百分比和 "auto"；参数非法、未初始化或已销毁时返回 false */
+	setScope(width: number | string, height: number | string): boolean;
+	/** 解除 setScope 覆盖，恢复初始化时的四个尺寸配置 */
+	setScope(reset: false): boolean;
+	/** 外部预览：传配置创建/更新；单参数 delete/hide/show 只控制第一条外部预览，传两个参数时只控制指定容器对应的预览 */
+	preview(options: shearphotoexternalpreviewoptions | "delete" | "hide" | "show"): boolean;
+	preview(container: string | HTMLElement, action: "delete" | "hide" | "show"): boolean;
 	/** 呼起或更新插件原有的顶部提示；未初始化或已销毁时返回 false */
 	showTip(text: string | number, options?: shearphototipoptions | number): boolean;
 	/** 关闭 showTip 呼起的顶部提示；没有可关闭的提示时返回 false */
@@ -283,10 +301,13 @@ export interface shearphotoexpose {
 	rotate(direction: "left" | "right"): void;
 	again(): void;
 	setProportional(value: number | (number | string)[]): boolean;
-	/** 动态修改并锁定截图区宽高（像素）；参数非法、未初始化或已销毁时返回 false */
-	setScope(width: number, height: number): boolean;
-	/** 解除尺寸锁定，恢复初始化配置的默认响应式尺寸 */
-	setScope(mode: "auto"): boolean;
+	/** 同步修改 scopeWidth / scopeHeight / mobileScopeWidth / mobileScopeHeight 四个尺寸参数，支持像素、百分比和 "auto"；参数非法、未初始化或已销毁时返回 false */
+	setScope(width: number | string, height: number | string): boolean;
+	/** 解除 setScope 覆盖，恢复初始化时的四个尺寸配置 */
+	setScope(reset: false): boolean;
+	/** 外部预览：传配置创建/更新；单参数 delete/hide/show 只控制第一条外部预览，传两个参数时只控制指定容器对应的预览 */
+	preview(options: shearphotoexternalpreviewoptions | "delete" | "hide" | "show"): boolean;
+	preview(container: string | HTMLElement, action: "delete" | "hide" | "show"): boolean;
 	showTip(text: string | number, options?: shearphototipoptions | number): boolean;
 	hideTip(): boolean;
 	/** 切换当前实例语言：支持语言代码或外挂语言包地址，按需加载，加载完只刷新该实例；成功 resolve true */

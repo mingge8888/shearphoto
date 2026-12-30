@@ -9,7 +9,7 @@ export const NPM_CONFIG = {
 	/*shearphoto 包来源开关：
 	  true = dev / dist / build 全程使用 node_modules 里 npm 安装的 shearphoto 正式包（shearphoto-npm，版本在 apps/shearphoto/package.json 控制），不再构建 packages/shearphoto；
 	  false = 使用项目内 packages/shearphoto：dev 走源码热更新，build / dist 先构建包产物再构建演示站*/
-	"is-shearphoto-node_modules": true,
+	"is-shearphoto-node_modules": false,
 
 	/*核心脚本的对外地址（URL 完整路径）：目录部分用来在 urlMap 里认出核心目录，
 	  同时也是构建时运行时模块的落点前缀；改这里要同步改 urlMap 里的值，两处必须一致*/

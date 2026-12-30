@@ -43,7 +43,7 @@ shearphoto 3.0 is a zero-dependency browser-side image cropping component for de
 | **Desktop and mobile** | Mouse dragging, crop-box resizing and a zoom bar on desktop; at ≤ 760px the layout switches to mobile with pinch-to-zoom, one-finger drag and eight-direction resizing. |
 | **14 built-in effects** | Beauty, sketch, vintage, black & white and 10 more. |
 | **Local processing** | Compression, cropping and effects run locally in the browser; `localSave` generates screenshots without a backend. |
-| **Product image magnifier** | Use `preview` for a live enlarged view, combined with dragging and `Zoom` to inspect product details; hide the save buttons when saving is not needed and use it as a display-only component. |
+| **Product image magnifier** | Use `mode: "magnifier"` for product-image magnifier mode: the crop box appears on hover, follows the pointer and hides on leave; combine with `preview` for a live enlarged view; saving is disabled, and the save buttons can be hidden for display-only use. |
 | **Complete feature set** | Rotation, dynamic ratios, live preview, album, camera capture, multi-language switching, multiple instances and a Vue 3 wrapper. |
 | **Zero dependencies** | No jQuery or framework lock-in. |
 
@@ -385,7 +385,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `container` | `string \| HTMLElement` | **required** | Mount container; accepts an element id or a DOM object; see [container](#container) |
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / ua / worker / lang); resolved relative to the directory containing the core JS file, or set to a root path or CDN URL; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Whether to inject the built-in styles automatically; no separate CSS is needed by default, or pass `false` when the page already includes the stylesheet |
-| `lang` | `string` | `""` | UI language: a language code `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`, or an external language-pack URL (relative paths such as `"./js/xx.mjs"` resolve against the current page URL; `http(s)://...` URLs load as-is). `zh` is built in, other codes load their pack on demand, and a failed load falls back to Chinese during `init`. Empty means Chinese. The language is global: with multiple instances, the last one set wins; see [Multi-language](#multi-language) |
+| `lang` | `string` | `""` | UI language: a language code `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`, or an external language-pack URL (relative paths such as `"./js/xx.mjs"` resolve against the current page URL; `http(s)://...` URLs load as-is). `zh` is built in, other codes load their pack on demand, and a failed load falls back to Chinese during `init`. Empty means Chinese. The language is global: with multiple instances, the last one set wins; see [Multi-language](#multi-language) and [lang](#lang) |
 
 ### Upload and saving
 
@@ -406,9 +406,9 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[aspect ratio, initial crop box width, initial crop box height]`; width/height accept `"37%"` meaning 37% of the crop-area width and update responsively; a first value of `0` means free ratio and both width and height take effect; when the ratio is not `0`, the height is derived from the width and the third value is ignored; see [proportional](#proportional) |
 | `min` | `number` | `50` | Minimum size allowed for the crop box |
 | `max` | `number \| "auto"` | `"auto"` | Maximum working-image size: a number caps the longest edge (never upscales); `"auto"` scales the image up or down proportionally to the largest size that fits inside the crop area (small images are upscaled) and adjusts automatically when the viewport / crop area changes |
-| `isStretchCrop` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole |
+| `isStretchCrop` | `boolean` | `true` | Whether the 8 handles can be dragged to resize the crop box; when `false`, the 8 resize handles disappear and the box can only be dragged as a whole; on mobile `mobileIsStretchCrop` takes effect; handles are created or removed dynamically when switching between PC and mobile breakpoints |
 | `roundCrop` | `boolean` | `false` | Whether the crop box is displayed as a circle; when enabled, the corner handles are repositioned along the rounded/ellipse edge (all 8 resize handles remain); a non-1:1 ratio turns it into an ellipse; it affects the editor only and does not change the `previewRound` preview shape |
-| `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | Width and height of the 8 resize handles (CSS content-box pixels, excluding the 1px border); a number means a square, `[width, height]` sets width and height separately; top/bottom midpoints are horizontal, and left/right midpoints are automatically vertical with width and height swapped; round crop keeps the configured width and height with a radius based on half the border-box short side including the 1px border (`min(width, height) / 2 + 1px`, circle or pill shape); default `[8, 8]` |
+| `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | Width and height of the 8 resize handles (CSS content-box pixels, excluding the 1px border); a number means a square, `[width, height]` sets width and height separately; top/bottom midpoints are horizontal, and left/right midpoints are automatically vertical with width and height swapped; round crop keeps the configured width and height with a radius based on half the border-box short side including the 1px border (`min(width, height) / 2 + 1px`, circle or pill shape); default `[8, 8]`; see [cropHandleSize](#crophandlesize) |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
 | `isExternalApiTip` | `boolean` | `false` | Whether top tips are shown during external API operations; when `false` (default), external API operations do not show tips, external image imports (`run` / `loadFile`) and `autoLoadImg` keep the widget hidden while loading and show it once the image enters the crop area, while built-in UI interactions and explicit `showTip()` / `hideTip()` calls are unaffected; see [isExternalApiTip](#isexternalapitip) |
 
@@ -417,14 +417,16 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | Live preview sizes: a number is a square, `[width, height]` is a rectangle, and `"10%"` is relative to the mount container width (both width and height use the container width and are recalculated when it changes); a single non-array number or percentage means one square preview; `false` disables previews; see [preview](#preview) |
-| `previewSource` | `"preview" \| "original"` | `"preview"` | Whether the right-side preview uses the preview image or the original image: `"preview"` (default) uses the current editing preview; `"original"` prefers the original image (an active effect still shows the effect result) |
+| `mode` | `"crop" \| "magnifier"` | `"crop"` | Work mode: `"crop"` (default) for normal cropping; `"magnifier"` for product-image magnifier mode: entering the image with a mouse or touching it with one finger shows the crop box without a button press, its center follows the pointer/finger and stays inside the image, and it hides on leave/lift; saving is disabled; see [mode](#mode) |
+| `cursor` | `{ crop?: string, magnifier?: string }` | `{ crop: "move", magnifier: "" }` | Default cursor for the main image and crop-box area in each mode; accepts CSS `cursor` strings such as `"default"`, `"pointer"`, `"zoom-in"`, `"grab"`; an empty string disables the custom cursor and uses the page/browser default; omitted or non-string values fall back to the mode default; see [cursor](#cursor) |
+| `previewSource` | `"preview" \| "original"` | `"preview"` | Whether the right-side preview uses the preview image or the original image: `"preview"` (default) uses the current editing preview; `"original"` prefers the original image (an active effect still shows the effect result); see [previewSource](#previewsource) |
 | `previewRound` | `boolean` | `false` | Whether previews are displayed as circles; a true circle at 1:1, an ellipse for other ratios; the saved result screen follows the same style; see [preview](#preview) |
-| `maskBgColor` | `string` | `"#000"` | Mask background color; accepts CSS colors such as `#000` and `rgba(0, 0, 0, 0.7)` |
-| `maskBgOpacity` | `number` | `0.7` | Mask opacity in the range `0~1` |
-| `cropBgColor` | `string \| false` | `""` | Background color inside the crop box; empty string means no color; supports CSS colors with alpha, e.g. `"rgba(255, 0, 0, 0.35)"`, `"#ff000080"`; `false` or `"transparent"` disables it |
-| `cropBorder` | `number \| false` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness; `false` disables the border |
-| `cropBorderStyle` | `string` | `"solid"` | Static border style; applies when `cropBorder > 0`; accepts CSS `border-style` values such as `"solid"`, `"dashed"`, `"dotted"` |
-| `cropBorderColor` | `string` | `"#FFF"` | Static border color; applies when `cropBorder > 0`, white by default; accepts CSS colors with alpha, such as `"#FFF"`, `"rgba(255, 0, 0, 0.8)"` |
+| `maskBgColor` | `string \| false` | `"#000"` | Mask background color; accepts CSS colors such as `#000`, `rgba(0, 0, 0, 0.7)` and named colors; `false`, an empty string or `"transparent"` disables the mask and clears the shadow CSS; see [maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
+| `maskBgOpacity` | `number` | `0.7` | Mask opacity in the range `0~1`, multiplied by any alpha in the color; `0` hides the mask and clears the shadow CSS; see [maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
+| `cropBgColor` | `string \| false` | `""` | Background color inside the crop box; empty string means no color; supports CSS colors with alpha, e.g. `"rgba(255, 0, 0, 0.35)"`, `"#ff000080"`; `false` or `"transparent"` disables it; see [cropBgColor](#cropbgcolor) |
+| `cropBorder` | `number \| false` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness; `false` disables the border; see [cropBorder](#cropborder) |
+| `cropBorderStyle` | `string` | `"solid"` | Static border style; applies when `cropBorder > 0`; accepts CSS `border-style` values such as `"solid"`, `"dashed"`, `"dotted"`; see [cropBorderStyle](#cropborderstyle) |
+| `cropBorderColor` | `string` | `"#FFF"` | Static border color; applies when `cropBorder > 0`, white by default; accepts CSS colors with alpha, such as `"#FFF"`, `"rgba(255, 0, 0, 0.8)"`; see [cropBorderColor](#cropbordercolor) |
 
 ### Image sources and toolbar
 
@@ -443,8 +445,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `imageTypes` | `string[] \| string \| false` | All supported types | Image types allowed for import; `false` disables the custom extension allowlist but still validates image types; see [imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | Types excluded from `imageTypes`, such as `["gif"]`; once excluded, the built-in picker, `loadFile` and `run` all reject that type; see [excludeImageTypes](#excludeimagetypes) |
 | `selectImgSize` | `number` | `50` | Maximum size of a selected image (MB) |
-| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL |
-| `autoLoadImg` | `string` | `""` | Image URL loaded automatically after init (e.g. `"./xxx.jpg"`); empty disables it; governed by `isExternalApiTip`; in silent mode the widget stays hidden until the image is in the crop area and failures return to the initial picker screen |
+| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | Compress before loading large images: `[longest edge, quality]`; `false` disables compression; only images that are actually scaled / re-encoded use a `blob:` preview, while uncompressed images keep their original URL; see [loadImgZip](#loadimgzip) |
+| `autoLoadImg` | `string` | `""` | Image URL loaded automatically after init (e.g. `"./xxx.jpg"`); empty disables it; governed by `isExternalApiTip`; in silent mode the widget stays hidden until the image is in the crop area and failures return to the initial picker screen; see [autoLoadImg](#autoloadimg) |
 
 ### Output and effects
 
@@ -452,10 +454,10 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 
 | Option | Type | Default | Description |
 | --- | --- | :---: | --- |
-| `saveImgDimension` | `number[] \| number \| string` | **Required** | **Required.** Output size limits; `0` means unlimited; the array length is the output count; see [saveImgDimension](#saveimgdimension) |
+| `saveImgDimension` | `number[] \| number \| string` | Required for crop; `[0]` in magnifier | Output size limits; `0` means unlimited; the array length is the output count; required for crop and optional in `mode: "magnifier"`; see [saveImgDimension](#saveimgdimension) |
 | `saveImgQuality` | `number` | `0.95` | Output quality of the screenshot, from `0` to `1`; applies to JPEG / WebP only, PNG is lossless and ignores it; see [Output format and transparency](#output-alpha) |
 | `saveImgType` | `"auto" \| "jpg" \| "jpeg" \| "png" \| object` | `"auto"` | Output format for saving: `"auto"` follows the source format; `"jpg"` / `"png"` force all outputs; an object maps by source format, e.g. `{ gif: "jpg", png: "jpg", "*": "auto" }`, where source keys may be extensions or MIME types (case-insensitive), `"*"` matches any unlisted format and may be `"auto"` to follow the system default; exact keys take priority. Only jpg / png / auto (`jpeg` is treated as `jpg`) are valid values and others are ignored; PNG / APNG transparency is preserved, while transparent areas are flattened to white when converting to JPG; a GIF forced to a static format skips the GIF module and uses its first frame |
-| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance |
+| `baseTier` | `"output" \| "native"` | `"output"` | Max tier base: `"output"` uses the largest actual output as the base and scales the other tiers from it; `"native"` uses the native crop size as the base and scales from the native max tier. Default `"output"` balances sharpness and performance; see [baseTier](#basetier) |
 | `effectCropOrder` | `"crop-first" \| "effect-first"` | `"crop-first"` | Order of effects and base-tier cropping when saving static images: `"crop-first"` (default) crops the base tier according to `baseTier` first, then applies the effect; `"effect-first"` applies the effect to the whole original image first, then crops the base tier; the other tiers are always scaled from the base tier; see [effectCropOrder](#effectcroporder) |
 | `isEffects` | `boolean` | `true` | Whether to enable the effects bar on desktop; `false` removes the effects bar entirely, freeing its layout width, while external API effect calls still work; see `mobileIsEffects` for mobile |
 | `effectsWidth` | `number \| string` | `"auto"` | Effects bar width; defaults to `"auto"`, which writes no fixed width and lets the effect names size the bar (not 100%); a number means pixels, while percentages are relative to the mount container width; capped at 20% of the mount container width; when too narrow the title and effect names are ellipsized instead of overflowing into the crop area |
@@ -472,7 +474,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `mobilePreview` | `"auto" \| true \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | Mobile-only preview configuration: defaults to `false`, which disables previews on mobile (desktop is unaffected); set it to `"auto"` or `true` to follow the global `preview`; numbers, percentages, `[width, height]` and arrays follow exactly the same rules as `preview`; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | Whether previews are displayed as circles on mobile; defaults to `"auto"`, which follows the global `previewRound`; an explicit `true` / `false` takes priority on mobile |
 | `mobileIsEffects` | `boolean \| "auto"` | `"auto"` | Whether to enable the effects bar on mobile; defaults to `"auto"`, which follows the global `isEffects`; an explicit `true` / `false` takes priority on mobile; `false` hides the effects bar and frees its layout width while external API effect calls still work |
-| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `isStretchCrop`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; see [Mobile Adaptation](#mobile-adaptation) |
+| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `isStretchCrop`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; handles are created or removed dynamically when switching breakpoints; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
 | `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
 
@@ -775,6 +777,55 @@ cropHandleSize: 8          // default: 8×8
 cropHandleSize: [10, 6]    // corners and top/bottom midpoints 10px wide, 6px high; left/right midpoints 6px wide, 10px high; round crop keeps these sizes with `min(width, height) / 2 + 1px` radius (pill shape or circle)
 ```
 
+#### `mode`
+
+Work mode, default `"crop"`:
+
+- `"crop"`: normal cropping mode.
+- `"magnifier"`: product-image magnifier mode.
+
+`mode` is a top-level `init` option. It only changes the crop-box interaction in the main image area and the save behavior; the right-side `preview`, external `sp.preview()` and the `cropChange` hook continue to work normally. In magnifier mode the main image and crop-box area have no cursor set by default; use `cursor.magnifier` to customize it.
+
+In `mode: "magnifier"`:
+
+- Moving the pointer into the image display area automatically shows the crop box; no click or mouse-button press is needed.
+- As the pointer moves within the image area, the crop-box center follows the pointer in real time; near the image edges the crop box is clamped inside the image bounds.
+- Moving the pointer out of the image area hides the crop box automatically; on mobile, single-finger touch is supported as well: touch-down shows the crop box, dragging follows the finger, and lifting or touch cancel hides it; two-finger gestures do not drive the magnifier.
+- Crop-box position changes trigger `cropChange` and refresh `preview` / `sp.preview()` for the current crop box.
+- Saving is disabled: clicking the save button or calling `SendServer()` / `save()` does not save, upload or generate a screenshot; set `hideSaveAndAgain: true` as well if you want to hide the save and reselect buttons from the UI.
+- Crop-box size and appearance continue to use `proportional`, `cropBgColor`, `cropBorder` / `cropBorderStyle` / `cropBorderColor`, `roundCrop`, `cropHandleSize`, etc.; for example, `cropBgColor: "rgba(255, 255, 255, 0.4)"` gives a semi-transparent white lens frame, and `maskBgOpacity: 0` removes the outer shadow.
+
+```js
+mode: "crop"       // default: normal cropping
+mode: "magnifier"  // product-image magnifier mode
+
+photo.init({
+  mode: "magnifier",
+  proportional: [1, "35%", "35%"],          // crop-box size
+  cropBgColor: "rgba(255, 255, 255, 0.4)",  // optional: semi-transparent white lens background
+  maskBgColor: "#000",
+  maskBgOpacity: 0.7,
+  preview: [240]                            // optional: live enlarged preview on the right
+});
+```
+
+#### `cursor`
+
+Sets the default cursor for the main image and crop-box area in each work mode. Defaults:
+
+```js
+cursor: {
+  crop: "move", // default: crop mode
+  magnifier: "" // default: no cursor set in magnifier mode
+}
+```
+
+Values accept any CSS `cursor` string such as `"default"`, `"pointer"`, `"zoom-in"` or `"grab"`. An empty string disables the custom cursor and lets the page/browser default apply. Setting only one mode keeps the other at its default; non-strings or non-object values fall back to the mode defaults. Dragging a resize handle temporarily shows the cursor for that resize direction and restores the mode default when the gesture ends; dragging the whole crop box keeps the mode default cursor.
+
+```js
+cursor: { magnifier: "zoom-in" } // magnifier uses zoom-in; crop keeps move
+```
+
 #### `isExternalApiTip`
 
 Controls whether **external API calls** show operation tips at the top of the editor. The default is `false`, so external API calls run silently without showing tips.
@@ -826,6 +877,24 @@ The right-side preview only reuses existing image URLs / original pointers and n
 ```js
 previewSource: "preview"   // default: use the current editing preview
 previewSource: "original"  // prefer the original image in the right-side preview
+```
+
+#### `maskBgColor` / `maskBgOpacity`
+
+The mask is the shadow around the outside of the crop box; the color and opacity are combined and written to the crop box shadow.
+
+- `maskBgColor`: mask background color, default `"#000"`; accepts `#hex`, `rgb()`, `rgba()`, percentage channels and named colors. Any alpha in the color is multiplied by `maskBgOpacity`. `false`, `""` or `"transparent"` disables the mask and clears the shadow CSS.
+- `maskBgOpacity`: mask opacity, default `0.7`, range `0~1`; values outside the range are clamped, non-numbers fall back to the default. `0` hides the mask and clears the shadow CSS.
+
+```js
+maskBgColor: "#000",                     // default black mask
+maskBgOpacity: 0.7,                      // default opacity
+maskBgColor: "rgba(0, 0, 0, 0.4)",       // color alpha is multiplied by maskBgOpacity
+maskBgColor: "rgba(255, 255, 255, 0.4)",
+maskBgOpacity: 0.5,
+maskBgColor: false,                      // disable the mask and clear the shadow CSS
+maskBgColor: "transparent",              // same as above
+maskBgOpacity: 0                         // disable the mask and clear the shadow CSS
 ```
 
 #### `cropBgColor`
@@ -1019,7 +1088,7 @@ autoLoadImg: ""           //default: disabled
 
 #### `saveImgDimension`
 
-**Required.** Controls how many images are generated and uploaded, and the width/height limit of each image. The array length is the output count (no limit; add as many entries as you need); each number caps both width and height for that image, and `0` means unlimited.
+Controls how many images are generated and uploaded, and the width/height limit of each image. Required for crop mode; optional in `mode: "magnifier"` (saving is disabled, so `[0]` is used as a placeholder). The array length is the output count (no limit; add as many entries as you need); each number caps both width and height for that image, and `0` means unlimited.
 
 ```js
 saveImgDimension: [250, 100, 50]      //generate and upload 3 images
@@ -1031,7 +1100,7 @@ saveImgDimension: [0]             //1 image, no size limit
 
 Rules:
 
-- Required; missing, an empty array or an invalid type makes init fail;
+- Required for crop mode: missing, an empty array or an invalid type makes init fail; `mode: "magnifier"` disables saving, so it can be omitted and the core uses `[0]` as a placeholder;
 - A plain number is shorthand for a single image, so `saveImgDimension: 200` equals `[200]`; a comma-separated string is also accepted, e.g. `saveImgDimension: "250,100,50"` equals `[250, 100, 50]`;
 - No limit on the number of items; the array length is the output count;
 - Scales proportionally and never upscales; redraws only when the image must become smaller;
@@ -1127,11 +1196,13 @@ window.shearphoto.MINGGE(function () {
     scopeWidth: 500,
     scopeHeight: 500,
     proportional: [1, "35%", "35%"],
+    //mode: "crop", //optional: work mode; "crop" for normal cropping (default), "magnifier" for product-image magnifier
+    //cursor: { crop: "move", magnifier: "" }, //optional: default cursor for each mode's main image / crop box
     min: 50,
     max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
     preview: [[150, 200], [160, 210]],
-    //maskBgColor: "#000", //optional: mask background color, accepts CSS colors
-    //maskBgOpacity: 0.7, //optional: mask opacity in the range 0~1
+    //maskBgColor: "#000", //optional: mask background color, accepts CSS colors; false/""/"transparent" disables the mask and clears the shadow CSS
+    //maskBgOpacity: 0.7, //optional: mask opacity in the range 0~1; 0 disables the mask and clears the shadow CSS
     //previewSource: "preview", //optional: right-side preview source; "preview" uses the editing preview, "original" prefers the original image
     //cropBgColor: "", //optional: background color inside the crop box; supports CSS colors with alpha; no color by default
     //cropBorder: 0, //optional: 0 uses the dynamic border, greater than 0 sets the static border thickness, false disables the border
@@ -1222,6 +1293,7 @@ Crop-box change hook, `false` (disabled) by default. Signature `(crop, image)`; 
 
 - the crop box is dragged;
 - the crop box is resized (when resize handles are available);
+- the pointer moves the crop box in magnifier mode;
 - the image is zoomed (wheel, buttons, zoom bar, pinch);
 - the image is rotated;
 - an effect is applied or the original image is restored from an effect;
@@ -1400,7 +1472,8 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Apply an effect | `sp.ApplyEffect(name)` | `spRef.value.applyEffect(name)` | `boolean` | Accepts an effect key or display name; see [ApplyEffect / applyEffect](#method-applyeffect) |
 | Rotate the image | `sp.Rotate(direction)` | `spRef.value.rotate(direction)` | none | `"left"` / `"right"`; see [Rotate / rotate](#method-rotate) |
 | Change the crop box ratio | `sp.SetProportional(value)` | `spRef.value.setProportional(value)` | none | Number: `1`, `3 / 4`, `0`; array: `[1, "35%", "35%"]`, `[0, "35%", "35%"]`; see [SetProportional / setProportional](#method-setproportional) |
-| Set the scope size | `sp.setScope(width, height)` / `sp.setScope("auto")` | `spRef.value.setScope(...)` | `boolean` | Dynamically sets and locks the scope width/height; `"auto"` unlocks it and restores the default responsive size; see [setScope](#method-setscope) |
+| Set the scope size | `sp.setScope(width, height)` / `sp.setScope(false)` | `spRef.value.setScope(...)` | `boolean` | Updates `scopeWidth`, `scopeHeight`, `mobileScopeWidth` and `mobileScopeHeight` together; accepts pixels, percentages and `"auto"`; pass `false` to remove the override and restore the initialization configuration; see [setScope](#method-setscope) |
+| External preview | `sp.preview(options)` / `sp.preview("hide" \| "show" \| "delete")` / `sp.preview(container, action)` | `spRef.value.preview(...)` | `boolean` | Creates or updates an external preview in a container; multiple containers can coexist; single-argument actions target only the first preview and two-argument calls target a specific container; see [preview](#method-preview) |
 | Save the screenshot | `sp.SendServer(postData, uploadUrl?)` | `spRef.value.save(postData, uploadUrl?)` | none | Asynchronous save; the result goes through `complete`; works with the backend or `localSave`; `uploadUrl` overrides the endpoint for this call; see [SendServer / save](#method-sendserver) |
 | Choose again | `sp.again()` | `spRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
 | Show the top tip | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
@@ -1712,32 +1785,107 @@ Notes:
 <a id="method-setscope"></a>
 ### `setScope`: Dynamically set the scope size
 
-Sets the scope width and height in pixels and locks the size; pass `"auto"` to unlock and restore the responsive size configured during initialization.
+Dynamically sets the scope size: calling it is equivalent to updating `scopeWidth`, `scopeHeight`, `mobileScopeWidth` and `mobileScopeHeight` together. It accepts positive pixel values, percentages and `"auto"`. Pass `false` to remove the override and restore the initialization size configuration.
 
 ```js
 sp.setScope(320, 240);
-// Initial, editing and completed screens refresh immediately with the new size
+// Both desktop and mobile scopes relayout at 320 × 240
 
-sp.setScope("auto");
-// Unlocks the size and restores the default responsive size; viewport/container changes resize it again
+sp.setScope("50%", "50%");
+// Percentages are supported: all four size settings become 50% and keep responding to the container
+
+sp.setScope(false);
+// Removes the setScope override and restores the four initialization size settings
 
 spRef.value.setScope(320, 240);
-spRef.value.setScope("auto");
+spRef.value.setScope(false);
 ```
 
 | Argument | Type | Required | Description |
 | --- | --- | :---: | --- |
-| `width` | `number \| "auto"` | yes | Number: new scope width in pixels (positive, rounded automatically); `"auto"`: unlocks the scope size and restores the default responsive size |
-| `height` | `number` | required for numeric mode only | New scope height in pixels (positive, rounded automatically); omit when `width` is `"auto"` |
+| `width` | `number \| string \| false` | yes | New scope width: a positive pixel value (rounded automatically), a positive percentage string (such as `"50%"`), or `"auto"`; pass `false` to remove the override and restore the initialization size configuration |
+| `height` | `number \| string` | required when `width` is not `false` | New scope height, using the same rules as `width`; not required when `width` is `false` |
 
 Notes:
 
-- Returns `true` when the change is applied; returns `false` for non-positive pixel values, `"auto"` with a height argument, before initialization or after destroy;
-- Numeric mode accepts positive pixel values only and does not accept percentage strings (for example, `sp.setScope("100%", "100%")` returns `false` and leaves the current size unchanged); to use percentage-based responsive sizing, configure `scopeWidth` / `scopeHeight` in `init` or call `sp.setScope("auto")` to restore the initial configuration;
-- Refreshes the initial, editing and completed screens immediately; when an image is loaded, the crop box, image and preview are laid out again together;
-- Numeric mode locks the scope size: viewport or container size changes and PC/mobile breakpoint switches no longer change the scope width or height; `again` keeps the locked size, and destroy releases the lock;
-- Calling `sp.setScope("auto")` unlocks the size and restores the `scopeWidth` / `scopeHeight` configuration from initialization (defaults when not configured); viewport or container size changes and PC/mobile breakpoint switches resize it responsively again;
-- Numeric mode updates `scopeWidth` / `scopeHeight` synchronously; read the current values through `sp.arg.scopeWidth` / `sp.arg.scopeHeight`; mobile uses the locked size as well; calling `"auto"` restores the original mobile responsive configuration.
+- Returns `true` when the change or reset is applied; returns `false` for 0, negative values, invalid values, `false` with a `height` argument, before initialization or after destroy, without changing the current configuration;
+- Normal mode writes `scopeWidth`, `scopeHeight`, `mobileScopeWidth` and `mobileScopeHeight` together, so both desktop and mobile use the supplied width and height. Viewport or container size changes and PC/mobile breakpoint switches continue to follow the responsive rules of those four parameters;
+- Percentages use the same parsing rules as `scopeWidth` / `scopeHeight`; when both width and height are percentages, the height is calculated relative to the resolved scope width;
+- The initial, editing and completed screens refresh immediately with the new size; when an image is loaded, the crop box, image and preview are laid out again together;
+- Passing `false` removes the `setScope` override and restores the four initialization size settings from before the first `setScope` call; repeated `false` calls are idempotent;
+- All four size settings are updated together; `sp.arg.scopeWidth` / `sp.arg.scopeHeight` expose the current rendered size, while `sp.arg.mobileScopeWidth` / `sp.arg.mobileScopeHeight` expose the updated mobile configuration values.
+
+<a id="method-preview"></a>
+### `preview`: Create and manage external previews
+
+Creates an independent crop preview inside a container. It shares the current crop position, rotation, effects and image source result with the right-side preview, and keeps working when the right-side preview is disabled. Multiple external previews can coexist in different containers.
+
+```js
+// Create an external preview
+sp.preview({
+  container: "my-preview", // DOM element, element id or CSS selector
+  width: 180,              // positive pixels, numeric string, percentage or "auto"
+  height: 180,
+  previewSource: "original" // "original" (default) prefers the original image; active effects still show the effect image
+});
+
+// A different container creates another external preview
+sp.preview({
+  container: "my-preview-2",
+  width: "50%",            // relative to container width
+  height: "50%",           // relative to container height
+  previewSource: "preview" // uses the current editing preview image
+});
+
+// Single-argument actions control only the first external preview
+sp.preview("hide");
+sp.preview("show");
+sp.preview("delete");
+
+// Two-argument actions control the external preview in the specified container
+sp.preview("my-preview", "hide");
+sp.preview("my-preview", "show");
+sp.preview("my-preview", "delete");
+
+// Vue component
+spRef.value.preview({ container: "my-preview", width: 180, height: 180 });
+spRef.value.preview("my-preview", "show");
+```
+
+#### Create or update
+
+| Argument | Type | Required | Description |
+| --- | --- | :---: | --- |
+| `options` | `object` | yes | External preview configuration object |
+| `options.container` | `string \| HTMLElement` | yes | External preview container: a DOM element, element id or CSS selector |
+| `options.width` | `number \| string` | no | Preview width: positive pixels, numeric string, percentage or `"auto"`; omitted, `null`, blank string or `"auto"` fills the container; percentages are relative to container width; invalid values or `0` return `false` and keep existing previews intact |
+| `options.height` | `number \| string` | no | Preview height, using the same rules as `width`; percentages are relative to container height |
+| `options.previewSource` | `"original" \| "preview"` | no | Defaults to `"original"`: shows the original image when no effect is active and still shows the effect image when an effect is active; `"preview"` uses the current editing preview image |
+
+- The container must exist and accept child nodes; percentage or `"auto"` `width` / `height` values need a measurable container dimension in the corresponding direction, while fixed positive pixel sizes do not depend on the container's own size. An invalid container, an unparsable size or a resolved size of `0` returns `false` without affecting other existing previews.
+- Calling again with the same container updates that preview's size and `previewSource`, keeps its original creation order and shows it on success; a different container creates a new preview without affecting the others.
+- Returns `true` on a successful create or update, otherwise `false`.
+
+#### Control an existing preview
+
+| Call form | Description |
+| --- | --- |
+| `sp.preview("hide" \| "show" \| "delete")` | Controls only the first external preview |
+| `sp.preview(container, "hide" \| "show" \| "delete")` | Controls only the external preview for the specified container; `container` accepts a DOM element, element id or CSS selector |
+
+Action names ignore case and surrounding whitespace:
+
+- `hide`: hides the external preview container and remembers its original inline `display`; while hidden it is skipped by preview layout and rendering;
+- `show`: restores a container hidden by `hide`; from the `delete` state it rebuilds and mounts the preview nodes again; if the original element was replaced, it looks up the current element with the same id / selector;
+- `delete`: removes the generated preview nodes and restores a container hidden by `hide`; the configuration is kept so `show` can rebuild the preview.
+
+Returns `false` when no matching preview exists, the action is invalid, the container is missing or percentage/`"auto"` sizing cannot be measured on `show`, or the instance is uninitialized or destroyed; a successful action returns `true`.
+
+#### Structure and styling
+
+- An external preview only generates `div.shearphoto-external-preview > img`, with no `a`, `span`, border, shadow or extra wrapper tags; the container itself is never deleted or replaced.
+- Customize appearance such as borders, rounded corners and shadows directly with external CSS targeting `.shearphoto-external-preview` or its inner `img`; cropping, positioning and dimensions are maintained by the plugin.
+- Multiple external previews are supported; `delete` removes only the plugin-generated nodes and leaves other content in the container untouched.
 
 <a id="method-sendserver"></a>
 ### `SendServer` / `save`: Save the screenshot

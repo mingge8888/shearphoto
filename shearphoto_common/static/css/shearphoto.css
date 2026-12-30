@@ -79,7 +79,7 @@
 	gap: 10px;
 }
 
-.shearphoto-preview a {
+.shearphoto-preview .shearphoto-preview-tile {
 	border-radius: 5px;
 	box-shadow: 1px 1px 3px 1px #999;
 	overflow: hidden;
@@ -89,14 +89,19 @@
 }
 
 /*圆形预览：比例 1:1 时为正圆，其它比例为椭圆*/
-.shearphoto-preview.shearphoto-preview-round a {
+.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile {
 	border-radius: 50%;
 }
 
-.shearphoto-preview a img {
+.shearphoto-preview .shearphoto-preview-tile img {
 	position: relative;
 	/*预览每帧更新走合成层，避免逐帧重绘*/
 	will-change: transform;
+}
+
+/*外部预览圆形裁切：容器不带边框与装饰，由使用方自行定义其它样式*/
+.shearphoto-external-preview.shearphoto-external-preview-round {
+	border-radius: 50%;
 }
 
 
@@ -653,11 +658,6 @@
 
 
 /*拉伸截框的八个点结束*/
-
-/*禁止拉伸：隐藏 8 个拉伸手柄，截框仍可整体拖动*/
-.shearphoto-scope .shearphoto-movebox.shearphoto-no-resize .shearphoto-handle {
-	display: none;
-}
 
 /*圆形截框：截框圆角（比例非 1:1 时为椭圆），白边框、遮罩阴影自动跟随*/
 .shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox {
@@ -1695,7 +1695,7 @@
 	display: contents;
 }
 
-/*移动端底部工具栏必须独占一行：setScope 锁定窄截框后，截框与工具栏宽度之和可能小于容器宽度，
+/*移动端底部工具栏必须独占一行：setScope 设置较窄截框后，截框与工具栏宽度之和可能小于容器宽度，
    没有换行占位时两者会并排，工具栏跑到截框右侧*/
 .shearphoto-mobile .shearphoto-root::after {
 	content: "";

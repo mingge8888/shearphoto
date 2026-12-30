@@ -67,6 +67,7 @@ const PREVIEW_GAP = 10;
 const PREVIEW_MARGIN = 8;
 /*预览单格宽高上限占容器可用宽度的比例*/
 const PREVIEW_MAX_RATIO = 0.3;
+/*外部预览固定白边框总宽: 2px x 2*/
 /*完成界面图片间距：与 CSS 的 gap 同值，用于算出图片行总宽，判断要不要横向滚动*/
 const COMPLETE_GAP = 10;
 /*单张图显示长边的上限: 用户把 saveImgDimension 设得离谱时(如 25000)先压到这里,
@@ -135,6 +136,8 @@ const RE_APNG_EXT = /\.apng$/i;
 const RE_GIF_EXT = /\.gif$/i;
 const RE_HTML_ESCAPE = /[&<>"']/g;
 const RE_PERCENT = /%\s*$/;
+/*尺寸参数只接受十进制数字字符串（含小数、正负号和科学计数法），拒绝 0x10 等非十进制格式*/
+const RE_SCOPE_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 /*transform 合成用：旋转与平移到已有字符串里就地替换*/
 const RE_TRANSFORM_ROTATE = /rotate\((.*?)\)/i;
 const RE_TRANSFORM_TRANSLATE = /translate\((.*?)\)/i;
@@ -271,18 +274,21 @@ const createBitmap = isFunction(window.createImageBitmap) ? window.createImageBi
 /*--------------------------运行样式开始-------------------------------------------------------------------------------*/
 /*源文件是 shearphoto_common/static/css/shearphoto.css, 改完执行 npm run css:merge; 标记之间由脚本生成, 勿手改*/
 /*__shearphoto_css_start__*/
-const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;--shearphoto-preview-border: 2px;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview a{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round a{border-radius:50%}.shearphoto-preview a img{position:relative;will-change:transform}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-root{visibility:hidden;--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-selectbox{background-color:#e6e6e6;background:var(--shearphoto-checker);position:absolute;z-index:180;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-widget.shearphoto-effects-off .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{height:100%;width:100%;left:0;top:0;opacity:0;position:absolute;cursor:pointer}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:8px 18px 8px 20px;gap:10px;min-height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:normal;font-size:inherit;min-width:0;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 auto}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava{grid-area:save}.shearphoto-shearbar.shearphoto-shearbar-compact.shearphoto-shearbar-no-save,.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-save{grid-template-areas:\"left . right\" \"zoom zoom zoom\"}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);border:1px solid #0d93c6;box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none;background-color:#e6e6e6;background:var(--shearphoto-checker);overflow:hidden;position:relative;z-index:50;float:left;border-radius:0 8px 8px 0}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51;will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100;--shearphoto-handle-width: 8px;--shearphoto-handle-height: 8px;--shearphoto-handle-x: -5px;--shearphoto-handle-y: -5px;--shearphoto-handle-round-radius: 5px}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;box-sizing:content-box;bottom:var(--shearphoto-handle-y);cursor:nw-resize;display:block;height:var(--shearphoto-handle-height);opacity:.5;overflow:hidden;position:absolute;right:var(--shearphoto-handle-x);width:var(--shearphoto-handle-width);z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:var(--shearphoto-handle-y);cursor:ne-resize;left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:var(--shearphoto-handle-y);cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);margin-top:var(--shearphoto-handle-x);right:var(--shearphoto-handle-y);top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);left:var(--shearphoto-handle-y);margin-top:var(--shearphoto-handle-x);right:auto;top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox.shearphoto-no-resize .shearphoto-handle{display:none}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox{border-radius:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:5px;border-radius:var(--shearphoto-handle-round-radius, 5px)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:var(--shearphoto-handle-y) 0 0 var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;font-size:12px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg, transparent);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{color:#fff;display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8);box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;font-size:12px;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0;width:100%;height:100%}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width, 124px);max-width:var(--shearphoto-effects-max-width, none);display:none;float:left;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%;--shearphoto-preview-border: 1px}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;position:absolute;left:50%;top:0;transform:translate(-50%);width:100%!important;max-width:var(--shearphoto-mobile-select-width, 100%)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 auto;width:168px;min-height:56px;padding:4px 10px 4px 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-selectimage input{width:100%;height:100%;left:0;top:0}@media(max-width:280px){.shearphoto-mobile .shearphoto-effects{display:none!important}}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%!important;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-root:after{content:\"\";flex:0 0 100%;height:0;order:1;pointer-events:none}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width, 104px))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width, 104px);float:none;width:var(--shearphoto-effects-width, 104px);overflow-y:auto;-webkit-overflow-scrolling:touch}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-mobile .shearphoto-effects a.Aclick{background:#0e9bd1;color:#fff;font-weight:600}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none!important}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width, 100%);width:var(--shearphoto-mobile-row-width, 100%)!important;max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset, 0px)!important;padding:21px 0 0}.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-rotate{grid-template-areas:\"save save save\"}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;width:auto;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{flex:1 1 auto;min-width:0;max-width:none;height:40px;min-height:40px;margin:2px 0 0}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;width:100%;height:8px;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{grid-area:save;gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;flex:0 1 auto;min-width:112px;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{left:50%;right:auto;top:50%;width:auto;max-width:100%;max-height:30vh;max-height:30dvh;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-photoalbum ul{grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;max-width:100%;padding:0 10px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@media(max-width:380px){.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 6px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{padding:0 5px;font-size:10.5px}}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto!important;order:1}.shearphoto-mobile .shearphoto-shearbar{order:2}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto!important}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;flex:0 0 100%;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none!important}";
+const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;--shearphoto-preview-border: 2px;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview .shearphoto-preview-tile{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile{border-radius:50%}.shearphoto-preview .shearphoto-preview-tile img{position:relative;will-change:transform}.shearphoto-external-preview.shearphoto-external-preview-round{border-radius:50%}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-root{visibility:hidden;--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-selectbox{background-color:#e6e6e6;background:var(--shearphoto-checker);position:absolute;z-index:180;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-widget.shearphoto-effects-off .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{height:100%;width:100%;left:0;top:0;opacity:0;position:absolute;cursor:pointer}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:8px 18px 8px 20px;gap:10px;min-height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:normal;font-size:inherit;min-width:0;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 auto}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava{grid-area:save}.shearphoto-shearbar.shearphoto-shearbar-compact.shearphoto-shearbar-no-save,.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-save{grid-template-areas:\"left . right\" \"zoom zoom zoom\"}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);border:1px solid #0d93c6;box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none;background-color:#e6e6e6;background:var(--shearphoto-checker);overflow:hidden;position:relative;z-index:50;float:left;border-radius:0 8px 8px 0}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51;will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100;--shearphoto-handle-width: 8px;--shearphoto-handle-height: 8px;--shearphoto-handle-x: -5px;--shearphoto-handle-y: -5px;--shearphoto-handle-round-radius: 5px}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;box-sizing:content-box;bottom:var(--shearphoto-handle-y);cursor:nw-resize;display:block;height:var(--shearphoto-handle-height);opacity:.5;overflow:hidden;position:absolute;right:var(--shearphoto-handle-x);width:var(--shearphoto-handle-width);z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:var(--shearphoto-handle-y);cursor:ne-resize;left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:var(--shearphoto-handle-y);cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);margin-top:var(--shearphoto-handle-x);right:var(--shearphoto-handle-y);top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);left:var(--shearphoto-handle-y);margin-top:var(--shearphoto-handle-x);right:auto;top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox{border-radius:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:5px;border-radius:var(--shearphoto-handle-round-radius, 5px)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:var(--shearphoto-handle-y) 0 0 var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;font-size:12px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg, transparent);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{color:#fff;display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8);box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;font-size:12px;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0;width:100%;height:100%}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width, 124px);max-width:var(--shearphoto-effects-max-width, none);display:none;float:left;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%;--shearphoto-preview-border: 1px}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;position:absolute;left:50%;top:0;transform:translate(-50%);width:100%!important;max-width:var(--shearphoto-mobile-select-width, 100%)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 auto;width:168px;min-height:56px;padding:4px 10px 4px 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-selectimage input{width:100%;height:100%;left:0;top:0}@media(max-width:280px){.shearphoto-mobile .shearphoto-effects{display:none!important}}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%!important;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-root:after{content:\"\";flex:0 0 100%;height:0;order:1;pointer-events:none}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width, 104px))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width, 104px);float:none;width:var(--shearphoto-effects-width, 104px);overflow-y:auto;-webkit-overflow-scrolling:touch}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-mobile .shearphoto-effects a.Aclick{background:#0e9bd1;color:#fff;font-weight:600}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none!important}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width, 100%);width:var(--shearphoto-mobile-row-width, 100%)!important;max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset, 0px)!important;padding:21px 0 0}.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-rotate{grid-template-areas:\"save save save\"}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;width:auto;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{flex:1 1 auto;min-width:0;max-width:none;height:40px;min-height:40px;margin:2px 0 0}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;width:100%;height:8px;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{grid-area:save;gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;flex:0 1 auto;min-width:112px;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{left:50%;right:auto;top:50%;width:auto;max-width:100%;max-height:30vh;max-height:30dvh;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-photoalbum ul{grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;max-width:100%;padding:0 10px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@media(max-width:380px){.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 6px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{padding:0 5px;font-size:10.5px}}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto!important;order:1}.shearphoto-mobile .shearphoto-shearbar{order:2}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto!important}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;flex:0 0 100%;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none!important}";
 /*__shearphoto_css_end__*/
-let cssInjected = false;
-/*注入一次即可：多实例、多次 init 共用同一份样式；追加成功后再置位，失败可重试*/
+let cssStyleNode = null;
+/*注入一次即可：多实例、多次 init 共用同一份样式；复用已有 #shearphoto-style，
+   节点被页面清理移除后下次 init 会重新挂回；追加成功后再缓存，失败可重试*/
 function injectCss() {
-	if (cssInjected) return;
 	const root = document.head || document.documentElement;
-	const style = document.createElement("style");
-	style.id = "shearphoto-style";
-	style.textContent = CORE_CSS;
-	root.appendChild(style);
-	cssInjected = true;
+	let style = cssStyleNode || document.getElementById("shearphoto-style");
+	if (!style || style.tagName !== "STYLE") {
+		style = document.createElement("style");
+		style.id = "shearphoto-style";
+	}
+	if (style.textContent !== CORE_CSS) style.textContent = CORE_CSS;
+	if (style.parentNode !== root) root.appendChild(style);
+	cssStyleNode = style;
 }
 /*--------------------------运行样式结束-------------------------------------------------------------------------------*/
 /*--------------------------界面文案（语言包）开始-------------------------------------------------------------------------------*/
@@ -626,19 +632,21 @@ function dragEventMold(event) {
 	return isTouchEvent(event) ? DRAG_TOUCH_MOLD : DRAG_MOUSE_MOLD;
 }
 
-/*
- * 拖动处理器：鼠标与触摸移动统一按帧合并，每帧只应用最后一次坐标；
- * 拉伸手柄和移动截框共用同一套右键、双指屏蔽和结束逻辑。
- * 每次拖动需要独立的 rafId / 最后一帧坐标，不能提升为模块级函数，按 D3 用 class 承载状态。
- */
-class DragMoveHandler {
-	constructor(this_, apply, state) {
-		this._this = this_;
-		this._apply = apply;
-		this._state = state;
-		/*记录绑定时使用的事件数组，清理一律用记录值，避免 eveMold 被新手势覆盖后删错监听*/
-		this._events = this_.eveMold;
-		this._pendingEve = null;
+/*鼠标/触摸统一坐标读取：裁剪拖动、拉伸、放大镜悬停共用同一套事件模型与坐标提取*/
+function pointerPoint(event, out) {
+	const mold = dragEventMold(event);
+	const point = out || {};
+	const read = mold.point;
+	point.mold = mold;
+	point.clientX = read(event, "clientX");
+	point.clientY = read(event, "clientY");
+	return point;
+}
+
+/*按帧合并最后一次事件值：拖拽/拉伸与放大镜悬停共用同一套 rAF 合并、补帧与取消逻辑*/
+class FrameBatcher {
+	constructor() {
+		this._pendingValue = null;
 		this._rafId = 0;
 		this._frame = this._onFrame.bind(this);
 	}
@@ -646,19 +654,43 @@ class DragMoveHandler {
 		cancelFrameRef(this, "_rafId");
 	}
 	_onFrame() {
-		/*当前帧已触发，清掉句柄后直接复用统一的补帧逻辑*/
 		this._rafId = 0;
 		this.flush();
 	}
 	flush() {
 		this._cancelFrame();
-		const eve = this._pendingEve;
-		this._pendingEve = null;
-		if (eve) this._apply(this._state, eve);
+		const value = this._pendingValue;
+		this._pendingValue = null;
+		if (value) this.applyFrame(value);
 	}
 	cancel() {
 		this._cancelFrame();
-		this._pendingEve = null;
+		this._pendingValue = null;
+	}
+	enqueue(value) {
+		this._pendingValue = value;
+		if (this._rafId) return;
+		if (requestFrame) this._rafId = requestFrame(this._frame);
+		else this.flush();
+	}
+}
+
+/*
+ * 拖动处理器：鼠标与触摸移动统一按帧合并，每帧只应用最后一次坐标；
+ * 拉伸手柄和移动截框共用同一套右键、双指屏蔽和结束逻辑。
+ * 每次拖动需要独立状态，不能提升为模块级函数，按 D3 用 class 承载状态。
+ */
+class DragMoveHandler extends FrameBatcher {
+	constructor(this_, apply, state) {
+		super();
+		this._this = this_;
+		this._apply = apply;
+		this._state = state;
+		/*记录绑定时使用的事件数组，清理一律用记录值，避免 eveMold 被新手势覆盖后删错监听*/
+		this._events = this_.eveMold;
+	}
+	applyFrame(eve) {
+		this._apply(this._state, eve);
 	}
 	handleEvent(eve) {
 		const this_ = this._this;
@@ -675,13 +707,7 @@ class DragMoveHandler {
 			this_.selectionempty();
 		}
 		/*鼠标与触摸统一合并到下一帧执行，高回报率鼠标也不会在一帧内重复写 DOM*/
-		this._pendingEve = eve;
-		if (this._rafId) return false;
-		if (requestFrame) {
-			this._rafId = requestFrame(this._frame);
-		} else {
-			this.flush();
-		}
+		this.enqueue(eve);
 		return false;
 	}
 }
@@ -993,15 +1019,15 @@ function bindLoadError(obj, onLoad, onError) {
 function dragGestureStart(this_, event) {
 	/*保存期间不启动裁剪拖动，不拦截默认行为，页面仍可正常滚动*/
 	if (this_._saving) return null;
-	const mold = dragEventMold(event);
+	const point = pointerPoint(event);
 	preventDefaultEvent(event);
 	/*双指手势交给 bindPinch, 异常空触点直接忽略*/
-	if (mold.touch && event.touches.length !== 1) return null;
-	this_.eveMold = mold.events;
+	if (point.mold.touch && event.touches.length !== 1) return null;
+	this_.eveMold = point.mold.events;
 	return {
-		clientX: mold.point(event, "clientX"),
-		clientY: mold.point(event, "clientY"),
-		active: mold.touch || event.button < 2
+		clientX: point.clientX,
+		clientY: point.clientY,
+		active: point.mold.touch || event.button < 2
 	};
 }
 
@@ -1099,6 +1125,12 @@ function safeParseFloat(value) {
 	return parseFloat(value);
 }
 
+/*宽松有限数字入口：配置数值、CSS 长度等脏值统一复用；非法/NaN/Infinity 返回 false*/
+function parseFiniteNumber(value) {
+	const number = safeParseFloat(value);
+	return isFinite(number) ? number : false;
+}
+
 /*相册项地址: 字符串直接用, 对象取 src / url; 只去首尾空白, 不拼任何前缀*/
 function albumAddress(item, key) {
 	const value = isString(item) ? item : item && item[key];
@@ -1111,11 +1143,6 @@ function createCanvas(width, height) {
 	canvas.width = width;
 	canvas.height = height;
 	return canvas;
-}
-
-/*圆角类名：基础类 + 同名前缀的 -round 修饰类，预览格与完成页共用同一套规则*/
-function withRoundClass(base, round) {
-	return round ? `${base} ${base}-round` : base;
 }
 
 /*HTML 属性转义表：模块级复用，避免每次替换都新建映射对象*/
@@ -1747,8 +1774,8 @@ function ratioPairOf(send) {
 
 /*正数优先：非法或非正数回退到调用方给的有效值*/
 function positiveNumberOr(value, fallback) {
-	const number = safeParseFloat(value);
-	return isFinite(number) && number > 0 ? number : fallback;
+	const number = parseFiniteNumber(value);
+	return number !== false && number > 0 ? number : fallback;
 }
 
 /*按比例与最小边计算最小工作宽高: 宽高都不小于 min, 比例尽量保持*/
@@ -2216,7 +2243,8 @@ function reusableOriginUrl(html5, url) {
 const openImageSource = async function(options) {
 	const instance = options.instance, html5 = options.html5, arg = options.arg || {},
 		source = options.source,
-		zip = options.zip !== undefined ? normalizeLoadImgZip(options.zip) : arg.loadImgZip,
+		/*init 已统一归一化过 loadImgZip，这里直接复用，不再重复归一化*/
+		zip = arg.loadImgZip,
 		info = ImageSource.detect(source, options.mime),
 		/*data: 形式不走 HEIC 特判（按普通图尝试解码）*/
 		isHeicSource = info.isHeic && info.kind !== "data",
@@ -2516,7 +2544,6 @@ const openImageSource = async function(options) {
  *   source       File / Blob / 字符串地址
  *   mime         来源 MIME; 省略时从 source 或扩展名推断
  *   type         目标输出 MIME
- *   zip          loadImgZip 参数；省略时取 arg.loadImgZip
  *   originalBlob 需要保留的原图; null 表示不保留(强制静态 GIF); 省略时保留源本身
  *   direct       true 时不写 pendingDelivery, 交付对象直接交给 success 回调(远端压缩场景)
  *   keepGif      true 时 GIF 走动画管线（本地文件导入）
@@ -2588,7 +2615,7 @@ const ImageSource = {
 	}
 };
 
-/*统一图片源入口: 固定注入实例/HTML5/参数, zip 继续由 openImageSource 取 arg.loadImgZip 默认值*/
+/*统一图片源入口: 固定注入实例/HTML5/参数, loadImgZip 直接复用实例已归一化配置*/
 function openImageSourceFor(instance, options) {
 	return ImageSource.open(Object.assign({
 		instance: instance,
@@ -2693,25 +2720,32 @@ const StageSource = {
 			});
 			return;
 		}
-		/*普通 URL 图片按 loadImgZip 压缩; blob/data 预览、GIF、HEIC 直接解码*/
-		if (arg.loadImgZip && !isGifUrl(relatImgUrl) && !isHeicUrl(relatImgUrl) &&
+		/*普通 URL 图片按 loadImgZip 压缩; blob/data 预览、GIF 直接解码（HEIC 在 attach 前已分流）*/
+		if (arg.loadImgZip && !isGifUrl(relatImgUrl) &&
 			!/^(blob|data):/i.test(String(relatImgUrl)) && isFunction(window.fetch)) {
 			const sourceUrlType = defaultSaveMime(instance.getImageType(relatImgUrl));
 			/*saveImgType 强制时，压缩预览也直接用目标格式，保证所见即所得*/
 			const urlType = saveImgMime(options.forcedSaveType, sourceUrlType);
-			instance.zipRemoteImage(relatImgUrl, urlType, function(previewUrl, delivery) {
-				if (!alive()) {
-					releaseDelivery(delivery, html5);
-					return;
+			/*普通 URL 图片按 loadImgZip: 下载 → Blob → 前端压缩预览; 失败交给调用方回退直连*/
+			openImageSourceFor(instance, {
+				source: relatImgUrl,
+				type: urlType,
+				direct: true,
+				success: function(previewUrl, delivery) {
+					if (!alive()) {
+						releaseDelivery(delivery, html5);
+						return;
+					}
+					html5.ImagesType = urlType;
+					/*新交付模型：把远端下载的 Blob 登记成原图真身 + 压缩预览*/
+					applyOriginDelivery(html5, delivery);
+					setRunImageUrl(instance, previewUrl);
+					assign(previewUrl);
+				},
+				fail: function() {
+					if (!alive()) return;
+					assign(relatImgUrl);
 				}
-				html5.ImagesType = urlType;
-				/*新交付模型：把远端下载的 Blob 登记成原图真身 + 压缩预览*/
-				applyOriginDelivery(html5, delivery);
-				setRunImageUrl(instance, previewUrl);
-				assign(previewUrl);
-			}, function() {
-				if (!alive()) return;
-				assign(relatImgUrl);
 			});
 			return;
 		}
@@ -2772,6 +2806,20 @@ const CropBox = {
 	}
 };
 
+/*按当前断点同步预览图/完成界面的圆形类名：只增删基础类与圆形类，保留完成层 compact 等其它状态类；
+  传 cache 时缓存当前节点与圆形状态，高频刷新不变则直接跳过 DOM 读写*/
+function syncPreviewRoundClass(el, base, arg, cache) {
+	if (!el) return;
+	const round = CropBox.previewRound(arg);
+	if (cache && cache.roundEl === el && cache.round === round) return;
+	addClass(el, base);
+	toggleClass(el, base + "-round", round);
+	if (cache) {
+		cache.roundEl = el;
+		cache.round = round;
+	}
+}
+
 /*
  * Uploader: 上传与本地保存的唯一入口。
  * 本地保存把 Blob 转成结果地址；上传分支沿用 ExtendSubmitData / CanvasImg 的字段与顺序。
@@ -2779,6 +2827,7 @@ const CropBox = {
 const Uploader = {
 	/*本地保存分支: createLocalSaveResults 回调即完成结果, 不再多包一层 Promise*/
 	saveLocal: function(instance, session, outputs) {
+		const urlApi = localUrlApi(instance);
 		const failLocal = function(error) {
 			if (saveSessionStale(instance, session)) return;
 			const fallbackText = instanceT(instance, "error.save.localFailed");
@@ -2789,25 +2838,26 @@ const Uploader = {
 			createLocalSaveResults(session.blobs, outputs, function(local) {
 				/*回调回来复查：期间可能已换图或取消保存，过期结果地址立即撤销*/
 				if (saveSessionStale(instance, session)) {
-					revokeObjectUrls(localUrlApi(instance), local.urls);
+					revokeObjectUrls(urlApi, local.urls);
 					return;
 				}
 				settleSaveSession(instance, session);
 				releaseLocalResults(instance);
 				instance._localResultUrls = local.urls;
 				finishSaveSuccess(instance, local.results, session.tipMuted);
-			}, failLocal);
+			}, failLocal, urlApi);
 		} catch (error) {
 			failLocal(error);
 		}
 	},
-	/*后端上传分支：提交内容由 CanvasImg 生成，字段顺序不在本层改动*/
+	/*后端上传分支：提交内容由 CanvasImg 生成，字段顺序不在本层改动；MyAjax 只在真正上传时按需创建*/
 	send: function(instance, session) {
 		let carryState;
 		const failSend = function(detail) {
 			failSaveSession(instance, session, "SAVE_SEND_ERROR", instanceT(instance, "error.save.sendFailed"), detail, undefined);
 		};
 		try {
+			if (!instance.MyAjax) instance.MyAjax = new window.shearphoto.MyAjax();
 			carryState = instance.MyAjax.carry({
 				url: session.saveUrl,
 				data: session.resultData,
@@ -2886,26 +2936,21 @@ function handleUploadFailure(instance, session, code, text) {
 /*载入压缩参数: [最大边, 质量]; false 表示不缩放; 非法值回退 defaults.loadImgZip, 不再重复写默认值*/
 function normalizeLoadImgZip(value) {
 	let maxEdge;
-	let quality;
 	const fallback = window.shearphoto.defaults.loadImgZip;
 	if (value === false) return false;
 	if (isArray(value)) {
 		maxEdge = positiveNumberOr(value[0], 0);
 		if (maxEdge > 0) {
-			quality = safeParseFloat(value[1]);
-			if (!isFinite(quality)) quality = fallback[1];
-			quality = clampRange(quality, 0, 1);
-			return [Math.round(maxEdge), quality];
+			return [Math.max(1, Math.round(maxEdge)), normalizeUnitRange(value[1], fallback[1])];
 		}
 	}
 	return fallback.slice(0);
 }
 
-/*输出质量: 限制在 0~1; 非法值回退 defaults.saveImgQuality*/
-function normalizeQuality(value) {
-	const quality = safeParseFloat(value);
-	if (!isFinite(quality)) return window.shearphoto.defaults.saveImgQuality;
-	return clampRange(quality, 0, 1);
+/*0~1 比例配置（质量、透明度等）: 非法值回退 fallback，合法值夹在 0~1*/
+function normalizeUnitRange(value, fallback) {
+	const number = parseFiniteNumber(value);
+	return number === false ? fallback : clampRange(number, 0, 1);
 }
 
 /*字符串配置：非字符串回退 defaults 中同名参数*/
@@ -2935,9 +2980,8 @@ function isQuarterTurn(rotate) {
 	return !!(rotate && rotate % 180);
 }
 
-/*更新预览基准尺寸：复用同一个数组，避免 resize / 缩放时反复分配*/
-function setPreviewWH(instance, width, height) {
-	const preview = instance && instance.preview;
+/*更新任意预览视图的基准尺寸：复用同一个数组，避免 resize / 缩放时反复分配*/
+function setPreviewWHFor(preview, width, height) {
 	let wh;
 	if (!preview) return;
 	wh = preview.WH;
@@ -2948,6 +2992,20 @@ function setPreviewWH(instance, width, height) {
 	if (wh[0] === width && wh[1] === height) return;
 	wh[0] = width;
 	wh[1] = height;
+}
+
+/*更新右侧预览基准尺寸*/
+function setPreviewWH(instance, width, height) {
+	setPreviewWHFor(instance && instance._preview, width, height);
+}
+
+/*按主图当前显示尺寸同步指定预览视图的基准宽高：右侧预览与外部预览共用*/
+function syncPreviewWHFor(instance, preview) {
+	const style = mainStyleOf(instance.arg);
+	const width = style ? safeParseFloat(style.width) : 0;
+	if (width > 0 && instance.ImgScales > 0) {
+		setPreviewWHFor(preview, Math.round(width), Math.max(1, Math.round(width / instance.ImgScales)));
+	}
 }
 
 /*解析工作图最大宽高: auto 取截图区可用尺寸, 旋转 90 / 270 时交换宽高限制*/
@@ -3109,6 +3167,136 @@ function setFormPosition(instance, left, top) {
 	instance.HTML5.setLT(instance.formParent || arg.form, left + "px", top + "px");
 }
 
+const MAGNIFIER_POINTER_KEY = "shearphoto-magnifier-core-pointer";
+
+/*放大镜模式：读取并清除刷新前保存的指针位置；存储不可用时静默跳过*/
+function readMagnifierPointer() {
+	try {
+		const raw = sessionStorage.getItem(MAGNIFIER_POINTER_KEY);
+		if (raw) sessionStorage.removeItem(MAGNIFIER_POINTER_KEY);
+		return raw;
+	} catch (error) {
+		return null;
+	}
+}
+
+/*仅刷新/卸载前写一次，避免高频 mousemove 反复操作 storage*/
+function saveMagnifierPointer(value) {
+	try {
+		if (value) sessionStorage.setItem(MAGNIFIER_POINTER_KEY, value);
+		else sessionStorage.removeItem(MAGNIFIER_POINTER_KEY);
+	} catch (error) {
+		return false;
+	}
+	return true;
+}
+
+/*放大镜模式：复用现有截框节点显隐*/
+function setMagnifierCropVisible(instance, visible) {
+	const box = instance.formParent || (instance.arg && instance.arg.form && instance.arg.form.parentNode);
+	setStyleIfChanged(box, "visibility", visible ? "visible" : "hidden");
+}
+
+/*鼠标与单指触摸共用：截框中心跟随坐标、贴边夹紧并刷新预览*/
+function magnifierFollow(instance, clientX, clientY) {
+	/*放大镜模式不支持拖动/拉伸与双指缩放，保存已禁用且销毁会取消待执行帧，仅保留布局就绪判断*/
+	const width = instance.formAllW;
+	const height = instance.formAllH;
+	if (!(instance.ImgWidth > 0) || !(width > 0) ||
+		!(height > 0) || !(instance.relatW > 0) || !(instance.relatH > 0)) return;
+	const rect = instance.arg.relat.getBoundingClientRect();
+	const x = clampRange(clientX - rect.left - width * .5, 0, instance.relatW - width);
+	const y = clampRange(clientY - rect.top - height * .5, 0, instance.relatH - height);
+	setMagnifierCropVisible(instance, true);
+	if (x === instance.formLeft && y === instance.formTop) return;
+	setFormPosition(instance, x, y);
+	instance.MovePhoto(true, 0, 0);
+}
+
+class MagnifierHoverHandler extends FrameBatcher {
+	constructor(instance) {
+		super();
+		this._instance = instance;
+		/*高频移动复用同一个坐标对象，配合按帧合并避免每次 mousemove/touchmove 分配对象*/
+		this._point = { mold: DRAG_MOUSE_MOLD, clientX: 0, clientY: 0 };
+		this._inside = false;
+	}
+	hide() {
+		this.cancel();
+		this._instance.pinchState.magnifierTouch = false;
+		setMagnifierCropVisible(this._instance, false);
+	}
+	clear() {
+		this._inside = false;
+		saveMagnifierPointer("");
+	}
+	persist() {
+		if (!this._inside || this._point.mold.touch) return;
+		const rect = this._instance.arg.relat.getBoundingClientRect();
+		saveMagnifierPointer((this._point.clientX - rect.left) + "," + (this._point.clientY - rect.top));
+	}
+	restore() {
+		const raw = readMagnifierPointer();
+		if (!raw) return;
+		const parts = raw.split(",");
+		const dx = Number(parts[0]);
+		const dy = Number(parts[1]);
+		const rect = this._instance.arg.relat.getBoundingClientRect();
+		if (!Number.isFinite(dx) || !Number.isFinite(dy) || dx < 0 || dx > rect.width || dy < 0 || dy > rect.height) return;
+		const x = rect.left + dx;
+		const y = rect.top + dy;
+		this._inside = true;
+		this._point.clientX = x;
+		this._point.clientY = y;
+		magnifierFollow(this._instance, x, y);
+		const self = this;
+		const relat = this._instance.arg.relat;
+		/*刷新后浏览器不会补发 mouseleave，首次真实移动到区外时补收起*/
+		window.addEventListener("pointermove", function (event) {
+			if (relat.contains(event.target)) return;
+			self.clear();
+			self.hide();
+		}, { passive: true, once: true });
+	}
+	applyFrame(point) {
+		magnifierFollow(this._instance, point.clientX, point.clientY);
+	}
+	handleEvent(event) {
+		switch (event.type) {
+			case "mousemove":
+			case "touchmove":
+			case "mouseenter":
+			case "touchstart": {
+				const point = pointerPoint(event, this._point);
+				if (point.mold.touch) preventDefaultEvent(event);
+				this._inside = true;
+				this.enqueue(point);
+				return;
+			}
+			case "pagehide":
+				this.persist();
+				return;
+			case "resize": {
+				/*刷新后布局变化会补发 resize：指针仍在图片区内就按新矩形重新定位，不把刚恢复的放大镜隐藏*/
+				if (this._inside) {
+					const rect = this._instance.arg.relat.getBoundingClientRect();
+					if (this._point.clientX >= rect.left && this._point.clientX <= rect.left + rect.width &&
+						this._point.clientY >= rect.top && this._point.clientY <= rect.top + rect.height) {
+						this.cancel();
+						magnifierFollow(this._instance, this._point.clientX, this._point.clientY);
+						return;
+					}
+				}
+				break;
+			}
+			case "mouseleave":
+				this.clear();
+				break;
+		}
+		this.hide();
+	}
+}
+
 /*同步保存坐标：截框相对图片的位置 = 截框位置 + 图片相对偏移*/
 function syncSaveOffset(instance) {
 	instance.saveL = instance.formLeft + instance.relatL;
@@ -3140,24 +3328,34 @@ function currentZoomScale(instance) {
 	const width = style ? safeParseFloat(style.width) : 0;
 	let scale;
 	if (!(width > 0) || !(instance.artworkW > 0)) return 1;
-	scale = width / instance.artworkW;
-	return scale > 0 && isFinite(scale) ? scale : 1;
+	scale = parseFiniteNumber(width / instance.artworkW);
+	return scale !== false && scale > 0 ? scale : 1;
 }
 
-/*即时预览尺寸项: number / string -> [宽, 高]; [宽, 高] 缺高用宽; 保留原始值, 非法返回 false。
-  这一步不转数字，百分比要等到布局时按挂载容器宽度解析*/
+/*即时预览尺寸项: number / 纯数字串 / 百分比串 -> [宽, 高]; [宽, 高] 缺高用宽; 保留原始值, 非法返回 false。
+  固定像素不足 0.5px 四舍五入后为 0 无法显示，按非法处理；百分比等到布局时按挂载容器宽度解析*/
 function previewSize(entry) {
 	let width;
 	let height;
+	let w;
+	let h;
 	if (isArray(entry)) {
 		width = entry[0];
 		height = entry.length > 1 ? entry[1] : width;
 	} else {
 		width = height = entry;
 	}
-	if (!positiveNumberOr(width, 0)) return false;
-	if (!positiveNumberOr(height, 0)) return false;
+	w = parseDecimalSize(width, true);
+	h = parseDecimalSize(height, true);
+	if (w === false || h === false || !(w[0] > 0) || !(h[0] > 0)) return false;
+	/*固定像素不足 0.5px 会四舍五入成 0，预览永远无法显示，直接视为非法项*/
+	if ((!w[1] && w[0] < 0.5) || (!h[1] && h[0] < 0.5)) return false;
 	return [width, height];
+}
+
+/*mobilePreview 的自动跟随语义: 初始化归一化与运行时回退共用同一判断*/
+function isMobilePreviewAuto(value) {
+	return value === true || normalizeLowerText(value) === "auto";
 }
 
 /*当前布局使用的预览配置: PC 用全局 preview; 移动端 mobilePreview 为 auto 时跟随全局, false 关闭, 数组则用自己的配置*/
@@ -3166,10 +3364,13 @@ function previewBaseFor(arg, mobileLayout) {
 	if (!arg) return false;
 	globalBase = arg._spBasePreview !== undefined ? arg._spBasePreview : arg.preview;
 	if (!mobileLayout) return globalBase;
-	if (arg.mobilePreview === "auto" || arg.mobilePreview === true) return globalBase;
-	/*初始化时已归一成数组；兼容运行期直接改参数（未归一）的写法*/
-	return isArray(arg.mobilePreview) ?
-		arg.mobilePreview : normalizePreview(arg.mobilePreview);
+	const mobilePreview = arg.mobilePreview;
+	if (isArray(mobilePreview)) return mobilePreview;
+	if (mobilePreview === false) return false;
+	if (isMobilePreviewAuto(mobilePreview)) return globalBase;
+	/*初始化时已归一成数组；运行期直接改参数（未归一）时归一一次写回，避免每次布局生成新基准导致重复重建预览*/
+	arg.mobilePreview = normalizePreview(mobilePreview);
+	return arg.mobilePreview;
 }
 
 /*当前布局是否有可用的预览配置*/
@@ -3183,7 +3384,7 @@ function previewEnabled(arg, mobileLayout) {
 
 /*预览是否可见：无 DOM 或已隐藏都视为未开启，拖动逐帧与布局/旋转共用同一判断*/
 function previewVisible(preview) {
-	return !!(preview && preview.dom && preview.dom.style.display !== "none");
+	return !!(preview.dom && preview.dom.style.display !== "none");
 }
 
 /*即时预览配置: 统一成原始尺寸 pair 数组, 非法项跳过, false 保留; 非数组视为一张正方形预览*/
@@ -3221,8 +3422,7 @@ function resolvePreviewPixel(value, containerWidth) {
 		Math.round(containerWidth * number / 100) : Math.round(number);
 }
 
-/*解析成像素 pair: 百分比 = 挂载容器宽度 x p / 100, 宽高都以挂载容器宽度为基准; 数字原样; 四舍五入。
-  一次遍历同时给出像素尺寸与「本项是否含百分比」，避免同一配置被反复解析*/
+/*解析成像素 pair: 百分比 = 挂载容器宽度 x p / 100, 宽高都以挂载容器宽度为基准; 数字原样; 四舍五入*/
 function resolvePreviewEntry(entry, containerWidth) {
 	const pair = previewSize(entry);
 	let width;
@@ -3231,7 +3431,7 @@ function resolvePreviewEntry(entry, containerWidth) {
 	width = resolvePreviewPixel(pair[0], containerWidth);
 	height = resolvePreviewPixel(pair[1], containerWidth);
 	if (!(width > 0) || !(height > 0)) return false;
-	return { size: [width, height], percent: previewHasPercent(entry) };
+	return [width, height];
 }
 
 /*预览排列：对已解析成像素的尺寸做换列计算，纯函数，不读配置、不解析百分比。
@@ -3278,22 +3478,17 @@ function layoutPreviewSizes(sizes, limit, previewBorder) {
 	};
 }
 
-/*把预览配置一次解析成像素 pair 列表，并同时给出「本次是否含百分比」。
-  一趟遍历出两个结果，避免响应式每轮再单独遍历一遍配置判断百分比。
-  baseWidth 为挂载容器宽度（百分比基准）*/
+/*把预览配置解析成像素 pair 列表；baseWidth 为挂载容器宽度（百分比基准）*/
 function resolvePreviewList(preview, baseWidth) {
 	const sizes = [];
-	let percent = false;
 	let entry;
 	let i;
-	if (!isArray(preview)) return { sizes: sizes, percent: false };
+	if (!isArray(preview)) return sizes;
 	for (i = 0; i < preview.length; i++) {
 		entry = resolvePreviewEntry(preview[i], baseWidth);
-		if (!entry) continue;
-		sizes.push(entry.size);
-		if (entry.percent) percent = true;
+		if (entry) sizes.push(entry);
 	}
-	return { sizes: sizes, percent: percent };
+	return sizes;
 }
 
 /*预览像素解析缓存：键是「配置引用 + 基准宽度」，
@@ -3303,7 +3498,7 @@ function previewPixelsCache(instance, preview, baseWidth) {
 	const arg = instance && instance.arg;
 	let cache;
 	let result;
-	if (!arg || !isArray(preview)) return { sizes: [], percent: false };
+	if (!arg || !isArray(preview)) return [];
 	cache = arg._spPreviewPixels;
 	if (cache && cache.base === preview && cache.width === baseWidth) return cache.result;
 	result = resolvePreviewList(preview, baseWidth);
@@ -3359,7 +3554,7 @@ function shrinkPreviewToWidth(sizes, maxWidth, limit, previewBorder) {
   返回整体占位宽高和解析后的像素尺寸。移动端白边框 1px, 桌面 2px, 占位宽度按同一值计算*/
 function previewLayout(arg, baseWidth, maxHeight) {
 	const limit = maxHeight > 0 ? maxHeight : (safeParseFloat(arg.scopeHeight) || 0);
-	return layoutPreviewSizes(resolvePreviewList(arg.preview, baseWidth).sizes, limit, previewBorderWidth(arg.mobileUI));
+	return layoutPreviewSizes(resolvePreviewList(arg.preview, baseWidth), limit, previewBorderWidth(arg.mobileUI));
 }
 
 /*预览单格宽高上限: 超过上限的按上限裁掉(预览上限为 (容器宽度 - 特效区宽度) x PREVIEW_MAX_RATIO)*/
@@ -3479,15 +3674,10 @@ function applyPreviewLayout(preview, arg) {
 	const layout = isPreviewPixelList(pixels) ?
 		layoutPreviewSizes(pixels, safeParseFloat(arg.scopeHeight) || 0, previewBorderWidth(arg.mobileUI)) :
 		previewLayout(arg, 0);
-	const dom = preview.dom;
-	let width;
-	let height;
-	if (dom) {
-		width = layout.width > 0 ? layout.width + "px" : "";
-		height = layout.height > 0 ? layout.height + "px" : "";
-		setStyleIfChanged(dom, "width", width);
-		setStyleIfChanged(dom, "height", height);
-	}
+	const width = layout.width > 0 ? layout.width + "px" : "";
+	const height = layout.height > 0 ? layout.height + "px" : "";
+	setStyleIfChanged(preview.dom, "width", width);
+	setStyleIfChanged(preview.dom, "height", height);
 	preview.domWidth = layout.width;
 	return layout;
 }
@@ -3495,14 +3685,15 @@ function applyPreviewLayout(preview, arg) {
 /*预览 DOM 跟随当前布局配置: PC 用全局 preview, 移动端按 mobilePreview 覆盖;
   配置变化时重建节点，配置没变时复用，避免切换断点后预览数量对不上*/
 function syncPreviewDom(instance, arg) {
-	const preview = instance.preview;
+	const preview = instance._preview;
 	const base = previewBaseFor(arg, !!arg.mobileUI);
 	const enabled = hasPreviewBase(base);
-	const rotate = instance.rotate;
+	const previewCount = isArray(arg.preview) ? arg.preview.length : 0;
+	const domCount = preview.domimg ? preview.domimg[1] : previewCount;
 	let source = false;
 	let image;
 	let state;
-	if (preview.dom && (!enabled || instance._previewBase !== base)) {
+	if (preview.dom && (!enabled || instance._previewBase !== base || domCount !== previewCount)) {
 		/*重建前记住当前预览图地址, GIF / 特效后的地址也能沿用*/
 		image = preview.dom.getElementsByTagName("img")[0];
 		if (image && image.src && image.src !== BLANK_IMAGE) source = image.src;
@@ -3510,24 +3701,12 @@ function syncPreviewDom(instance, arg) {
 		clearPreviewDomRefs(preview);
 		resetPreviewCaches(preview);
 	}
-	if (!enabled) {
-		instance._previewBase = base;
-		return;
-	}
-	if (preview.dom || !arg.preview.length) return;
-	preview.run(arg, instance);
 	instance._previewBase = base;
+	if (!enabled || !previewCount || preview.dom) return;
+	preview.run(arg, instance);
 	/*重建时可能还没有预览参数对象（例如首次在关闭预览的布局载图），按当前几何现建一份*/
-	state = previewStateFor(instance, true);
-	state.imgUrl = previewDisplayUrl(instance, source || instance._previewImgUrl || (instance.runImgUrl && instance.runImgUrl[0]) || false);
 	/*重建后图片节点是全新的: 旋转中的预览必须重写 rotate / translate, 否则跨断点后预览退回未旋转画面*/
-	if (rotate && instance.transform) {
-		state.styleR = instance.transform;
-		state.R = [`rotate(${rotate}deg)`, StageGeometry.rotateSlate(instance.ImgWidth, instance.ImgHeight, rotate)];
-	} else {
-		state.styleR = false;
-		state.R = false;
-	}
+	state = applyPreviewContentState(previewStateFor(instance, true), instance, undefined, source);
 	preview.handle(state, true, arg);
 }
 
@@ -3590,14 +3769,396 @@ function originalPreviewUrl(instance) {
 	return originalUrl || false;
 }
 
-/*右侧预览实际显示的图片地址: 默认预览图; previewSource="original" 且无生效特效时切原图,
-  有特效时仍显示当前特效图，保证右预览与截框画面一致；默认模式走短路，不读取原图字段*/
-function previewDisplayUrl(instance, currentUrl) {
+const EXTERNAL_PREVIEW_CLASS = "shearphoto-external-preview";
+const PREVIEW_TILE_CLASS = "shearphoto-preview-tile";
+const PREVIEW_CLIP_CLASS = "shearphoto-preview-clip";
+const PREVIEW_TILE_SELECTOR = "." + PREVIEW_TILE_CLASS;
+const PREVIEW_CLIP_SELECTOR = "." + PREVIEW_CLIP_CLASS;
+
+/*预览实际显示的图片地址: 默认/指定 preview 用当前编辑图; original 且无生效特效时切原图,
+  有特效时仍显示当前特效图；右侧预览与外部预览共用，source 缺省取右侧 previewSource*/
+function previewDisplayUrl(instance, imageSource, sourceMode) {
 	const arg = instance.arg;
-	const fallback = currentUrl || false;
-	if (arg.previewSource !== "original") return fallback;
-	if (instance.HTML5._effectName) return fallback;
-	return originalPreviewUrl(instance) || fallback;
+	const source = sourceMode === undefined ? arg.previewSource : sourceMode;
+	if (source !== "original" || instance.HTML5._effectName) return imageSource || currentPreviewImageUrl(instance);
+	return originalPreviewUrl(instance) || imageSource || currentPreviewImageUrl(instance);
+}
+
+/*当前编辑预览图地址: 优先 run/特效记录的原始字符串，再兜底主图当前 src*/
+function currentPreviewImageUrl(instance) {
+	const arg = instance.arg;
+	if (instance._previewImgUrl) return instance._previewImgUrl;
+	if (instance.runImgUrl && isString(instance.runImgUrl[0]) && instance.runImgUrl[0]) return instance.runImgUrl[0];
+	if (arg.ImgMain && isString(arg.ImgMain.src) && arg.ImgMain.src) return arg.ImgMain.src;
+	return false;
+}
+
+/*外部预览尺寸配置: 缺省/空串/auto 表示铺满容器；其余只接受正数/纯数字串/百分比*/
+function normalizeExternalPreviewSize(value) {
+	if (value == null) return "auto";
+	if (isString(value) && !value.replace(RE_TRIM, "")) return "auto";
+	return normalizeScopeValue(value);
+}
+
+/*把外部预览尺寸配置换算成像素：百分比相对容器宽/高，auto 取容器对应尺寸*/
+function resolveExternalPreviewDimension(setting, base) {
+	if (setting === "auto") return base > 0 ? Math.round(base) : 0;
+	if (isString(setting)) return base > 0 ? Math.round(base * safeParseFloat(setting) / 100) : 0;
+	return setting;
+}
+
+/*量容器并换算出有效外框尺寸：供创建、显示与响应式同步共用，无效返回 false*/
+function resolveExternalPreviewFrame(container, widthSetting, heightSetting) {
+	let width = safeParseFloat(container.clientWidth);
+	let height = safeParseFloat(container.clientHeight);
+	let rect;
+	if (!(width > 0) || !(height > 0)) {
+		if (isFunction(container.getBoundingClientRect)) {
+			rect = container.getBoundingClientRect();
+			if (!(width > 0)) width = safeParseFloat(rect && rect.width);
+			if (!(height > 0)) height = safeParseFloat(rect && rect.height);
+		}
+	}
+	if (!(width > 0)) width = safeParseFloat(container.offsetWidth);
+	if (!(height > 0)) height = safeParseFloat(container.offsetHeight);
+	const outerW = resolveExternalPreviewDimension(widthSetting, width);
+	const outerH = resolveExternalPreviewDimension(heightSetting, height);
+	return outerW > 0 && outerH > 0 ? [outerW, outerH] : false;
+}
+
+/*量外部预览外框：同容器隐藏态临时恢复 display 参与测量，失败藏回，成功清除隐藏标记*/
+function resolveExternalPreviewFrameFor(ext, container, widthSetting, heightSetting) {
+	const tempRestore = !!(ext && ext.status === "hidden" && ext.container === container);
+	let frame;
+	if (tempRestore) setExternalPreviewContainerDisplay(container, ext.containerDisplay);
+	frame = resolveExternalPreviewFrame(container, widthSetting, heightSetting);
+	if (tempRestore) {
+		if (frame) ext.displayHidden = false;
+		else setExternalPreviewContainerDisplay(container, "none");
+	}
+	return frame;
+}
+
+/*应用外部预览外框尺寸：无边框，宽高即用户传入尺寸*/
+function applyExternalPreviewFrame(ext, outerW, outerH) {
+	if (ext.outerWidth === outerW && ext.outerHeight === outerH) return false;
+	ext.outerWidth = outerW;
+	ext.outerHeight = outerH;
+	ext.sizes = [[outerW, outerH]];
+	const view = ext.view;
+	if (view) {
+		setStyleIfChanged(view.dom, "width", outerW + "px");
+		setStyleIfChanged(view.dom, "height", outerH + "px");
+	}
+	return true;
+}
+
+/*恢复外部预览图片定位基础样式：清空图片样式后重新补回，保证容器裁剪仍然生效*/
+function applyExternalPreviewImageStyle(img) {
+	img.style.position = "absolute";
+	img.style.left = "0";
+	img.style.top = "0";
+	img.style.display = "block";
+}
+
+/*创建外部预览 DOM：只生成裁剪容器与单个图片，不带边框和多余包裹标签*/
+function buildExternalPreviewView(ext, container) {
+	const dom = document.createElement("div");
+	dom.className = EXTERNAL_PREVIEW_CLASS;
+	dom.style.position = "relative";
+	dom.style.overflow = "hidden";
+	dom.style.boxSizing = "border-box";
+	dom.style.width = ext.outerWidth + "px";
+	dom.style.height = ext.outerHeight + "px";
+	const img = document.createElement("img");
+	applyExternalPreviewImageStyle(img);
+	dom.appendChild(img);
+	container.appendChild(dom);
+	const view = {
+		dom: dom,
+		domimg: [[img], 1],
+		_clipNodes: [],
+		clipRoot: true,
+		WH: []
+	};
+	resetPreviewCaches(view);
+	return view;
+}
+
+/*写外部预览容器 display：复用样式变更判断，hide/show/更新临时恢复共用，容器缺少 style 时跳过*/
+function setExternalPreviewContainerDisplay(container, display) {
+	if (container.style) setStyleIfChanged(container, "display", display);
+}
+
+/*恢复被 hide 隐藏的用户容器 display*/
+function restoreExternalPreviewContainer(ext) {
+	if (!ext.displayHidden) return;
+	setExternalPreviewContainerDisplay(ext.container, ext.containerDisplay);
+	ext.displayHidden = false;
+}
+
+/*统一更新外部预览状态与可见计数：隐藏/显示/删除/销毁共用*/
+function setExternalPreviewStatus(instance, ext, status) {
+	const wasVisible = ext.status === "visible";
+	const nowVisible = status === "visible";
+	if (wasVisible !== nowVisible) {
+		instance._extVisibleCount = nowVisible ? instance._extVisibleCount + 1 : instance._extVisibleCount - 1;
+	}
+	ext.status = status;
+}
+
+function releaseExternalPreviewView(instance, ext) {
+	const view = ext.view;
+	if (view) {
+		/*删除节点前清空图片地址；后续 resetPreviewState 会统一清缓存与运行态引用*/
+		clearPreviewImageNodes(view);
+		removeNode(view.dom);
+		resetPreviewState(view);
+		instance._extViewCount -= 1;
+	}
+	ext.view = false;
+	ext.round = false;
+	ext.roundEl = false;
+	ext.state = {};
+	restoreExternalPreviewContainer(ext);
+}
+
+/*销毁全部外部预览：释放所有视图、运行态和容器引用*/
+function destroyExternalPreview(instance) {
+	const list = instance._extPreviews;
+	let i;
+	let target;
+	if (!list) return;
+	for (i = 0; i < list.length; i++) {
+		target = list[i];
+		releaseExternalPreviewView(instance, target);
+		target.container = false;
+		target.containerSpec = false;
+	}
+	instance._extVisibleCount = 0;
+	instance._extViewCount = 0;
+	instance._extPreviews = false;
+}
+
+/*单条外部预览是否处于可见状态：右侧预览关闭不影响这里，拖动/布局仍需刷新*/
+function externalPreviewVisible(ext) {
+	return ext.status === "visible";
+}
+
+/*当前是否存在任意可见外部预览：由可见计数 O(1) 判断，高频入口直接短路*/
+function hasVisibleExternalPreview(instance) {
+	return instance._extVisibleCount > 0;
+}
+
+/*外部预览图片置空：图片释放/切换前清掉 src 与节点样式，保留容器与预览壳*/
+function clearExternalPreviewImage(ext) {
+	const view = ext.view;
+	const state = ext.state;
+	if (clearPreviewImageNodes(view)) resetPreviewCaches(view);
+	/*清空 cssText 会同时清掉定位样式，重新补回外部预览图片的绝对定位基础*/
+	applyExternalPreviewImageStyle(view.domimg[0][0]);
+	/*清掉运行态里的图源、旋转与渲染上下文引用，避免隐藏/删除后残留*/
+	state.imgUrl = false;
+	state.styleR = false;
+	state.R = false;
+	state.HTML3D = false;
+}
+
+/*预览基准宽高是否有效：外部预览刷新与旋转同步共用*/
+function previewWHReady(wh) {
+	return isArray(wh) && wh[0] > 0 && wh[1] > 0;
+}
+
+/*截框几何是否就绪：右侧预览与外部预览渲染前共用*/
+function previewCropGeometryReady(instance) {
+	return instance.formAllW > 0 && instance.formAllH > 0 && isNumber(instance.ImgDomL) && isNumber(instance.ImgDomT);
+}
+
+/*刷新单条外部预览内容：调用方保证可见，复用右侧预览的状态、图源、旋转、尺寸与渲染 helper*/
+function refreshExternalPreview(ext, instance, TF, syncWH, rotation) {
+	const arg = instance.arg;
+	const view = ext.view;
+	syncPreviewRoundClass(view.dom, EXTERNAL_PREVIEW_CLASS, arg, ext);
+	if (syncWH) {
+		syncPreviewWHFor(instance, view);
+		if (!previewWHReady(view.WH)) {
+			setPreviewWHFor(view, Math.max(1, Math.round(instance.artworkW || instance.ImgWidth || 1)), Math.max(1, Math.round(instance.artworkH || instance.ImgHeight || 1)));
+		}
+	} else if (!previewWHReady(view.WH)) {
+		clearExternalPreviewImage(ext);
+		return;
+	}
+	if (!previewCropGeometryReady(instance) || !(instance.ImgWidth > 0) || !(instance.ImgHeight > 0)) {
+		clearExternalPreviewImage(ext);
+		return;
+	}
+	const state = applyPreviewContentState(writePreviewState(ext.state, instance, TF), instance, ext.source, false, rotation);
+	renderPreviewNodes(view, instance, arg, ext.sizes, state);
+}
+
+/*刷新全部可见外部预览：拖动、响应式、旋转与钩子共用；旋转时复用右侧预览基准宽高*/
+function refreshVisibleExternalPreviews(instance, TF, syncWH, rotation) {
+	const list = instance._extPreviews;
+	const sharedWH = rotation ? instance._preview.WH : false;
+	const sharedReady = previewWHReady(sharedWH);
+	let i;
+	let ext;
+	for (i = 0; i < list.length; i++) {
+		ext = list[i];
+		if (!externalPreviewVisible(ext)) continue;
+		if (sharedReady) setPreviewWHFor(ext.view, sharedWH[0], sharedWH[1]);
+		refreshExternalPreview(ext, instance, TF, syncWH, rotation);
+	}
+}
+
+/*单条外部预览宽高随容器尺寸更新：百分比/auto 使用，固定像素直接跳过*/
+function syncExternalPreviewLayout(ext, instance) {
+	let frame;
+	if (isNumber(ext.widthSetting) && isNumber(ext.heightSetting)) return;
+	frame = resolveExternalPreviewFrame(ext.container, ext.widthSetting, ext.heightSetting);
+	if (frame && applyExternalPreviewFrame(ext, frame[0], frame[1])) refreshExternalPreview(ext, instance, true, true);
+}
+
+/*同步全部可见外部预览布局：隐藏/删除的预览不测量不刷新*/
+function syncVisibleExternalPreviewLayouts(instance) {
+	const list = instance._extPreviews;
+	let i;
+	for (i = 0; i < list.length; i++) {
+		if (externalPreviewVisible(list[i])) syncExternalPreviewLayout(list[i], instance);
+	}
+}
+
+/*隐藏单条外部预览容器：记住原 inline display，show 时恢复*/
+function hideExternalPreview(ext, instance) {
+	if (ext.status === "deleted") return false;
+	if (ext.status === "hidden") return true;
+	ext.containerDisplay = ext.container.style ? ext.container.style.display : "";
+	ext.displayHidden = true;
+	setExternalPreviewContainerDisplay(ext.container, "none");
+	setExternalPreviewStatus(instance, ext, "hidden");
+	return true;
+}
+
+/*确保外部预览视图存在且挂在目标容器：首次创建计入视图数，容器变化时迁移节点*/
+function ensureExternalPreviewView(ext, instance, container) {
+	if (!ext.view) {
+		ext.view = buildExternalPreviewView(ext, container);
+		instance._extViewCount += 1;
+	} else if (ext.view.dom.parentNode !== container) {
+		container.appendChild(ext.view.dom);
+	}
+}
+
+/*挂载并显示外部预览：统一恢复旧容器、绑定目标容器、应用尺寸、建视图、更新状态并刷新内容*/
+function activateExternalPreview(ext, instance, container, frame) {
+	restoreExternalPreviewContainer(ext);
+	ext.container = container;
+	applyExternalPreviewFrame(ext, frame[0], frame[1]);
+	ensureExternalPreviewView(ext, instance, container);
+	setExternalPreviewStatus(instance, ext, "visible");
+	refreshExternalPreview(ext, instance, true, true);
+}
+
+/*显示单条外部预览：从隐藏容器或删除状态重新挂回界面*/
+function showExternalPreview(ext, instance) {
+	let container;
+	let frame;
+	if (ext.status === "visible") return true;
+	container = resolveContainerElement(ext.containerSpec) || ext.container;
+	frame = resolveExternalPreviewFrameFor(ext, container, ext.widthSetting, ext.heightSetting);
+	if (!frame) return false;
+	activateExternalPreview(ext, instance, container, frame);
+	return true;
+}
+
+/*删除单条外部预览界面：移除生成节点并恢复容器，配置保留供 show 恢复*/
+function deleteExternalPreview(ext, instance) {
+	if (ext.status === "deleted") return false;
+	releaseExternalPreviewView(instance, ext);
+	setExternalPreviewStatus(instance, ext, "deleted");
+	return true;
+}
+
+/*按已解析容器查找已有外部预览：同容器或同 id 对应的当前元素视为同一预览*/
+function findExternalPreview(instance, container, containerSpec) {
+	const list = instance._extPreviews;
+	let i;
+	let ext;
+	if (!list) return false;
+	for (i = 0; i < list.length; i++) {
+		ext = list[i];
+		if (ext.container === container || ext.containerSpec === containerSpec) return ext;
+		if (container && resolveContainerElement(ext.containerSpec) === container) return ext;
+	}
+	return false;
+}
+
+/*解析外部预览动作名：仅接受 delete / hide / show，忽略大小写与首尾空白*/
+function resolveExternalPreviewAction(value) {
+	let action;
+	if (!isString(value)) return false;
+	action = normalizeLowerText(value);
+	return action === "delete" || action === "hide" || action === "show" ? action : false;
+}
+
+/*对单条外部预览执行动作：单参数与按容器双参数共用*/
+function applyExternalPreviewAction(ext, instance, action) {
+	if (action === "delete") return deleteExternalPreview(ext, instance);
+	if (action === "hide") return hideExternalPreview(ext, instance);
+	return showExternalPreview(ext, instance);
+}
+
+/*按容器单独控制外部预览：hide/show/delete 只作用于指定容器对应的一条预览*/
+function runExternalPreviewAction(instance, containerSpec, actionValue) {
+	const action = resolveExternalPreviewAction(actionValue);
+	let container;
+	let ext;
+	if (!action) return false;
+	container = resolveContainerElement(containerSpec);
+	ext = findExternalPreview(instance, container, containerSpec);
+	if (!ext) return false;
+	return applyExternalPreviewAction(ext, instance, action);
+}
+
+/*创建或更新外部预览：同容器复用更新，不同容器追加，可同时存在多个外部预览*/
+function createOrUpdateExternalPreview(instance, options) {
+	const container = resolveContainerElement(options.container);
+	let widthSetting;
+	let heightSetting;
+	let source;
+	let oldExt;
+	let frame;
+	let ext;
+	if (!container || !isFunction(container.appendChild)) return false;
+	widthSetting = normalizeExternalPreviewSize(options.width);
+	heightSetting = normalizeExternalPreviewSize(options.height);
+	if (widthSetting === false || heightSetting === false) return false;
+	source = normalizePreviewSource(options.previewSource, "original");
+	oldExt = findExternalPreview(instance, container, options.container);
+	frame = resolveExternalPreviewFrameFor(oldExt, container, widthSetting, heightSetting);
+	if (!frame) return false;
+	ext = oldExt || {
+		status: "hidden",
+		outerWidth: 0,
+		outerHeight: 0,
+		sizes: false,
+		view: false,
+		state: {},
+		round: false,
+		roundEl: false,
+		displayHidden: false,
+		containerDisplay: ""
+	};
+	ext.containerSpec = options.container;
+	ext.widthSetting = widthSetting;
+	ext.heightSetting = heightSetting;
+	ext.source = source;
+	if (!oldExt) {
+		if (instance._extPreviews) instance._extPreviews.push(ext);
+		else instance._extPreviews = [ext];
+	}
+	activateExternalPreview(ext, instance, container, frame);
+	return true;
 }
 
 /*“原图”特效：直接切回真原图，不重新编码、不写特效缓存。
@@ -3766,9 +4327,7 @@ function notifyCropChangePass(instance) {
 	previewUrl = (instance.runImgUrl && isString(instance.runImgUrl[0]) && instance.runImgUrl[0]) ||
 		(imgMain && isString(imgMain.src) && imgMain.src) || "";
 	effectName = html5 && isString(html5._effectName) ? html5._effectName : "";
-	rotate = instance.rotate % 360;
-	if (!isFinite(rotate)) rotate = 0;
-	if (rotate < 0) rotate += 360;
+	rotate = normalizeRotateAngle(instance.rotate);
 	/*高频钩子：复用几何对象，和 CoordinateData / buildStatic 共用同一套裁剪计算*/
 	send = instance._cropHookSend || (instance._cropHookSend = createCropSendState());
 	pair = instance._cropHookPair || (instance._cropHookPair = { a: 1, b: 1 });
@@ -3862,9 +4421,8 @@ function notifyCropChangePass(instance) {
 
 /*非负数值配置: 0 合法; 非法值回退 defaults 中同名参数*/
 function normalizeNonNegativeNumber(value, name) {
-	const number = safeParseFloat(value);
-	if (isFinite(number) && number >= 0) return number;
-	return window.shearphoto.defaults[name];
+	const number = parseFiniteNumber(value);
+	return number !== false && number >= 0 ? number : window.shearphoto.defaults[name];
 }
 
 /*截框边框: false 表示关闭边框; 数字(0 动态边框 / 大于 0 静态边框粗细)沿用非负数值归一*/
@@ -3887,77 +4445,119 @@ function normalizeCropHandleSize(value) {
 	return w > 0 && h > 0 ? [w, h] : window.shearphoto.defaults.cropHandleSize.slice(0);
 }
 
-/*截框内背景颜色：空值 / false / transparent 统一成空字符串（无颜色）；字符串保留原始 CSS 颜色及透明度*/
-function normalizeCropBgColor(value) {
-	if (value === false || value == null) return "";
-	if (!isString(value)) return window.shearphoto.defaults.cropBgColor;
+/*可选颜色配置（截框背景、遮罩背景共用）：false / null / 空字符串 / transparent 统一为空（无颜色）；
+  字符串只去首尾空白并保留原始 CSS 颜色及透明度，未传或其它类型回退 defaults 同名参数*/
+function normalizeColorOption(value, name) {
+	if (value === false || value === null) return "";
+	if (!isString(value)) return window.shearphoto.defaults[name];
 	const color = value.replace(RE_TRIM, "");
-	return color.toLowerCase() === "transparent" ? "" : color;
+	return !color || color.toLowerCase() === "transparent" ? "" : color;
 }
 
-/*右侧预览图来源: 只接受 original, 其它值回退 defaults.previewSource*/
-function normalizePreviewSource(value) {
+/*旋转角度归一: 换算到 0~359 度，非有限值回退 0*/
+function normalizeRotateAngle(angle) {
+	const value = angle % 360;
+	if (!isFinite(value)) return 0;
+	return value < 0 ? value + 360 : value;
+}
+
+/*预览图来源: 只接受 preview / original，其它值回退 fallback（右侧默认 defaults.previewSource，外部默认 original）*/
+function normalizePreviewSource(value, fallback) {
 	const mode = normalizeLowerText(value);
-	return mode === "original" ? "original" : window.shearphoto.defaults.previewSource;
+	if (mode === "original" || mode === "preview") return mode;
+	return fallback === undefined ? window.shearphoto.defaults.previewSource : fallback;
 }
 
-/*透明度: 限制在 0~1; 非法值回退 defaults 中同名参数*/
-function normalizeOpacity(value, name) {
-	const number = safeParseFloat(value);
-	if (!isFinite(number)) return window.shearphoto.defaults[name];
-	return clampRange(number, 0, 1);
+function resolveModeCursor(arg) {
+	const mode = arg.mode === "magnifier" ? "magnifier" : "crop";
+	const map = arg.cursor;
+	return map && isString(map[mode]) ? map[mode] : window.shearphoto.defaults.cursor[mode];
 }
 
-/*forceDevice 合法值映射表：参数归一化与默认值回退共用同一份数据源*/
-const FORCE_DEVICE_MODES = Object.assign(Object.create(null), {
-	auto: true,
-	mobile: true,
-	pc: true
-});
+/*写入光标前先清空旧值：非法 CSS cursor 会被浏览器忽略，避免拖动结束后残留操作光标*/
+function applyCursorStyle(style, cursor) {
+	style.cursor = "";
+	if (cursor) style.cursor = cursor;
+}
+
+function applyInstanceCursor(arg, cursor) {
+	applyCursorStyle(arg.ScopeStyle, cursor);
+	applyCursorStyle(arg.FormStyle, cursor);
+}
 
 /*强制设备: auto 按视口宽度自动判断; mobile 强制手机端; pc 强制 PC 端; 非法值回退 defaults.forceDevice*/
 function normalizeForceDevice(value) {
-	const mode = normalizeLowerText(value);
-	if (FORCE_DEVICE_MODES[mode]) return mode;
-	const fallback = normalizeLowerText(window.shearphoto.defaults.forceDevice);
-	return FORCE_DEVICE_MODES[fallback] ? fallback : "auto";
+	let mode = normalizeLowerText(value);
+	if (mode !== "auto" && mode !== "mobile" && mode !== "pc") mode = normalizeLowerText(window.shearphoto.defaults.forceDevice);
+	return mode === "auto" || mode === "mobile" || mode === "pc" ? mode : "auto";
 }
 
-/*三态布尔配置：只接受 true / false / "auto"，其它回退 fallback*/
+/*三态布尔配置：只接受 true / false / "auto"（忽略大小写和首尾空白），其它回退 fallback*/
 function normalizeAutoBool(value, fallback) {
-	return value === true || value === false || value === "auto" ? value : fallback;
+	if (value === true || value === false) return value;
+	return normalizeLowerText(value) === "auto" ? "auto" : fallback;
 }
 
-/*编辑区尺寸：正数或正百分比字符串保留；四个尺寸参数都支持 "auto"（等价 100%）。
-  0、负数与非法值回退 defaults; 这是唯一的参数兜底点, 后续布局不再重复判断有效性*/
-function normalizeScopeSize(value, name, allowAuto) {
-	const text = isString(value) ? value.replace(RE_TRIM, "").toLowerCase() : value;
-	if (allowAuto && text === "auto") return "auto";
-	const number = positiveNumberOr(text, 0);
-	if (!number) return window.shearphoto.defaults[name];
-	return isPercentSize(text) ? text : Math.round(number);
-}
-
-/*setScope 尺寸参数：只接受正数像素（数字或纯数字字符串），四舍五入取整；非法返回 0*/
-function parseScopeDimension(value) {
-	if (isString(value)) value = Number(value);
-	return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
-}
-
-/*单个比例项写进 result: 第 0 项是比例(允许 0), 第 1/2 项是宽高(正数或百分比字符串)。
-  返回 false 表示这一项非法, 调用方保留原值; 空字符串、null、undefined 都会落到这里*/
-function readProportionalItem(value, index, result) {
-	const number = safeParseFloat(value);
-	if (!isFinite(number)) return false;
-	if (index === 0) {
-		if (number < 0) return false;
-		result[0] = number;
-		return true;
+/*严格解析数字/百分比：只接受有限十进制数或合法百分比字符串，返回 [数字, 是否百分比]；非法返回 false。
+  allowPercent=false 时拒绝百分比（比例项不支持百分比）*/
+function parseDecimalSize(value, allowPercent) {
+	let number = value;
+	let text;
+	let percent = false;
+	if (isString(value)) {
+		text = value.replace(RE_TRIM, "");
+		percent = RE_PERCENT.test(text);
+		if (percent) {
+			if (!allowPercent) return false;
+			text = text.slice(0, -1).replace(RE_TRIM, "");
+		}
+		if (!RE_SCOPE_NUMBER.test(text)) return false;
+		number = Number(text);
+	} else if (!isNumber(value)) {
+		return false;
 	}
-	if (!(number > 0)) return false;
-	/*百分比只保留语义，具体像素等布局阶段按截图区宽度换算*/
-	result[index] = isPercentSize(value) ? number + "%" : number;
-	return true;
+	number = parseFiniteNumber(number);
+	if (number === false) return false;
+	return [number, percent];
+}
+
+/*尺寸参数统一归一化：只接受纯数字、正百分比字符串或 "auto"；带 px 等单位、
+  百分比中夹字符的脏字符串一律视为非法；像素四舍五入且至少为 1*/
+function normalizeScopeValue(value) {
+	let rounded;
+	if (normalizeLowerText(value) === "auto") return "auto";
+	const parsed = parseDecimalSize(value, true);
+	if (parsed === false || parsed[0] <= 0) return false;
+	if (parsed[1]) return parsed[0] + "%";
+	rounded = Math.round(parsed[0]);
+	return rounded > 0 ? rounded : false;
+}
+
+/*编辑区尺寸：复用 normalizeScopeValue，0、负数与非法值回退 defaults; 这是唯一的参数兜底点*/
+function normalizeScopeSize(value, name) {
+	const normalized = normalizeScopeValue(value);
+	return normalized === false ? window.shearphoto.defaults[name] : normalized;
+}
+
+/*四个编辑区尺寸配置统一写入：初始化基准记录、setScope 设置与 false 恢复共用同一字段映射*/
+function writeScopeDimensions(arg, scopeWidth, scopeHeight, mobileScopeWidth, mobileScopeHeight) {
+	arg._spBaseWidth = scopeWidth;
+	arg._spBaseHeight = scopeHeight;
+	arg.mobileScopeWidth = mobileScopeWidth;
+	arg.mobileScopeHeight = mobileScopeHeight;
+}
+
+/*单个比例项写进 result: 第 0 项比例允许 0, 第 1/2 项宽高只接受正数或正百分比；非法项不写入，保留原值*/
+function readProportionalItem(value, index, result) {
+	const parsed = parseDecimalSize(value, index !== 0);
+	let number;
+	if (parsed === false) return;
+	number = parsed[0];
+	if (index === 0) {
+		if (number >= 0) result[0] = number;
+		return;
+	}
+	if (number > 0) result[index] = parsed[1] ? number + "%" : number;
 }
 
 /*截框比例：[比例, 初始宽, 初始高]；比例 0 表示自由比例。
@@ -3977,22 +4577,24 @@ function normalizeProportional(value, fallback) {
 	return result;
 }
 
-/*宽/高配置项是否为百分比字符串：只认末尾的 %，避免 "37%foo" 被误判*/
+/*宽/高配置项是否为合法百分比字符串：复用统一严格解析，避免 "37foo%" 等脏值被误判*/
 function isPercentSize(value) {
-	return isString(value) && RE_PERCENT.test(value);
+	const parsed = parseDecimalSize(value, true);
+	return parsed !== false && parsed[1];
 }
 
 /*单个宽/高配置项换算成像素：百分比以截图区宽度为基准，数字保持原值*/
 function resolveProportionalSide(value, scopeWidth, fallback) {
-	const number = positiveNumberOr(value, 0);
-	if (!number) return fallback;
-	if (!isPercentSize(value)) return number;
-	return scopeWidth > 0 ? number / 100 * scopeWidth : fallback;
+	const parsed = parseDecimalSize(value, true);
+	if (parsed === false || !(parsed[0] > 0)) return fallback;
+	if (!parsed[1]) return parsed[0];
+	return scopeWidth > 0 ? parsed[0] / 100 * scopeWidth : fallback;
 }
 
 /*比例配置第 0 项：缺省或非法按自由比例 0 处理*/
 function proportionalRatio(proportional) {
-	return proportional ? safeParseFloat(proportional[0]) || 0 : 0;
+	const parsed = proportional ? parseDecimalSize(proportional[0], false) : false;
+	return parsed === false ? 0 : parsed[0];
 }
 
 /*把 [比例, 宽, 高] 解析成当前截图区下的像素尺寸；比例 > 0 时高度由宽度推导，第三项无效。
@@ -4004,12 +4606,9 @@ function resolveCropPreset(proportional, scopeWidth, ratio) {
 	return [width, resolveProportionalSide(proportional[2], scopeWidth, DEFAULT_CROP_WIDTH)];
 }
 
-/*当前比例配置是否包含百分比尺寸；自由比例时第三项才参与判断*/
+/*当前比例配置是否包含百分比尺寸；比例 > 0 时高度由宽度推导，第三项无效只看宽度*/
 function proportionalUsesPercent(proportional, ratio) {
-	if (!proportional) return false;
-	const resolvedRatio = ratio === undefined ? proportionalRatio(proportional) : ratio;
-	/*比例 > 0 时高度由宽度推导，第三项无效，只看宽度*/
-	if (resolvedRatio > 0) return isPercentSize(proportional[1]);
+	if (ratio > 0) return isPercentSize(proportional[1]);
 	return isPercentSize(proportional[1]) || isPercentSize(proportional[2]);
 }
 
@@ -5502,18 +6101,19 @@ const GifEngine = (function() {
 
 /*导入压缩：先用图片尺寸做快速判断，超限才交给引擎逐帧缩放重编码；已在限制内直接用原文件*/
 function compressGifSource(instance, zip, done) {
-	const maxEdge = zip && isFinite(zip[0]) ? Math.round(zip[0]) : 0;
-	const maxColors = zip && zip[1] < 1 ? GIF_MAX_COLORS * zip[1] : GIF_MAX_COLORS;
 	const sourceUrl = instance._gifUrl || instance._gifRemoteUrl;
 	const loadToken = instance._loadToken;
 	const alive = function() {
 		return !lifecycleAborted(instance, loadToken);
 	};
 	let probe;
-	if (!(maxEdge > 0) || !sourceUrl || !isFunction(window.Image)) {
+	/*zip 已由 normalizeLoadImgZip 归一化: false 或 [正整数最大边, 0~1 质量]*/
+	if (!zip || !isFunction(window.Image)) {
 		done(false);
 		return;
 	}
+	const maxEdge = zip[0];
+	const maxColors = Math.max(2, Math.round(GIF_MAX_COLORS * zip[1]));
 	probe = new Image();
 	bindLoadError(probe, function(img) {
 		probe = null;
@@ -5525,13 +6125,16 @@ function compressGifSource(instance, zip, done) {
 		}
 		const width = img.width,
 			height = img.height;
+		if (!(width > 0 && height > 0)) {
+			done(false);
+			return;
+		}
 		/*探测的是压缩前的原始 GIF; 记录原图尺寸, 压缩预览只用于显示*/
-		if (!(instance._gifOriginalWidth > 0 && instance._gifOriginalHeight > 0) &&
-			width > 0 && height > 0) {
+		if (!(instance._gifOriginalWidth > 0 && instance._gifOriginalHeight > 0)) {
 			instance._gifOriginalWidth = width;
 			instance._gifOriginalHeight = height;
 		}
-		if (!(width > 0 && height > 0) || (width <= maxEdge && height <= maxEdge)) {
+		if (width <= maxEdge && height <= maxEdge) {
 			done(false);
 			return;
 		}
@@ -5834,7 +6437,7 @@ function applyGifCompressedPreview(instance, blob, objectUrl) {
 /*切换当前显示图：主图、运行图三元组、预览缓存地址与预览图包同步更新*/
 function showEffectUrl(instance, url, packageSource) {
 	const HTML5 = instance.HTML5;
-	const previewDomimg = instance.preview.domimg;
+	const previewDomimg = instance._preview.domimg;
 	const previewOn = !!(previewDomimg && previewDomimg[1]);
 	/*预览关闭时只切主图，不计算预览源，也不触发本地 GIF 原图地址创建*/
 	HTML5.SetSrc(url, instance.arg.ImgMain, previewDomimg, previewOn ? previewDisplayUrl(instance, url) : undefined);
@@ -6046,8 +6649,7 @@ function releaseLocalResults(instance) {
 }
 
 /*脱离后端保存：把裁剪结果转成模拟服务端返回的数组*/
-function createLocalSaveResults(blobs, outputs, success, fail) {
-	const URLFun = window.URL;
+function createLocalSaveResults(blobs, outputs, success, fail, URLFun = window.URL) {
 	if (!blobs.length || !URLFun || !isFunction(URLFun.createObjectURL)) {
 		fail(langError("error.local.unsupported"));
 		return;
@@ -6080,7 +6682,10 @@ function createLocalSaveResults(blobs, outputs, success, fail) {
 		if (failed) return;
 		failed = true;
 		cleanup();
-		fail(failure && failure.message ? failure : failure ? (failure instanceof Error ? failure : new Error(String(failure))) : langError("error.save.localFailed"));
+		if (!(failure instanceof Error)) {
+			failure = failure && failure.message ? failure : failure ? new Error(String(failure)) : langError("error.save.localFailed");
+		}
+		fail(failure);
 	}
 
 	function createUrl(blob) {
@@ -6138,7 +6743,7 @@ function createLocalSaveResults(blobs, outputs, success, fail) {
 				}
 				assign(index, blob, width, height);
 			}, function(img) {
-				if (img) img.src = "";
+				img.src = "";
 				if (failed) return;
 				releaseTempUrl(url);
 				error(langError("error.local.read"));
@@ -6245,8 +6850,8 @@ function resolveCssLength(text, base, fallback) {
 	if (!isString(text)) return fallback;
 	text = text.replace(RE_TRIM, "");
 	if (!text || text === "auto" || text === "content" || text === "none" || text === "normal") return fallback;
-	value = safeParseFloat(text);
-	if (!isFinite(value)) return fallback;
+	value = parseFiniteNumber(text);
+	if (value === false) return fallback;
 	return isPercentSize(text) ? base * value / 100 : value;
 }
 
@@ -7158,13 +7763,19 @@ function syncBusyLocks(instance) {
 	toggleClass(effects, "shearphoto-effects-busy", locked);
 }
 
+/*移除截框遮罩阴影样式与缓存：遮罩关闭和完全透明共用*/
+function clearCropMaskShadow(form) {
+	form.style.webkitBoxShadow = form.style.boxShadow = "";
+	form._spMaskSpread = null;
+}
+
 /*单图遮罩几何: 阴影直接画在截框内容区(shearphoto-smallbox)上, 位置随截框自动走;
   整句 box-shadow 由脚本写入，不依赖 CSS 变量，兼容老内核*/
 function syncCropMaskGeometry(instance) {
-	const arg = instance && instance.arg,
-		form = arg && arg.form,
-		style = form && form.style,
-		dashRect = arg && arg.DashRect;
+	const arg = instance.arg,
+		form = arg.form,
+		style = form.style,
+		dashRect = arg.DashRect;
 	let roundKey;
 	let scopeCache;
 	let scopeW;
@@ -7174,9 +7785,6 @@ function syncCropMaskGeometry(instance) {
 	let geom;
 	let dash;
 	let spread;
-	let color;
-	let shadow;
-	if (!style || !arg.relat) return;
 	/*编辑态标志由 setCropMaskActive 写入，未进入编辑态直接跳过*/
 	if (!arg._spCropActive) return;
 	/*布局批量中几何还会被 setinitial/SetCenter 改写：等最终落位后统一同步一次*/
@@ -7232,72 +7840,82 @@ function syncCropMaskGeometry(instance) {
 	  圆形阴影的边缘是圆/椭圆，四角比边中点远，按截框在截图区内任意位置都能盖住四角取最小扩散，
 	  避免设圆后截图区角落露亮，同时不做无谓放大*/
 	spread = geom.spread;
-	/*阴影颜色首次进入编辑态时解析一次并缓存，后续几何更新直接复用*/
-	color = arg._spMaskColor || (arg._spMaskColor = resolveMaskColor(arg));
-	if (form._spMaskSpread !== spread || form._spMaskColor !== color) {
-		shadow = `0 0 0 ${spread}px ${color}`;
-		style.webkitBoxShadow = shadow;
-		style.boxShadow = shadow;
+	/*阴影颜色在 setCropMaskActive 启用时已解析并缓存，几何未变时不重复写样式*/
+	if (form._spMaskSpread !== spread) {
+		style.webkitBoxShadow = style.boxShadow = `0 0 0 ${spread}px ${arg._spMaskColor}`;
 		form._spMaskSpread = spread;
-		form._spMaskColor = color;
 	}
+}
+
+/*遮罩透明度保留三位小数，数值本身按用户填写原样输出*/
+const MASK_ALPHA_SCALE = 1000;
+function formatMaskRgbaColor(red, green, blue, alpha) {
+	const rounded = Math.round(alpha * MASK_ALPHA_SCALE) / MASK_ALPHA_SCALE;
+	return `rgba(${red},${green},${blue},${rounded})`;
+}
+
+/*解析 #rgb / #rgba / #rrggbb / #rrggbbaa 为阴影色；格式不匹配返回 false*/
+function parseMaskHexColor(text, opacity) {
+	const match = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text);
+	let hex;
+	if (!match) return false;
+	hex = match[1];
+	if (hex.length === 3 || hex.length === 4) hex = hex.replace(/./g, "$&$&");
+	return formatMaskRgbaColor(
+		parseInt(hex.slice(0, 2), 16),
+		parseInt(hex.slice(2, 4), 16),
+		parseInt(hex.slice(4, 6), 16),
+		(hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1) * opacity
+	);
+}
+
+/*解析颜色通道：百分比按对应上限换算，其余数值随用户填写*/
+function parseMaskChannel(text, max) {
+	const value = safeParseFloat(text);
+	return isString(text) && text.indexOf("%") >= 0 ? value * max / 100 : value;
+}
+
+/*解析逗号分隔的 rgb() / rgba() 为阴影色，数值边界与额外内容不处理*/
+function parseMaskRgbColor(text, opacity) {
+	const match = /^rgba?\(([^)]+)\)$/i.exec(text);
+	let values;
+	if (!match) return false;
+	values = match[1].split(",");
+	return formatMaskRgbaColor(
+		parseMaskChannel(values[0], 255),
+		parseMaskChannel(values[1], 255),
+		parseMaskChannel(values[2], 255),
+		(values.length > 3 ? parseMaskChannel(values[3], 1) : 1) * opacity
+	);
+}
+
+/*优先直接解析 #hex 与 rgb()/rgba()，解析不了返回 false 交由 canvas 兜底*/
+function parseMaskDirectColor(text, opacity) {
+	const color = parseMaskHexColor(text, opacity);
+	return color !== false ? color : parseMaskRgbColor(text, opacity);
 }
 
 /*把配置的背景色+透明度合成为阴影颜色; 支持 #hex、rgb()/rgba(),
   其它写法（命名色等）用 canvas 归一化一次，不依赖页面节点*/
 function resolveMaskColor(arg) {
 	const opacity = arg.maskBgOpacity;
-	let color = arg.maskBgColor.replace(RE_TRIM, "");
-	let canvas;
+	let color = arg.maskBgColor;
 	let context;
 	let m;
-	let r;
-	let g;
-	let b;
-	let a;
-	function rgba(red, green, blue, alpha) {
-		return `rgba(${red},${green},${blue},${Math.round(alpha * 1000) / 1000})`;
-	}
-	function fromHex(text) {
-		let match = /^#([0-9a-f]{6})$/i.exec(text || ""),
-			short;
-		if (match) {
-			return rgba(parseInt(match[1].slice(0, 2), 16), parseInt(match[1].slice(2, 4), 16), parseInt(match[1].slice(4, 6), 16), opacity);
-		}
-		match = /^#([0-9a-f]{3})$/i.exec(text || "");
-		if (!match) return false;
-		short = match[1];
-		return rgba(parseInt(short[0] + short[0], 16), parseInt(short[1] + short[1], 16), parseInt(short[2] + short[2], 16), opacity);
-	}
-	function fromRgb(text) {
-		const match = /^rgba?\(([^)]+)\)$/i.exec(text || "");
-		let values;
-		if (!match) return false;
-		values = match[1].split(",");
-		r = safeParseFloat(values[0]);
-		g = safeParseFloat(values[1]);
-		b = safeParseFloat(values[2]);
-		a = values.length > 3 ? safeParseFloat(values[3]) : 1;
-		if (!isFinite(r) || !isFinite(g) || !isFinite(b)) return false;
-		return rgba(r, g, b, (isFinite(a) ? a : 1) * opacity);
-	}
-	if ((m = fromHex(color))) return m;
-	if ((m = fromRgb(color))) return m;
+	/*透明度为 0 或没有颜色时统一返回空字符串：遮罩启用/计算共用这一个判定入口*/
+	if (!color || !(opacity > 0)) return "";
+	m = parseMaskDirectColor(color, opacity);
+	if (m !== false) return m;
 	/*命名色等写法: canvas 会归一化成 #rrggbb / rgba(), 不向页面插入节点*/
 	if (document.createElement) {
-		canvas = document.createElement("canvas");
-		if (canvas && canvas.getContext) {
-			context = canvas.getContext("2d");
-			if (context) {
-				context.fillStyle = "#000";
-				context.fillStyle = color;
-				color = context.fillStyle;
-				if ((m = fromHex(color))) return m;
-				if ((m = fromRgb(color))) return m;
-			}
+		context = document.createElement("canvas");
+		context = context && context.getContext ? context.getContext("2d") : null;
+		if (context) {
+			context.fillStyle = color;
+			if ((m = parseMaskDirectColor(context.fillStyle, opacity)) !== false) return m;
 		}
 	}
-	return `rgba(0,0,0,${opacity})`;
+	return formatMaskRgbaColor(0, 0, 0, opacity);
 }
 
 /*取消裁剪遮罩延后启用定时器并让旧回调失效：切换遮罩与销毁共用同一清退规则*/
@@ -7316,10 +7934,17 @@ function applyCropBgColor(form, color) {
 function setCropMaskActive(instance, active) {
 	const arg = instance && instance.arg,
 		form = arg && arg.form;
-	if (!arg || !form) return;
+	if (!form) return;
 	const token = cancelCropMaskTimer(instance);
 	if (active) {
 		applyCropBgColor(form, arg.cropBgColor);
+		/*颜色与透明度统一在 resolveMaskColor 解析并缓存一次；透明或禁用时直接清掉阴影，不进入延迟展示和几何同步*/
+		if (arg._spMaskColor === undefined) arg._spMaskColor = resolveMaskColor(arg);
+		if (!arg._spMaskColor) {
+			arg._spCropActive = false;
+			clearCropMaskShadow(form);
+			return;
+		}
 		const create = function() {
 			if (token !== instance._cropMaskToken || instance._destroyed) return;
 			instance._maskTimer = null;
@@ -7332,10 +7957,7 @@ function setCropMaskActive(instance, active) {
 	} else {
 		arg._spCropActive = false;
 		/*清掉内联阴影、背景色和缓存，选图界面/换图都不会残留*/
-		if (form.style) {
-			form.style.webkitBoxShadow = form.style.boxShadow = "";
-			form._spMaskSpread = form._spMaskColor = null;
-		}
+		clearCropMaskShadow(form);
 		applyCropBgColor(form, "");
 	}
 }
@@ -7351,7 +7973,7 @@ function syncAlbumLayout(instance) {
 	const title = dom && dom.albumTitle;
 	const scope = arg && arg.scope;
 	const widget = widgetOf(instance);
-	const li = list && list.getElementsByTagName("li")[0];
+	const li = dom && dom.albumFirstLi !== undefined ? dom.albumFirstLi : (list && list.getElementsByTagName("li")[0]);
 	let listStyle;
 	let scopeRect;
 	let widgetRect;
@@ -7426,14 +8048,13 @@ function setMobileVar(widget, name, value) {
 	}
 }
 
-/*同步移动端宽度变量: 工具条 = 特效栏 + 编辑区; 选图区宽度跟随 mobileScopeWidth, setScope 锁定时改用锁定宽度。
+/*同步移动端宽度变量: 工具条 = 特效栏 + 编辑区; 选图区宽度跟随 mobileScopeWidth。
    工具条只在特效区和截图区之间居中：右侧补上预览区占位（含它与截图区的间隔），
    预览区不参与居中，关闭时补 0*/
 function syncMobileMetrics(arg, widget, visible) {
 	let width;
 	let selectWidth = 0;
 	let previewWidth = 0;
-	let lockedScope;
 	if (!arg || !widget) return;
 	if (!arg.mobileUI) {
 		setMobileVar(widget, "--shearphoto-mobile-row-width", null);
@@ -7445,29 +8066,27 @@ function syncMobileMetrics(arg, widget, visible) {
 	setMobileVar(widget, "--shearphoto-mobile-row-width", width > 0 ? Math.round(width) + "px" : null);
 	previewWidth = safeParseFloat(arg._spPreviewAreaWidth) || 0;
 	setMobileVar(widget, "--shearphoto-mobile-preview-offset", previewWidth > 0 ? Math.round(previewWidth) + "px" : null);
-	lockedScope = scopeLockedSize(arg);
-	/*setScope 锁定时选图区与锁定截图区同宽；否则 auto 交给 CSS 的 100%，百分比按容器宽度换算，数字保持像素*/
-	if (lockedScope) {
-		selectWidth = lockedScope.width;
-	} else if (arg.mobileScopeWidth !== "auto") {
-		selectWidth = resolveScopeValue(arg.mobileScopeWidth, getContainerWidth(widget)) || 0;
+	/*选图区复用截图区同一套宽度解析与取整规则*/
+	const containerWidth = getContainerWidth(widget);
+	if (containerWidth > 0) {
+		selectWidth = clampScopeValue(resolveScopeValue(arg.mobileScopeWidth, containerWidth), containerWidth);
 	}
-	setMobileVar(widget, "--shearphoto-mobile-select-width", selectWidth > 0 ? Math.round(selectWidth) + "px" : null);
-}
-
-/*setScope 锁定后的固定截图区像素尺寸；未锁定时返回 false*/
-function scopeLockedSize(arg) {
-	return arg._spScopeLock || false;
+	setMobileVar(widget, "--shearphoto-mobile-select-width", selectWidth > 0 ? selectWidth + "px" : null);
 }
 
 /*当前模式下的截图区基宽: 移动端用 mobileScopeWidth, 桌面用初始化时的 _spBaseWidth*/
 function responsiveBaseWidth(arg, mobileLayout) {
-	return mobileLayout ? arg.mobileScopeWidth : (arg._spBaseWidth !== undefined ? arg._spBaseWidth : arg.scopeWidth);
+	return mobileLayout ? arg.mobileScopeWidth : arg._spBaseWidth;
 }
 
 /*当前模式下的截图区基高: 移动端用 mobileScopeHeight, 桌面用初始化时的 _spBaseHeight*/
 function responsiveBaseHeight(arg, mobileLayout) {
 	return mobileLayout ? arg.mobileScopeHeight : arg._spBaseHeight;
+}
+
+/*当前模式下初始/完成层截图区尺寸：基宽高与容器宽度规则统一收口*/
+function resolveResponsiveScopeSize(arg, mobileLayout, containerWidth) {
+	return resolveScopeSize(responsiveBaseWidth(arg, mobileLayout), responsiveBaseHeight(arg, mobileLayout), containerWidth, containerWidth);
 }
 
 /*编辑态判定：已载入图片且不在完成界面；只有编辑态才按外部可用宽度排版*/
@@ -7486,7 +8105,7 @@ function resolveResponsiveContainerWidth(arg, widget, mobileLayout, baseWidth, e
 	const layoutWidth = measureLayoutWidth(measured, mobileLayout);
 	if (isString(baseWidth)) {
 		containerWidth = layoutWidth > 0 ? layoutWidth : getContainerWidth(arg.container, measured);
-	} else if (editing && measured && measured.auto && measured.maxWidth > 0) {
+	} else if (editing && measured.auto && measured.maxWidth > 0) {
 		containerWidth = layoutWidthOf(measured.maxWidth, mobileLayout);
 	} else if (!isNumber(containerWidth)) {
 		containerWidth = getContainerWidth(arg.container, measured);
@@ -7633,19 +8252,27 @@ function shearbarGap(bar) {
 
 /*工具条首行（左旋转 + 缩放条 + 右旋转）放不下时切换成三段式紧凑布局，避免右侧旋转按钮被单独挤到下一行；
    判据是量出来的按钮宽度，不按固定阈值猜：语言切换后按钮文字变长也能正确切换。移动端自带网格布局，不参与判定*/
-function syncShearbarCompact(bar, width) {
-	const widget = bar && isFunction(bar.closest) ? bar.closest(".shearphoto-widget") : null;
+function syncShearbarCompact(bar, width, instance) {
+	const dom = instance && instance.dom;
+	const widget = widgetOf(instance) || (bar && isFunction(bar.closest) ? bar.closest(".shearphoto-widget") : null);
 	let left;
 	let zoom;
 	let right;
-	if (!bar || !isFunction(bar.querySelector)) return;
+	if (!bar) return;
 	removeClass(bar, "shearphoto-shearbar-compact");
 	/*移动端工具条固定用断点网格排版, PC 紧凑类不参与, 避免两套网格叠加*/
 	if (widget && hasClass(widget, "shearphoto-mobile")) return;
 	if (!(width > 0)) return;
-	left = bar.querySelector(".shearphoto-leftrotate");
-	zoom = bar.querySelector(".shearphoto-zoomgroup");
-	right = bar.querySelector(".shearphoto-rightrotate");
+	if (dom) {
+		left = dom.LeftRotate;
+		zoom = dom.ZoomGroup;
+		right = dom.RightRotate;
+	} else {
+		if (!isFunction(bar.querySelector)) return;
+		left = bar.querySelector(".shearphoto-leftrotate");
+		zoom = bar.querySelector(".shearphoto-zoomgroup");
+		right = bar.querySelector(".shearphoto-rightrotate");
+	}
 	if (!left || !zoom || !right) return;
 	/*先让浏览器按 flex 排一次：放得下时缩放条撑满剩余空间，三者相加正好等于工具条宽度；
 	   放不下时右侧旋转已换行、缩放条独占一行，三者相加必然超过工具条宽度*/
@@ -7677,8 +8304,6 @@ function applyScopeSize(instance, width, height) {
 	arg.scopeHeight = height;
 	setStyleIfChanged(scope, "width", w);
 	setStyleIfChanged(scope, "height", h);
-	/*setScope 锁定时覆盖移动端 max-width, 避免窄视口把锁定宽度裁回容器宽度*/
-	setStyleIfChanged(scope, "maxWidth", scopeLockedSize(arg) ? "none" : "");
 	setStyleIfChanged(selectBox, "width", w);
 	setStyleIfChanged(selectBox, "height", h);
 }
@@ -7688,7 +8313,7 @@ function applyScopeSize(instance, width, height) {
 function syncShearbarWidth(arg, effectsShown) {
 	const bar = arg && arg.Shearbar;
 	const instance = arg && arg._spInstance;
-	const preview = instance && instance.preview;
+	const preview = instance && instance._preview;
 	let scopeWidth;
 	let previewShown;
 	let primary;
@@ -7705,7 +8330,7 @@ function syncShearbarWidth(arg, effectsShown) {
 	width = effects + scopeWidth;
 	styleWidth = width + "px";
 	setStyleIfChanged(bar, "width", styleWidth);
-	syncShearbarCompact(bar, width);
+	syncShearbarCompact(bar, width, instance);
 	/*同步截图区外层宽度：有预览时 = 截图区 + 预览区 + 间距；移动端根节点仍由 CSS 100% 接管*/
 	if (!arg.scope) return;
 	primary = arg.scope.parentNode;
@@ -8170,14 +8795,9 @@ function layoutCompleteImages(instance) {
 	setStyleIfChanged(card, "bottom", "auto");
 }
 
-/*移动端参数为 "auto"（兼容旧写法 null 与未设置）时跟随全局配置*/
-function followsGlobal(value) {
-	return value === "auto" || value == null;
-}
-
-/*移动端显式开关优先; auto / 未设置时回退到全局值*/
+/*移动端显式 true/false 优先; auto / null / 未设置回退全局值, 其它非法值不能误判为开启*/
 function resolveMobileSwitch(mobile, mobileValue, globalValue) {
-	if (mobile && !followsGlobal(mobileValue)) return mobileValue !== false;
+	if (mobile && mobileValue != null && mobileValue !== "auto") return mobileValue === true;
 	return globalValue;
 }
 
@@ -8240,6 +8860,7 @@ function buildAlbumMarkup(album, albumItems) {
 /*相册项点击: 字符串直接载入; url 是函数 / thenable 时按需解析后再载入*/
 function bindAlbumItem(this_, li, item) {
 	const target = item && item.url;
+	const imgNode = li.getElementsByTagName ? li.getElementsByTagName("img")[0] : null;
 	on(li, "click", function() {
 		let serveUrl, pending;
 		hideAlbum(this_);
@@ -8293,7 +8914,7 @@ function bindAlbumItem(this_, li, item) {
 			}
 			return;
 		}
-		serveUrl = li.getElementsByTagName("img")[0].getAttribute("serveUrl");
+		serveUrl = imgNode.getAttribute("serveUrl");
 		/*base64 相册图由 run 统一转 Blob; 源格式由 run 解析, 不在加载前预设 ImagesType*/
 		callUiApi(this_, this_.run, serveUrl);
 	});
@@ -8304,12 +8925,14 @@ function bindAlbumItems(this_) {
 	const lis = this_.dom.albumList.getElementsByTagName("li");
 	const items = this_.arg.album;
 	let i;
+	this_.dom.albumFirstLi = lis[0] || null;
+	this_.dom.albumImages = this_.dom.albumList.getElementsByTagName("img");
 	for (i = 0; i < lis.length; i++) bindAlbumItem(this_, lis[i], items[i]);
 }
 
 /*相册缩略图懒加载：打开相册或运行时导入后，把 data-src 赋给 src*/
 function loadAlbumThumbs(instance) {
-	const imgs = instance.dom.photoalbum.getElementsByTagName("img");
+	const imgs = instance.dom.albumImages || instance.dom.photoalbum.getElementsByTagName("img");
 	let i;
 	let src;
 	for (i = 0; i < imgs.length; i++) {
@@ -8340,7 +8963,7 @@ function syncAlbumEntry(instance) {
 	const arg = instance.arg;
 	const dom = instance.dom;
 	const selectBox = dom.SelectBox;
-	const entries = selectBox.querySelectorAll(".shearphoto-selectimage,.shearphoto-photoloading,.shearphoto-camerasimage");
+	const entries = dom.selectEntries || selectBox.querySelectorAll(".shearphoto-selectimage,.shearphoto-photoloading,.shearphoto-camerasimage");
 	const albumEnabled = !!(arg.album.length && arg.albumShow);
 	let count = 0;
 	let i;
@@ -8357,37 +8980,67 @@ function syncAlbumEntry(instance) {
 
 /*当前断点是否允许拉伸截框: 移动端优先 mobileIsStretchCrop, "auto" 时跟随 isStretchCrop*/
 function resolveStretchCrop(arg) {
-	return resolveMobileSwitch(arg && arg.mobileUI, arg && arg.mobileIsStretchCrop, !arg || arg.isStretchCrop !== false);
+	return resolveMobileSwitch(arg.mobileUI, arg.mobileIsStretchCrop, arg.isStretchCrop !== false);
 }
 
-/*按当前断点同步 shearphoto-no-resize 类，控制 8 个拉伸手柄显隐*/
-function syncResizeHandleState(instance) {
-	const arg = instance && instance.arg,
-		form = arg && arg.form,
-		box = form && form.parentNode;
-	if (!box || !isString(box.className)) return;
-	toggleClass(box, "shearphoto-no-resize", !resolveStretchCrop(arg));
+/*当前断点是否需要生成 8 个拉伸手柄：放大镜模式始终不需要，其余按当前生效的拉伸开关判断*/
+function hasStretchHandles(arg) {
+	if (arg.mode === "magnifier") return false;
+	return resolveStretchCrop(arg);
 }
 
 /*按当前断点同步预览容器的圆形类名，跨断点时预览形状跟着切换*/
 function syncPreviewRoundState(instance) {
-	const arg = instance && instance.arg,
-		dom = instance && instance.preview && instance.preview.dom;
-	if (!arg || !dom || !isString(dom.className)) return;
-	dom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
+	syncPreviewRoundClass(instance._preview.dom, "shearphoto-preview", instance.arg);
 }
 
-/*按当前断点同步 shearphoto-crop-round 类：截框变圆/椭圆，四角手柄沿圆角边缘调整；圆角状态同时缓存给遮罩热路径*/
-function syncRoundCropState(instance) {
-	const arg = instance && instance.arg,
-		form = arg && arg.form,
-		box = form && form.parentNode;
-	let roundKey;
-	if (!box || !isString(box.className)) return;
-	roundKey = CropBox.round(arg) ? 1 : 0;
-	arg._spRound = roundKey;
-	toggleClass(box, "shearphoto-crop-round", !!roundKey);
+/*按当前断点同步截框类名与遮罩：crop-round 控制圆/椭圆截框并缓存给遮罩热路径*/
+function syncCropBoxState(instance) {
+	const arg = instance.arg,
+		box = arg.form.parentNode,
+		round = CropBox.round(arg);
+	arg._spRound = round ? 1 : 0;
+	toggleClass(box, "shearphoto-crop-round", round);
 	syncCropMaskGeometry(instance);
+}
+
+/*仅当前断点需要拉伸时创建 8 个手柄并绑定拉伸事件，不需要时彻底移除节点与事件*/
+function syncStretchHandles(instance) {
+	const arg = instance.arg;
+	const want = hasStretchHandles(arg);
+	if (instance._hasStretchHandles === want) return;
+	const to = arg.to;
+	if (want) {
+		const box = arg.form.parentNode;
+		const temp = document.createElement("div");
+		temp.innerHTML = buildStretchHandlesHTML(instance.idPrefix);
+		const keys = RESIZE_HANDLE_KEYS;
+		/*children 是活集合，appendChild 移出节点后会左移，先拷贝成静态数组再按顺序映射*/
+		const children = Array.from(temp.children);
+		const fragment = document.createDocumentFragment();
+		for (let i = 0; i < keys.length; i++) {
+			const node = children[i];
+			to[keys[i]] = node;
+			fragment.appendChild(node);
+		}
+		box.appendChild(fragment);
+		instance._hasStretchHandles = true;
+		applyCropHandleSize(arg);
+		instance.et();
+		return;
+	}
+	const handlers = instance.DivDownEVe;
+	if (instance.DomMoveEve || instance.DomUpEve) finishDrag(instance);
+	for (const key of Object.keys(to)) {
+		const node = to[key];
+		if (handlers[key]) instance.delEvent(node, { mousedown: handlers[key], touchstart: handlers[key] });
+		removeNode(node);
+		delete to[key];
+	}
+	instance.DivDownEVe = {};
+	const boxStyle = arg.form.parentNode.style;
+	for (let i = 0; i < CROP_HANDLE_STYLE_VARS.length; i++) boxStyle.removeProperty(CROP_HANDLE_STYLE_VARS[i]);
+	instance._hasStretchHandles = false;
 }
 
 /*只给比例、不给宽高时推导截框尺寸：沿用给定宽度，高度按比例换算；
@@ -8554,6 +9207,10 @@ const shearphotodefaults = {
 	/*保存静态图时特效与基准档裁剪顺序: crop-first(默认)=先裁基准档再加特效; effect-first=整张原图先加特效再裁基准档*/
 	effectCropOrder: EFFECT_CROP_ORDER_CROP_FIRST,
 	preview: [150],
+	/*工作模式: crop(默认)正常裁剪; magnifier 为商品主图放大镜模式*/
+	mode: "crop",
+	/*各模式主图与截框区域默认鼠标光标：值为 CSS cursor 字符串；空字符串表示不设置光标*/
+	cursor: { crop: "move", magnifier: "" },
 	/*右侧预览图来源: preview(默认)使用当前编辑预览图; original 优先使用原图*/
 	previewSource: "preview",
 	/*预览是否圆形显示；比例 1:1 时为正圆，其它比例显示为椭圆*/
@@ -8893,12 +9550,7 @@ const shearphotohtml5 = {
 		SetSrc: function(newsrc, ImgMain, domimg, previewSrc = newsrc) {
 			ImgMain.src = newsrc;
 			/*没有预览 DOM(如移动端关闭预览、跨断点重建中)时只换编辑区大图*/
-			if (!domimg) return;
-			const previewImgs = domimg[0];
-			const count = domimg[1];
-			for (let i = 0; i < count; i++) {
-				previewImgs[i].src = previewSrc;
-			}
+			setPreviewImageSources(domimg, previewSrc);
 		},
 		BOLBID: false,
 		/*当前显示特效结果对应的 Blob: 同一 Blob 复用 URL, 不重复解码*/
@@ -9186,6 +9838,7 @@ const shearphotosetrote = {
 
 /*预览几何缓存：样式值按数值比较，避免浮点字符串被浏览器序列化后反复判定变化而每帧重写*/
 function resetPreviewCaches(preview) {
+	if (preview.domimg) preview.domimg._src = false;
 	preview.isW = [];
 	preview.isH = [];
 	preview.clipW = [];
@@ -9215,6 +9868,41 @@ function resetPreviewState(preview) {
 	preview.arg = false;
 }
 
+/*批量设置预览图片 src 并同步缓存：预览渲染与 SetSrc 换图共用*/
+function setPreviewImageSources(domimg, src) {
+	let imgs;
+	let count;
+	let i;
+	if (!domimg) return;
+	imgs = domimg[0];
+	count = domimg[1];
+	for (i = 0; i < count; i++) imgs[i].src = src;
+	domimg._src = src;
+}
+
+/*清空预览图片节点：右侧预览关闭与外部预览图片释放共用，返回是否有改动*/
+function clearPreviewImageNodes(preview) {
+	const domimg = preview.domimg;
+	const imgs = domimg[0];
+	let changed = false;
+	let img;
+	let i;
+	/*即使节点已被外部置空，也要清掉图源缓存，避免下次同地址刷新被误判为未变化*/
+	domimg._src = false;
+	for (i = 0; i < imgs.length; i++) {
+		img = imgs[i];
+		if (img.src !== BLANK_IMAGE) {
+			img.src = BLANK_IMAGE;
+			changed = true;
+		}
+		if (img.style.cssText) {
+			img.style.cssText = "";
+			changed = true;
+		}
+	}
+	return changed;
+}
+
 /*预览高频刷新：按数组缓存比较像素值，只在值变化时写 DOM 并回写缓存*/
 function previewSetPx(cache, index, node, prop, value) {
 	if (!node || cache[index] === value) return false;
@@ -9240,9 +9928,8 @@ function previewApplyRotate(main, img, styleR, R, pro) {
 	img.style[styleR] = main.SetRote.run(img, styleR, R[0], `translate(${SL},${SL})`);
 }
 
-/*预览参数对象: 拖动与重绘共用同一份引用, 避免每帧新建; TF 控制是否重算图片尺寸*/
-function previewStateFor(instance, TF) {
-	const state = instance._previewArg || (instance._previewArg = {});
+/*向预览参数对象写入当前几何：右侧预览与外部预览共用，TF 控制是否重算图片尺寸*/
+function writePreviewState(state, instance, TF) {
 	state.left = instance.ImgDomL;
 	state.top = instance.ImgDomT;
 	state.formAllW = instance.formAllW;
@@ -9255,14 +9942,101 @@ function previewStateFor(instance, TF) {
 	return state;
 }
 
+/*右侧预览参数对象: 拖动与重绘共用同一份引用, 避免每帧新建*/
+function previewStateFor(instance, TF) {
+	return writePreviewState(instance._previewArg || (instance._previewArg = {}), instance, TF);
+}
+
+/*写入预览图源与旋转状态：右侧预览重建与外部预览刷新共用*/
+function applyPreviewContentState(state, instance, sourceMode, imageSource, rotation) {
+	let rotate;
+	state.imgUrl = previewDisplayUrl(instance, imageSource, sourceMode);
+	if (rotation) {
+		state.styleR = rotation.styleR;
+		state.R = rotation.R;
+	} else {
+		rotate = instance.rotate;
+		if (rotate && instance.transform) {
+			state.styleR = instance.transform;
+			state.R = [`rotate(${rotate}deg)`, StageGeometry.rotateSlate(instance.ImgWidth, instance.ImgHeight, rotate)];
+		}
+	}
+	return state;
+}
+
+/*单个预览格子 HTML：右侧预览使用，格子与裁剪层均用 div，不用 a/span*/
+function previewTileMarkup(width, height) {
+	return `<div class="${PREVIEW_TILE_CLASS}" style="width:${width}px;height:${height}px;background-color: #F5F5F5;border: var(--shearphoto-preview-border, 2px) solid #F5F5F5;"><div class="${PREVIEW_CLIP_CLASS}" style="position:absolute;left:0;top:0;width:${width}px;height:${height}px;overflow:hidden;display:block;line-height:0;font-size:0;"><img src="${BLANK_IMAGE}"/></div></div>`;
+}
+
+/*预览格子渲染：按传入 sizes 与状态更新裁切层、图片位置、旋转与尺寸；右侧与外部预览共用*/
+function renderPreviewNodes(preview, main, arg, sizes, state) {
+	const domimg = preview.domimg;
+	const domimgA = domimg[0];
+	const clipNodes = preview._clipNodes;
+	const leng = domimg[1];
+	const clipWCache = preview.clipW;
+	const clipHCache = preview.clipH;
+	const clipLCache = preview.clipL;
+	const clipTCache = preview.clipT;
+	const offLCache = preview.offL;
+	const offTCache = preview.offT;
+	const clipRoot = !!preview.clipRoot;
+	const left = state.left;
+	const top = state.top;
+	const hasLeft = !isBoolean(left);
+	const formAllW = state.formAllW;
+	const formAllH = state.formAllH;
+	const imgUrl = state.imgUrl;
+	const TF = state.TF;
+	const styleR = state.styleR;
+	const R = state.R;
+	const HTML3D = state.HTML3D;
+	const setSrc = !isBoolean(imgUrl);
+	const srcChanged = setSrc && domimg._src !== imgUrl;
+	const setRotate = !isBoolean(R);
+	const borderWidth = borderWidthOf(arg);
+	const leftBorder = hasLeft ? left + borderWidth : 0;
+	const topBorder = hasLeft ? top + borderWidth : 0;
+	if (srcChanged) setPreviewImageSources(domimg, imgUrl);
+	for (let i = 0; i < leng; i++) {
+		const previewItem = sizes[i];
+		const domimgi = domimgA[i];
+		/*contain: 按预览框与截框宽高的较小比例缩放, 完整显示截框范围; 多出的空间上下左右居中*/
+		const pro = Math.min(previewItem[0] / formAllW, previewItem[1] / formAllH);
+		const clip = clipNodes[i],
+			clipW = formAllW * pro,
+			clipH = formAllH * pro,
+			clipL = (previewItem[0] - clipW) / 2,
+			clipT = (previewItem[1] - clipH) / 2;
+		if (clip) {
+			previewSetPx(clipWCache, i, clip, "width", clipW);
+			previewSetPx(clipHCache, i, clip, "height", clipH);
+			previewSetPx(clipLCache, i, clip, "left", clipL);
+			previewSetPx(clipTCache, i, clip, "top", clipT);
+		}
+		if (hasLeft) {
+			const offL = leftBorder * pro + (clipRoot ? clipL : 0);
+			const offT = topBorder * pro + (clipRoot ? clipT : 0);
+			if (offLCache[i] !== offL || offTCache[i] !== offT) {
+				HTML3D.setLT(domimgi, offL + "px", offT + "px");
+				offLCache[i] = offL;
+				offTCache[i] = offT;
+			}
+		}
+		/*先写旋转再算尺寸：旋转必须排在平移修正之前，否则重建预览时 quarter-turn 平移会留在 rotate 前导致预览错位*/
+		if (setRotate) previewApplyRotate(main, domimgi, styleR, R, pro);
+		if (TF) previewApplySize(preview, main, domimgi, preview.WH, pro, i);
+	}
+}
+
 const shearphotopreview = {
 		run: function(arg, thisMain) {
 			if (!hasPreviewBase(arg.preview)) return;
 			resetPreviewCaches(this);
-			const leng = arg.preview.length,
-				srcDefault = BLANK_IMAGE;
+			const leng = arg.preview.length;
 			const previewDom = document.createElement("div");
-			previewDom.className = withRoundClass("shearphoto-preview", CropBox.previewRound(arg));
+			syncPreviewRoundClass(previewDom, "shearphoto-preview", arg);
 			previewDom.style.display = "none";
 			previewDom.style.marginLeft = PREVIEW_MARGIN + "px";
 			/*排列方式与间隔固定，只在创建时写一次；后续布局只更新宽高*/
@@ -9275,15 +10049,15 @@ const shearphotopreview = {
 			for (let i = 0; i < leng; i++) {
 				/*裁切层按截框比例居中：预览框是正方形时，长方形截框上下或左右留出等宽背景；
 				   白边框宽度走 CSS 变量: 桌面 2px, 移动端 1px, 排列占位按同一宽度计算*/
-				HTML += `<a href="javascript:;" style="width:${arg.preview[i][0]}px;height:${arg.preview[i][1]}px;background-color: #F5F5F5;border: var(--shearphoto-preview-border, 2px) solid #F5F5F5;"><span style="position:absolute;left:0;top:0;width:${arg.preview[i][0]}px;height:${arg.preview[i][1]}px;overflow:hidden;display:block;line-height:0;font-size:0;"><img src="${srcDefault}"/></span></a>`;
+				HTML += previewTileMarkup(arg.preview[i][0], arg.preview[i][1]);
 			}
 			this.dom = previewDom;
 			this.dom.innerHTML = HTML;
 			this.dom.parentNode.style.width = arg.scopeWidth + "px";
 			const imgNodes = this.dom.getElementsByTagName("img");
-			const tileNodes = this.dom.getElementsByTagName("a");
+			const tileNodes = this.dom.querySelectorAll(PREVIEW_TILE_SELECTOR);
 			/*裁切层与图片节点一起缓存，布局时直接复用*/
-			const clipNodes = this.dom.getElementsByTagName("span");
+			const clipNodes = this.dom.querySelectorAll(PREVIEW_CLIP_SELECTOR);
 			/*预览节点与参数缓存到预览实例，共享 handle/close_ 方法直接复用，不再每次重建闭包*/
 			this._arg = arg;
 			this._main = thisMain;
@@ -9304,77 +10078,17 @@ const shearphotopreview = {
 			}
 			const arg = this._arg;
 			True && this.open_(arg);
-			const main = this._main;
-			const domimgA = this.domimg[0];
-			const clipNodes = this._clipNodes;
-			const leng = this.domimg[1];
-			const previewSizes = arg.preview;
-			const clipWCache = this.clipW;
-			const clipHCache = this.clipH;
-			const clipLCache = this.clipL;
-			const clipTCache = this.clipT;
-			const offLCache = this.offL;
-			const offTCache = this.offT;
-			const left = state.left;
-			const top = state.top;
-			const hasLeft = !isBoolean(left);
-			const formAllW = state.formAllW;
-			const formAllH = state.formAllH;
-			const imgUrl = state.imgUrl;
-			const TF = state.TF;
-			const styleR = state.styleR;
-			const R = state.R;
-			const HTML3D = state.HTML3D;
-			const setSrc = !isBoolean(imgUrl);
-			const setRotate = !isBoolean(R);
-			const borderWidth = borderWidthOf(arg);
-			const leftBorder = hasLeft ? left + borderWidth : 0;
-			const topBorder = hasLeft ? top + borderWidth : 0;
-			for (let i = 0; i < leng; i++) {
-				const previewItem = previewSizes[i];
-				const domimgi = domimgA[i];
-				/*contain: 按预览框与截框宽高的较小比例缩放, 完整显示截框范围; 多出的空间上下左右居中*/
-				const pro = Math.min(previewItem[0] / formAllW, previewItem[1] / formAllH);
-				const clip = clipNodes[i],
-					clipW = formAllW * pro,
-					clipH = formAllH * pro,
-					clipL = (previewItem[0] - clipW) / 2,
-					clipT = (previewItem[1] - clipH) / 2;
-				if (clip) {
-					previewSetPx(clipWCache, i, clip, "width", clipW);
-					previewSetPx(clipHCache, i, clip, "height", clipH);
-					previewSetPx(clipLCache, i, clip, "left", clipL);
-					previewSetPx(clipTCache, i, clip, "top", clipT);
-				}
-				if (hasLeft) {
-					const offL = leftBorder * pro;
-					const offT = topBorder * pro;
-					if (offLCache[i] !== offL || offTCache[i] !== offT) {
-						HTML3D.setLT(domimgi, offL + "px", offT + "px");
-						offLCache[i] = offL;
-						offTCache[i] = offT;
-					}
-				}
-				if (setSrc) domimgi.src = imgUrl;
-				/*先写旋转再算尺寸：旋转必须排在平移修正之前，否则重建预览时 quarter-turn 平移会留在 rotate 前导致预览错位*/
-				if (setRotate) previewApplyRotate(main, domimgi, styleR, R, pro);
-				if (TF) previewApplySize(this, main, domimgi, this.WH, pro, i);
-			}
+			renderPreviewNodes(this, this._main, arg, arg.preview, state);
 		},
 		close_: function() {
 			const arg = this._arg || this.arg;
 			const domimg = this.domimg;
 			const liveDom = !!(this.dom && domimg && this._arg);
 			let widthValue;
-			let domimgi;
 			if (!arg) return;
 			widthValue = arg.scopeWidth + "px";
 			if (liveDom) {
-				for (let i = 0; i < domimg[1]; i++) {
-					domimgi = domimg[0][i];
-					domimgi.src = BLANK_IMAGE;
-					domimgi.style.cssText = "";
-				}
+				clearPreviewImageNodes(this);
 				this.dom.style.display = "none";
 			}
 			resetPreviewCaches(this);
@@ -9384,7 +10098,7 @@ const shearphotopreview = {
 			}
 			if (!liveDom && arg.Shearbar) {
 				arg.Shearbar.style.width = widthValue;
-				syncShearbarCompact(arg.Shearbar, arg.scopeWidth);
+				syncShearbarCompact(arg.Shearbar, arg.scopeWidth, arg._spInstance);
 			}
 			syncEffectsDisplay(arg, false);
 			if (arg._spInstance) arg._spInstance.syncEffectsLayout();
@@ -9422,21 +10136,23 @@ const shearphotopreview = {
 			if (arg.Shearbar) {
 				barWidth = efffwidth + scopeWidth;
 				arg.Shearbar.style.width = barWidth + "px";
-				syncShearbarCompact(arg.Shearbar, barWidth);
+				syncShearbarCompact(arg.Shearbar, barWidth, arg._spInstance);
 			}
 		}
 	};
 
 /*--------------------------DOM 组装(buildDOM 拆分)开始-------------------------------------------------------------------------------*/
-/*按实例前缀查询插件节点, 返回 dom 引用表; wrap 已挂载后调用*/
-function queryDom(p) {
+/*按实例前缀查询插件节点, 返回 dom 引用表; wrap 已挂载后调用。放大镜模式不生成 8 个拉伸手柄*/
+function queryDom(p, noHandles) {
 	const q = function(name) {
 		return document.getElementById(p + name);
 	};
 	const to = {};
-	for (let i = 0; i < RESIZE_HANDLE_KEYS.length; i++) {
-		const name = RESIZE_HANDLE_KEYS[i];
-		to[name] = q(name);
+	if (!noHandles) {
+		for (let i = 0; i < RESIZE_HANDLE_KEYS.length; i++) {
+			const name = RESIZE_HANDLE_KEYS[i];
+			to[name] = q(name);
+		}
 	}
 	const dom = {
 		root: q("root"),
@@ -9477,6 +10193,12 @@ function queryDom(p) {
 	dom.albumList = dom.photoalbum.getElementsByTagName("ul")[0];
 	dom.albumTitle = dom.photoalbum.getElementsByTagName("h1")[0];
 	dom.albumEntryText = dom.PhotoLoading.getElementsByTagName("span")[0];
+	dom.albumFirstLi = dom.albumList.getElementsByTagName("li")[0] || null;
+	dom.albumImages = dom.albumList.getElementsByTagName("img");
+	dom.selectImageText = dom.selectImage.getElementsByTagName("span")[0] || null;
+	dom.camerasText = dom.camerasImage.getElementsByTagName("span")[0] || null;
+	dom.upfileInput = dom.selectImage.getElementsByTagName("input")[0] || null;
+	dom.selectEntries = [dom.selectImage, dom.PhotoLoading, dom.camerasImage];
 	return dom;
 }
 
@@ -9601,6 +10323,15 @@ function applyCropBorder(arg) {
 	formStyle.border = `${arg.cropBorder}px  ${arg.cropBorderStyle}  ${arg.cropBorderColor}`;
 }
 
+/*拉伸手柄尺寸 CSS 变量名统一一份，写入与移除共用*/
+const CROP_HANDLE_STYLE_VARS = [
+	"--shearphoto-handle-width",
+	"--shearphoto-handle-height",
+	"--shearphoto-handle-x",
+	"--shearphoto-handle-y",
+	"--shearphoto-handle-round-radius"
+];
+
 /*拉伸手柄宽高：写 CSS 变量，偏移按外框一半计算，保证宽高不等时手柄中心仍压在截框角/边线上；
   圆形截框下圆角半径按含 1px 描边的外框短边一半计算，保证四角和上下左右中点都是圆形/胶囊形*/
 function applyCropHandleSize(arg) {
@@ -9608,18 +10339,19 @@ function applyCropHandleSize(arg) {
 	const style = arg.form.parentNode.style;
 	const width = size[0];
 	const height = size[1];
-	style.setProperty("--shearphoto-handle-width", width + "px");
-	style.setProperty("--shearphoto-handle-height", height + "px");
-	style.setProperty("--shearphoto-handle-x", -(width / 2 + CROP_HANDLE_BORDER) + "px");
-	style.setProperty("--shearphoto-handle-y", -(height / 2 + CROP_HANDLE_BORDER) + "px");
-	style.setProperty("--shearphoto-handle-round-radius", Math.min(width, height) / 2 + CROP_HANDLE_BORDER + "px");
+	const vars = CROP_HANDLE_STYLE_VARS;
+	style.setProperty(vars[0], width + "px");
+	style.setProperty(vars[1], height + "px");
+	style.setProperty(vars[2], -(width / 2 + CROP_HANDLE_BORDER) + "px");
+	style.setProperty(vars[3], -(height / 2 + CROP_HANDLE_BORDER) + "px");
+	style.setProperty(vars[4], Math.min(width, height) / 2 + CROP_HANDLE_BORDER + "px");
 }
 
 /*把常用节点与样式引用挂到 arg, 关闭特效时移除特效栏; 必须在 this.dom 赋值之后调用*/
 function applyArgShortcuts(arg, dom, effectsOn) {
 	/*四个入口文案节点统一走 applyLangText: 默认文案挂语言包标记, 自定义文案清标记并保留用户文本*/
-	applyLangText(dom.selectImage.getElementsByTagName("span")[0], "ui.pickImage", arg._selectImageTextIsDefault, arg.selectImageText);
-	applyLangText(dom.camerasImage.getElementsByTagName("span")[0], "ui.takePhoto", arg._cameraTextIsDefault, arg.cameraText);
+	applyLangText(dom.selectImageText || dom.selectImage.getElementsByTagName("span")[0], "ui.pickImage", arg._selectImageTextIsDefault, arg.selectImageText);
+	applyLangText(dom.camerasText || dom.camerasImage.getElementsByTagName("span")[0], "ui.takePhoto", arg._cameraTextIsDefault, arg.cameraText);
 	applyAlbumLangText(arg, dom);
 	for (let i = 0; i < ARG_DOM_FIELDS.length; i++) {
 		const field = ARG_DOM_FIELDS[i];
@@ -9637,7 +10369,9 @@ function applyArgShortcuts(arg, dom, effectsOn) {
 }
 /*销毁时摘掉插件写到用户配置对象上的 DOM 引用与特效节点索引，避免外部仍持有配置时拖住旧 DOM 和实例*/
 function effectLinksOf(effects) {
-	return effects && isFunction(effects.getElementsByTagName) ? effects.getElementsByTagName("a") : [];
+	if (!effects) return [];
+	if (!effects._spLinks && isFunction(effects.getElementsByTagName)) effects._spLinks = effects.getElementsByTagName("a");
+	return effects._spLinks || [];
 }
 
 function clearInstanceArgRefs(arg) {
@@ -9648,7 +10382,9 @@ function clearInstanceArgRefs(arg) {
 	/*特效宽度缓存的 widget 是真实 DOM 节点，销毁时必须一并摘掉，避免用户配置继续拖住旧节点*/
 	arg._spEffectsWidthWidget = false;
 	arg._spEffectsWidthState = "";
-	arg._spScopeLock = false;
+	arg._spScopeOriginal = false;
+	arg._spPreviewPercent = false;
+	arg._spPreviewPixels = false;
 	for (let i = 0; i < ARG_DOM_FIELDS.length; i++) {
 		arg[ARG_DOM_FIELDS[i]] = false;
 	}
@@ -9667,9 +10403,22 @@ function buildEffectsMarkup() {
 	return effectsHTML;
 }
 
+/*8 个拉伸手柄 HTML：初始化与跨断点需要拉伸时共用同一份结构*/
+function buildStretchHandlesHTML(p) {
+	return '<i class="shearphoto-handle shearphoto-h-br" id="' + p + 'BottomRight"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-tr" id="' + p + 'TopRight"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-bl" id="' + p + 'Bottomleft"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-tl" id="' + p + 'Topleft"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-tm" id="' + p + 'Topmiddle"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-lm" id="' + p + 'leftmiddle"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-rm" id="' + p + 'Rightmiddle"></i>' +
+		'<i class="shearphoto-handle shearphoto-h-bm" id="' + p + 'Bottommiddle"></i>';
+}
+
 /*插件主体 HTML: 只做字符串拼装, 返回值交给 buildDOM 写入 wrap*/
 function buildWidgetHTML(arg, p, effectsHTML, albumHTML, imageAccept) {
 	let html;
+	const handlesHTML = hasStretchHandles(arg) ? buildStretchHandlesHTML(p) : "";
 	html =
 		'<div class="shearphoto-loading" id="' + p + 'loading" data-shearphoto-lang="ui.loading">' + t("ui.loading") + '</div>' +
 		'<div class="shearphoto-root" id="' + p + 'root">' +
@@ -9709,18 +10458,11 @@ function buildWidgetHTML(arg, p, effectsHTML, albumHTML, imageAccept) {
 		'</a>' +
 		'</div>' +
 		'<div class="shearphoto-relat" id="' + p + 'relat">' +
-		'<div class="shearphoto-movebox' + (resolveStretchCrop(arg) === false ? ' shearphoto-no-resize' : '') + '">' +
+		'<div class="shearphoto-movebox">' +
 		'<div class="shearphoto-smallbox" id="' + p + 'smallbox">' +
 		'<svg class="shearphoto-dash" id="' + p + 'dashSvg" aria-hidden="true"><rect id="' + p + 'dashRect" x="0.5" y="0.5"></rect></svg>' +
 		'</div>' +
-		'<i class="shearphoto-handle shearphoto-h-br" id="' + p + 'BottomRight"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-tr" id="' + p + 'TopRight"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-bl" id="' + p + 'Bottomleft"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-tl" id="' + p + 'Topleft"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-tm" id="' + p + 'Topmiddle"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-lm" id="' + p + 'leftmiddle"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-rm" id="' + p + 'Rightmiddle"></i>' +
-		'<i class="shearphoto-handle shearphoto-h-bm" id="' + p + 'Bottommiddle"></i>' +
+		handlesHTML +
 		'</div>' +
 		'<img src="' + BLANK_IMAGE + '" class="shearphoto-bigimg" />' +
 		'</div>' +
@@ -9859,11 +10601,16 @@ function normalizeInitOptions(arg) {
 	} else if (arg.excludeImageTypes) {
 		arg.imageTypes = subtractImageTypes(arg.imageTypes === false ? DEFAULT_UP_TYPES : arg.imageTypes, arg.excludeImageTypes);
 	}
-	/*saveImgDimension 必填：数组长度决定上传数量，缺失或为空时直接报错，避免悄悄使用默认值*/
-	if ((isNumber(arg.saveImgDimension) && (!isFinite(arg.saveImgDimension) || arg.saveImgDimension < 0)) ||
+	arg.mode = normalizeLowerText(arg.mode) === "magnifier" ? "magnifier" : "crop";
+	/*saveImgDimension：裁剪模式必填；放大镜模式禁用保存，可省略，统一补 [0] 占位*/
+	if (arg.mode === "magnifier") {
+		if (arg.saveImgDimension == null) arg.saveImgDimension = [0];
+	} else if (
+		(isNumber(arg.saveImgDimension) && (!isFinite(arg.saveImgDimension) || arg.saveImgDimension < 0)) ||
 		(isString(arg.saveImgDimension) && arg.saveImgDimension.replace(RE_TRIM, "") === "") ||
 		(isArray(arg.saveImgDimension) && arg.saveImgDimension.length === 0) ||
-		(!isNumber(arg.saveImgDimension) && !isString(arg.saveImgDimension) && !isArray(arg.saveImgDimension))) {
+		(!isNumber(arg.saveImgDimension) && !isString(arg.saveImgDimension) && !isArray(arg.saveImgDimension))
+	) {
 		throw langError("error.init.saveImgDimension");
 	}
 	arg.saveImgDimension = normalizeSaveImgDimension(arg.saveImgDimension);
@@ -9873,12 +10620,12 @@ function normalizeInitOptions(arg) {
 	if (arg.baseTier !== "output" && arg.baseTier !== "native") arg.baseTier = defaults.baseTier;
 	/*特效与裁剪顺序: 只接受 crop-first / effect-first, 其它值回退 defaults.effectCropOrder*/
 	arg.effectCropOrder = normalizeEffectCropOrder(arg.effectCropOrder, defaults.effectCropOrder);
-	arg.saveImgQuality = normalizeQuality(arg.saveImgQuality);
+	arg.saveImgQuality = normalizeUnitRange(arg.saveImgQuality, defaults.saveImgQuality);
 	arg.selectImgSize = normalizePositiveNumber(arg.selectImgSize, "selectImgSize");
 	arg.proportional = normalizeProportional(arg.proportional);
 	arg.preview = normalizePreview(arg.preview);
 	/*mobilePreview: auto / true 跟随全局 preview; 未设置时用 defaults(默认 false, 关闭移动端预览); 其它值按移动端自己的预览配置解析*/
-	if (arg.mobilePreview === "auto" || arg.mobilePreview === true) {
+	if (isMobilePreviewAuto(arg.mobilePreview)) {
 		arg.mobilePreview = "auto";
 	} else if (arg.mobilePreview === null) {
 		arg.mobilePreview = defaults.mobilePreview;
@@ -9892,33 +10639,31 @@ function normalizeInitOptions(arg) {
 	arg.forceDevice = normalizeForceDevice(arg.forceDevice);
 	arg.cropBorder = normalizeBorder(arg.cropBorder);
 	arg.cropHandleSize = normalizeCropHandleSize(arg.cropHandleSize);
-	arg.maskBgOpacity = normalizeOpacity(arg.maskBgOpacity, "maskBgOpacity");
-	arg.maskBgColor = normalizeStringOption(arg.maskBgColor, "maskBgColor");
-	arg.cropBgColor = normalizeCropBgColor(arg.cropBgColor);
+	arg.maskBgOpacity = normalizeUnitRange(arg.maskBgOpacity, defaults.maskBgOpacity);
+	arg.maskBgColor = normalizeColorOption(arg.maskBgColor, "maskBgColor");
+	arg.cropBgColor = normalizeColorOption(arg.cropBgColor, "cropBgColor");
+	arg.cursor = isPlainObject(arg.cursor) ? arg.cursor : defaults.cursor;
 	arg.previewSource = normalizePreviewSource(arg.previewSource);
 	arg.cropBorderStyle = normalizeStringOption(arg.cropBorderStyle, "cropBorderStyle");
 	arg.cropBorderColor = normalizeStringOption(arg.cropBorderColor, "cropBorderColor");
 	/*编辑区尺寸只归一化一次; PC / 移动端四参数共用同一套 auto / 百分比 / 数字规则*/
-	arg.scopeWidth = normalizeScopeSize(arg.scopeWidth, "scopeWidth", true);
-	arg.scopeHeight = normalizeScopeSize(arg.scopeHeight, "scopeHeight", true);
-	arg.mobileScopeWidth = normalizeScopeSize(arg.mobileScopeWidth, "mobileScopeWidth", true);
-	arg.mobileScopeHeight = normalizeScopeSize(arg.mobileScopeHeight, "mobileScopeHeight", true);
+	arg.scopeWidth = normalizeScopeSize(arg.scopeWidth, "scopeWidth");
+	arg.scopeHeight = normalizeScopeSize(arg.scopeHeight, "scopeHeight");
+	arg.mobileScopeWidth = normalizeScopeSize(arg.mobileScopeWidth, "mobileScopeWidth");
+	arg.mobileScopeHeight = normalizeScopeSize(arg.mobileScopeHeight, "mobileScopeHeight");
 	/*特效栏宽度: auto 由内容自动撑开, 数字为像素, 百分比以容器宽度为基准*/
-	arg.effectsWidth = normalizeScopeSize(arg.effectsWidth, "effectsWidth", true);
+	arg.effectsWidth = normalizeScopeSize(arg.effectsWidth, "effectsWidth");
 	/*特效栏开关: PC 读 isEffects; 移动端 mobileIsEffects 为 auto 时跟随 isEffects*/
 	arg.isEffects = arg.isEffects !== false;
 	arg.mobileIsEffects = normalizeAutoBool(arg.mobileIsEffects, "auto");
 	/*记录原始尺寸，窗口变化时据此重新计算，避免百分比被反复解析成像素*/
 	if (arg._spBaseWidth === undefined) {
-		arg._spBaseWidth = arg.scopeWidth;
-		arg._spBaseHeight = arg.scopeHeight;
+		writeScopeDimensions(arg, arg.scopeWidth, arg.scopeHeight, arg.mobileScopeWidth, arg.mobileScopeHeight);
 		arg._spBasePreview = clonePreview(arg.preview);
 	}
 	/*视口尺寸一次 pass 只读一次, resolve / isMobile 共用*/
 	const viewportSize = readViewportSize();
 	const mobileLayout = isMobileLayout(arg, viewportSize);
-	const widthSetting = mobileLayout ? arg.mobileScopeWidth : arg.scopeWidth;
-	const heightSetting = mobileLayout ? arg.mobileScopeHeight : arg.scopeHeight;
 	/*容器宽度只读一次，避免重复触发样式计算：
 	  百分比/auto 宽度取容器可用布局宽度(clientWidth 口径, 不含滚动条、不被组件外框撑大)*/
 	containerWidth = getScopeContainerWidth(arg, null, mobileLayout);
@@ -9928,7 +10673,7 @@ function normalizeInitOptions(arg) {
 		clampEffectsWidth(resolveScopeValue(arg.effectsWidth, containerWidth), containerWidth);
 	/*初始选图界面没有特效区和预览区：宽高按容器宽度解析并收进容器宽度上限*/
 	const initialBase = containerWidth || readLayoutViewportWidth();
-	const initialSize = resolveScopeSize(widthSetting, heightSetting, initialBase, initialBase);
+	const initialSize = resolveResponsiveScopeSize(arg, mobileLayout, initialBase);
 	arg.scopeWidth = initialSize.width;
 	arg.scopeHeight = initialSize.height;
 	arg.mobileUI = mobileLayout;
@@ -9960,7 +10705,9 @@ function normalizeInitOptions(arg) {
 	arg.hideSaveAndAgain = !!arg.hideSaveAndAgain;
 	arg.hideRotateAndZoom = !!arg.hideRotateAndZoom;
 	arg.isStretchCrop = arg.isStretchCrop !== false;
-	arg.mobileIsStretchCrop = followsGlobal(arg.mobileIsStretchCrop) ? "auto" : arg.mobileIsStretchCrop !== false;
+	/*null 兼容旧写法 auto；其它非 true/false/auto 脏值回退默认 false，不能误判为开启*/
+	arg.mobileIsStretchCrop = arg.mobileIsStretchCrop === null ? "auto" :
+		normalizeAutoBool(arg.mobileIsStretchCrop, defaults.mobileIsStretchCrop);
 	arg.mobilePinch = arg.mobilePinch !== false;
 	arg.isExternalApiTip = !!arg.isExternalApiTip;
 	arg.roundCrop = !!arg.roundCrop;
@@ -10003,7 +10750,8 @@ function bindToolbar(instance) {
 			callUiApi(this_, method, arg1);
 		});
 	};
-	bindClick(dom.saveShear, this_.SendServer, arg.extraParams);
+	/*放大镜模式不绑定保存按钮，从 UI 入口就断开后端提交链路*/
+	if (arg.mode !== "magnifier") bindClick(dom.saveShear, this_.SendServer, arg.extraParams);
 	bindClick(dom.LeftRotate, this_.Rotate, "left");
 	bindClick(dom.RightRotate, this_.Rotate, "right");
 	bindClick(dom.ZoomOut, this_.Zoom, 1 / 1.2);
@@ -10024,9 +10772,9 @@ function createUploader(instance) {
 	let up;
 	let upfileInput;
 	/*直接从选图节点取 input, 不依赖 HTMLFormElement 命名属性, 避免部分 Safari 表单控件解析差异*/
-	upfileInput = dom.selectImage && dom.selectImage.getElementsByTagName
+	upfileInput = dom.upfileInput || (dom.selectImage && dom.selectImage.getElementsByTagName
 		? dom.selectImage.getElementsByTagName("input")[0]
-		: null;
+		: null);
 	up = instance.up = new window.shearphoto.frameUpImg({
 		upfile: upfileInput,
 		accept: getImageAccept(arg.imageTypes),
@@ -10358,7 +11106,9 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	instance.formAllH = CropBox.outer(H, instance.Mdouble);
 	setPreviewWH(instance, instance.artworkW, instance.artworkH);
 	instance.formParent = arg.form.offsetParent;
-	instance.et();
+	if (arg.mode === "magnifier") setMagnifierCropVisible(instance, false);
+	/*未生成拉伸手柄时不进入拉伸触点事件绑定*/
+	if (instance._hasStretchHandles !== false) instance.et();
 	resetCropHookState(instance);
 	/*初始布框会多次调用 MovePhoto, 先静默, 到 ResponsiveLayout 后再统一通知一次*/
 	instance._cropQuiet = true;
@@ -10368,7 +11118,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	/*记录当前预览图地址, 断点切换重建预览节点时直接复用, GIF / 特效后的地址也不会丢*/
 	instance._previewImgUrl = relatImgUrl;
 	/*预览 DOM 延迟到真正载图后创建; PC 用全局 preview, 移动端按 mobilePreview 覆盖后的配置解析*/
-	if (!instance.preview.dom) {
+	if (!instance._preview.dom) {
 		const mobileLayout = !!arg.mobileUI;
 		const previewBase = previewBaseFor(arg, mobileLayout);
 		if (hasPreviewBase(previewBase)) {
@@ -10379,18 +11129,22 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 				measureLayoutWidth(containerInfo, mobileLayout) : 0;
 			const previewLayoutWidth = layoutWidth > 0 ? layoutWidth :
 				getScopeContainerWidth(arg, previewWidget, mobileLayout, containerInfo);
-			const previewPixels = previewLayout({ preview: clonePreview(previewBase), mobileUI: mobileLayout },
-				previewLayoutWidth, arg.scopeHeight);
-			if (previewPixels.sizes.length > 0) arg.preview = previewPixels.sizes;
-			instance.preview.run(arg, instance);
+			/*复用预览像素缓存；只拷贝一份供本轮建 DOM，避免改到缓存结果*/
+			const previewPixels = previewPixelsCache(instance, previewBase, previewLayoutWidth);
+			if (previewPixels.length > 0) {
+				arg.preview = copyPreviewSizes(previewPixels);
+				instance._preview.run(arg, instance);
+			} else {
+				arg.preview = [];
+			}
 		} else {
 			arg.preview = [];
 		}
 		instance._previewBase = previewBase;
 	}
 	/*预览关闭时没有预览 DOM, 不调用 open_ 做中间态布局, 后续 ResponsiveLayout 统一同步宽度*/
-	if (instance.preview.dom) {
-		instance.preview.handle({
+	if (instance._preview.dom) {
+		instance._preview.handle({
 			left: false,
 			top: false,
 			formAllW: instance.formAllW,
@@ -10409,6 +11163,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	str.run({
 		to: new Array(arg.form),
 		form: instance.formParent,
+		cursor: resolveModeCursor(arg),
 		MoveWidth: instance.relatW,
 		MoveHeight: instance.relatH,
 		shifting: new Array(),
@@ -10442,6 +11197,8 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度；
 	  这里先保持静默，等 afterLoad 通过后再统一通知初始裁剪位置，避免 afterLoad 中止或重入时先弹出 cropChange*/
 	instance.ResponsiveLayout();
+	/*刷新后浏览器不会补发进入事件：尺寸就绪后恢复刷新前仍停在图片区内的放大镜位置*/
+	if (instance._magnifierHoverHandler) instance._magnifierHoverHandler.restore();
 	/*外部接口静默时先收起仍在显示的加载/等待提示，不误清显式 showTip 或 afterLoad 钩子新提示*/
 	if (tipMuted) dismissPendingTip(instance);
 	/*图片已在截图区显示: 此时触发 afterLoad, 只做通知; 钩子重入时跳过本轮后续通知与回调*/
@@ -10756,7 +11513,6 @@ class shearphoto {
 		this.selectionempty = function() {
 			if (selection && selection.rangeCount) selection.removeAllRanges();
 		};
-		this.MyAjax = new window.shearphoto.MyAjax();
 		/*每个实例独占 HTML5 / preview, 避免多实例共享状态*/
 		this.HTML5 = shearClone(window.shearphoto.prototype.HTML5);
 		this.HTML5._transform = this.transform;
@@ -10784,8 +11540,12 @@ class shearphoto {
 		this.HTML5.effectCache = new Map();
 		/*特效任务版本号：换图、重选、销毁时递增，丢弃旧图片的迟到结果*/
 		this.HTML5.effectToken = 0;
-		this.preview = shearClone(window.shearphoto.prototype.preview);
-		resetPreviewState(this.preview);
+		this._preview = shearClone(window.shearphoto.prototype._preview);
+		resetPreviewState(this._preview);
+		/*外部预览接口状态: 与右侧预览独立，右侧关闭不影响*/
+		this._extPreviews = false;
+		this._extVisibleCount = 0;
+		this._extViewCount = 0;
 	}
 	/*按当前旋转角度返回逻辑尺寸; 90 / 270 时同步写入旋转补偿平移*/
 	ImgRotateFun(W, H) {
@@ -10827,17 +11587,7 @@ class shearphoto {
 		let rotate;
 		syncSaveOffset(this);
 		arg === "left" ? this.rotate -= 90 : this.rotate += 90;
-		this.rotate = {
-			"-90": 270,
-			0: 0,
-			"-270": 90,
-			360: 0,
-			180: 180,
-			90: 90,
-			270: 270,
-			"-360": 0,
-			"-180": 180
-		}[this.rotate] || 0;
+		this.rotate = normalizeRotateAngle(this.rotate);
 		rotate = `rotate(${this.rotate}deg)`;
 		const IfRotate = this.rotate;
 		/*setinitial 内会刷新预览并触发钩子, 此时旋转样式还没写进 ImgMain, 0° 分支会量到旧 transform;
@@ -10851,13 +11601,7 @@ class shearphoto {
 		this._cropQuiet = cropQuietBefore;
 		this._previewQuiet = previewQuietBefore;
 		const SL = applyStageRotation(this, IfRotate, this.arg.ImgMain, rotate);
-		if (this._cropHookActive) notifyCropChange(this);
-		if (previewVisible(this.preview)) {
-			const state = previewStateFor(this, true);
-			state.styleR = this.transform;
-			state.R = [rotate, SL];
-			this.preview.handle(state);
-		}
+		this.refreshPreview(true, false, { styleR: this.transform, R: [rotate, SL] });
 	}
 	/*提示裁剪层按当前截图区位置和尺寸重新对齐，避免布局切换后提示走位*/
 	positionPoint(clip) {
@@ -11162,8 +11906,8 @@ class shearphoto {
 		this.ImgMainT = ImgMainT, this.ImgMainL = ImgMainL;
 		this.ImgDomL = ImgDomL, this.ImgDomT = ImgDomT;
 		HTML3D.setLT(ImgMain, ImgMainL + "px", ImgMainT + "px");
-		/*预览关闭且没有 cropChange 钩子时，拖动/拉伸逐帧不再进入预览刷新*/
-		if (this._cropHookActive || previewVisible(this.preview)) {
+		/*预览关闭且没有 cropChange/外部预览时，拖动/拉伸逐帧不再进入预览刷新*/
+		if (this._cropHookActive || previewVisible(this._preview) || hasVisibleExternalPreview(this)) {
 			this.refreshPreview(TF, false);
 		}
 	}
@@ -11280,20 +12024,18 @@ class shearphoto {
 		const arg = this.arg;
 		const boxW = this.relatW;
 		const boxH = this.relatH;
-		/*只有数组形式显式给了宽高才按配置预设重排；数字形式只改比例，沿用当前截框宽度*/
-		const presetMode = usePreset;
-		let preset;
-		let size = false;
+		let size;
 		let left;
 		let top;
-		if (!arg || !arg.form || !this.formParent || !(boxW > 0) || !(boxH > 0)) return false;
-		if (ratio > 0 || presetMode) {
-			if (presetMode) {
+		if (!arg.form || !this.formParent || !(boxW > 0) || !(boxH > 0)) return false;
+		if (ratio > 0 || usePreset) {
+			if (usePreset) {
 				/*百分比宽高按当前截图区宽度重算，数字宽高按原值；比例 > 0 时第三项不参与*/
 				size = resolvePresetCropSize(arg.proportional, this.BoxW || boxW, boxW, boxH, this.ImgWidth, this.ImgHeight, ratio, this.min);
 			} else {
 				/*数字形式只给了比例：沿用当前截框宽度，高度按比例推导*/
-				size = fitRatioCropSize(ratio, this.formAllW > 0 ? this.formAllW : safeParseFloat(arg.proportional[1]) || DEFAULT_CROP_WIDTH,
+				size = fitRatioCropSize(ratio, this.formAllW > 0 ? this.formAllW :
+					resolveProportionalSide(arg.proportional[1], this.BoxW || boxW, DEFAULT_CROP_WIDTH),
 					boxW, boxH, CropBox.minSide(this.min, this.Mdouble));
 			}
 			if (!size) return false;
@@ -11309,13 +12051,15 @@ class shearphoto {
 		return true;
 	}
 	SetProportional(pro) {
-		const explicitSize = isArray(pro);
 		let current;
 		let next;
 		let changed = false;
+		let tipMuted;
 		let i;
 		if (!this.arg || this._destroyed) return false;
-		this._cropRestore = false;
+		tipMuted = isApiTipMuted(this);
+		/*已载入图片时与其他编辑接口保持一致：保存中、完成界面或锁定时不再改截框；无图片时允许预配置*/
+		if (this.artworkW && this.artworkH && !this.canEdit(undefined, tipMuted)) return false;
 		current = this.arg.proportional;
 		next = normalizeProportional(pro, current);
 		/*原地改三项：比例、宽度、高度都与 init 里的 proportional 是同一份配置*/
@@ -11325,19 +12069,19 @@ class shearphoto {
 			changed = true;
 		}
 		if (!changed) return false;
+		this._cropRestore = false;
 		if (!this.runImgUrl) return true;
 		/*图片已载入时原地调整截框，避免来回切换比例时反复重载图片、页面猛抖*/
-		if (this.applyProportionalInPlace(next[0], explicitSize)) return true;
+		if (this.applyProportionalInPlace(next[0], isArray(pro))) return true;
 		const Type = this.HTML5.ImagesType,
 			this_ = this,
 			runImgUrl = this.runImgUrl,
-			tipMuted = isApiTipMuted(this),
 			reload = function() {
 				this_.reset(true);
 				this_.run(runImgUrl[0], runImgUrl[1], runImgUrl[2], undefined, tipMuted);
 				this_.HTML5.ImagesType = Type;
 			};
-		this.preview.close_();
+		this._preview.close_();
 		if (tipMuted) {
 			reload();
 		} else {
@@ -11346,36 +12090,48 @@ class shearphoto {
 		}
 		return true;
 	}
-	/*外部接口: 动态修改 scopeWidth / scopeHeight(像素)并锁定尺寸; 传 "auto" 解除锁定并恢复默认响应式尺寸*/
+	/*外部预览接口: 传配置创建/更新；传 delete 清除界面保留容器；hide/show 控制容器显隐*/
+	preview(options, action) {
+		if (!this.arg || this._destroyed) return false;
+		if (action !== undefined) return runExternalPreviewAction(this, options, action);
+		if (isString(options)) {
+			const command = resolveExternalPreviewAction(options);
+			const first = command && this._extPreviews ? this._extPreviews[0] : false;
+			return first ? applyExternalPreviewAction(first, this, command) : false;
+		}
+		if (!isPlainObject(options)) return false;
+		return createOrUpdateExternalPreview(this, options);
+	}
+	/*外部接口: 同时修改 scopeWidth / scopeHeight / mobileScopeWidth / mobileScopeHeight 四个尺寸配置；
+	  支持正数、百分比和 "auto"；传 false 解除覆盖并恢复首次覆盖前的原始配置*/
 	setScope(width, height) {
 		if (!this.arg || this._destroyed) return false;
 		const arg = this.arg;
-		if (normalizeLowerText(width) === "auto") {
+		if (width === false) {
 			if (height !== undefined) return false;
-			const locked = scopeLockedSize(arg);
-			if (locked) {
-				arg._spBaseWidth = locked.baseWidth;
-				arg._spBaseHeight = locked.baseHeight;
-				arg._spScopeLock = false;
-				/*解锁后交给统一响应式布局恢复原始配置并继续响应视口/容器变化*/
-				this.ResponsiveLayout();
+			const original = arg._spScopeOriginal;
+			if (!original) return true;
+			writeScopeDimensions(arg, original.scopeWidth, original.scopeHeight, original.mobileScopeWidth, original.mobileScopeHeight);
+			arg._spScopeOriginal = false;
+		} else {
+			const w = normalizeScopeValue(width);
+			const h = normalizeScopeValue(height);
+			if (w === false || h === false) return false;
+			const baseWidth = responsiveBaseWidth(arg, false);
+			const baseHeight = responsiveBaseHeight(arg, false);
+			/*四项配置已完全一致时不重复写入和重排，保持 setScope 幂等*/
+			if (baseWidth === w && baseHeight === h && arg.mobileScopeWidth === w && arg.mobileScopeHeight === h) return true;
+			if (!arg._spScopeOriginal) {
+				arg._spScopeOriginal = {
+					scopeWidth: baseWidth,
+					scopeHeight: baseHeight,
+					mobileScopeWidth: arg.mobileScopeWidth,
+					mobileScopeHeight: arg.mobileScopeHeight
+				};
 			}
-			return true;
+			writeScopeDimensions(arg, w, h, w, h);
 		}
-		const w = parseScopeDimension(width);
-		const h = parseScopeDimension(height);
-		if (!w || !h) return false;
-		const locked = scopeLockedSize(arg);
-		if (locked && locked.width === w && locked.height === h) return true;
-		arg._spScopeLock = {
-			width: w,
-			height: h,
-			baseWidth: locked ? locked.baseWidth : arg._spBaseWidth,
-			baseHeight: locked ? locked.baseHeight : arg._spBaseHeight
-		};
-		arg._spBaseWidth = w;
-		arg._spBaseHeight = h;
-		/*尺寸写入和 DOM/预览/特效栏/完成层刷新统一复用响应式布局*/
+		/*配置写入或恢复后统一交给响应式布局刷新 DOM、预览和完成层*/
 		this.ResponsiveLayout();
 		return true;
 	}
@@ -11865,20 +12621,6 @@ class shearphoto {
 		}
 		openImageSourceFor(this, options);
 	}
-	/*普通 URL 图片按 loadImgZip: 下载 → Blob → 前端压缩预览; 失败交给调用方回退直连*/
-	zipRemoteImage(url, type, success, fail) {
-		if (!isFunction(window.fetch)) {
-			fail();
-			return;
-		}
-		openImageSourceFor(this, {
-			source: url,
-			type: type,
-			direct: true,
-			success: success,
-			fail: fail
-		});
-	}
 	/*按地址导入 HEIC / HEIF: 下载与转码都交给统一入口, 转出的 PNG 再按普通图片走裁剪流程*/
 	loadHeicUrl(url, loadToken, SetPro, done, tipMuted) {
 		const this_ = this;
@@ -12075,7 +12817,8 @@ class shearphoto {
 		wrap.className = "shearphoto-widget";
 		wrap.innerHTML = html;
 		container.appendChild(wrap);
-		this.dom = queryDom(p);
+		this._hasStretchHandles = hasStretchHandles(arg);
+		this.dom = queryDom(p, !this._hasStretchHandles);
 		applyArgShortcuts(arg, this.dom, effectsOn);
 	}
 	bindUI() {
@@ -12125,8 +12868,9 @@ class shearphoto {
 		/*option 钩子或提前通过 on 订阅的 cropChange 监听器存在时才启用钩子计算*/
 		const cropListeners = this._events[EVENT_CROP_CHANGE];
 		this._cropHookActive = isFunction(arg.cropChange) || !!(cropListeners && cropListeners.length);
-		/*按参数与当前断点确定截框形状（圆形/矩形）*/
-		syncRoundCropState(this);
+		/*按参数与当前断点同步截框类名（手柄显隐/圆形）与遮罩*/
+		syncCropBoxState(this);
+		applyInstanceCursor(arg, resolveModeCursor(arg));
 		/*供预览/特效面板切换显示状态时回调，重新计算移动端宽度*/
 		arg._spInstance = this;
 		LIVE_INSTANCES.add(this);
@@ -12137,8 +12881,9 @@ class shearphoto {
 		const scopeparentNode = arg.scope.parentNode;
 		scopeparentNode.style.width = scopeparentNode.parentNode.style.width = arg.scopeWidth + "px";
 		applyCropBorder(arg);
-		applyCropHandleSize(arg);
-		this.preview.arg = arg;
+		/*未生成拉伸手柄时不写入手柄尺寸变量*/
+		if (this._hasStretchHandles !== false) applyCropHandleSize(arg);
+		this._preview.arg = arg;
 		/*工具条拉满整个插件宽度，旋转按钮分列滑条左右*/
 		arg.Shearbar.style.width = "100%";
 		arg.Shearbar.style.marginLeft = "0";
@@ -12151,6 +12896,17 @@ class shearphoto {
 				if (!(arg._spInstance && arg._spInstance._completed)) preventDefaultEvent(event);
 			}
 		});
+		if (arg.mode === "magnifier") {
+			const handler = new MagnifierHoverHandler(this);
+			this._magnifierHoverHandler = handler;
+			setMagnifierCropVisible(this, false);
+			/*截框仅作放大镜显示层，不拦截鼠标/触摸；触摸事件复用 bindPinch 已绑定的 scope 触摸监听*/
+			arg.form.parentNode.style.pointerEvents = "none";
+			arg.relat.style.touchAction = "none";
+			this.addEvent(arg.relat, { mouseenter: handler, mousemove: handler, mouseleave: handler });
+			/*窗口失焦、尺寸变化或刷新卸载时复用同一个 handler 隐藏/保存最后指针位置*/
+			this.addEvent(window, { blur: handler, resize: handler, pagehide: handler });
+		}
 		if (arg.Effects) {
 			const EffectsA = effectLinksOf(arg.Effects);
 			let EffectsAi;
@@ -12249,6 +13005,8 @@ class shearphoto {
 			}
 			this._spDesktopOuter = outer > 0 ? outer : containerWidth;
 		}
+		/*外部预览按 auto/百分比宽高随布局同步；未创建/隐藏/删除时不进入同步逻辑*/
+		if (hasVisibleExternalPreview(this)) syncVisibleExternalPreviewLayouts(this);
 		/*排版后重新量一次容器宽度作为基准：下一轮测量用的是同一套解析口径，尺寸没变时不会多余重排*/
 		this.updateResponsiveBaseline(this.measureResponsiveFrame());
 	}
@@ -12268,7 +13026,6 @@ class shearphoto {
 		let effectsWidth;
 		let effectsSetting;
 		let effectsMax;
-		let previewMax;
 		let previewPixels;
 		let previewAreaWidth;
 		let chromeWidth;
@@ -12277,20 +13034,14 @@ class shearphoto {
 		let size;
 		let previewSame = true;
 		if (!arg || !arg.scope || arg._spBaseWidth === undefined) return;
-		const lockedScope = scopeLockedSize(arg);
 		/*测量帧只建一次：视口、布局模式、容器布局实测、编辑态与容器宽度全部复用*/
 		const measure = frame || this.measureResponsiveFrame(containerWidth);
 		mobileLayout = measure.mobileLayout;
 		const widget = measure.widget;
 		const editing = measure.editing;
-		/*PC 用 scopeWidth/scopeHeight, 移动端用 mobileScopeWidth/mobileScopeHeight; setScope 锁定后统一使用锁定尺寸*/
-		if (lockedScope) {
-			baseWidth = lockedScope.width;
-			baseHeight = lockedScope.height;
-		} else {
-			baseWidth = measure.baseWidth;
-			baseHeight = responsiveBaseHeight(arg, mobileLayout);
-		}
+		/*PC 用 scopeWidth/scopeHeight, 移动端用 mobileScopeWidth/mobileScopeHeight*/
+		baseWidth = measure.baseWidth;
+		baseHeight = responsiveBaseHeight(arg, mobileLayout);
 		containerWidth = measure.width;
 		if (mobileLayout && widget) containerWidth = probeMobileHostWidth(arg, widget, containerWidth);
 		if (arg.mobileUI && !mobileLayout && widget) containerWidth = probeDesktopAutoWidth(this, arg, widget, containerWidth);
@@ -12312,8 +13063,6 @@ class shearphoto {
 			/*syncEffectsWidth 只在状态变化时写 class/变量：稳态下这里读宽度不会触发写后读的强制同步布局*/
 			arg._spEffectsWidth = clampEffectsWidth(measureEffectsWidth(arg, effectsShown), containerWidth);
 		}
-		/*预览单格白边框占用: 移动端 1pxx2, 桌面 2pxx2; 排列和占位宽度都按这个值算*/
-		const previewBorder = previewBorderWidth(mobileLayout);
 		/*当前布局没有预览配置时，预览不占布局宽度，也不做排列计算*/
 		previewBase = editing ? previewBaseFor(arg, mobileLayout) : false;
 		hasPreview = hasPreviewBase(previewBase);
@@ -12325,29 +13074,23 @@ class shearphoto {
 		if (hasPreview && previewPercentFlag(this, previewBase)) {
 			previewBaseWidth = measure.layoutWidth || containerWidth;
 		}
-		/*预览区单格宽高上限 = (基准宽度 - 特效区宽度) x PREVIEW_MAX_RATIO; 特效区关闭时按基准宽度算*/
-		previewMax = Math.max(0, (previewBaseWidth - effectsWidth) * PREVIEW_MAX_RATIO);
-		/*预览配置解析成像素并封顶，两个排版分支和迭代过程共用，避免重复解析百分比*/
-		previewPixels = hasPreview ? capPreviewSizes(copyPreviewSizes(previewPixelsCache(this, previewBase, previewBaseWidth).sizes), previewMax) : [];
+		/*预览配置解析成像素并封顶，两个排版分支和迭代过程共用，避免重复解析百分比；
+		  预览关闭时不计算上限也不解析预览配置*/
+		previewPixels = hasPreview ? capPreviewSizes(copyPreviewSizes(previewPixelsCache(this, previewBase, previewBaseWidth)), Math.max(0, (previewBaseWidth - effectsWidth) * PREVIEW_MAX_RATIO)) : [];
 		/*间隔只读一次: 截图区排版用 total, 移动端工具条占位直接复用 preview*/
-		gaps = pluginGaps(arg, this.preview.dom, effectsShown, hasPreview);
+		gaps = pluginGaps(arg, this._preview.dom, effectsShown, hasPreview);
 		chromeWidth = effectsWidth + gaps.total;
 		preview = hasPreview ? clonePreview(previewBase) : arg.preview;
 		const room = Math.max(0, containerWidth - chromeWidth);
-		if (lockedScope) {
-			/*setScope 锁定尺寸：宽高直接使用锁定值，不再按容器/视口缩放；预览只在剩余空间允许时缩排*/
-			size = { width: baseWidth, height: baseHeight };
-			if (editing && hasPreview) {
-				layout = fitPreviewBesideScope(previewPixels, baseWidth, baseHeight, room, previewBorder);
-				if (layout) preview = layout.sizes;
-			}
-		} else if (!editing) {
+		if (!editing) {
 			/*初始选图界面没有特效区和预览区：宽高取设定值与容器宽度的较小值*/
 			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, containerWidth);
 		} else if (!hasPreview) {
 			/*预览关闭：只按特效区宽度排版，不进入预览排列*/
 			size = resolveScopeSize(baseWidth, baseHeight, containerWidth, room);
 		} else {
+			/*预览单格白边框占用: 移动端 1pxx2, 桌面 2pxx2; 排列和占位宽度都按这个值算*/
+			const previewBorder = previewBorderWidth(mobileLayout);
 			/*截图区优先：先按设定宽高给截图区留够位置，预览等比缩小到剩余宽度；
 			   预览优先在一列里上下排，超过截图区高度才换到右侧新列*/
 			const wantWidth = resolveScopeValue(baseWidth, containerWidth);
@@ -12379,7 +13122,7 @@ class shearphoto {
 		}
 		/*移动端工具条只在特效区和截图区之间居中：记下预览区实际占位（含间隔）；
 		   预览未显示时不补占位，工具条跟随特效区 + 截图区居中*/
-		previewAreaWidth = hasPreview && layout && previewVisible(this.preview) ? layout.width + gaps.preview : 0;
+		previewAreaWidth = hasPreview && layout && previewVisible(this._preview) ? layout.width + gaps.preview : 0;
 		arg._spPreviewAreaWidth = previewAreaWidth;
 		/*视口宽度变化时百分比预览会重新解析，尺寸没变也要同步预览格子；预览关闭时跳过*/
 		if (hasPreview) {
@@ -12396,11 +13139,17 @@ class shearphoto {
 		}
 		if (size.width === arg.scopeWidth && size.height === arg.scopeHeight && mobileLayout === arg.mobileUI) {
 			if (!previewSame) {
-				/*仅预览尺寸随视口变化：只同步预览格子，不重排整张图*/
+				/*仅预览尺寸随视口变化：只同步预览格子，不重排整张图；节点重建时重算一轮布局*/
+				const oldPreviewDom = this._preview.dom;
 				arg.preview = preview;
+				syncPreviewDom(this, arg);
+				if (this._preview.dom && this._preview.dom !== oldPreviewDom) {
+					this.ResponsiveLayout(containerWidth, retry);
+					return;
+				}
 				this.syncPreviewSize(arg);
-				if (previewVisible(this.preview)) {
-					this.preview.open_(arg);
+				if (previewVisible(this._preview)) {
+					this._preview.open_(arg);
 				}
 			}
 			/*跨断点重建预览 DOM 时，上一轮在真正重排前就 return 了：
@@ -12433,11 +13182,11 @@ class shearphoto {
 		}
 		/*完成界面与初始选图界面不参与编辑态预览：完成层显示期间不断改视口（尤其跨断点）时，
 		  不能重建/打开预览 DOM, 否则会把已隐藏的特效栏和预览区重新显示出来*/
-		if (editing) {
-			const oldPreviewDom = this.preview.dom;
+		if (editing && (hasPreview || this._preview.dom)) {
+			const oldPreviewDom = this._preview.dom;
 			syncPreviewDom(this, arg);
 			/*预览 DOM 刚创建或重建：再算一次，把预览区的实际间隔也算进最大承载宽度*/
-			if (this.preview.dom && this.preview.dom !== oldPreviewDom) {
+			if (this._preview.dom && this._preview.dom !== oldPreviewDom) {
 				this.ResponsiveLayout(containerWidth, retry);
 				return;
 			}
@@ -12464,9 +13213,9 @@ class shearphoto {
 		} else if (arg.SelectBox && arg.SelectBox.parentNode !== arg.scope) {
 			arg.scope.insertBefore(arg.SelectBox, arg.relat);
 		}
-		/*跨断点后按移动端优先级重新切换拉伸手柄显隐和截框形状*/
-		syncResizeHandleState(this);
-		syncRoundCropState(this);
+		/*跨断点后按当前生效的拉伸开关增删拉伸手柄与事件，再同步截框形状*/
+		syncStretchHandles(this);
+		syncCropBoxState(this);
 		syncPreviewRoundState(this);
 	}
 	/*特效栏显示/隐藏后同步截图区圆角状态，移动端再按实际占用宽度重排*/
@@ -12505,10 +13254,10 @@ class shearphoto {
 		let previewShown;
 		applyScopeSize(this, arg.scopeWidth, arg.scopeHeight);
 		/*没载入图片、已点“重新选择”, 或当前布局没有预览配置时, 预览处于隐藏状态, resize 不能把它重新显示出来*/
-		previewShown = previewVisible(this.preview);
+		previewShown = previewVisible(this._preview);
 		if (previewShown) {
 			this.syncPreviewSize(arg);
-			this.preview.open_(arg);
+			this._preview.open_(arg);
 		} else {
 			/*无预览时外层宽度、工具条宽度统一交给工具条布局同步*/
 			syncShearbarWidth(arg, !!(arg.Effects && arg.Effects.style.display !== "none"));
@@ -12626,6 +13375,8 @@ class shearphoto {
 		const complete = this._completeNode;
 		if (!arg || !complete) return;
 		const scope = arg.scope;
+		/*跨断点后完成层也按预览圆形规则同步，保持与当前断点的 previewRound 一致*/
+		syncPreviewRoundClass(complete, "shearphoto-complete", arg);
 		/*完成层始终挂在截图区，跨断点后由响应式布局重新给截图区定尺寸*/
 		if (complete.parentNode !== scope) scope.insertBefore(complete, scope.childNodes[0]);
 		syncCompleteHeight(this);
@@ -12633,14 +13384,13 @@ class shearphoto {
 	}
 	/*按当前预览像素 pair 重设预览框，窗口收缩时预览不会超出可用宽度*/
 	syncPreviewSize(arg) {
-		const preview = this.preview;
+		const preview = this._preview;
 		const sizes = arg.preview;
 		let nodes;
 		let pair;
 		let i;
 		if (!preview.dom || !isArray(sizes)) return;
-		nodes = preview.tileNodes || preview.dom.getElementsByTagName("a");
-		if (!nodes.length) return;
+		nodes = preview.tileNodes || preview.dom.querySelectorAll(PREVIEW_TILE_SELECTOR);
 		for (i = 0; i < nodes.length && i < sizes.length; i++) {
 			pair = sizes[i];
 			const w = pair[0] + "px",
@@ -12652,29 +13402,35 @@ class shearphoto {
 		applyPreviewLayout(preview, arg);
 	}
 	/*按当前图片实际显示尺寸和截框位置重新渲染预览：
-	   裁剪钩子和右侧预览共用同一套刷新入口，预览关闭时也照常触发钩子*/
-	refreshPreview(TF = true, syncWH = true) {
-		const preview = this.preview;
-		/*旋转/重排中间态整段静默，钩子与预览都由调用方在最终态统一补发*/
-		if (this._previewQuiet) return;
-		if (this._cropHookActive) notifyCropChange(this);
-		/*预览关闭（无 DOM 或已隐藏）时跳过后续参数读取与预览渲染*/
-		if (!previewVisible(preview)) return;
+	   裁剪钩子、右侧预览和外部预览共用同一套刷新入口；rotation 仅旋转后传入*/
+	refreshPreview(TF = true, syncWH = true, rotation) {
+		const preview = this._preview;
 		const arg = this.arg;
-		let style;
-		let width;
-		if (!arg) return;
-		if (!(this.formAllW > 0) || !(this.formAllH > 0)) return;
-		if (!isNumber(this.ImgDomL) || !isNumber(this.ImgDomT)) return;
-		if (syncWH) {
+		let rightVisible;
+		let extVisible;
+		let state;
+		/*旋转/重排中间态整段静默，钩子与预览都由调用方在最终态统一补发*/
+		if (!arg || this._previewQuiet) return;
+		/*先按共享状态判断外部预览是否需要跑：未创建/隐藏/删除都视为关闭*/
+		extVisible = hasVisibleExternalPreview(this);
+		/*没有钩子、右侧预览 DOM 未创建且外部预览关闭时，直接返回*/
+		if (!this._cropHookActive && !preview.dom && !extVisible) return;
+		rightVisible = previewVisible(preview);
+		if (this._cropHookActive) notifyCropChange(this);
+		/*右侧预览和外部预览都未开启时跳过后续参数读取与渲染*/
+		if (!rightVisible && !extVisible) return;
+		if (!previewCropGeometryReady(this)) return;
+		if (rightVisible) {
 			/*预览图按主图当前显示宽度映射：工作图可能被压缩/缩放，用原图尺寸会让预览画面和截框对不上*/
-			style = mainStyleOf(arg);
-			width = style ? safeParseFloat(style.width) : 0;
-			if (width > 0 && this.ImgScales > 0) {
-				setPreviewWH(this, Math.round(width), Math.max(1, Math.round(width / this.ImgScales)));
+			if (syncWH) syncPreviewWHFor(this, preview);
+			state = previewStateFor(this, TF);
+			if (rotation) {
+				state.styleR = rotation.styleR;
+				state.R = rotation.R;
 			}
+			preview.handle(state);
 		}
-		preview.handle(previewStateFor(this, TF));
+		if (extVisible) refreshVisibleExternalPreviews(this, TF, syncWH, rotation);
 	}
 	/*根据当前缩放比例还原缩放条滑块位置*/
 	restoreZoom(scale) {
@@ -12752,11 +13508,10 @@ class shearphoto {
 		this_.zoomEve = zoomCleanup;
 	}
 	PointerShape(Shape) {
-		this.arg.ScopeStyle.cursor = this.arg.FormStyle.cursor = Shape;
+		applyInstanceCursor(this.arg, Shape);
 	}
 	DelPointerShape() {
-		this.arg.ScopeStyle.cursor = "";
-		this.arg.FormStyle.cursor = "move";
+		applyInstanceCursor(this.arg, resolveModeCursor(this.arg));
 	}
 	/*提示内容切换：交替两个等价 keyframes 重新触发动画，避免读取布局强制重排*/
 	switchPoint(point) {
@@ -12784,9 +13539,11 @@ class shearphoto {
 			wasActive = !!(state && state.active);
 		if (state) {
 			state.active = false;
+			state.magnifierTouch = false;
 			cancelFrameRef(state, "raf");
 			state.last = null;
 		}
+		if (this._magnifierHoverHandler) this._magnifierHoverHandler.hide();
 		this.pinchActive = false;
 		if (this.MoveDiv) {
 			this.MoveDiv.pinchActive = false;
@@ -12796,8 +13553,15 @@ class shearphoto {
 	}
 	bindPinch() {
 		const this_ = this,
-			scope = this.arg.scope,
-			state = this.pinchState = {
+			arg = this.arg,
+			scope = arg.scope,
+			magnifier = arg.mode === "magnifier",
+			state = this.pinchState = magnifier ? {
+				active: false,
+				raf: 0,
+				last: null,
+				magnifierTouch: false
+			} : {
 				active: false,
 				dist: 0,
 				w: 0,
@@ -12809,10 +13573,13 @@ class shearphoto {
 				raf: 0,
 				last: null,
 				p0: { clientX: 0, clientY: 0 },
-				p1: { clientX: 0, clientY: 0 }
+				p1: { clientX: 0, clientY: 0 },
+				magnifierTouch: false
 			};
-		/*坐标对象与数组全程复用，避免高刷屏每个 touchmove 分配小对象*/
-		state.lastArr = [state.p0, state.p1];
+		if (!magnifier) {
+			/*坐标对象与数组全程复用，避免高刷屏每个 touchmove 分配小对象*/
+			state.lastArr = [state.p0, state.p1];
+		}
 		if (!scope || !scope.addEventListener) return;
 		function distance(touches) {
 			const dx = touches[0].clientX - touches[1].clientX,
@@ -12820,11 +13587,24 @@ class shearphoto {
 			return Math.sqrt(dx * dx + dy * dy) || 1;
 		}
 		function start(e) {
+			const touches = e.touches;
+			if (magnifier) {
+				/*只接管落在图片区内的单指触摸；多指出现时隐藏放大镜，不进入捏合事件逻辑*/
+				if (touches.length === 1 && arg.relat.contains(e.target)) {
+					state.magnifierTouch = true;
+					this_._magnifierHoverHandler.handleEvent(e);
+					return;
+				}
+				if (touches.length > 1) {
+					this_._magnifierHoverHandler.hide();
+				}
+				return;
+			}
 			/*保存期间不接管双指手势，避免修改截框并拦截页面滚动*/
 			if (this_._saving) return;
 			/*移动端关闭双指缩放后，不启动捏合手势，也不抢占页面触摸*/
 			if (this_.arg.mobilePinch === false && this_.arg.mobileUI) return;
-			if (!this_.formAllW || !e.touches || e.touches.length !== 2) return;
+			if (!this_.formAllW || !touches || touches.length !== 2) return;
 			preventDefaultEvent(e);
 			e.stopPropagation && e.stopPropagation();
 			/*双指开始前先结算上一路拖动还没执行的最后一帧，避免尺寸回跳*/
@@ -12837,7 +13617,7 @@ class shearphoto {
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = true;
 			state.active = true;
 			lockPageGesture();
-			state.dist = distance(e.touches);
+			state.dist = distance(touches);
 			state.w = this_.formAllW;
 			state.h = this_.formAllH;
 			state.cx = this_.formLeft + state.w / 2;
@@ -12903,10 +13683,18 @@ class shearphoto {
 			movePhotoStill(this_);
 		}
 		function move(e) {
-			if (!state.active || !e.touches || e.touches.length !== 2) {
+			const touches = e.touches;
+			if (magnifier) {
+				if (state.magnifierTouch) {
+					if (touches.length === 1) this_._magnifierHoverHandler.handleEvent(e);
+					else this_._magnifierHoverHandler.hide();
+				}
+				return;
+			}
+			if (!state.active || !touches || touches.length !== 2) {
 				/*单指拖动/拉伸时, 部分 WebView 会把 document 级 touchmove 当 passive,
 				  这里在 scope 上再兜底阻止一次页面滚动*/
-				if (e.touches && e.touches.length === 1 &&
+				if (touches && touches.length === 1 &&
 					(this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve))) {
 					preventDefaultEvent(e);
 				}
@@ -12914,10 +13702,10 @@ class shearphoto {
 			}
 			preventDefaultEvent(e);
 			/*只记录最新坐标, 每帧最多更新一次 DOM, 降低高刷屏上的重排次数*/
-			state.p0.clientX = e.touches[0].clientX;
-			state.p0.clientY = e.touches[0].clientY;
-			state.p1.clientX = e.touches[1].clientX;
-			state.p1.clientY = e.touches[1].clientY;
+			state.p0.clientX = touches[0].clientX;
+			state.p0.clientY = touches[0].clientY;
+			state.p1.clientX = touches[1].clientX;
+			state.p1.clientY = touches[1].clientY;
 			state.last = state.lastArr;
 			if (state.raf) return;
 			if (!requestFrame) {
@@ -12934,6 +13722,10 @@ class shearphoto {
 			if (state.active && touches) apply(touches);
 		}
 		function end(e) {
+			if (magnifier) {
+				if (state.magnifierTouch) this_._magnifierHoverHandler.hide();
+				return;
+			}
 			/*手指离开前把最后一帧坐标补上，避免松手时停在上一帧*/
 			cancelFrameRef(state, "raf");
 			if (state.last && state.active) {
@@ -12952,16 +13744,20 @@ class shearphoto {
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) finishDrag(this_.MoveDiv);
 			if (!hadDrag && isFunction(this_.arg.UpFun)) this_.arg.UpFun();
 		}
-		/*触摸开始必须捕获且非被动, 双指才能抢在页面缩放前拦截; touchmove 必须 passive:false, 否则 iOS 会忽略 preventDefault*/
-		this_.addEvent(scope, {
+		/*触摸开始必须捕获且非被动, touchmove 必须 passive:false, 否则 iOS 会忽略 preventDefault*/
+		const touchEvents = {
 			touchstart: [start, { capture: true, passive: false }],
 			touchmove: [move, { passive: false }],
 			touchend: end,
-			touchcancel: end,
+			touchcancel: end
+		};
+		/*放大镜模式不绑定双指捏合手势事件，仅保留单指放大镜触摸*/
+		if (!magnifier) {
 			/*未载图时也要拦截，否则双指捏合会把整个页面缩放、布局错乱*/
-			gesturestart: [preventDefaultEvent, { passive: false }],
-			gesturechange: [preventDefaultEvent, { passive: false }]
-		});
+			touchEvents.gesturestart = [preventDefaultEvent, { passive: false }];
+			touchEvents.gesturechange = [preventDefaultEvent, { passive: false }];
+		}
+		this_.addEvent(scope, touchEvents);
 	}
 	addEvent(obj, evetype, fun, options) {
 		on(obj, evetype, fun, options, this._domEvents);
@@ -13013,7 +13809,7 @@ class shearphoto {
 		this.arg.ImgMain.style.cssText = "";
 		this.arg = this.formW = this.formH = this.formAllW = this.formAllH = this.formParent = this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = this.BoxW = this.BoxH = this.cropBorder = this.Mdouble = this.ImgScales = this.min = this.formLeft = this.formTop = this.relatL = this.relatT = this.relatW = this.relatH = this.saveL = this.ImgOWidth = this.ImgOHeight = this.saveT = this.HTML5.lock = false;
 		this.rotate = this.ImgMainT = this.ImgDomT = this.ImgMainL = this.ImgDomL = 0;
-		resetPreviewCaches(this.preview);
+		resetPreviewCaches(this._preview);
 	}
 	/*统一上报载入 / 保存错误；未配置 fail 钩子时不构造错误对象；钩子异常不会影响插件自身流程*/
 	emitError(type, code, message, detail) {
@@ -13049,7 +13845,7 @@ class shearphoto {
 		this._saveToken = this._saveToken + 1;
 		cancelFrameRef(this, "_saveRaf");
 		this.endSaving();
-		if (isFunction(this.MyAjax.abort)) {
+		if (this.MyAjax && isFunction(this.MyAjax.abort)) {
 			this.MyAjax.abort();
 		}
 	}
@@ -13165,7 +13961,7 @@ class shearphoto {
 		if (opt.save) this.cancelSave();
 		if (opt.camera) this.closeCamera();
 		if (opt.complete) this.clearComplete();
-		if (opt.preview || opt.fail) this.preview.close_();
+		if (opt.preview || opt.fail) this._preview.close_();
 		if (opt.effectsReturn || opt.effect || opt.fail) html5.EffectsReturn();
 		if (opt.effect || opt.fail) {
 			if (html5.BOLBIDBlob) releaseBlobUrl(html5);
@@ -13196,6 +13992,12 @@ class shearphoto {
 		}
 		if (opt.image || opt.fail) html5.Images = false;
 		if (opt.fail) this.runImgUrl = false;
+		/*图片、原图/GIF 或源地址释放后同步清空外部预览图片，容器与预览壳保留；未创建或已删除时跳过*/
+		if (this._extViewCount > 0 && (opt.fields || opt.fail || opt.image || opt.editing || opt.gif || opt.blob || opt.origin)) {
+			for (let i = 0; i < this._extPreviews.length; i++) {
+				if (this._extPreviews[i].view) clearExternalPreviewImage(this._extPreviews[i]);
+			}
+		}
 		if (opt.drag) {
 			this.cancelPinch();
 			releaseCropDrag(this);
@@ -13393,6 +14195,10 @@ class shearphoto {
 		LIVE_INSTANCES.delete(this);
 		/*事件钩子第一时间断开，后续清理即使异常也不保留用户回调引用*/
 		this._events = {};
+		if (this._magnifierHoverHandler) {
+			this._magnifierHoverHandler.cancel();
+			this._magnifierHoverHandler = false;
+		}
 		/*统一解绑实例登记的 DOM 监听，避免组件卸载后文档/窗口监听继续持有实例与回调*/
 		if (this._domEvents.length) {
 			const domEvents = this._domEvents;
@@ -13413,7 +14219,8 @@ class shearphoto {
 		const root = this.dom && this.dom.root;
 		let wrap;
 		this.cancelPinch();
-		this.preview.close_();
+		this._preview.close_();
+		destroyExternalPreview(this);
 		this.releaseMemory({ camera: true });
 		/*让未完成的特效任务失效，防止结果写回已销毁的实例*/
 		this.HTML5.effectToken++;
@@ -13457,7 +14264,7 @@ class shearphoto {
 			wrap = root.parentNode;
 			if (wrap && hasClass(wrap, "shearphoto-widget")) removeNode(wrap);
 		}
-		resetPreviewState(this.preview);
+		resetPreviewState(this._preview);
 		/*释放大图、选择器、拖拽组件和业务回调对 DOM 的引用*/
 		this.runImgUrl = false;
 		this._previewBase = false;
@@ -13499,23 +14306,14 @@ class shearphoto {
 		this.clearComplete();
 		/*完成层会盖住截图区并把截图区切回初始尺寸：先关闭编辑态遮罩，视口变化时不再计算旧截框*/
 		setCropMaskActive(this, false);
-		complete.className = withRoundClass("shearphoto-complete", CropBox.previewRound(arg));
+		syncPreviewRoundClass(complete, "shearphoto-complete", arg);
 		this._completeNode = complete;
 		this._completed = true;
 		widget = widgetOf(this);
 		/*桌面与移动端同一套：完成界面与初始选图界面同尺寸，挂载点统一在截图区*/
-		let initial;
-		const lockedScope = scopeLockedSize(arg);
-		if (lockedScope) {
-			/*锁定尺寸时不再读取容器宽度和解析响应式尺寸*/
-			initial = lockedScope;
-		} else {
-			const mobileLayout = !!arg.mobileUI;
-			const completeBaseWidth = responsiveBaseWidth(arg, mobileLayout);
-			const completeBaseHeight = responsiveBaseHeight(arg, mobileLayout);
-			const containerWidth = getScopeContainerWidth(arg, widget, mobileLayout) || readLayoutViewportWidth();
-			initial = resolveScopeSize(completeBaseWidth, completeBaseHeight, containerWidth, containerWidth);
-		}
+		const mobileLayout = !!arg.mobileUI;
+		const containerWidth = getScopeContainerWidth(arg, widget, mobileLayout) || readLayoutViewportWidth();
+		const initial = resolveResponsiveScopeSize(arg, mobileLayout, containerWidth);
 		/*完成界面与初始选图界面同尺寸；同步恢复隐藏的选图框尺寸，避免回到选图界面时按钮按旧宽度居中*/
 		applyScopeSize(this, initial.width, initial.height);
 		/*截图区尺寸已换，缓存的实际渲染尺寸失效*/
@@ -13553,7 +14351,7 @@ class shearphoto {
 		this._completeCard = card;
 		layoutCompleteImages(this);
 		completeA = complete.getElementsByTagName("a")[0];
-		this.preview.close_();
+		this._preview.close_();
 		on(completeA, "click", function() {
 			/*完成层只做展示; 关闭后统一交给 again 走重选清理链路(complete:true 会清理完成层)*/
 			callUiApi(this_, this_.again);
@@ -13575,6 +14373,7 @@ class shearphoto {
 	}
 	/*保存截图并提交到后端; uploadUrl 可选, 用于本次保存临时覆盖 init 里的接口地址*/
 	SendServer(postArgs, uploadUrl) {
+		if (this.arg && this.arg.mode === "magnifier") return;
 		const tipMuted = isApiTipMuted(this);
 		if (!this.canEdit("save", tipMuted)) return;
 		/*uploadUrl 可选; localSave 不需要后端, 上传地址在截图生成并触发 beforeSubmit 后再校验*/
@@ -13603,7 +14402,7 @@ window.shearphoto.defaults = shearphotodefaults;
 shearphoto.pluginUrl = shearphotodefaults.pluginUrl;
 shearphoto.prototype.HTML5 = shearphotohtml5;
 shearphoto.prototype.SetRote = shearphotosetrote;
-shearphoto.prototype.preview = shearphotopreview;
+shearphoto.prototype._preview = shearphotopreview;
 
 /*设备判断静态方法: 统一由 UA 模块提供; 模块未就绪时触发按需加载并返回 false / null, 需要立即获取准确结果前先 await loadUA()*/
 function uaEngine() {
@@ -14146,14 +14945,14 @@ class MoveDiv {
 	}
 	et() {
 		const to = this.arg.to;
-		const cursor = this.arg.cursor || "move";
+		const cursor = this.arg.cursor === undefined ? "move" : this.arg.cursor;
 		const reused = !!this.DivDownEVe;
 		const handler = this.DivDownEVe || (this.DivDownEVe = new MoveDivDownHandler(this));
 		for (let i = 0; i < to.length; i++) {
 			const node = to[i];
 			if (reused) this.delEvent(node, { mousedown: handler, touchstart: handler });
 			this.addEvent(node, { mousedown: handler, touchstart: handler });
-			node.style.cursor = cursor;
+			applyCursorStyle(node.style, cursor);
 		}
 	}
 	delDownEve() {
@@ -14515,11 +15314,6 @@ const CAMERA_SNAP_MAX = 1600;
 const CAMERA_PREVIEW_QUALITY = 0.85;
 /*打开流程被关闭/切后台打断时的错误码：插件层据此静默收尾，不重复弹错误提示*/
 const CAMERA_CANCEL_CODE = "cancelled";
-/*相机编码质量: 允许显式 0, 非法值回退 0.9*/
-function cameraEncodeQuality(value) {
-	const quality = safeParseFloat(value);
-	return isFinite(quality) ? clampRange(quality, 0, 1) : 0.9;
-}
 /*播放摄像头画面：个别移动端浏览器在元数据就绪前调用 play 会被拒绝，后续事件触发时允许重试*/
 function playVideoElement(video) {
 	try {
@@ -14696,7 +15490,8 @@ class Camera {
 		h = video.videoHeight;
 		if (!w || !h) return false;
 		/*默认限制最长边，避免按摄像头最高分辨率创建大画布拉高峰值内存；显式 snapMax:0 才不限制*/
-		max = this.options.snapMax === undefined ? CAMERA_SNAP_MAX : (safeParseFloat(this.options.snapMax) || 0);
+		max = this.options.snapMax === undefined ? CAMERA_SNAP_MAX : parseFiniteNumber(this.options.snapMax);
+		if (max === false || max < 0) max = CAMERA_SNAP_MAX;
 		scale = max > 0 ? Math.min(1, max / Math.max(w, h)) : 1;
 		cw = Math.round(w * scale);
 		ch = Math.round(h * scale);
@@ -14724,7 +15519,7 @@ class Camera {
 		const frame = this.snapshotCanvas();
 		if (!frame) return Promise.resolve(false);
 		const canvas = frame.canvas, width = frame.width, height = frame.height,
-			type = this.options.type || "image/jpeg", quality = cameraEncodeQuality(this.options.quality);
+			type = this.options.type || "image/jpeg", quality = normalizeUnitRange(this.options.quality, 0.9);
 		return new Promise(function(resolve, reject) {
 			canvasBlobCore(canvas, type, quality, true, function(blob) {
 				releaseCanvas(canvas);

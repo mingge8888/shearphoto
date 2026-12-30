@@ -43,7 +43,7 @@ shearphoto 3.0 是零依赖的浏览器端图片裁剪组件，覆盖桌面与�
 | **桌面 / 移动端** | 桌面支持鼠标拖动、截框拉伸和缩放条；移动端宽度 ≤ 760px 自动切换布局，支持双指缩放、单指拖动和八向拉伸。 |
 | **14 种特效** | 内置美肤、素描、复古、黑白等 14 种特效。 |
 | **本地处理** | 压缩、裁剪和特效均在浏览器本地完成；`localSave` 可脱离后端生成本地截图。 |
-| **商品图放大镜** | 用 `preview` 输出实时放大预览，配合拖动和 `Zoom` 查看商品细节；不需要保存时可隐藏保存按钮，作为纯展示组件使用。 |
+| **商品图放大镜** | 用 `mode: "magnifier"` 开启商品主图放大镜：鼠标移入显示截框并跟随鼠标，移出隐藏；配合 `preview` 输出实时放大预览，保存功能禁用，可隐藏保存按钮作为纯展示组件使用。 |
 | **完整能力** | 旋转、动态比例、即时预览、相册、拍照、多国语言切换、多实例和 Vue 3 封装。 |
 | **零依赖** | 不依赖 jQuery 或框架。 |
 
@@ -385,7 +385,7 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `container` | `string \| HTMLElement` | **必填** | 挂载容器，可传元素 id 或 DOM 对象；详细请看[container](#container) |
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / ua / worker / lang）；相对核心 JS 所在目录解析，也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 是否自动注入内置样式；默认无需再引入 CSS，页面已自行引入样式时传 `false` |
-| `lang` | `string` | `""` | 界面语言：可传语言代码 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`，或外挂语言包地址（相对路径如 `"./js/xx.mjs"` 按当前页面地址解析，`http(s)://...` 绝对地址原样加载）；`zh` 内置，其它语言代码按需加载对应语言包，加载失败 `init` 回退中文；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效；详细请看[多语言](#多语言) |
+| `lang` | `string` | `""` | 界面语言：可传语言代码 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`，或外挂语言包地址（相对路径如 `"./js/xx.mjs"` 按当前页面地址解析，`http(s)://...` 绝对地址原样加载）；`zh` 内置，其它语言代码按需加载对应语言包，加载失败 `init` 回退中文；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效；详细请看[多语言](#多语言)中的 [lang](#lang) |
 
 ### 上传与保存
 
@@ -406,9 +406,9 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `proportional` | `(number \| string)[]` | `[1, "35%", "35%"]` | `[宽高比, 截框初始宽, 截框初始高]`；宽/高可传 `"37%"` 表示截图区宽度的 37%，并随截图区宽度响应式变化；第一项为 `0` 表示自由比例，此时宽、高都生效；比例不为 `0` 时高度按宽度自动换算，第三项无效；详细请看[proportional](#proportional) |
 | `min` | `number` | `50` | 截框允许的最小尺寸 |
 | `max` | `number \| "auto"` | `"auto"` | 编辑工作图最大尺寸：数字表示最长边上限（不放大）；`"auto"` 表示在不超过截图区的前提下，等比放大或缩小到能取到的最大尺寸（小图会等比放大），并随视口 / 截图区变化自动调整 |
-| `isStretchCrop` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动 |
+| `isStretchCrop` | `boolean` | `true` | 是否允许拖动 8 个手柄拉伸截框；`false` 时 8 个拉伸手柄消失，截框只能整体拖动；移动端由 `mobileIsStretchCrop` 决定；跨 PC / 移动端断点时手柄按当前生效值动态创建或删除 |
 | `roundCrop` | `boolean` | `false` | 截框是否圆形显示；圆形时四角手柄会沿圆角/椭圆边缘调整位置（8 个拉伸手柄仍保留）；比例非 1:1 时显示为椭圆；只影响编辑界面，不影响 `previewRound` 的预览形状 |
-| `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | 8 个拉伸手柄的宽高（CSS 内容区像素，不含 1px 描边）；数字表示正方形，`[宽, 高]` 分别设置宽高；上/下中点横放，左/右中点自动竖放（宽高对调）；圆形截框下保持原宽高，圆角半径按含 1px 描边的外框短边一半计算（`min(宽, 高) / 2 + 1px`，正圆/胶囊形）；默认 `[8, 8]` |
+| `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | 8 个拉伸手柄的宽高（CSS 内容区像素，不含 1px 描边）；数字表示正方形，`[宽, 高]` 分别设置宽高；上/下中点横放，左/右中点自动竖放（宽高对调）；圆形截框下保持原宽高，圆角半径按含 1px 描边的外框短边一半计算（`min(宽, 高) / 2 + 1px`，正圆/胶囊形）；默认 `[8, 8]`；详细请看[cropHandleSize](#crophandlesize) |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
 | `isExternalApiTip` | `boolean` | `false` | 外部接口操作时是否显示顶部 tip 提示；`false`（默认）时外部接口操作不显示 tip 提示，外部图片导入（`run` / `loadFile`）与 `autoLoadImg` 载入期间隐藏组件，载入截图区后再显示，内置界面操作与显式 `showTip()` / `hideTip()` 不受影响；详细请看[isExternalApiTip](#isexternalapitip) |
 
@@ -417,14 +417,16 @@ spRef.value.instance;                //原始 shearphoto 实例
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | 即时预览尺寸：数字为正方形，`[宽, 高]` 为矩形，`"10%"` 按挂载容器宽度计算（宽高都以容器宽度为基准，容器变化时重算）；非数组直接写数字或百分比时视为一张正方形预览；`false` 关闭；详细请看[preview](#preview) |
-| `previewSource` | `"preview" \| "original"` | `"preview"` | 右侧预览区图片使用预览图还是原图：`"preview"`（默认）使用当前编辑预览图；`"original"` 优先使用原图，有生效特效时仍显示特效图 |
+| `mode` | `"crop" \| "magnifier"` | `"crop"` | 工作模式：`"crop"`（默认）正常裁剪；`"magnifier"` 为商品主图放大镜模式，鼠标移入或单指触摸图片自动显示截框，无需按键，截框中心实时跟随并限制在图片范围内，移出/抬手隐藏；保存功能禁用；详细请看[mode](#mode) |
+| `cursor` | `{ crop?: string, magnifier?: string }` | `{ crop: "move", magnifier: "" }` | 各模式主图与截框区域默认鼠标光标；值支持 CSS `cursor` 字符串，如 `"default"`、`"pointer"`、`"zoom-in"`、`"grab"`；空字符串表示不设置光标，使用页面/浏览器默认光标；省略或非字符串使用该模式默认值；详细请看[cursor](#cursor) |
+| `previewSource` | `"preview" \| "original"` | `"preview"` | 右侧预览区图片使用预览图还是原图：`"preview"`（默认）使用当前编辑预览图；`"original"` 优先使用原图，有生效特效时仍显示特效图；详细请看[previewSource](#previewsource) |
 | `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示；详细请看[preview](#preview) |
-| `maskBgColor` | `string` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`） |
-| `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1` |
-| `cropBgColor` | `string \| false` | `""` | 截框内背景颜色；默认空字符串表示无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示无颜色 |
-| `cropBorder` | `number \| false` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细，`false` 关闭边框 |
-| `cropBorderStyle` | `string` | `"solid"` | 静态边框样式；`cropBorder > 0` 时生效，支持 CSS `border-style` 值，如 `"solid"`、`"dashed"`、`"dotted"` |
-| `cropBorderColor` | `string` | `"#FFF"` | 静态边框颜色；`cropBorder > 0` 时生效，默认白色，支持 CSS 颜色及透明度，如 `"#FFF"`、`"rgba(255, 0, 0, 0.8)"` |
+| `maskBgColor` | `string \| false` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`、命名色）；`false`、空字符串或 `"transparent"` 表示关闭遮罩并清除阴影 CSS；详细请看[maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
+| `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1`，与颜色自带透明度相乘；设为 `0` 时不显示遮罩并清除阴影 CSS；详细请看[maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
+| `cropBgColor` | `string \| false` | `""` | 截框内背景颜色；默认空字符串表示无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示无颜色；详细请看[cropBgColor](#cropbgcolor) |
+| `cropBorder` | `number \| false` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细，`false` 关闭边框；详细请看[cropBorder](#cropborder) |
+| `cropBorderStyle` | `string` | `"solid"` | 静态边框样式；`cropBorder > 0` 时生效，支持 CSS `border-style` 值，如 `"solid"`、`"dashed"`、`"dotted"`；详细请看[cropBorderStyle](#cropborderstyle) |
+| `cropBorderColor` | `string` | `"#FFF"` | 静态边框颜色；`cropBorder > 0` 时生效，默认白色，支持 CSS 颜色及透明度，如 `"#FFF"`、`"rgba(255, 0, 0, 0.8)"`；详细请看[cropBorderColor](#cropbordercolor) |
 
 ### 选图入口与工具栏
 
@@ -443,8 +445,8 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `imageTypes` | `string[] \| string \| false` | 全部已支持类型 | 允许导入的类型；`false` 表示不启用自定义扩展名白名单，但仍校验图片类型；详细请看[imageTypes](#imagetypes) |
 | `excludeImageTypes` | `string[] \| string \| false` | `false` | 从 `imageTypes` 中排除的类型，如 `["gif"]`；排除后内置选图、`loadFile`、`run` 都不允许该类型；详细请看[excludeImageTypes](#excludeimagetypes) |
 | `selectImgSize` | `number` | `50` | 选择图片大小上限（MB） |
-| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示 |
-| `autoLoadImg` | `string` | `""` | 初始化后自动加载的图片地址（如 `"./xxx.jpg"`）；空字符串关闭；受 `isExternalApiTip` 管制，静默时载入截图区后才显示、失败回初始界面 |
+| `loadImgZip` | `[number, number] \| false` | `[1200, 0.9]` | 载入大图前压缩：`[最大边, 质量]`；`false` 表示不压缩；只有实际发生缩放 / 重编码的图片才使用 `blob:` 预览，未压缩时保留原始地址显示；详细请看[loadImgZip](#loadimgzip) |
+| `autoLoadImg` | `string` | `""` | 初始化后自动加载的图片地址（如 `"./xxx.jpg"`）；空字符串关闭；受 `isExternalApiTip` 管制，静默时载入截图区后才显示、失败回初始界面；详细请看[autoLoadImg](#autoloadimg) |
 
 ### 输出与特效
 
@@ -452,10 +454,10 @@ spRef.value.instance;                //原始 shearphoto 实例
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | :---: | --- |
-| `saveImgDimension` | `number[] \| number \| string` | **必填** | **必填。** 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；详细请看[saveImgDimension](#saveimgdimension) |
+| `saveImgDimension` | `number[] \| number \| string` | 裁剪必填；放大镜 `[0]` | 输出尺寸上限；`0` 表示不限制；数组长度决定输出张数；裁剪模式必填，`mode: "magnifier"` 可省略；详细请看[saveImgDimension](#saveimgdimension) |
 | `saveImgQuality` | `number` | `0.95` | 输出截图质量，取值 `0 ~ 1`；仅 JPEG / WebP 生效，PNG 无损忽略；详见[输出格式与透明通道](#output-alpha) |
 | `saveImgType` | `"auto" \| "jpg" \| "jpeg" \| "png" \| object` | `"auto"` | 保存输出格式：`"auto"` 跟随源格式；`"jpg"` / `"png"` 全部强制；也可传对象按源格式映射，如 `{ gif: "jpg", png: "jpg", "*": "auto" }`，源格式键可用扩展名或 MIME（不区分大小写），`"*"` 表示未列出的其它格式且可写 `"auto"` 表示跟随系统，精确匹配优先。值只认 jpg / png / auto（`jpeg` 等同 `jpg`），其它值忽略；PNG / APNG 透明通道保留，转 JPG 时透明区域铺白；GIF 被强制为静态格式时不走 GIF 模块，取第一帧 |
-| `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能 |
+| `baseTier` | `"output" \| "native"` | `"output"` | 最大档基准：`"output"` 以最大实际输出档为基准，其余档从它缩放；`"native"` 以原图裁剪区原生尺寸为基准，其余档从原生最大档缩放。默认 `"output"`，兼顾清晰度和性能；详细请看[baseTier](#basetier) |
 | `effectCropOrder` | `"crop-first" \| "effect-first"` | `"crop-first"` | 保存静态图时特效与基准档裁剪的先后顺序：`"crop-first"`（默认）先按 `baseTier` 裁出基准档，再加特效；`"effect-first"` 先对整张原图加特效，再裁基准档；其他档统一从基准档缩放；详细请看[effectCropOrder](#effectcroporder) |
 | `isEffects` | `boolean` | `true` | 是否启用截图左侧特效栏（PC）；`false` 时直接移除特效栏，不占布局宽度，仍可通过外部 API 调用特效；移动端开关见 `mobileIsEffects` |
 | `effectsWidth` | `number \| string` | `"auto"` | 特效栏宽度；默认 `"auto"`：不写固定宽度，由特效名内容自动撑开（不是 100%）；数字为像素，百分比以挂载容器宽度为基准；宽度上限为挂载容器宽度的 20%，过窄时标题和特效名自动省略，不会溢出到截图区 |
@@ -472,7 +474,7 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `mobilePreview` | `"auto" \| true \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览配置：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 或 `true` 跟随全局 `preview`；也可直接写数字、百分比、`[宽, 高]` 或数组，规则与 `preview` 完全一致；详细请看[移动端适配](#移动端适配) |
 | `mobilePreviewRound` | `boolean \| "auto"` | `"auto"` | 移动端预览是否圆形显示；默认 `"auto"` 跟随全局 `previewRound`，显式 `true` / `false` 时移动端优先 |
 | `mobileIsEffects` | `boolean \| "auto"` | `"auto"` | 移动端是否启用截图左侧特效栏；默认 `"auto"` 跟随全局 `isEffects`，显式 `true` / `false` 时移动端优先；`false` 时不显示特效栏、不占布局宽度，仍可通过外部 API 调用特效 |
-| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `isStretchCrop`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
+| `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `isStretchCrop`；不影响双指缩放（双指缩放由 `mobilePinch` 控制）；跨断点切换时按当前生效值动态创建或删除手柄 |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
 
@@ -773,6 +775,55 @@ cropHandleSize: 8          // 默认：8×8
 cropHandleSize: [10, 6]    // 四角及上/下中点宽 10px、高 6px；左/右中点竖放为宽 6px、高 10px；圆形截框下仍保持原宽高，圆角取 `min(宽, 高) / 2 + 1px`（含描边）形成胶囊形/正圆
 ```
 
+#### `mode`
+
+工作模式，默认 `"crop"`：
+
+- `"crop"`：正常裁剪模式。
+- `"magnifier"`：商品主图放大镜模式。
+
+`mode` 是 `init` 顶层参数，只影响主图区域的截框交互和保存；右侧 `preview`、外部 `sp.preview()` 和 `cropChange` 钩子仍正常工作。放大镜模式下主图与截框区域默认不设置光标，需要时可通过 `cursor.magnifier` 自定义。
+
+`mode: "magnifier"` 时的交互规则：
+
+- 鼠标移入图片显示区域后自动显示截框，不需要点击或按住鼠标键。
+- 鼠标在图片区域内移动时，截框中心实时跟随鼠标位置；靠近图片边缘时截框自动夹紧在图片范围内。
+- 鼠标移出图片区域后截框自动隐藏；移动端同样支持单指触摸：按下显示截框，拖动跟随手指，抬起或触摸取消时隐藏，双指手势不驱动截框。
+- 截框位置变化时触发 `cropChange`，并按当前截框刷新 `preview` / `sp.preview()`。
+- 保存功能禁用：点击保存按钮以及调用 `SendServer()` / `save()` 都不会执行保存、上传或生成截图；需要隐藏保存和重新选择按钮时可同时设置 `hideSaveAndAgain: true`。
+- 截框尺寸和外观继续由 `proportional`、`cropBgColor`、`cropBorder` / `cropBorderStyle` / `cropBorderColor`、`roundCrop`、`cropHandleSize` 等参数控制；例如 `cropBgColor: "rgba(255, 255, 255, 0.4)"` 可设置半透明白色镜框，`maskBgOpacity: 0` 可去掉框外阴影。
+
+```js
+mode: "crop"       // 默认：正常裁剪
+mode: "magnifier"  // 商品主图放大镜模式
+
+photo.init({
+  mode: "magnifier",
+  proportional: [1, "35%", "35%"],          // 截框大小
+  cropBgColor: "rgba(255, 255, 255, 0.4)",  // 可选：截框半透明白底
+  maskBgColor: "#000",
+  maskBgOpacity: 0.7,
+  preview: [240]                            // 可选：右侧实时放大预览
+});
+```
+
+#### `cursor`
+
+设置各工作模式主图与截框区域的默认鼠标光标，默认：
+
+```js
+cursor: {
+  crop: "move", // 默认：裁剪模式
+  magnifier: "" // 默认：放大镜模式不设置光标
+}
+```
+
+值支持任意 CSS `cursor` 字符串，如 `"default"`、`"pointer"`、`"zoom-in"`、`"grab"` 等；空字符串表示不设置光标，交给页面/浏览器默认样式；只写其中一个模式时，另一个模式保持默认值；非字符串或非对象配置回退到对应默认值。拉伸手柄拖动过程中会临时显示对应方向的拉伸光标，结束后恢复当前模式的默认光标；拖动整个截框时保持当前模式的默认光标。
+
+```js
+cursor: { magnifier: "zoom-in" } // 放大镜模式改为缩放光标，裁剪模式仍为 move
+```
+
 #### `isExternalApiTip`
 
 控制**外部接口调用**是否在编辑区顶部显示操作 tip，默认 `false`，即外部接口静默执行、不显示提示。
@@ -824,6 +875,24 @@ previewRound: true                          // 圆形预览（比例 1:1 时为�
 ```js
 previewSource: "preview"   // 默认：使用当前编辑预览图
 previewSource: "original"  // 右侧预览优先使用原图
+```
+
+#### `maskBgColor` / `maskBgOpacity`
+
+遮罩是截框外侧的阴影，颜色与透明度合并后写入截框的阴影样式。
+
+- `maskBgColor`：遮罩背景颜色，默认 `"#000"`，支持 `#hex`、`rgb()`、`rgba()`、百分比通道和命名色；颜色自身带透明度时，会与 `maskBgOpacity` 相乘。`false`、`""` 或 `"transparent"` 表示关闭遮罩并清除阴影 CSS。
+- `maskBgOpacity`：遮罩透明度，默认 `0.7`，范围 `0~1`，超出范围会夹紧到 `0~1`，非数字回退默认值；设为 `0` 时不显示遮罩并清除阴影 CSS。
+
+```js
+maskBgColor: "#000",                     // 默认黑色遮罩
+maskBgOpacity: 0.7,                      // 默认透明度
+maskBgColor: "rgba(0, 0, 0, 0.4)",       // 颜色自身透明度再乘 maskBgOpacity
+maskBgColor: "rgba(255, 255, 255, 0.4)",
+maskBgOpacity: 0.5,
+maskBgColor: false,                      // 关闭遮罩并清除阴影 CSS
+maskBgColor: "transparent",              // 同上
+maskBgOpacity: 0                         // 同样关闭遮罩并清除阴影 CSS
 ```
 
 #### `cropBgColor`
@@ -1017,7 +1086,7 @@ autoLoadImg: ""           //默认：不自动载入
 
 #### `saveImgDimension`
 
-**必填。** 控制生成并上传几张图，以及每张图的宽高上限。数组写几项就生成几张，不限制数量；每项数字同时限制该张图的宽和高，`0` 表示该张不限制。
+控制生成并上传几张图，以及每张图的宽高上限。裁剪模式必填，`mode: "magnifier"` 禁用保存可省略（核心自动使用 `[0]` 占位）。数组写几项就生成几张，不限制数量；每项数字同时限制该张图的宽和高，`0` 表示该张不限制。
 
 ```js
 saveImgDimension: [250, 100, 50]      //生成并上传 3 张
@@ -1029,7 +1098,7 @@ saveImgDimension: [0]             //1 张，不限制宽高
 
 规则：
 
-- 必填，不传、传空数组或无效类型会初始化失败；
+- 裁剪模式必填，不传、传空数组或无效类型会初始化失败；`mode: "magnifier"` 禁用保存，可省略，核心自动使用 `[0]` 占位；
 - 可以直接传数字，此时等同只输出一张，例如 `saveImgDimension: 200` 等同 `[200]`；也可以传逗号分隔字符串，例如 `saveImgDimension: "250,100,50"` 等同 `[250, 100, 50]`；
 - 不限项数，数组写几项就生成几张；
 - 等比缩放，不放大；只有需要变小时才重绘；
@@ -1125,18 +1194,20 @@ window.shearphoto.MINGGE(function () {
     scopeWidth: 500,
     scopeHeight: 500,
     proportional: [1, "35%", "35%"],
+    //mode: "crop", //可选：工作模式，crop 正常裁剪（默认），magnifier 商品主图放大镜
+    //cursor: { crop: "move", magnifier: "" }, //可选：各模式主图/截框默认鼠标光标
     min: 50,
     max: "auto", //默认：工作图不超出截图区并随视口调整；也可改为数字，如 500
     preview: [[150, 200], [160, 210]],
-    //maskBgColor: "#000", //可选：遮罩背景色，支持 CSS 颜色
-    //maskBgOpacity: 0.7, //可选：遮罩透明度，范围 0~1
+    //maskBgColor: "#000", //可选：遮罩背景色，支持 CSS 颜色；false/""/"transparent" 关闭遮罩并清除阴影 CSS
+    //maskBgOpacity: 0.7, //可选：遮罩透明度，范围 0~1；设为 0 关闭遮罩并清除阴影 CSS
     //previewSource: "preview", //可选：右侧预览来源，preview 使用编辑预览图，original 优先使用原图
     //cropBgColor: "", //可选：截框内背景色，支持带透明度 CSS 颜色；默认无颜色
     //cropBorder: 0, //可选：0 动态边框，大于 0 静态边框粗细，false 关闭边框
     //cropBorderStyle: "solid", //可选：静态边框样式，cropBorder > 0 时生效
     //cropBorderColor: "#FFF", //可选：静态边框颜色，cropBorder > 0 时生效
     //cropHandleSize: [8, 8], //可选：8 个拉伸手柄宽高，数字或 [宽, 高]；左/右中点自动竖放
-    saveImgDimension: [250, 100, 50], //必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制
+    saveImgDimension: [250, 100, 50], //裁剪模式必填：按顺序生成 3 张图，宽高上限依次为 250 / 100 / 50；0 表示不限制；mode: "magnifier" 可省略
     saveImgQuality: 0.95,
     selectImgSize: 50,
     //imageTypes: ["jpg", "png"], //可选：限制导入类型；默认全部已支持类型
@@ -1220,6 +1291,7 @@ afterLoad: function (image, instance) {
 
 - 拖动截框；
 - 拉伸截框（存在可拉伸的边角手柄时）；
+- 放大镜模式下鼠标移动带动截框；
 - 缩放图片（滚轮、按钮、缩放条、双指缩放）；
 - 旋转图片；
 - 图片切换特效或从特效恢复原图；
@@ -1398,7 +1470,8 @@ fail: function (error, instance) {
 | 调用特效 | `sp.ApplyEffect(name)` | `spRef.value.applyEffect(name)` | `boolean` | 特效 key 或显示名称均可；详细请看[ApplyEffect / applyEffect](#method-applyeffect) |
 | 旋转图片 | `sp.Rotate(direction)` | `spRef.value.rotate(direction)` | 无 | `"left"` / `"right"`；详细请看[Rotate / rotate](#method-rotate) |
 | 修改截框比例 | `sp.SetProportional(value)` | `spRef.value.setProportional(value)` | 无 | 数字：`1`、`3 / 4`、`0`；数组：`[1, "35%", "35%"]`、`[0, "35%", "35%"]`；详细请看[SetProportional / setProportional](#method-setproportional) |
-| 设置截图区宽高 | `sp.setScope(width, height)` / `sp.setScope("auto")` | `spRef.value.setScope(...)` | `boolean` | 动态修改并锁定截图区宽高；传 `"auto"` 解除锁定并恢复默认响应式尺寸；详细请看[setScope](#method-setscope) |
+| 设置截图区宽高 | `sp.setScope(width, height)` / `sp.setScope(false)` | `spRef.value.setScope(...)` | `boolean` | 同步修改 `scopeWidth`、`scopeHeight`、`mobileScopeWidth`、`mobileScopeHeight` 四个尺寸参数，支持像素、百分比和 `"auto"`；传 `false` 解除覆盖并恢复初始化配置；详细请看[setScope](#method-setscope) |
+| 外部预览 | `sp.preview(options)` / `sp.preview("hide" \| "show" \| "delete")` / `sp.preview(container, action)` | `spRef.value.preview(...)` | `boolean` | 在指定容器创建/更新外部预览，支持多容器并存；单参数动作只作用于第一条，双参数按容器控制指定预览；详细请看[preview](#method-preview) |
 | 保存截图 | `sp.SendServer(postData, uploadUrl?)` | `spRef.value.save(postData, uploadUrl?)` | 无 | 异步保存，结果走 `complete`；后端或 `localSave` 本地模式通用；`uploadUrl` 可临时覆盖接口地址；详细请看[SendServer / save](#method-sendserver) |
 | 重新选择 | `sp.again()` | `spRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
 | 呼起顶部提示 | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
@@ -1710,32 +1783,107 @@ spRef.value.setProportional([0, "35%", "35%"]);
 <a id="method-setscope"></a>
 ### `setScope`：动态设置截图区宽高
 
-动态修改截图区宽高并锁定尺寸；传入 `"auto"` 解除锁定，恢复初始化时配置的默认响应式尺寸。
+动态设置截图区宽高：调用时等同同时修改 `scopeWidth`、`scopeHeight`、`mobileScopeWidth`、`mobileScopeHeight` 四个尺寸参数；支持正数像素、百分比和 `"auto"`。传入 `false` 解除覆盖并恢复初始化时的尺寸配置。
 
 ```js
 sp.setScope(320, 240);
-// 初始界面、已导入图片和保存完成界面都会立即按新尺寸刷新
+// PC 与移动端的截图区宽高都按 320 × 240 重新布局
 
-sp.setScope("auto");
-// 解除锁定，恢复默认响应式尺寸，之后视口/容器变化继续响应式调整
+sp.setScope("50%", "50%");
+// 支持百分比：四个尺寸参数同步为 50%，之后继续跟随容器响应式调整
+
+sp.setScope(false);
+// 解除 setScope 覆盖，恢复初始化时配置的四个尺寸参数
 
 spRef.value.setScope(320, 240);
-spRef.value.setScope("auto");
+spRef.value.setScope(false);
 ```
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | :---: | --- |
-| `width` | `number \| "auto"` | 是 | 数字：新的截图区宽度（像素），正数，自动四舍五入；`"auto"`：解除尺寸锁定并恢复默认响应式尺寸 |
-| `height` | `number` | 仅数字模式必填 | 新的截图区高度（像素），正数，自动四舍五入；`width` 为 `"auto"` 时不需要 |
+| `width` | `number \| string \| false` | 是 | 新的截图区宽度：正数像素（自动四舍五入）、正百分比字符串（如 `"50%"`）或 `"auto"`；传 `false` 表示解除覆盖并恢复初始化尺寸配置 |
+| `height` | `number \| string` | `width` 不为 `false` 时必填 | 新的截图区高度，规则同 `width`；`width` 为 `false` 时不需要 |
 
 说明：
 
-- 返回 `true` 表示修改/解除成功并已应用；数字参数不是正数像素、`"auto"` 带高度参数、实例未初始化或已销毁时返回 `false`；
-- 数字模式只接受正数像素，不支持百分比字符串（例如 `sp.setScope("100%", "100%")` 会返回 `false`，且不改变当前尺寸）；需要百分比响应式尺寸时，请在初始化时配置 `scopeWidth` / `scopeHeight`，或调用 `sp.setScope("auto")` 恢复初始化配置；
+- 返回 `true` 表示修改/解除成功并已应用；参数为 0、负数、非法值、`false` 却带 `height`、实例未初始化或已销毁时返回 `false`，且不改变当前配置；
+- 普通模式会同时写入 `scopeWidth`、`scopeHeight`、`mobileScopeWidth`、`mobileScopeHeight` 四个配置，PC 与移动端都使用传入的宽高；之后视口或容器尺寸变化、PC 与移动端断点切换会继续按这四个参数自身的响应式规则计算；
+- 百分比复用 `scopeWidth` / `scopeHeight` 的解析规则；宽高都传百分比时，高度以解析后的截图区宽度为基准换算；
 - 初始界面、编辑界面和保存完成界面都会立即按新尺寸刷新；已导入图片时截框、图片和预览会一并重新排布；
-- 数字模式调用后锁定截图区尺寸，视口或容器尺寸变化、PC 与移动端断点切换都不会改变截图区宽高；`again` 后仍保持锁定尺寸，实例销毁后解除；
-- 调用 `sp.setScope("auto")` 后解除锁定，恢复初始化时 `scopeWidth` / `scopeHeight` 的配置（未配置时为默认值），之后视口或容器尺寸变化、PC 与移动端断点切换会继续按响应式规则改变宽高；
-- 数字模式会同步更新 `scopeWidth` / `scopeHeight`，可通过 `sp.arg.scopeWidth` / `sp.arg.scopeHeight` 读取当前值；移动端也同样按锁定尺寸显示；调用 `"auto"` 后移动端恢复原始响应式配置。
+- 传入 `false` 会解除 `setScope` 覆盖，恢复首次调用 `setScope` 之前的四个初始化尺寸配置；重复传入 `false` 保持幂等；
+- `scopeWidth` / `scopeHeight` / `mobileScopeWidth` / `mobileScopeHeight` 四个配置同步更新；`sp.arg.scopeWidth` / `sp.arg.scopeHeight` 为当前实际渲染宽高，`sp.arg.mobileScopeWidth` / `sp.arg.mobileScopeHeight` 为同步后的移动端配置值。
+
+<a id="method-preview"></a>
+### `preview`：创建与管理外部预览
+
+在指定容器内创建独立的裁剪预览，与右侧预览区共享当前裁剪位置、旋转、特效和图源结果；右侧预览区关闭时，外部预览仍可独立工作。支持多个容器同时创建外部预览。
+
+```js
+// 创建外部预览
+sp.preview({
+  container: "my-preview", // DOM 元素、元素 id 或 CSS 选择器
+  width: 180,              // 正数像素、纯数字字符串、百分比或 "auto"
+  height: 180,
+  previewSource: "original" // "original"（默认）优先原图；有生效特效时仍显示特效图
+});
+
+// 不同容器再次调用会创建另一条外部预览
+sp.preview({
+  container: "my-preview-2",
+  width: "50%",            // 相对容器宽度
+  height: "50%",           // 相对容器高度
+  previewSource: "preview" // 使用当前编辑预览图
+});
+
+// 单参数动作：只控制第一条外部预览
+sp.preview("hide");
+sp.preview("show");
+sp.preview("delete");
+
+// 双参数动作：控制指定容器对应的外部预览
+sp.preview("my-preview", "hide");
+sp.preview("my-preview", "show");
+sp.preview("my-preview", "delete");
+
+// Vue 组件
+spRef.value.preview({ container: "my-preview", width: 180, height: 180 });
+spRef.value.preview("my-preview", "show");
+```
+
+#### 创建或更新
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | :---: | --- |
+| `options` | `object` | 是 | 外部预览配置对象 |
+| `options.container` | `string \| HTMLElement` | 是 | 外部预览容器：DOM 元素、元素 id 或 CSS 选择器 |
+| `options.width` | `number \| string` | 否 | 预览宽度：正数像素、纯数字字符串、百分比或 `"auto"`；缺省、`null`、空白字符串或 `"auto"` 铺满容器；百分比相对容器宽度；非法值或 `0` 返回 `false` 并保留原有预览 |
+| `options.height` | `number \| string` | 否 | 预览高度，规则同 `width`；百分比相对容器高度 |
+| `options.previewSource` | `"original" \| "preview"` | 否 | 默认 `"original"`：无生效特效时显示原图，有生效特效时仍显示特效图；`"preview"` 使用当前编辑预览图 |
+
+- 容器必须存在且可挂载；`width` / `height` 使用百分比或 `"auto"` 时，对应方向需要容器有可测量的宽度/高度，固定正数像素宽高不依赖容器自身尺寸；容器无效、尺寸无法解析或计算后为 `0` 时返回 `false`，不会破坏已有的其它外部预览。
+- 同一容器再次传入配置会更新该条外部预览的尺寸和 `previewSource`，成功后保持原有创建顺序并显示该预览；不同容器会创建新的外部预览，互不影响。
+- 创建或更新成功返回 `true`，失败返回 `false`。
+
+#### 控制已有预览
+
+| 调用方式 | 说明 |
+| --- | --- |
+| `sp.preview("hide" \| "show" \| "delete")` | 只控制第一条外部预览 |
+| `sp.preview(container, "hide" \| "show" \| "delete")` | 只控制指定容器对应的外部预览；`container` 支持 DOM 元素、元素 id 或 CSS 选择器 |
+
+动作名忽略大小写和首尾空白，支持：
+
+- `hide`：隐藏外部预览所在容器，并记录容器原来的 inline `display`；隐藏期间不参与预览布局和渲染；
+- `show`：恢复通过 `hide` 隐藏的容器；若当前处于 `delete` 状态，则重新创建预览节点并挂回容器；原容器已替换时，会重新查找同一 id / 选择器对应的当前元素；
+- `delete`：移除插件生成的预览节点，并恢复由 `hide` 隐藏的容器；配置会保留，之后可通过 `show` 重建。
+
+找不到对应预览、动作无效、`show` 时容器不存在或百分比/`"auto"` 尺寸无法测量、实例未初始化或已销毁时返回 `false`；动作执行成功返回 `true`。
+
+#### 结构与样式
+
+- 外部预览只生成 `div.shearphoto-external-preview > img`，不带 `a`、`span`、边框、阴影或额外包裹标签；容器本身不会被删除或替换。
+- 需要自定义外观（如边框、圆角、阴影）时，直接通过外部 CSS 设置 `.shearphoto-external-preview` 或其内部 `img`；裁剪、定位和尺寸由插件维护。
+- 支持同时存在多条外部预览；`delete` 只移除插件生成的节点，不会影响容器内的其它内容。
 
 <a id="method-sendserver"></a>
 ### `SendServer` / `save`：保存截图

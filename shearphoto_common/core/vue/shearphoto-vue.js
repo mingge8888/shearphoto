@@ -98,6 +98,7 @@ export const shearphoto = defineComponent({
 			again: forward(instance, "again"),
 			setProportional: forward(instance, "SetProportional", false),
 			setScope: forward(instance, "setScope", false),
+			preview: forward(instance, "preview", false),
 			setLang: forward(instance, "setLang", rejectNotReady),
 			load: forward(instance, "run", false),
 			loadFile: forward(instance, "loadFile", false),
