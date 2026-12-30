@@ -1,0 +1,14 @@
+<Project>
+  <!--构建产物默认落到系统临时目录：编辑器后台的 design-time 构建、手动 dotnet build 都不会在后端源码目录生成 bin / obj；
+    npm run c#-dev 启动时由启动脚本设置 shearphoto_artifacts，把产物收进 runtime/csharp/cache。
+    ArtifactsPath 只能在 Directory.Build.props 或命令行设置，写进 csproj 会报 NETSDK1199-->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition="'$(shearphoto_artifacts)' != ''">$(shearphoto_artifacts)</ArtifactsPath>
+    <ArtifactsPath Condition="'$(shearphoto_artifacts)' == '' and '$(TEMP)' != ''">$(TEMP)/shearphoto-csharp-build</ArtifactsPath>
+    <ArtifactsPath Condition="'$(shearphoto_artifacts)' == '' and '$(TEMP)' == '' and '$(TMPDIR)' != ''">$(TMPDIR)/shearphoto-csharp-build</ArtifactsPath>
+    <ArtifactsPath Condition="'$(shearphoto_artifacts)' == '' and '$(TEMP)' == '' and '$(TMPDIR)' == ''">/tmp/shearphoto-csharp-build</ArtifactsPath>
+    <!--机器只装了更新版本运行时（如 .NET 11）时，net10.0 应用也允许向上回滚运行，避免缺 10.0 共享框架就起不来-->
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+</Project>
