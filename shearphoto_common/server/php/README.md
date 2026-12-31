@@ -57,7 +57,7 @@ npm run php-dev
 
 这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 PHP 运行时（见 1.1），再启动前端 Vite（9527）和 PHP 内置服务器（59527）；退出时按 `Ctrl+C` 一起结束。PHP 可执行文件优先用 `runtime/` 里已装的便携版，其次按 `PHP_BIN` → 常见安装目录 → `PATH` 找系统 PHP；都没有时会自动下载便携版到 `runtime/`。`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。
 
-> `npm run php-dev` 的后端端口来自 `apps/shearphoto/appConfig.js` 的 `backend.port`（默认 59527，同一时间只能启动一个后端）；`--port` 只临时改前端端口，不改后端端口。
+> `npm run php-dev` 的后端端口来自 `vite_config/appConfig.js` 的 `backend.port`（默认 59527，同一时间只能启动一个后端）；`--port` 只临时改前端端口，不改后端端口。
 
 ### 1.3 只启动 PHP 接口
 
@@ -69,7 +69,7 @@ npm run php             # 只启动 PHP 接口，默认端口 59527
 
 `npm run php` 与 `npm run php-dev` 使用同一套准备流程：停止已有服务、缺少依赖时自动 `npm ci`，PHP 运行时优先用 `runtime/` 已装便携版，其次是系统 PHP / `PHP_BIN`，都没有时自动下载便携版到 `runtime/`，区别只是不启动前端。内置服务器的文档根目录固定为 `shearphoto_common/server/php`，并由同目录的 `router.php` 把 `/api/shearphoto` 转发给 `shearphoto.php`；直接访问 `/shearphoto.php` 仍然可用。
 
-修改后端端口：编辑 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理和启动脚本共用它）并重启；手动执行 `php -S` 时自行指定端口，并让它与代理目标保持一致。
+修改后端端口：编辑 `vite_config/appConfig.js` 的 `backend.port`（Vite 代理和启动脚本共用它）并重启；手动执行 `php -S` 时自行指定端口，并让它与代理目标保持一致。
 
 等价的原生命令：
 

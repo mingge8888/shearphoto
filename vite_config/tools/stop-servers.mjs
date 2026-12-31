@@ -28,7 +28,7 @@ const basePorts = [...new Set([SETTINGS.frontend.port, SETTINGS.preview.port, ..
 const rootLower = root.toLowerCase();
 const winRootPrefix = rootLower + "\\";
 /*项目内可执行 / 脚本路径的目录前缀：命令行里出现这些路径才算项目进程，避免误杀打开本目录的编辑器插件*/
-const projectDirs = ["runtime", "tools", "node_modules", "apps", "packages", "shearphoto_common"];
+const projectDirs = ["runtime", "vite_config", "node_modules", "apps", "packages", "shearphoto_common"];
 const START_LAUNCHER_ARGS_RE = /tools[\\/]start\.mjs["']?(?:\s+([\s\S]*))?$/i;
 const POSIX_LAUNCHER_RE = /^\s*["']?(?:[^\s"']*[\\/])?node(?:\.exe)?["']?\s+(?:--?[^\s"']+\s+)*["']?(?:[^\s"']*[\\/])?tools[\\/]start\.mjs["']?(?:\s|$)/i;
 const WINDOWS_LAUNCHER_CMD_RE = /(?:^|[\s"'\\/])node(?:\.exe)?["']?\s+["']?(?:[^\s"']*[\\/])?tools[\\/]start\.mjs(?:\s|$)/;
@@ -270,7 +270,7 @@ function matchesProjectProcess(info) {
 			if (cmd.includes(winRootPrefix + dir + "\\")) return true;
 		}
 	}
-	/*npm run 启动的 `node tools/start.mjs ...` 命令行可能用相对路径或 node.exe 绝对路径（前面是盘符路径分隔符）；
+	/*npm run 启动的 `node vite_config/tools/start.mjs ...` 命令行可能用相对路径或 node.exe 绝对路径（前面是盘符路径分隔符）；
 	  必须紧跟在 node 后面，避免误匹配包含该字样的终端命令*/
 	return WINDOWS_LAUNCHER_CMD_RE.test(cmd);
 }

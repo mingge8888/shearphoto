@@ -1,5 +1,5 @@
 /*
- * 示例页统一错误收集（只挂在 apps/shearphoto，不改核心）：
+ * 示例页统一错误收集（只挂在 apps/shearphoto-vue，不改核心）：
  * 捕获 window error、unhandledrejection、worker error，统一打印一行：
  *   [SP-ERR][stage] message @ file:line
  * stage 取值：load / render / effect / export / upload，判断不出来写 unknown。

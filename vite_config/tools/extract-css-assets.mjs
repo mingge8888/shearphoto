@@ -5,15 +5,15 @@
  * 保证「运行时注入的内置样式」与「用户外链引入的样式」两份完全一致。
  *
  * 用法：
- *   node tools/extract-css-assets.mjs            生成 dist 外置样式
- *   node tools/extract-css-assets.mjs --check    只校验 dist 外置样式与内嵌是否一致（verify 用）
+ *   node vite_config/tools/extract-css-assets.mjs            生成 dist 外置样式
+ *   node vite_config/tools/extract-css-assets.mjs --check    只校验 dist 外置样式与内嵌是否一致（verify 用）
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractCoreCss } from "./css-tools.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const checkOnly = process.argv.indexOf("--check") >= 0;
 const distCss = path.join(root, "packages/shearphoto/dist/chunks/css/shearphoto.css");

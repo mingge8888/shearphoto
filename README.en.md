@@ -115,7 +115,7 @@ npm run aspx-dist    # build + preview + ASPX backend (Windows only)
 
 **3. Build and deploy**
 
-`npm run build` outputs `apps/shearphoto/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
+`npm run build` outputs `apps/shearphoto-vue/dist/` with the core JS/CSS, runtime modules and sample images bundled. Deploy that directory to the site root; there is no need to copy `shearphoto_common/static/`. The screenshot endpoint is provided by your backend and passed through `uploadUrl`.
 
 ### Option 2: npm package (Vue 3 / Vite / Webpack projects)
 
@@ -143,7 +143,7 @@ All examples are deployed to GitHub Pages; see [Installation and Running](#insta
 | ESM modules | `index-module.html` | Loads `shearphoto.esm.js` via `<script type="module">`, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-module.html) | Static page in the repo root; serve the root yourself |
 | Vue 3 (browser ESM) | `index-vue.html` | Imports local Vue runtime files via importmap, no build step | [Run online](https://mingge8888.github.io/shearphoto/index-vue.html) | Static page in the repo root; serve the root yourself |
 | Product magnifier | `magnifier.html` | Product-image magnifier with live preview, no build step | [Run online](https://mingge8888.github.io/shearphoto/magnifier.html) | Static page in the repo root; serve the root yourself |
-| Vue 3 (single-file component) | `apps/shearphoto/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
+| Vue 3 (single-file component) | `apps/shearphoto-vue/src/views/index.vue` | Requires Vite / Vue CLI + npm package build | [View source](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto-vue/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > The live demos only cover frontend interactions such as picking, rotation and effects; saving screenshots needs the local demo endpoint, see [Installation and Running](#installation-and-running).
 
@@ -333,7 +333,7 @@ function fail(error) {
 
 > `container` is injected by the component automatically — **do not pass it yourself**.
 
-See [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue) for a complete runnable example, including annotations for every option, events and ref method calls.
+See [apps/shearphoto-vue/src/views/index.vue](apps/shearphoto-vue/src/views/index.vue) for a complete runnable example, including annotations for every option, events and ref method calls.
 
 ### Events
 
@@ -2071,7 +2071,7 @@ sp.on("fail", function (error, instance) {
 </script>
 ```
 
-> Runnable versions of all of these APIs are available in the four examples: `index.html`, `index-module.html`, `index-vue.html` and `apps/shearphoto/src/views/index.vue`.
+> Runnable versions of all of these APIs are available in the four examples: `index.html`, `index-module.html`, `index-vue.html` and `apps/shearphoto-vue/src/views/index.vue`.
 
 <a id="method-loadscript"></a>
 ### Static API: Load External Scripts on Demand

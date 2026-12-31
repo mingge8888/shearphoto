@@ -218,7 +218,7 @@ const baseOptions = {
 	injectCss: true,                            // 是否首次 init 注入内置样式：入口未单独导入 shearphoto.css，由核心注入一次
 	lang: "zh",                                  // 界面语言：zh 简体中文 / zh-TW 繁体 / en / ja / ko / ru / de / fr 法语，也可写外挂语言包地址（如 ./js/xx.mjs）
 	localSave: false,                            // 是否脱离后端本地保存：false 走上传接口，true 只生成本地 Blob 结果
-	uploadUrl: "/api/shearphoto",                // 截图上传接口地址：与 apps/shearphoto/appConfig.js 的 backend.viteProxyPash 保持一致；localSave: true 时不请求后端
+	uploadUrl: "/api/shearphoto",                // 截图上传接口地址：与 vite_config/appConfig.js 的 backend.viteProxyPash 保持一致；localSave: true 时不请求后端
 	extraParams: { userId: 1, token: "demo-token" }, // 追加提交给后端的自定义参数，原样放入 postData
 	scopeWidth: 500,                             // 编辑区宽度：数字为像素，字符串百分比按挂载容器可用宽度计算，"auto" 等价 100%
 	scopeHeight: 500,                            // 编辑区高度：百分比取当前截框实际宽度百分比；sh/sw 都数字按 sh/sw 比例；sh 数字而 sw 百分比/auto 时直接取 sh 像素且不限制

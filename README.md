@@ -115,7 +115,7 @@ npm run aspx-dist    # 构建 + 预览 + ASPX 后端（仅 Windows）
 
 **3. 构建与部署**
 
-`npm run build` 生成 `apps/shearphoto/dist/`，核心 JS/CSS、运行时模块与示例图片均已打进产物，直接把 `dist/` 目录部署到站点根目录即可，不需要再复制 `shearphoto_common/static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
+`npm run build` 生成 `apps/shearphoto-vue/dist/`，核心 JS/CSS、运行时模块与示例图片均已打进产物，直接把 `dist/` 目录部署到站点根目录即可，不需要再复制 `shearphoto_common/static/`；截图接口由你的后端提供，通过 `uploadUrl` 指定。
 
 ### 方法二：npm 包（Vue 3 / Vite / Webpack 项目）
 
@@ -143,7 +143,7 @@ npm install shearphoto
 | ESM 模块化 | `index-module.html` | `<script type="module">` 引入 `shearphoto.esm.js`，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-module.html) | 根目录静态页，需自行用静态服务器打开 |
 | Vue 3（浏览器 ESM） | `index-vue.html` | 页面内通过 importmap 引入本地 Vue 运行文件，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/index-vue.html) | 根目录静态页，需自行用静态服务器打开 |
 | 商品放大镜 | `magnifier.html` | 商品主图放大镜与实时预览，无需构建 | [在线运行](https://mingge8888.github.io/shearphoto/magnifier.html) | 根目录静态页，需自行用静态服务器打开 |
-| Vue 3（单文件组件） | `apps/shearphoto/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto/src/views/index.vue) | `http://127.0.0.1:9527/` |
+| Vue 3（单文件组件） | `apps/shearphoto-vue/src/views/index.vue` | 需 Vite / Vue CLI + npm 包构建 | [查看源码](https://github.com/mingge8888/shearphoto/blob/master/apps/shearphoto-vue/src/views/index.vue) | `http://127.0.0.1:9527/` |
 
 > 在线演示只覆盖选图、旋转、特效等前端交互；保存截图需要本地演示接口，见[安装与运行](#安装与运行)。
 
@@ -333,7 +333,7 @@ function fail(error) {
 
 > `container` 由组件自动注入，**不要自己传**。
 
-完整可运行示例见 [apps/shearphoto/src/views/index.vue](apps/shearphoto/src/views/index.vue)，包含全部参数注解、事件和 ref 方法调用。
+完整可运行示例见 [apps/shearphoto-vue/src/views/index.vue](apps/shearphoto-vue/src/views/index.vue)，包含全部参数注解、事件和 ref 方法调用。
 
 ### 事件
 
@@ -2069,7 +2069,7 @@ sp.on("fail", function (error, instance) {
 </script>
 ```
 
-> 以上接口在四个示例中都有可运行版本：`index.html`、`index-module.html`、`index-vue.html`、`apps/shearphoto/src/views/index.vue`。
+> 以上接口在四个示例中都有可运行版本：`index.html`、`index-module.html`、`index-vue.html`、`apps/shearphoto-vue/src/views/index.vue`。
 
 <a id="method-loadscript"></a>
 ### 静态接口：按需加载外部脚本

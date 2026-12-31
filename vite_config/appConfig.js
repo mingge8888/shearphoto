@@ -3,29 +3,29 @@
  * ║                                                                                    ║
  * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里；npm 包相关设置在                     ║
  * ║  npmConfig.js，构建钩子在 hookConfig.js（都自动合并进 SETTINGS）。                     ║
- * ║  vite.config.js 与 tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。        ║
- * ║  本文件只放数据、不 import 构建依赖：tools/ 读端口时不必加载 Vite 配置。
+ * ║  vite.config.js 与 vite_config/tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。║
+ * ║  本文件只放数据、不 import 构建依赖：vite_config/tools/ 读端口时不必加载 Vite 配置。   ║
  * ║------------------------------------------------------------                   ║
- * ║   vite.web默认能访问的路径是vite.config的同级目录(app/shearphoto),                         ║
+ * ║   Vite 运行目录为 apps/shearphoto-vue（配置文件在仓库根目录 vite_config/ 下），      ║
  * ║    所以http://127.0.0.1:9527/public/img/avatar.png 默认能打开                       ║     
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 import { NPM_CONFIG } from "./npmConfig.js";
 import { HOOK_CONFIG } from "./hookConfig.js";
 const API_PATH = "/api/shearphoto";
 export const SETTINGS = {
-	/*主路径基准 MAIN_PATH（相对 vite.config.js 所在目录 apps/shearphoto 或绝对路径），默认 "../../" 即项目根目录。
+	/*主路径基准 MAIN_PATH（相对 vite_config 目录或绝对路径），默认 "../" 即项目根目录。
 	  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
 	  全部以它为参照物解析；换基准目录只改这一处*/
-	MAIN_PATH: "../../",
+	MAIN_PATH: "../",
 
 	/*前端 Vue 脚手架目录（相对 MAIN_PATH）：npm run dev / build 都在这个目录里跑 Vite*/
-	frontendDir: "apps/shearphoto",
+	frontendDir: "apps/shearphoto-vue",
 
 	/*前端开发服务器（npm run dev）：host 是监听地址（0.0.0.0 = 所有网卡）；
 	  strictPort 为 true 时端口被占用直接报错，不会自动换一个端口*/
 	frontend: { host: "0.0.0.0", port: 9527, strictPort: true },
 
-	/*前端生产预览服务器（npm run dist / npm run preview）：提供 apps/shearphoto/dist 的构建产物；
+	/*前端生产预览服务器（npm run dist / npm run preview）：提供 apps/shearphoto-vue/dist 的构建产物；
 	  strictPort 同样为 true：9528 被旧进程占着时直接报错，不会悄悄换端口让人以为卡在旧页面上*/
 	preview: { host: "0.0.0.0", port: 9528, strictPort: true },
 
@@ -57,7 +57,7 @@ export const SETTINGS = {
 		/*默认统一接口地址：Vite 代理按它转发到后端（后端可在 backendLang.<后端>.viteProxyPash 单独覆盖）；
 		  viteProxyPash 可写字符串或数组，不配置时不注册默认接口代理，只保留 viteProxy 的代理映射；
 		  isProxy 设为 false 时 Vite 端不做任何代理：viteProxyPash 与 viteProxy 全部无效（都不注册）；
-		  四份演示页的 uploadUrl 也固定写这个路径，修改这里时要同步改 index.html、index-vue.html、index-module.html 与 apps/shearphoto/src/views/index.vue*/
+		  四份演示页的 uploadUrl 也固定写这个路径，修改这里时要同步改 index.html、index-vue.html、index-module.html 与 apps/shearphoto-vue/src/views/index.vue*/
 		viteProxyPash: API_PATH,
 		isProxy: true
 	},
@@ -132,7 +132,7 @@ export const SETTINGS = {
 	},
 
 	/*npm 包相关设置（核心脚本 / 样式 / 插件地址、包源码与产物目录）统一在 npmConfig.js，
-	  这里合并进 SETTINGS，vite.config.js 与 tools/ 继续通过 SETTINGS 读取*/
+	  这里合并进 SETTINGS，vite.config.js 与 vite_config/tools/ 继续通过 SETTINGS 读取*/
 	...NPM_CONFIG,
 
 	/*构建复制：从 from（相对 MAIN_PATH 的目录或单个文件）复制到产物根目录下的 to。

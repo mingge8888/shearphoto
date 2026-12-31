@@ -1,6 +1,6 @@
 /**
  * 统一设置入口：端口、监听地址、各后端运行目录等可调项只写在
- * apps/shearphoto/appConfig.js 的 SETTINGS 里，tools/ 下的启动脚本从这里读取，
+ * vite_config/appConfig.js 的 SETTINGS 里，vite_config/tools/ 下的启动脚本从这里读取，
  * 代码里不再写第二份默认值。改完 SETTINGS 重新执行命令生效。
  */
 import path from "node:path";
@@ -9,19 +9,19 @@ import { resolveBackendLang, urlMapPrefix } from "./backend-config.mjs";
 
 export { connectHost, normalizeProxyPaths } from "./backend-config.mjs";
 
-export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 /*所有后端运行环境的根目录：runtime/<后端>/{config,cache,绿色运行时}*/
 export const runtimeRoot = path.join(projectRoot, "runtime");
 
-const appRoot = path.join(projectRoot, "apps", "shearphoto");
-const settingsFile = path.join(appRoot, "appConfig.js");
+const configRoot = path.join(projectRoot, "vite_config");
+const settingsFile = path.join(configRoot, "appConfig.js");
 const { SETTINGS } = await import(pathToFileURL(settingsFile).href);
 
 export { SETTINGS };
 
-/*主路径基准 MAIN_PATH：参照物是 vite.config.js 所在目录 apps/shearphoto（默认值由 appConfig.js 提供）；
+/*主路径基准 MAIN_PATH：参照物是 vite_config 目录（默认值由 appConfig.js 提供）；
   frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-export const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH);
+export const mainPath = path.resolve(configRoot, SETTINGS.MAIN_PATH);
 
 /*后端别名表：start / stop-servers 共用同一份，新增别名只改这里*/
 export const BACKEND_ALIASES = Object.freeze(Object.assign(Object.create(null), { py: "python", "c#": "csharp" }));

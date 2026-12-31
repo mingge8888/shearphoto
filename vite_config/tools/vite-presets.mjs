@@ -4,7 +4,7 @@
  * 构建后把内联 base64 还原成独立文件，并给出与演示站一致的构建参数与截图接口代理。
  *
  * 只依赖 node 内置模块，不 import vite 或任何 npm 包：
- * 演示站的 vite.config.js 与 tools/ 下的脚本会直接 import，预设不能把整套构建依赖拖起来。
+ * 演示站的 vite.config.js 与 vite_config/tools/ 下的脚本会直接 import，预设不能把整套构建依赖拖起来。
  */
 import fs from "node:fs";
 import path from "node:path";

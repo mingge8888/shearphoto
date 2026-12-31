@@ -1,32 +1,32 @@
 #!/usr/bin/env node
 /**
- * 一键启动前端 Vue 脚手架（apps/shearphoto），可选同时启动后端；--dist 构建后预览生产产物。
+ * 一键启动前端 Vue 脚手架（apps/shearphoto-vue），可选同时启动后端；--dist 构建后预览生产产物。
  * 开发服务和生产预览都由这里启动，所以文件名是 start。
  *
  * 用法：
- *   node tools/start.mjs          只启动前端
- *   node tools/start.mjs php      前端 + PHP 后端
- *   node tools/start.mjs java     前端 + Java 后端
- *   node tools/start.mjs python   前端 + Python 后端
- *   node tools/start.mjs node     前端 + Node.js 后端
- *   node tools/start.mjs go       前端 + Go 后端
- *   node tools/start.mjs c#       前端 + C# 后端
- *   node tools/start.mjs rust     前端 + Rust 后端
- *   node tools/start.mjs aspx     前端 + C# ASPX 后端（仅 Windows，IIS Express 缺失时自动解包到 runtime/）
- *   node tools/start.mjs --dist   构建后预览生产产物
- *   node tools/start.mjs php --dist   构建后预览生产产物 + PHP 后端（其它后端同理）
- *   node tools/start.mjs php --backend-only   只启动 PHP 后端，不启前端（其它后端同理）
+ *   node vite_config/tools/start.mjs          只启动前端
+ *   node vite_config/tools/start.mjs php      前端 + PHP 后端
+ *   node vite_config/tools/start.mjs java     前端 + Java 后端
+ *   node vite_config/tools/start.mjs python   前端 + Python 后端
+ *   node vite_config/tools/start.mjs node     前端 + Node.js 后端
+ *   node vite_config/tools/start.mjs go       前端 + Go 后端
+ *   node vite_config/tools/start.mjs c#       前端 + C# 后端
+ *   node vite_config/tools/start.mjs rust     前端 + Rust 后端
+ *   node vite_config/tools/start.mjs aspx     前端 + C# ASPX 后端（仅 Windows，IIS Express 缺失时自动解包到 runtime/）
+ *   node vite_config/tools/start.mjs --dist   构建后预览生产产物
+ *   node vite_config/tools/start.mjs php --dist   构建后预览生产产物 + PHP 后端（其它后端同理）
+ *   node vite_config/tools/start.mjs php --backend-only   只启动 PHP 后端，不启前端（其它后端同理）
  *
- * shearphoto 包来源统一由 apps/shearphoto/npmConfig.js 的 is-shearphoto-node_modules 控制。
+ * shearphoto 包来源统一由 vite_config/npmConfig.js 的 is-shearphoto-node_modules 控制。
  *
- * 端口、监听地址、各后端运行目录等设置只在 apps/shearphoto/appConfig.js 的 SETTINGS 里改。
+ * 端口、监听地址、各后端运行目录等设置只在 vite_config/appConfig.js 的 SETTINGS 里改。
  * --dist 先完整构建一次，再启动 preview 预览生产产物（端口取 SETTINGS.preview.port），后端照常启动；
  *   构建失败会直接停止，不会拿旧产物充数。
  * --backend-only 只启动后端、不启动前端；启动前同样会清理本项目已有服务和端口占用，避免端口冲突。
  *
  * 启动前只按本次命令范围停止会阻碍启动的旧端口与进程：dev 只清前端 dev，后端命令只清所选后端，
  *   后端-dev / 后端-dist 才同时清理前后端；避免端口冲突又不误杀无关服务。
- * PHP / Go / Python / JDK 运行时由 tools/toolchain.mjs 引导：系统装了就直接用；没装就自动下载官方便携版到
+ * PHP / Go / Python / JDK 运行时由 vite_config/tools/toolchain.mjs 引导：系统装了就直接用；没装就自动下载官方便携版到
  *   仓库根目录的 runtime/（不再询问用户），所以 Windows / macOS / Linux 都只需要这一条命令。
  *   可用 PHP_BIN / GO_BIN / PYTHON_BIN / JAVA_HOME 指定，shearphoto_portable=1 强制用便携版，
  *   shearphoto_no_download=1 禁用自动下载。
@@ -94,7 +94,7 @@ function parseArgs(argv) {
 		}
 	}
 	if (options.backendOnly && !options.backend) {
-		console.error("[start] --backend-only 需要同时指定后端名，例如：node tools/start.mjs php --backend-only");
+		console.error("[start] --backend-only 需要同时指定后端名，例如：node vite_config/tools/start.mjs php --backend-only");
 		process.exit(1);
 	}
 	return options;
@@ -115,7 +115,7 @@ const backendPagePath = backendOptions && backendKey === "aspx" ? "/" + backendO
 const backendUrlPath = backendPagePath || backendProxyPaths[0] || "";
 const backendEntryPath = backendOptions ? path.resolve(backendOptions.dir, backendOptions.entry) : "";
 const backendConnectHost = connectHost(backendOptions ? backendOptions.host : SETTINGS.backend.host);
-/*包来源由 npmConfig.js 的 is-shearphoto-node_modules 控制（tools/settings.mjs 读取并校验）*/
+/*包来源由 npmConfig.js 的 is-shearphoto-node_modules 控制（vite_config/tools/settings.mjs 读取并校验）*/
 const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
 /*node_modules 正式包信息：没有安装（或没执行过 npm install）时返回 null*/
 function npmPackageInfo() {
@@ -195,7 +195,7 @@ function shutdown(code) {
 }
 
 /*Ctrl+Z 会把外层 npm / shell 包装进程一起挂起，留下停住的作业；沿父进程链恢复这些包装进程，
-  等本脚本退出后它们自然结束（直接 node tools/start.mjs 启动时父进程是终端 shell，不能动）*/
+  等本脚本退出后它们自然结束（直接 node vite_config/tools/start.mjs 启动时父进程是终端 shell，不能动）*/
 function resumeParentWrappers() {
 	let pid = process.ppid;
 	for (let i = 0; i < MAX_WRAPPER_DEPTH && pid > 1; i++) {
@@ -1021,7 +1021,7 @@ async function main() {
 		Boolean(backendKey) && portOpen(backendPort)
 	]);
 	if (frontendBusy) {
-		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 apps/shearphoto/appConfig.js 的 " +
+		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 vite_config/appConfig.js 的 " +
 			(isDist ? "SETTINGS.preview.port" : "SETTINGS.frontend.port") + " 换一个端口（临时可用 --port）。");
 		process.exit(1);
 	}
@@ -1064,7 +1064,8 @@ async function main() {
 		const frontendEnv = backendKey ? { ...process.env, shearphoto_backend: backendKey } : process.env;
 		const frontendCwd = path.resolve(mainPath, SETTINGS.frontendDir);
 		const viteBin = resolveViteBin();
-		const predevScript = path.join(frontendCwd, "scripts", "predev.mjs");
+		const predevScript = path.join(root, "vite_config", "tools", "predev.mjs");
+		const viteConfig = path.join(root, "vite_config", "vite.config.js");
 		if (isDist) {
 			console.log("[build] 构建生产产物");
 			try {
@@ -1084,7 +1085,7 @@ async function main() {
 			shutdown(1);
 			return;
 		}
-		const viteArgs = isDist ? [viteBin, "preview", "--port", String(frontendPort)] : [viteBin, "--port", String(frontendPort)];
+		const viteArgs = isDist ? [viteBin, "preview", "--config", viteConfig, "--port", String(frontendPort)] : [viteBin, "--config", viteConfig, "--port", String(frontendPort)];
 		run(frontendLabel, process.execPath, viteArgs, frontendEnv, frontendCwd);
 	}
 

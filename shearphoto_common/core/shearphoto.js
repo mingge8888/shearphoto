@@ -26,7 +26,7 @@ function urlWithoutSuffix(url) {
 	return String(url || "").split(RE_URL_SUFFIX)[0];
 }
 /*__shearphoto_esm_base_start__*/
-/*核心自身地址: pluginUrl 固定以 shearphoto.js 所在目录为参照(ESM 由 tools/build-esm.mjs 换成 import.meta.url 基准)*/
+/*核心自身地址: pluginUrl 固定以 shearphoto.js 所在目录为参照(ESM 由 vite_config/tools/build-esm.mjs 换成 import.meta.url 基准)*/
 const CORE_BASE = (function() {
 	if (window.document) {
 		const script = window.document.currentScript;

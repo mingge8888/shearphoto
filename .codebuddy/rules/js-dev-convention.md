@@ -15,14 +15,14 @@ enabled: true
 ## §1 通用硬约束
 
 - 命名、代码风格跟随项目现有约定；只改本次范围，不扩散到无关文件。
-- **本项目语法基线 = ES2017**（`tools/vite-presets.mjs:42` 的 `BUILD_TARGET = "es2017"`，README「浏览器兼容性」同款声明）。禁 `?.` `??` 对象展开 `Object.fromEntries` `Array.flat` `Promise.finally` `replaceAll` `Object.hasOwn` `.at()` `structuredClone` `globalThis` `BigInt` `catch {}`；允许 `async/await`、默认参数、`[...arr]`、`Array.from`、`Object.keys/values/entries`、`Object.assign`、箭头函数、`let/const`、模板字符串。
+- **本项目语法基线 = ES2017**（`vite_config/tools/vite-presets.mjs:31` 的 `BUILD_TARGET = "es2017"`，README「浏览器兼容性」同款声明）。禁 `?.` `??` 对象展开 `Object.fromEntries` `Array.flat` `Promise.finally` `replaceAll` `Object.hasOwn` `.at()` `structuredClone` `globalThis` `BigInt` `catch {}`；允许 `async/await`、默认参数、`[...arr]`、`Array.from`、`Object.keys/values/entries`、`Object.assign`、箭头函数、`let/const`、模板字符串。
   - 插件脚本（`shearphoto-effects.js`、`shearphoto-gif.js`、`shearphoto-worker.js` 等）按 ES2017 源码门禁直接校验。
 - 事件只 `addEventListener`/`removeEventListener`（优先用项目已封装的 `on()`/`off()`，`shearphoto_common/core/shearphoto.js:741`/`778`），禁 `onXXX`，绑定解绑同函数引用成对。
 - 变量类型校验统一收口到 helper：复用 `shearphoto_common/core/shearphoto.js:93` 起的 `isFunction`/`isNumber`/`isString`/`isBoolean`/`isUndefined`/`isSymbol`/`isArray`/`isObject`/`isPlainObject`（各插件文件自带同名同语义副本，按各文件现有 helper 用）。**新增类型判断时按 jQuery 最新源码的同名方法语义实现**（`isFunction`/`isArray`/`isPlainObject`/`isEmptyObject`/`type` 等），不凭记忆自编、不写来源注释；常用校验必须抽 helper 复用，不各处手写。本项目零第三方依赖，**不要引入 jQuery**，照抄语义即可。
 - Worker 必须真实文件 URL，禁 Blob Worker（本项目 Worker 均为独立文件）。
 - **MD/README 只读**：严禁往用户 `.md` 写任何东西（除非用户点名）。README.md / README.en.md 是参数唯一来源，`packages/shearphoto/README.md` 与 `packages/shearphoto/index.d.ts` 需手动同步；`官方开发手册.html` 运行时读取 README，改参数后需确认手册展示同步。
 - 不写基线：不新建基线文件/快照/测试/报告；临时脚本放 `/tmp`；禁 `// ... 其余不变`。
-- 不恢复用户本地未提交的删除或改动；`apps/shearphoto/appConfig.js` 的配置改动（如 `is-shearphoto-node_modules`）需随代码一起暂存提交，不再排除。
+- 不恢复用户本地未提交的删除或改动；`vite_config/appConfig.js` 的配置改动（如 `is-shearphoto-node_modules`）需随代码一起暂存提交，不再排除。
 - 改动后必须跑项目既有构建 + 校验 + 冒烟，全绿才交付。
 
 ## §3 不能删的必要判断
@@ -63,11 +63,11 @@ grep -nE '(^|[^=!<>])==([^=]|$)|!=[^=]' <file>
 1. `node --check <改动文件>`（语法检查）
 2. acorn 解析校验（按文件类型选参数）：
    - 核心与插件脚本（IIFE 脚本，`shearphoto_common/core/shearphoto.js`、`shearphoto_common/core/shearphoto-plugin/shearphoto-*.js`）：`ecmaVersion: 2017` + `sourceType: "script"`
-   - ESM 源文件（`shearphoto_common/core/shearphoto.esm.js`、`packages/shearphoto/src/index.js`、`apps/shearphoto/src/main.js`）：含 `import.meta`（ES2020 语法，Vite/esbuild 构建时降级到 es2017），故用 `ecmaVersion: 2020` + `sourceType: "module"`
+   - ESM 源文件（`shearphoto_common/core/shearphoto.esm.js`、`packages/shearphoto/src/index.js`、`apps/shearphoto-vue/src/main.js`）：含 `import.meta`（ES2020 语法，Vite/esbuild 构建时降级到 es2017），故用 `ecmaVersion: 2020` + `sourceType: "module"`
    ```bash
    node -e "const acorn=require('acorn'),fs=require('fs');acorn.parse(fs.readFileSync(process.argv[1],'utf8'),{ecmaVersion:Number(process.argv[3]),sourceType:process.argv[2]});console.log('acorn OK')" <file> <script|module> <2017|2020>
    ```
-   注：真正的 ES2017 产物门禁由构建的 `BUILD_TARGET = "es2017"`（`tools/vite-presets.mjs:42`、`packages/shearphoto/vite.config.js:12`）保证。
+   注：真正的 ES2017 产物门禁由构建的 `BUILD_TARGET = "es2017"`（`vite_config/tools/vite-presets.mjs:31`、`packages/shearphoto/vite.config.js:12`）保证。
 3. 项目既有构建 + 校验脚本（按改动范围选跑，前三项只读、不写产物）：
    - `npm run build:esm -- --check`（核心 `shearphoto.js` 改过才跑：校验 `shearphoto.esm.js` 与源码是否同步）
    - `npm run css:merge -- --check`（样式改过才跑：校验核心内 CSS 块与 `shearphoto_common/static/css/shearphoto.css` 是否一致）

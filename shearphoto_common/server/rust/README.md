@@ -42,7 +42,7 @@ async fn main() {
 npm run rust-dev
 ```
 
-等价于 `node tools/start.mjs rust`：先停掉本项目已有服务、缺少依赖时自动执行 `npm ci`、准备 Rust 工具链，再启动 Vite（9527）和 `cargo run`（后端 59527）。
+等价于 `node vite_config/tools/start.mjs rust`：先停掉本项目已有服务、缺少依赖时自动执行 `npm ci`、准备 Rust 工具链，再启动 Vite（9527）和 `cargo run`（后端 59527）。
 优先用 `runtime/rust/rustup` 里已装的便携版；没有时按 `CARGO_BIN` → `~/.cargo/bin/cargo` → `PATH` 查找系统 `cargo`；都没有时会自动下载官方 `rustup-init`，
 把 stable 工具链以 minimal profile 装进仓库根目录的 `runtime/rust/rustup`（`RUSTUP_HOME` / `CARGO_HOME` 都在里面，不写用户目录）。
 `shearphoto_portable=1` 强制用 `runtime/` 里的版本，`shearphoto_no_download=1` 禁用自动下载。
@@ -155,7 +155,7 @@ shearphoto_config=/path/to/custom.json cargo run
 
 - `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
 - `port` 可用 `cargo run -- 8081` 临时覆盖（仅影响手动直连），命令行参数优先级高于配置文件。
-- 要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.json` 的 `port`；默认代理目标是 `127.0.0.1:59527`。
+- 要让前端一键启动也走新端口，需同步修改 `vite_config/appConfig.js` 的 `backend.port` 与 `shearphoto.config.json` 的 `port`；默认代理目标是 `127.0.0.1:59527`。
 
 #### `postMaxSize`：请求体积上限
 

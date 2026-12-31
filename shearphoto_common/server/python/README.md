@@ -222,7 +222,7 @@ shearphoto_common/server/python/shearphoto.config.py
 ```
 
 - `host` 改成 `"0.0.0.0"` 后手机或局域网设备可直接访问接口；默认只监听本机。
-- `port` 可用 `python3 shearphoto.py 8081` 临时覆盖（仅影响手动直连，`npm run py-dev` 仍按配置文件端口启动）；要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `shearphoto.config.py` 的 `port`。
+- `port` 可用 `python3 shearphoto.py 8081` 临时覆盖（仅影响手动直连，`npm run py-dev` 仍按配置文件端口启动）；要让前端一键启动也走新端口，需同步修改 `vite_config/appConfig.js` 的 `backend.port` 与 `shearphoto.config.py` 的 `port`。
 - `postMaxSize` 相当于 PHP 的 `post_max_size`，`0` 表示不限制；超出时返回体积相关错误。
 - Java / Python / Node.js / Go / C# ASP.NET Core 默认共用 59527，同一时间只能启动一个。
 

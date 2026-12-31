@@ -1,5 +1,5 @@
 /**
- * tools/ 共用的小工具：平台常量与目录 / 端口探测，避免各启动脚本各写一份。
+ * vite_config/tools/ 共用的小工具：平台常量与目录 / 端口探测，避免各启动脚本各写一份。
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ export const platformKey = process.platform + "-" + process.arch;
 /*Windows 的 Program Files 可能在别的盘，统一从环境变量取根目录，不写死 C:\Program Files*/
 export const winProgramRoots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramW6432].filter(Boolean);
 
-/*类型判断工具：tools/ 与 scripts/ 共用同一套语义（isObject 排除数组）*/
+/*类型判断工具：vite_config/tools/ 共用同一套语义（isObject 排除数组）*/
 export function isString(value) {
 	return typeof value === "string";
 }

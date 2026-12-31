@@ -8,19 +8,19 @@
  *   3. 文件头插入“自动生成”标记，避免把产物当源码手改。
  *
  * 用法：
- *   node tools/build-esm.mjs          重新生成 shearphoto.esm.js
- *   node tools/build-esm.mjs --check  只校验产物是否与源码同步（verify 用）
+ *   node vite_config/tools/build-esm.mjs          重新生成 shearphoto.esm.js
+ *   node vite_config/tools/build-esm.mjs --check  只校验产物是否与源码同步（verify 用）
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sourceFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const targetFile = path.join(root, "shearphoto_common/core/shearphoto.esm.js");
 const checkOnly = process.argv.indexOf("--check") >= 0;
 
-const GENERATED_MARK = "/* 本文件由 tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/";
+const GENERATED_MARK = "/* 本文件由 vite_config/tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/";
 const MOUNT_LINE = "window.shearphoto = shearphoto;";
 const IIFE_HEAD = "(function(window) {";
 const IIFE_TAIL = "})(window);";

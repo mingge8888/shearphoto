@@ -1,5 +1,5 @@
 /**
- * 依赖自检与 npm 调用解析：tools/ 下所有入口共用。
+ * 依赖自检与 npm 调用解析：vite_config/tools/ 下所有入口共用。
  * 首次运行（没有 node_modules）自动执行 npm ci，用户不需要先手动安装。
  *
  * 安装只走 npm ci，不要改成 npm install：npm 11 重算 lock 时会裁掉 29 条跨平台可选依赖

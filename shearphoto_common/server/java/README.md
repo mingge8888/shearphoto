@@ -38,7 +38,7 @@ npm run java-dev
 
 这条命令会先停止本项目已有的开发服务，缺少依赖时自动执行 `npm ci`，准备 JDK（见 1.1），再启动前端 Vite（9527）和 Java 接口（59527）；退出时按 `Ctrl+C` 一起结束。macOS / Linux 按 `MVN_BIN` → `MAVEN_HOME` → 常见安装目录 → `PATH` 查找 Maven，都没有时使用工程自带 `mvnw`；Windows 没有 Maven 时会自动下载便携版到 `runtime/java/`。
 
-可用 `JAVA_HOME` 指定 JDK 安装目录；`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。端口来自 `shearphoto.config.yml` 的 `server.port`（默认 59527）；改端口时还要同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理与启动脚本都读它）。
+可用 `JAVA_HOME` 指定 JDK 安装目录；`shearphoto_portable=1` 强制用便携版，`shearphoto_no_download=1` 禁用自动下载。端口来自 `shearphoto.config.yml` 的 `server.port`（默认 59527）；改端口时还要同步修改 `vite_config/appConfig.js` 的 `backend.port`（Vite 代理与启动脚本都读它）。
 
 ### 1.3 只启动 Java 接口
 
@@ -236,7 +236,7 @@ spring:
       max-request-size: 200MB
 ```
 
-- `server.port` 改了以后，要同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port`（Vite 代理目标和启动脚本的端口检查都使用它）；只改一处会导致前端请求不到接口。
+- `server.port` 改了以后，要同步修改 `vite_config/appConfig.js` 的 `backend.port`（Vite 代理目标和启动脚本的端口检查都使用它）；只改一处会导致前端请求不到接口。
 - `max-file-size` 必须 ≥ `upload-max-size`，否则请求还没进业务逻辑就被 Spring 拒绝。
 - `max-request-size` 要能容纳多张图加表单字段；多图场景建议按 `单张上限 × 张数` 留余量。
 

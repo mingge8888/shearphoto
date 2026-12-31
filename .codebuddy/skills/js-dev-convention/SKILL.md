@@ -25,11 +25,11 @@ description: 通用 JS 开发规范（改/审任何 JS 文件前必须自动加�
 
 ## 本项目要点（与通用规范不同的地方）
 
-- **语法基线 ES2017**：产物与源码同基线（`tools/vite-presets.mjs` 的 `BUILD_TARGET = "es2017"`）。禁 `?.` `??` 对象展开等 ES2018+ 特性；允许箭头函数、`let/const`、模板字符串、`async/await`。ESM 源文件（`packages/shearphoto/src/index.js`、`shearphoto.esm.js`）用 `import.meta`，属 ES2020 语法，由构建降级，acorn 校验时用 `ecmaVersion: 2020` + `sourceType: "module"`；核心与插件脚本用 `ecmaVersion: 2017` + `sourceType: "script"`。
+- **语法基线 ES2017**：产物与源码同基线（`vite_config/tools/vite-presets.mjs` 的 `BUILD_TARGET = "es2017"`）。禁 `?.` `??` 对象展开等 ES2018+ 特性；允许箭头函数、`let/const`、模板字符串、`async/await`。ESM 源文件（`packages/shearphoto/src/index.js`、`shearphoto.esm.js`）用 `import.meta`，属 ES2020 语法，由构建降级，acorn 校验时用 `ecmaVersion: 2020` + `sourceType: "module"`；核心与插件脚本用 `ecmaVersion: 2017` + `sourceType: "script"`。
 - **零第三方依赖**：不引入 jQuery。类型判断复用 `shearphoto_common/core/shearphoto.js` 已有的 `isFunction`/`isNumber`/`isString`/`isBoolean`/`isUndefined`/`isSymbol`/`isArray`/`isObject`/`isPlainObject`；确需新类型时按 jQuery 最新源码同名方法的语义实现，不写来源注释。
 - **生成物勿手改**：`shearphoto.esm.js`（`npm run build:esm` 生成）、核心内 `__shearphoto_css_start__`…`__shearphoto_css_end__` CSS 块（`npm run css:merge` 注入）。改源文件，再跑对应脚本重新生成；插件脚本（`shearphoto-effects.js`、`shearphoto-gif.js`、`shearphoto-heic.js`、`shearphoto-ua.js`、`shearphoto-worker.js`）按源码直接维护。
 - **参数默认值唯一落点**：`window.shearphoto.defaults`，init 统一 `normalizeInitOptions(arg)` 归一化，业务代码直接读 `arg.xxx`，不做二次兜底。
-- **禁区**：不加 loadTimeout/看门狗；远程图片死连保持现状；不恢复用户未提交的删除或改动；`apps/shearphoto/appConfig.js` 的配置改动需随代码一起提交。
+- **禁区**：不加 loadTimeout/看门狗；远程图片死连保持现状；不恢复用户未提交的删除或改动；`vite_config/appConfig.js` 的配置改动需随代码一起提交。
 - **文档只读**：README.md / README.en.md 是参数唯一来源，`官方开发手册.html` 运行时读取 README；`packages/shearphoto/README.md` 与 `index.d.ts` 需手动同步。
 
 ## 交付前最后默念

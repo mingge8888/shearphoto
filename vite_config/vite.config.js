@@ -2,14 +2,14 @@
  * ║  Vite 装配                                                                        ║
  * ║                                                                                   ║
  * ║  这里只放插件、别名与 dev / preview 接线；端口、接口地址、静态资源目录等可调项     ║
- * ║  全部在 appConfig.js 的 SETTINGS 里改，tools/ 下的启动脚本同样只读那一份。         ║
+ * ║  全部在 appConfig.js 的 SETTINGS 里改，vite_config/tools/ 下的启动脚本同样只读那一份。║
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { SETTINGS } from "./appConfig.js";
-import { connectHost, normalizeProxyPaths, resolveBackendLang, urlMapPrefix } from "../../tools/backend-config.mjs";
+import { connectHost, normalizeProxyPaths, resolveBackendLang, urlMapPrefix } from "./tools/backend-config.mjs";
 /*通用能力全部来自仓库内的构建预设：静态映射 / 缓存头 / base64 外置 / 构建参数 / 接口代理*/
 import {
 	IMAGE_COMPRESSION,
@@ -26,7 +26,7 @@ import {
 	shearphotoserver,
 	shearphotostatic,
 	shearphotoapiguard
-} from "../../tools/vite-presets.mjs";
+} from "./tools/vite-presets.mjs";
 
 /*保持既有引用路径：脚本与文档里从 vite.config.js 取 SETTINGS 的写法仍然有效*/
 export { SETTINGS };
@@ -52,8 +52,8 @@ function buildAssetFileNames(asset) {
 	return hookResultName(SETTINGS.buildAssetHook(asset), "SETTINGS.buildAssetHook");
 }
 
-const appRoot = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(appRoot, "../..");
+const configRoot = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(configRoot, "..");
 /*高频匹配的正则提到模块级，避免每次模块请求重复创建*/
 const BACKSLASH_RE = /\\/g;
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
@@ -61,9 +61,9 @@ const HOT_UPDATE_QUERY_RE = /^\?t=\d+$/;
 const JS_FILE_RE = /\.m?js$/i;
 const HTTP_URL_RE = /^https?:\/\//i;
 
-/*主路径基准 MAIN_PATH：参照物是本配置文件所在目录 apps/shearphoto（默认值由 appConfig.js 提供）；
+/*主路径基准 MAIN_PATH：参照物是本配置文件所在目录 vite_config（默认值由 appConfig.js 提供，默认 ../ 即项目根目录）；
   frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH);
+const mainPath = path.resolve(configRoot, SETTINGS.MAIN_PATH);
 /*MAIN_PATH 改到仓库外时也要允许 Vite 读取对应源码与包目录；默认路径不重复加入*/
 const allowedRoots = mainPath === repoRoot ? [repoRoot] : [repoRoot, mainPath];
 
@@ -146,8 +146,8 @@ function mappedFileUrl(mapping, file) {
 	return mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/");
 }
 
-/*当前启动的后端（tools/start.mjs 通过 shearphoto_backend 传入）：
-  host / port / viteProxyPash 复用 tools/backend-config.mjs 的解析规则，未配置时跟随全局 backend*/
+/*当前启动的后端（vite_config/tools/start.mjs 通过 shearphoto_backend 传入）：
+  host / port / viteProxyPash 复用 vite_config/tools/backend-config.mjs 的解析规则，未配置时跟随全局 backend*/
 const activeBackend = process.env.shearphoto_backend || "";
 const activeConfig = activeBackend && SETTINGS.backendLang[activeBackend] ?
 	resolveBackendLang(SETTINGS, activeBackend, mainPath) : null;
@@ -185,9 +185,9 @@ const packageEntry = path.resolve(mainPath, SETTINGS.packageEntry);
 const packageDistRoot = path.resolve(mainPath, SETTINGS.packageDist);
 const packageDistEntry = path.join(packageDistRoot, "shearphoto.js");
 const packageDistCss = path.join(packageDistRoot, "chunks/css/shearphoto.css");
-/*node_modules 正式包：消费 apps/shearphoto 依赖里的 shearphoto-npm（npm 别名安装的正式包），
+/*node_modules 正式包：消费前端应用依赖里的 shearphoto-npm（npm 别名安装的正式包），
   普通 npm install 就会装好，与工作区 packages/shearphoto 互不影响*/
-const requireFromApp = createRequire(path.join(appRoot, "package.json"));
+const requireFromApp = createRequire(path.join(mainPath, SETTINGS.frontendDir, "package.json"));
 function resolveNpmPackage(spec, fallback) {
 	try {
 		return requireFromApp.resolve(spec);
@@ -378,7 +378,7 @@ if (proxyEnabled) {
 	}
 }
 
-/*插件与 vite 本身按需加载：tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
+/*插件与 vite 本身按需加载：vite_config/tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
 export default async function config(configEnv) {
 	const build = configEnv.command === "build";
 	/*包来源由 npmConfig.js 的 is-shearphoto-node_modules 全程控制*/

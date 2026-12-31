@@ -117,7 +117,7 @@ shearphoto_config=/path/to/custom.json dotnet run
 
 - `127.0.0.1` 只允许本机访问；手机或局域网设备访问时改成 `0.0.0.0`。
 - `port` 可用 `dotnet run -- 8081` 临时覆盖（仅影响手动直连，`npm run c#-dev` 仍按配置文件端口启动）；命令行参数优先级高于配置文件。
-- 端口必须在 1–65535 之间；要让前端一键启动也走新端口，需同步修改 `apps/shearphoto/appConfig.js` 的 `backend.port` 与 `appsettings.json` 的 `port`。
+- 端口必须在 1–65535 之间；要让前端一键启动也走新端口，需同步修改 `vite_config/appConfig.js` 的 `backend.port` 与 `appsettings.json` 的 `port`。
 
 #### `postMaxSize`：请求体积上限
 

@@ -7,8 +7,8 @@
  * 核心在第一次 init 时用它注入 <style>，页面因此不再需要额外的 <link>。
  *
  * 用法：
- *   node tools/css-merge.mjs          合并（源码有变化才写文件）
- *   node tools/css-merge.mjs --check  只校验是否已同步（verify 用）
+ *   node vite_config/tools/css-merge.mjs          合并（源码有变化才写文件）
+ *   node vite_config/tools/css-merge.mjs --check  只校验是否已同步（verify 用）
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +23,7 @@ const { transform } = await import("esbuild");
 const { default: sharp } = await import("sharp");
 const { optimize: optimizeSvg } = await import("svgo");
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 /*样式源文件由 SETTINGS.coreCssUrl 指定，按 urlMap 反查物理路径，改地址不用改脚本*/
 const cssFile = path.resolve(root, urlToFile(SETTINGS.coreCssUrl));
 const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");

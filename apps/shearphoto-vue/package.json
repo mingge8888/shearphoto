@@ -4,11 +4,11 @@
   "type": "module",
   "description": "用 Vite + Vue 3 运行 src/views/index.vue 的开发沙盒",
   "scripts": {
-    "predev": "node scripts/predev.mjs",
-    "dev": "vite",
-    "build": "vite build",
-    "prepreview": "node scripts/predev.mjs preview",
-    "preview": "vite preview"
+    "predev": "node ../../vite_config/tools/predev.mjs",
+    "dev": "vite --config ../../vite_config/vite.config.js",
+    "build": "vite build --config ../../vite_config/vite.config.js",
+    "prepreview": "node ../../vite_config/tools/predev.mjs preview",
+    "preview": "vite preview --config ../../vite_config/vite.config.js"
   },
   "engines": {
     "node": ">=22.12.0"

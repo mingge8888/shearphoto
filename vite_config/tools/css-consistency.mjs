@@ -11,7 +11,7 @@
  * 所以三者本应逐字节相同。本脚本只做校验，不写任何文件。
  *
  * 用法：
- *   node tools/css-consistency.mjs
+ *   node vite_config/tools/css-consistency.mjs
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -21,7 +21,7 @@ import { default as sharp } from "sharp";
 import { optimize as optimizeSvg } from "svgo";
 import { CSS_END, CSS_START, buildCoreCss, findCssBlock, parseCoreCss } from "./css-tools.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const distFile = path.join(root, "packages/shearphoto/dist/chunks/css/shearphoto.css");
 const sourceFile = path.join(root, "shearphoto_common/static/css/shearphoto.css");

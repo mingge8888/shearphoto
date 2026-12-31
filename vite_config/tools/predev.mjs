@@ -3,18 +3,17 @@
  * 只用 Vite 自己写的锁文件判断，不影响其他项目的进程。
  *
  * 用法：
- *   node scripts/predev.mjs         清理 dev 的残留进程
- *   node scripts/predev.mjs preview 结束已有 preview，保证可以重新启动
+ *   node vite_config/tools/predev.mjs         清理 dev 的残留进程
+ *   node vite_config/tools/predev.mjs preview 结束已有 preview，保证可以重新启动
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { isObject, isProcessAlive, isString, killProcessTree, processState } from "../../../tools/util.mjs";
-import { viteLockDirs } from "../../../tools/settings.mjs";
+import { isObject, isProcessAlive, isString, killProcessTree, processState } from "./util.mjs";
+import { mainPath, SETTINGS, viteLockDirs } from "./settings.mjs";
 
 const previewMode = process.argv[2] === "preview";
 const tag = previewMode ? "[prepreview]" : "[predev]";
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(mainPath, SETTINGS.frontendDir);
 
 for (const lockDir of viteLockDirs) {
 	let files = [];

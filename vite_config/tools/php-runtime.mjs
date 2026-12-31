@@ -1,5 +1,5 @@
 /**
- * PHP 的 php.ini 生成与启动参数拼装，供 tools/start.mjs 直接启动 PHP 内置服务器使用。
+ * PHP 的 php.ini 生成与启动参数拼装，供 vite_config/tools/start.mjs 直接启动 PHP 内置服务器使用。
  * runtime/php/config/php.ini 缺失就补回来（已存在不覆盖）；便携版 PHP 用 -c 指定加载它，系统 PHP 继续用它自己的配置。
  */
 import fs from "node:fs";

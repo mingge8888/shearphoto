@@ -1,5 +1,5 @@
 /**
- * 后端与 URL 映射配置解析（纯函数，无副作用）：vite.config.js 与 tools/ 共用同一套解析规则。
+ * 后端与 URL 映射配置解析（纯函数，无副作用）：vite.config.js 与 vite_config/tools/ 共用同一套解析规则。
  */
 import path from "node:path";
 

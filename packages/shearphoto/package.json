@@ -32,7 +32,7 @@
 	],
 	"scripts": {
 		"build": "vite build",
-		"postbuild": "node ../../tools/extract-css-assets.mjs",
+		"postbuild": "node ../../vite_config/tools/extract-css-assets.mjs",
 		"prepublishOnly": "npm run build"
 	},
 	"peerDependencies": {

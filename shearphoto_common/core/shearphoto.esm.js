@@ -12,7 +12,7 @@
  *  运行基线 ES2017, 浏览器下限见 README「浏览器兼容性」。
  * ========================================================================
  */
-/* 本文件由 tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/
+/* 本文件由 vite_config/tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/
 
 /* 拉伸、截图、HTML5 压缩、剪图处理核心 */
 /* 使用 IIFE 隔离插件内部变量，避免向用户页面泄漏全局变量 */

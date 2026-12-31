@@ -3,7 +3,7 @@
  * runtime/ 已加入 .gitignore，删掉后下次启动会自动重新生成。
  *
  * 各运行时的机制：
- *   PHP     runtime/php/config/php.ini        便携版自带机制，用 -c 指定（见 tools/php-runtime.mjs）
+ *   PHP     runtime/php/config/php.ini        便携版自带机制，用 -c 指定（见 vite_config/tools/php-runtime.mjs）
  *   Python  runtime/python/config/python.env、runtime/python/config/sitecustomize.py
  *                                      sitecustomize.py 由 Python 启动时自动导入，统一 UTF-8 输出
  *   Go      runtime/go/config/go.env    与 go env -w 相同的 KEY=VALUE 格式，启动时注入为环境变量（不覆盖你的 GOENV）
