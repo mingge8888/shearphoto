@@ -3160,11 +3160,18 @@ function setFormPosition(instance, left, top) {
 
 const MAGNIFIER_POINTER_KEY = "shearphoto-magnifier-core-pointer";
 
+/*多实例按挂载容器 id 分开存指针，避免同页多个放大镜互相覆盖刷新位置；容器无 id 时沿用原单实例 key*/
+function magnifierPointerKey(instance) {
+	const container = instance.arg && instance.arg.container;
+	const id = container && container.id;
+	return id ? MAGNIFIER_POINTER_KEY + ":" + id : MAGNIFIER_POINTER_KEY;
+}
+
 /*放大镜模式：读取并清除刷新前保存的指针位置；存储不可用时静默跳过*/
-function readMagnifierPointer() {
+function readMagnifierPointer(key) {
 	try {
-		const raw = sessionStorage.getItem(MAGNIFIER_POINTER_KEY);
-		if (raw) sessionStorage.removeItem(MAGNIFIER_POINTER_KEY);
+		const raw = sessionStorage.getItem(key);
+		if (raw) sessionStorage.removeItem(key);
 		return raw;
 	} catch (error) {
 		return null;
@@ -3172,10 +3179,10 @@ function readMagnifierPointer() {
 }
 
 /*仅刷新/卸载前写一次，避免高频 mousemove 反复操作 storage*/
-function saveMagnifierPointer(value) {
+function saveMagnifierPointer(key, value) {
 	try {
-		if (value) sessionStorage.setItem(MAGNIFIER_POINTER_KEY, value);
-		else sessionStorage.removeItem(MAGNIFIER_POINTER_KEY);
+		if (value) sessionStorage.setItem(key, value);
+		else sessionStorage.removeItem(key);
 	} catch (error) {
 		return false;
 	}
@@ -3208,26 +3215,43 @@ class MagnifierHoverHandler extends FrameBatcher {
 	constructor(instance) {
 		super();
 		this._instance = instance;
+		this._pointerKey = magnifierPointerKey(instance);
 		/*高频移动复用同一个坐标对象，配合按帧合并避免每次 mousemove/touchmove 分配对象*/
 		this._point = { mold: DRAG_MOUSE_MOLD, clientX: 0, clientY: 0 };
 		this._inside = false;
+		this._restoreRelat = null;
+		this._onRestorePointerMove = this._onRestorePointerMove.bind(this);
+	}
+	removeRestorePointerMove() {
+		if (!this._restoreRelat) return;
+		window.removeEventListener("pointermove", this._onRestorePointerMove);
+		this._restoreRelat = null;
+	}
+	_onRestorePointerMove(event) {
+		const relat = this._restoreRelat;
+		if (!relat || relat.contains(event.target)) return;
+		this.clear();
+		this.hide();
 	}
 	hide() {
+		this.removeRestorePointerMove();
 		this.cancel();
+		this._inside = false;
 		this._instance.pinchState.magnifierTouch = false;
 		setMagnifierCropVisible(this._instance, false);
 	}
 	clear() {
 		this._inside = false;
-		saveMagnifierPointer("");
+		saveMagnifierPointer(this._pointerKey, "");
 	}
 	persist() {
 		if (!this._inside || this._point.mold.touch) return;
 		const rect = this._instance.arg.relat.getBoundingClientRect();
-		saveMagnifierPointer((this._point.clientX - rect.left) + "," + (this._point.clientY - rect.top));
+		saveMagnifierPointer(this._pointerKey, (this._point.clientX - rect.left) + "," + (this._point.clientY - rect.top));
 	}
 	restore() {
-		const raw = readMagnifierPointer();
+		this.removeRestorePointerMove();
+		const raw = readMagnifierPointer(this._pointerKey);
 		if (!raw) return;
 		const parts = raw.split(",");
 		const dx = Number(parts[0]);
@@ -3240,14 +3264,14 @@ class MagnifierHoverHandler extends FrameBatcher {
 		this._point.clientX = x;
 		this._point.clientY = y;
 		magnifierFollow(this._instance, x, y);
-		const self = this;
-		const relat = this._instance.arg.relat;
 		/*刷新后浏览器不会补发 mouseleave，首次真实移动到区外时补收起*/
-		window.addEventListener("pointermove", function (event) {
-			if (relat.contains(event.target)) return;
-			self.clear();
-			self.hide();
-		}, { passive: true, once: true });
+		this._restoreRelat = this._instance.arg.relat;
+		window.addEventListener("pointermove", this._onRestorePointerMove, { passive: true, once: true });
+	}
+	dispose() {
+		this.removeRestorePointerMove();
+		this.cancel();
+		this._inside = false;
 	}
 	applyFrame(point) {
 		magnifierFollow(this._instance, point.clientX, point.clientY);
@@ -10727,6 +10751,13 @@ function prepareUI(instance) {
 		dom.LeftRotate = dom.RightRotate = dom.ZoomGroup = dom.ZoomOut = dom.ZoomIn = dom.ZoomDist = dom.ZoomBar = null;
 		arg.ZoomDist = arg.ZoomBar = false;
 	}
+	/*放大镜模式禁用保存：未隐藏的保存按钮也标记为不可用，避免界面看起来可点却没有反馈*/
+	if (arg.mode === "magnifier" && dom.saveShear) {
+		dom.saveShear.setAttribute("aria-disabled", "true");
+		dom.saveShear.tabIndex = -1;
+		dom.saveShear.style.pointerEvents = "none";
+		dom.saveShear.style.opacity = "0.55";
+	}
 	/*两组工具栏节点都删掉时，外层空工具栏也一并从 DOM 移除*/
 	if (arg.hideSaveAndAgain && arg.hideRotateAndZoom) removeNode(dom.Shearbar);
 }
@@ -14187,7 +14218,7 @@ class shearphoto {
 		/*事件钩子第一时间断开，后续清理即使异常也不保留用户回调引用*/
 		this._events = {};
 		if (this._magnifierHoverHandler) {
-			this._magnifierHoverHandler.cancel();
+			this._magnifierHoverHandler.dispose();
 			this._magnifierHoverHandler = false;
 		}
 		/*统一解绑实例登记的 DOM 监听，避免组件卸载后文档/窗口监听继续持有实例与回调*/
