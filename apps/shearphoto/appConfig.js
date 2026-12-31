@@ -107,25 +107,25 @@ export const SETTINGS = {
 	*/
 	urlMap: { //  前面key是这个值MAIN_PATH 拼出来的
 		/*静态资源根：截图在 file/shearphoto_file 下，各后端 saveDir 也指向这里*/
-		"shearphoto_common/static": "/static",
+		"./shearphoto_common/static": "/static",
 		/*核心与运行时模块：dev 下 URL 直接是 /js/...，不暴露 /@fs 本机路径*/
-		"shearphoto_common/core": "/js",
+		"./shearphoto_common/core": "/js",
 		/*图片：与构建产物 static/images/ 目录一致*/
-		"shearphoto_common/static/images": "/static/images",
+		"./shearphoto_common/static/images": "/static/images",
 		/*相册：与构建产物复制出来的位置一致*/
-		"shearphoto_common/static/file/shearphoto-photo": "/static/images/shearphoto-photo",
+		"./shearphoto_common/static/file/shearphoto-photo": "/static/images/shearphoto-photo",
 		 /*根目录官方手册与 README：单文件映射*/
-		"官方开发手册.html": "/官方开发手册.html",
-		"developer-manual.en.html": "/developer-manual.en.html",
-		"README.md": "/README.md",
-		"README.en.md": "/README.en.md",
-		"index-vue.html": "/index-vue.html",
-		"index-module.html": "/index-module.html",
+		"./官方开发手册.html": "/官方开发手册.html",
+		"./developer-manual.en.html": "/developer-manual.en.html",
+		"./README.md": "/README.md",
+		"./README.en.md": "/README.en.md",
+		"./index-vue.html": "/index-vue.html",
+		"./index-module.html": "/index-module.html",
 		/*站点图标：dev 直接映射根目录文件，构建时由 copyPaths 复制到产物根*/
-		"favicon.ico": "/favicon.ico",
-		"apple-touch-icon.png": "/apple-touch-icon.png",
+		"./favicon.ico": "/favicon.ico",
+		"./apple-touch-icon.png": "/apple-touch-icon.png",
 		/*后端手册 / README / logo：整个目录只放行文档和图片后缀*/
-		"shearphoto_common": {
+		"./shearphoto_common": {
 			url: "/shearphoto_common",
 			ext: [".js",".html", ".htm", ".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"]
 		}
@@ -141,12 +141,12 @@ export const SETTINGS = {
 	  相册：复制到 static/images/shearphoto-photo，与 dev 的 /static/images/shearphoto-photo 是同一个 URL*/
 	copyPaths: [
 		//{ from: "shearphoto_common/static/images", to: "static/images" },
-		{ from: "shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" },
+		{ from: "./shearphoto_common/static/file/shearphoto-photo", to: "static/images/shearphoto-photo" },
 		/*站点图标复制到产物根：index.html 用相对路径 ./favicon.ico 引用*/
-		{ from: "favicon.ico", to: "favicon.ico" },
-		{ from: "apple-touch-icon.png", to: "apple-touch-icon.png" },
-		 { from: "官方开发手册.html", to: "官方开发手册.html" },
-		 { from: "README.md", to: "README.md" }
+		{ from: "./favicon.ico", to: "favicon.ico" },
+		{ from: "./apple-touch-icon.png", to: "apple-touch-icon.png" },
+		 { from: "./官方开发手册.html", to: "官方开发手册.html" },
+		 { from: "./README.md", to: "README.md" }
 	],
 
 	/*路径别名（键是相对前端目录 frontendDir 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，

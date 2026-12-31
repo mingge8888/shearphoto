@@ -113,6 +113,7 @@ const backendProxyPaths = backendOptions ? backendOptions.viteProxyPash : normal
 /*aspx 没有路由，真实接口就是入口页面文件（shearphotoupload.aspx），不使用 viteProxyPash*/
 const backendPagePath = backendOptions && backendKey === "aspx" ? "/" + backendOptions.entry.replace(/^\/+/, "") : "";
 const backendUrlPath = backendPagePath || backendProxyPaths[0] || "";
+const backendEntryPath = backendOptions ? path.resolve(backendOptions.dir, backendOptions.entry) : "";
 const backendConnectHost = connectHost(backendOptions ? backendOptions.host : SETTINGS.backend.host);
 /*包来源由 npmConfig.js 的 is-shearphoto-node_modules 控制（tools/settings.mjs 读取并校验）*/
 const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
@@ -146,6 +147,8 @@ function resolveViteBin() {
 }
 /*前端端口：开发用 SETTINGS.frontend，预览生产产物用 SETTINGS.preview，命令行 --port 可临时覆盖*/
 const frontendPort = cli.port > 0 ? cli.port : (isDist ? SETTINGS.preview.port : SETTINGS.frontend.port);
+const frontendUrl = "http://127.0.0.1:" + frontendPort + "/";
+const backendOrigin = "http://" + backendConnectHost + ":" + backendPort;
 /*npm 调用方式统一由 deps.mjs 解析：Windows 上直接跑 npm-cli.js，不经过 cmd.exe*/
 const npm = npmInvocation();
 
@@ -491,21 +494,21 @@ function localIp() {
 	const privateIp = pool.find(function (item) {
 		return PRIVATE_IPV4_RE.test(item.address);
 	});
-	return (privateIp || pool[0] || {}).address || "";
+	const picked = privateIp || pool[0];
+	return picked ? picked.address : "";
 }
 
 /*启动横幅里展示的服务信息：按当前命令实际启动的前端 / 后端组合生成*/
 function startupInfo() {
 	const hasBackend = Boolean(backendKey);
 	const hasFrontend = !backendOnly;
-	const backendBase = "http://" + backendConnectHost + ":" + backendPort;
 	const ip = hasFrontend ? localIp() : "";
 	return {
 		backend: hasBackend ? (BACKEND_LABELS[backendKey] || backendKey) : "未启动（仅前端）",
 		mode: isDist ? "生产模式" : "开发模式",
-		backendUrl: hasBackend ? backendBase : "未启动（仅前端）",
-		apiUrl: hasBackend ? backendBase + backendUrlPath : "未启动（仅前端）",
-		frontendUrl: hasFrontend ? "http://127.0.0.1:" + frontendPort + "/" : "未启动（仅后端）",
+		backendUrl: hasBackend ? backendOrigin : "未启动（仅前端）",
+		apiUrl: hasBackend ? backendOrigin + backendUrlPath : "未启动（仅前端）",
+		frontendUrl: hasFrontend ? frontendUrl : "未启动（仅后端）",
 		frontendIpUrl: hasFrontend ? (ip ? "http://" + ip + ":" + frontendPort + "/" : "未检测到") : "未启动（仅后端）"
 	};
 }
@@ -568,7 +571,7 @@ async function waitStartupAndReport() {
 	if (shuttingDown) return;
 	printStartupBanner(startupInfo());
 	if (cli.open && needFrontend) {
-		openBrowser("http://127.0.0.1:" + frontendPort + "/");
+		openBrowser(frontendUrl);
 	}
 }
 
@@ -587,7 +590,19 @@ function checkNodeVersion() {
 	return false;
 }
 
-/*常见安装目录下的任意 apache-maven-* 版本，按目录名倒序优先较新的*/
+function compareMavenDirs(a, b) {
+	const ma = /^apache-maven-(\d+(?:\.\d+)*)/i.exec(path.basename(a));
+	const mb = /^apache-maven-(\d+(?:\.\d+)*)/i.exec(path.basename(b));
+	const va = ma ? ma[1].split(".").map(Number) : [];
+	const vb = mb ? mb[1].split(".").map(Number) : [];
+	for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+		const diff = (va[i] || 0) - (vb[i] || 0);
+		if (diff) return -diff;
+	}
+	return 0;
+}
+
+/*常见安装目录下的任意 apache-maven-* 版本，按版本号从新到旧排序*/
 function mavenInstallDirs() {
 	const bases = [os.homedir(), "/opt", "/usr/local", "/usr/share"];
 	for (const rootDir of winProgramRoots) bases.push(path.join(rootDir, "Apache"));
@@ -597,7 +612,7 @@ function mavenInstallDirs() {
 			if (/^apache-maven-/i.test(name)) installs.push(path.join(base, name));
 		}
 	}
-	return installs.sort().reverse();
+	return installs.sort(compareMavenDirs);
 }
 
 /*查找 Maven boot 目录里的 classworlds jar，返回绝对路径与读取错误；校验与启动参数拼装共用*/
@@ -615,21 +630,20 @@ function findPlexusJar(mavenHome) {
 
 /*Maven 目录校验：bin/m2.conf 与 boot/plexus-classworlds-*.jar 都在才算可用的 Maven 分发*/
 function isMavenHome(dir) {
-	if (!dir || !fs.existsSync(path.join(dir, "bin", "m2.conf"))) return false;
+	if (!fs.existsSync(path.join(dir, "bin", "m2.conf"))) return false;
 	return !!findPlexusJar(dir).file;
 }
 
 /*候选可执行文件（或 Maven 目录）倒推两级得到 Maven 根目录，第一个通过校验的就是系统 Maven*/
 function firstMavenHome(candidates) {
 	for (const bin of candidates) {
-		let file = bin;
+		if (!bin) continue;
+		let home;
 		try {
-			if (!file || !fs.existsSync(file)) continue;
-			if (fs.statSync(file).isDirectory()) file = path.join(file, "bin", isWin ? "mvn.cmd" : "mvn");
+			home = fs.statSync(bin).isDirectory() ? bin : path.dirname(path.dirname(bin));
 		} catch {
 			continue;
 		}
-		const home = path.dirname(path.dirname(file));
 		if (isMavenHome(home)) return home;
 	}
 	return "";
@@ -654,7 +668,7 @@ function findSystemMavenHome() {
 
 function readMavenWrapper(backendCwd) {
 	const result = { url: "", sha256: "" };
-	let text = "";
+	let text;
 	try {
 		text = fs.readFileSync(path.join(backendCwd, ".mvn", "wrapper", "maven-wrapper.properties"), "utf8");
 	} catch {
@@ -724,7 +738,7 @@ async function downloadPortableMaven(maven) {
 		if (!isMavenHome(maven.home)) throw new Error("Maven 安装不完整");
 		return maven.home;
 	} catch (error) {
-		if (error && error.manual) throw error;
+		if (error.manual) throw error;
 		throw new Error(error.message + "（可手动下载 " + maven.url + " 解压到 " + path.relative(root, maven.home) + "）");
 	} finally {
 		fs.rmSync(staging, { recursive: true, force: true });
@@ -741,7 +755,7 @@ async function ensureMavenHome(backendCwd) {
 }
 
 function findJavaExe(javaEnv) {
-	const home = javaEnv.JAVA_HOME || process.env.JAVA_HOME;
+	const home = javaEnv.JAVA_HOME;
 	if (home) {
 		const candidate = path.join(home, "bin", isWin ? "java.exe" : "java");
 		if (fs.existsSync(candidate)) return candidate;
@@ -798,8 +812,10 @@ function mavenJavaArgs(javaEnv, mavenHome, backendCwd, mavenArgs) {
 		if (javaEnv[key]) args.push(...splitCommandLine(javaEnv[key]));
 	}
 	const foundJar = findPlexusJar(mavenHome);
-	if (foundJar.error) throw new Error("Maven 目录缺少 boot/plexus-classworlds-*.jar：" + mavenHome + "（" + foundJar.error.message + "）");
-	if (!foundJar.file) throw new Error("Maven 目录缺少 boot/plexus-classworlds-*.jar：" + mavenHome);
+	if (!foundJar.file) {
+		throw new Error("Maven 目录缺少 boot/plexus-classworlds-*.jar：" + mavenHome +
+			(foundJar.error ? "（" + foundJar.error.message + "）" : ""));
+	}
 	args.push(
 		"-classpath", foundJar.file,
 		"-Dclassworlds.conf=" + path.join(mavenHome, "bin", "m2.conf"),
@@ -827,9 +843,9 @@ function backendCache(name) {
 	return value;
 }
 
-/*把临时目录环境变量指到后端自己的 cache/tmp，运行时及其子进程都不会往源码目录或系统临时目录写缓存*/
-function withTempEnv(env, tmp) {
-	return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp };
+/*把临时目录环境变量指到后端自己的缓存目录，运行时及其子进程都不会往源码目录或系统临时目录写缓存*/
+function withTempEnv(env, tempDir) {
+	return { ...env, TMP: tempDir, TEMP: tempDir, TMPDIR: tempDir };
 }
 
 /*Go 的构建 / 模块 / 临时缓存统一收进 runtime/go/cache，后端源码目录不会多出文件*/
@@ -849,11 +865,10 @@ const BACKENDS = Object.assign(Object.create(null), {
 		prepare: function () { return ensureRuntime("php"); },
 		launch: function (runtime) {
 			const cache = backendCache("php");
-			const entryPath = path.resolve(backendOptions.dir, backendOptions.entry);
 			console.log("[php] PHP 接口服务已启动（" + runtime + "）");
-			console.log("[php] 接口地址：http://" + backendConnectHost + ":" + backendPort + backendUrlPath);
+			console.log("[php] 接口地址：" + backendOrigin + backendUrlPath);
 			run("php", runtime, phpServerArgs(backendPort, runtime),
-				withTempEnv({ ...process.env, PHP_BIN: runtime, SHEARPHOTO_ENTRY: entryPath, SHEARPHOTO_VITE_PROXY_PASH: backendUrlPath }, cache.tmp), backendOptions.dir);
+				withTempEnv({ ...process.env, PHP_BIN: runtime, SHEARPHOTO_ENTRY: backendEntryPath, SHEARPHOTO_VITE_PROXY_PASH: backendUrlPath }, cache.tmp), backendOptions.dir);
 		}
 	},
 	go: {
@@ -886,9 +901,8 @@ const BACKENDS = Object.assign(Object.create(null), {
 			/*Maven 本地仓库、临时文件与构建产物都收在 runtime/java/cache，便携 Maven 放 runtime/java/maven-<版本>，
 			  不写 ~/.m2，也不在后端目录生成 target*/
 			const cache = backendCache("java");
-			const entryPath = path.resolve(backendCwd, backendOptions.entry);
 			const mavenArgs = [
-				"-f", entryPath,
+				"-f", backendEntryPath,
 				"-Dmaven.repo.local=" + path.join(cache.dir, "m2", "repository"),
 				"-Dspring-boot.run.arguments=--server.port=" + backendPort,
 				"spring-boot:run"
@@ -919,18 +933,16 @@ const BACKENDS = Object.assign(Object.create(null), {
 			  NuGet 包缓存与临时文件也指到 cache 下，后端源码目录不会多出 bin / obj*/
 			const cache = backendCache("csharp");
 			const env = withTempEnv(runtimeEnv("csharp"), cache.tmp);
-			const entryPath = path.resolve(backendCwd, backendOptions.entry);
 			env.shearphoto_artifacts = cache.dir;
 			env.NUGET_PACKAGES = path.join(cache.dir, "nuget");
-			run("csharp", runtime, ["run", "--project", entryPath, "--", String(backendPort)], env, backendCwd);
+			run("csharp", runtime, ["run", "--project", backendEntryPath, "--", String(backendPort)], env, backendCwd);
 		}
 	},
 	rust: {
 		prepare: function () { return ensureCargo(); },
 		launch: function (prepared, backendCwd) {
 			const cache = backendCache("rust");
-			const entryPath = path.resolve(backendCwd, backendOptions.entry);
-			run("rust", prepared.path, ["run", "--manifest-path", entryPath, "--", String(backendPort)],
+			run("rust", prepared.path, ["run", "--manifest-path", backendEntryPath, "--", String(backendPort)],
 				withTempEnv({ ...runtimeEnv("rust"), ...prepared.env }, cache.tmp), backendCwd);
 		}
 	},
@@ -945,7 +957,7 @@ const BACKENDS = Object.assign(Object.create(null), {
 			  缓存跟着仓库走，删掉下次启动自动重建，后端源码目录不会多出文件*/
 			const cache = backendCache("aspx");
 			startAspx(prepared.exe, prepared.site.args,
-				{ ...runtimeEnv("aspx"), TEMP: cache.dir, TMP: cache.dir, TMPDIR: cache.dir }, backendCwd);
+				withTempEnv(runtimeEnv("aspx"), cache.dir), backendCwd);
 			/*提前触发 ASP.NET 首次动态编译，避免用户第一次截图等一秒多*/
 			if (!(await warmUpAspx(backendPort, backendUrlPath))) {
 				console.log("[aspx] 页面预热未完成，首次请求可能会稍慢");
@@ -970,12 +982,9 @@ async function main() {
 		console.error("[start] 未知后端：" + backend + "（可选 " + Object.keys(BACKENDS).join(" / ") + "）");
 		process.exit(1);
 	}
-	if (backendOptions) {
-		const entryFile = path.resolve(backendOptions.dir, backendOptions.entry);
-		if (!fs.existsSync(entryFile)) {
-			console.error("[start] 找不到后端运行文件：" + entryFile + "（请检查 SETTINGS.backendLang." + backendKey + ".entry）");
-			process.exit(1);
-		}
+	if (backendOptions && !fs.existsSync(backendEntryPath)) {
+		console.error("[start] 找不到后端运行文件：" + backendEntryPath + "（请检查 SETTINGS.backendLang." + backendKey + ".entry）");
+		process.exit(1);
 	}
 
 	/*按本次命令范围清理会阻碍启动的旧端口与残留进程：dev 只清前端 dev，后端命令只清对应后端，
@@ -1066,24 +1075,17 @@ async function main() {
 				shutdown(1);
 				return;
 			}
-			try {
-				await exec(process.execPath, [predevScript, "preview"]);
-			} catch {
-				console.error("[preview] 静态资源同步失败，停止启动");
-				shutdown(1);
-				return;
-			}
-			run("preview", process.execPath, [viteBin, "preview", "--port", String(frontendPort)], frontendEnv, frontendCwd);
-		} else {
-			try {
-				await exec(process.execPath, [predevScript]);
-			} catch {
-				console.error("[frontend] 静态资源同步失败，停止启动");
-				shutdown(1);
-				return;
-			}
-			run("frontend", process.execPath, [viteBin, "--port", String(frontendPort)], frontendEnv, frontendCwd);
 		}
+		const frontendLabel = isDist ? "preview" : "frontend";
+		try {
+			await exec(process.execPath, isDist ? [predevScript, "preview"] : [predevScript]);
+		} catch {
+			console.error("[" + frontendLabel + "] 静态资源同步失败，停止启动");
+			shutdown(1);
+			return;
+		}
+		const viteArgs = isDist ? [viteBin, "preview", "--port", String(frontendPort)] : [viteBin, "--port", String(frontendPort)];
+		run(frontendLabel, process.execPath, viteArgs, frontendEnv, frontendCwd);
 	}
 
 	/*所有启动命令都等服务就绪后输出启动信息卡（前端命令此时再打开浏览器）*/

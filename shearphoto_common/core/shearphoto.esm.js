@@ -1070,7 +1070,6 @@ function afterCropDragEnd(this_) {
 
 class DragEndHandler {
 	constructor(this_, afterFlush = noop) {
-		if (!isFunction(afterFlush)) throw new TypeError("afterFlush 必须是函数");
 		this._this = this_;
 		this._afterFlush = afterFlush;
 		this._done = false;
@@ -2359,7 +2358,6 @@ const openImageSource = async function(options) {
 	 */
 	const deliverStatic = async function(blob, sourceMime, targetType, keepOriginal) {
 		if (!isBlobOrFile(blob)) { fail(REASON_ZIP); return; }
-		targetType = targetType || sourceMime || "image/jpeg";
 		if (!canBlobUrl) {
 			/*极老浏览器没有 Blob URL: 退回 dataURL(1 份字符串, 不做 Blob 副本)*/
 			let dataUrl;
@@ -5882,7 +5880,6 @@ const GifEngine = (function() {
 	}
 	/*GIF 保存: 优先 Worker 一次完成裁剪/缩放/编码; 失败或无 Worker 时退主线程; alive 失效时不再继续/回退*/
 	function save(html5, SendArry, instance, limits, success, fail, alive) {
-		const sizes = limits && limits.length ? limits : [0];
 		const rotation = parseRotation(SendArry.R);
 		const canceled = function() {
 			return !alive();
@@ -5909,7 +5906,7 @@ const GifEngine = (function() {
 			if (canceled())
 				return;
 			try {
-				saveOnMain(html5, SendArry, instance, sizes, success, fail, alive);
+				saveOnMain(html5, SendArry, instance, limits, success, fail, alive);
 			} catch (error) {
 				if (!canceled()) fail(error);
 			}
@@ -5929,8 +5926,8 @@ const GifEngine = (function() {
 				const cropSend = geom.cropSend;
 				const cropW = cropSend.IW;
 				const cropH = cropSend.IH;
-				const baseSize = getOutputSize(cropW, cropH, getBaseLimit(instance.arg, sizes), pair),
-					tierInfo = planUniqueTiers(baseSize.width, baseSize.height, sizes, pair),
+				const baseSize = getOutputSize(cropW, cropH, getBaseLimit(instance.arg, limits), pair),
+					tierInfo = planUniqueTiers(baseSize.width, baseSize.height, limits, pair),
 					tiers = tierInfo.tiers.map(function(tier) {
 						return { width: tier.width, height: tier.height };
 					}),
@@ -6198,10 +6195,6 @@ const GifEngine = (function() {
 					}
 					(async function() {
 						try {
-							if (canceled()) {
-								cleanup();
-								return;
-							}
 							let gif;
 							const worker = shearphoto.effectWorker;
 							if (worker.supported()) {
@@ -6664,7 +6657,6 @@ function finishOriginalRestored(instance, flag, tipMuted) {
  * options: { ctx, flag, quality, tipMuted }
  */
 function applyEffectPipeline(instance, name, options) {
-	assertOptions(options, "applyEffectPipeline");
 	const HTML5 = instance.HTML5;
 	const flag = options.flag;
 	const tipMuted = options.tipMuted;
@@ -6724,7 +6716,6 @@ function applyEffectPipeline(instance, name, options) {
  * options: { ctx, flag, tipMuted }
  */
 function applyGifEffectPipeline(instance, name, options) {
-	assertOptions(options, "applyGifEffectPipeline");
 	const HTML5 = instance.HTML5;
 	const flag = options.flag;
 	const tipMuted = options.tipMuted;
@@ -8846,7 +8837,7 @@ function layoutCompleteImages(instance) {
 	let cardTopPx;
 	let i;
 	if (!arg || !complete || !list || !card || !imgs || !isArray(sizes) || !sizes.length) return;
-	const limits = isArray(arg.saveImgDimension) ? arg.saveImgDimension : [];
+	const limits = arg.saveImgDimension;
 	const lang = instance._lang || currentLang;
 	completeW = complete.clientWidth;
 	completeH = complete.clientHeight;
@@ -10185,7 +10176,6 @@ function renderPreviewNodes(preview, main, arg, sizes, state) {
 
 const shearphotopreview = {
 		run: function(arg, thisMain) {
-			if (!hasPreviewBase(arg.preview)) return;
 			resetPreviewCaches(this);
 			const leng = arg.preview.length;
 			const previewDom = document.createElement("div");
@@ -10389,7 +10379,6 @@ function showErrorTip(instance, text, duration = 5e3, hideBar = false) {
 }
 
 function tipWithLang(instance, key, options = {}) {
-	assertOptions(options, "tipWithLang");
 	const text = instanceT(instance, key);
 	instance.SendUserMsg(
 		text,
@@ -10847,7 +10836,7 @@ function normalizeInitOptions(arg) {
 	arg.pluginUrl = normalizeStringOption(arg.pluginUrl, "pluginUrl") || defaults.pluginUrl;
 	arg.localSave = !!arg.localSave;
 	arg.saveTimeout = normalizeNonNegativeNumber(arg.saveTimeout, "saveTimeout");
-	arg.saveImgType = normalizeSaveImgType(arg.saveImgType) || normalizeSaveImgType(defaults.saveImgType) || "auto";
+	arg.saveImgType = normalizeSaveImgType(arg.saveImgType) || normalizeSaveImgType(defaults.saveImgType);
 	/*三个入口的文案与显隐：文案就写在原来的显隐参数里，保持参数数量不变*/
 	const defaultSelectText = t("ui.pickImage");
 	assignEntryConfig(arg, "selectImage", "selectImageText", "_selectImageTextIsDefault", arg.selectImage, defaultSelectText);
@@ -12770,7 +12759,6 @@ class shearphoto {
 				this_.run(previewUrl, undefined, undefined, undefined, false);
 			},
 			fail: function() {
-				if (!isLoadCurrent(this_, loadToken)) return;
 				this_.HTML5.ImagesType = previousImagesType;
 				this_.run(source, undefined, undefined, undefined, false);
 			}
@@ -12783,7 +12771,6 @@ class shearphoto {
 			options.keepGif = false;
 			options.originalBlob = source;
 			options.fail = function() {
-				if (!isLoadCurrent(this_, loadToken)) return;
 				this_.HTML5.ImagesType = previousImagesType;
 				this_.loadFile(source, undefined, false);
 			};
@@ -13107,8 +13094,9 @@ class shearphoto {
 	/*监听窗口变化，动态切换移动端布局 / 调整编辑区尺寸*/
 	bindResponsive() {
 		const this_ = this;
+		const arg = this.arg;
 		let handleChange;
-		if (this._responsiveBound) return;
+		if (this._responsiveBound || !arg || !arg.container) return;
 		this._responsiveBound = true;
 		/*事件回调只排队：视口与容器宽度的布局读取统一放到帧内，避免三路通知各自强制一次布局；
 		  逐帧重排已经覆盖拖动过程，最后一帧就是最终尺寸，不再额外做延时重排*/
@@ -13119,10 +13107,10 @@ class shearphoto {
 		this.addEvent(window, "resize", handleChange);
 		this.addEvent(window, "orientationchange", handleChange);
 		/*记录初始尺寸，跳过 ResizeObserver 对初始布局的重复通知*/
-		if (this.arg && this.arg.container) this.updateResponsiveBaseline(this.measureResponsiveFrame());
-		if (isFunction(window.ResizeObserver) && this.arg && this.arg.container) {
+		this.updateResponsiveBaseline(this.measureResponsiveFrame());
+		if (isFunction(window.ResizeObserver)) {
 			this._resizeObserver = new window.ResizeObserver(handleChange);
-			this._resizeObserver.observe(this.arg.container);
+			this._resizeObserver.observe(arg.container);
 		}
 	}
 	/*响应式测量帧：视口尺寸、布局模式、容器布局实测一次算齐，
@@ -13182,7 +13170,6 @@ class shearphoto {
 	/*按当前容器和视口重新计算布局; containerWidth 由调用方传入时复用, 避免重复读取布局;
 	  frame 由调用方传入时复用已测好的视口、布局模式与容器布局，避免同一帧内重复读布局*/
 	ResponsiveLayout(containerWidth, retry = 0, frame) {
-		if (!isNumber(retry)) throw new TypeError("ResponsiveLayout retry 必须是数字");
 		const arg = this.arg;
 		let preview;
 		let previewBase;
@@ -15554,7 +15541,7 @@ class Camera {
 		this.video = video;
 		requestCameraStream(this.options, this.facingMode).then(function(stream) {
 			/*close / switchCamera / destroy 之后迟到的流必须立即停止*/
-			if (token !== this_._streamToken || !this_.video || this_.video !== video || !video.parentNode) {
+			if (token !== this_._streamToken || this_.video !== video || !video.parentNode) {
 				stopMediaStream(stream);
 				return;
 			}
@@ -15736,7 +15723,6 @@ shearphoto.loadScript = function(url, options = {}) {
 		timeout = isNumber(options.timeout) && options.timeout >= 0 ? options.timeout : SCRIPT_LOAD_TIMEOUT;
 	/*test 由调用方提供：异常按“未就绪”处理，避免 Promise 一直悬着*/
 	const check = function() {
-		if (!test) return true;
 		try {
 			return !!test();
 		} catch (error) {

@@ -64,6 +64,8 @@ const HTTP_URL_RE = /^https?:\/\//i;
 /*主路径基准 MAIN_PATH：参照物是本配置文件所在目录 apps/shearphoto（默认值由 appConfig.js 提供）；
   frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
 const mainPath = path.resolve(appRoot, SETTINGS.MAIN_PATH);
+/*MAIN_PATH 改到仓库外时也要允许 Vite 读取对应源码与包目录；默认路径不重复加入*/
+const allowedRoots = mainPath === repoRoot ? [repoRoot] : [repoRoot, mainPath];
 
 /*URL 映射：SETTINGS.urlMap 只解析一次成绝对路径（目录或单个文件），之后的查找都复用这张表*/
 const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
@@ -107,9 +109,8 @@ const mappingsByRoot = urlMappings.slice().sort(function(a, b) {
 	return b.root.length - a.root.length;
 });
 
-/*URL → 映射项：文件走 O(1) Map，目录按最长前缀命中；配置了后缀限制时后缀不符返回 null*/
-function mappingForUrl(url) {
-	const pathname = url.split("?")[0];
+/*URL 路径 → 映射项：调用方已剥离查询串；文件走 O(1) Map，目录按最长前缀命中，后缀不符返回 null*/
+function mappingForUrl(pathname) {
 	let mapping = fileMappingsByUrl.get(pathname);
 	if (!mapping) {
 		for (let i = 0; i < directoryMappings.length; i++) {
@@ -396,9 +397,9 @@ export default async function config(configEnv) {
 	}
 	const { defineConfig } = await import("vite");
 	const { default: vue } = await import("@vitejs/plugin-vue");
-	const { ViteImageOptimizer } = await import("vite-plugin-image-optimizer");
-	/*sharp 只在构建期复制图片时用：dev / preview 不加载这个原生模块*/
+	/*sharp 与图片优化插件只在构建期使用：dev / preview 不加载构建专用依赖*/
 	const sharp = build ? (await import("sharp")).default : null;
+	const imageOptimizer = build ? (await import("vite-plugin-image-optimizer")).ViteImageOptimizer : null;
 
 	return defineConfig({
 		/*单入口但没有 history 路由：不存在的 html / 路径直接 404，不回落 index.html*/
@@ -426,13 +427,14 @@ export default async function config(configEnv) {
 			shearphotoinlineimages({ imageDir: SETTINGS.imageDir }),
 			/*通配监听时打印本机地址与真实局域网地址，过滤 VPN / 虚拟网卡的 Network 行；指定 host 时只打印该地址*/
 			localOnlyUrls(),
-			/*构建时把示例图片与相册复制到产物根；npm 包模式再补齐旧包固定文件，工作区包走 Vite 资源图*/
-			...(build ? [packageDemoAssets(sharp, useNpmPackage ? {
-				source: path.join(path.dirname(npmPackageEntry), "chunks", SETTINGS.pluginName),
-				target: path.join(distRoot, SETTINGS.jsDir, SETTINGS.pluginName)
-			} : null)] : []),
-			/*产物图片无损压缩；缓存目录取 SETTINGS.imageCacheDir（相对 MAIN_PATH）*/
-			ViteImageOptimizer(imageOptimizerOptions(path.resolve(mainPath, SETTINGS.imageCacheDir)))
+			/*构建专用插件：示例图片/相册复制、npm 包固定运行时文件补齐、产物图片无损压缩*/
+			...(build ? [
+				packageDemoAssets(sharp, useNpmPackage ? {
+					source: path.join(path.dirname(npmPackageEntry), "chunks", SETTINGS.pluginName),
+					target: path.join(distRoot, SETTINGS.jsDir, SETTINGS.pluginName)
+				} : null),
+				imageOptimizer(imageOptimizerOptions(path.resolve(mainPath, SETTINGS.imageCacheDir)))
+			] : [])
 		],
 		resolve: {
 			/*包来源：is-shearphoto-node_modules=true 用 node_modules 正式包；false 时 build 用工作区包产物、dev 用工作区源码（热更新）*/
@@ -484,7 +486,7 @@ export default async function config(configEnv) {
 			strictPort: SETTINGS.frontend.strictPort,
 			fs: {
 				/*允许读取仓库内的 npm 包源码与静态目录（都在应用目录之外）*/
-				allow: [repoRoot],
+				allow: allowedRoots,
 				/*dev 下只开放前端资源：后端源码不得通过 /@fs 读取；核心与插件是浏览器代码，正常开放*/
 				deny: ["**/shearphoto_common/server/**"]
 			},

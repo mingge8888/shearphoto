@@ -102,6 +102,7 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".web
 /*内联 base64 图片：构建后还原成独立文件*/
 const INLINE_IMAGE_RE = /data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/gi;
 const INLINE_IMAGE_EXT = Object.assign(Object.create(null), {
+	apng: "apng",
 	png: "png",
 	jpg: "jpg",
 	jpeg: "jpg",
@@ -116,9 +117,9 @@ const INLINE_IMAGE_EXT = Object.assign(Object.create(null), {
 const INLINE_SCAN_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 
 /*URL 前缀统一成 /xxx 形式，去掉首尾多余斜杠；空值回退默认前缀*/
-function normalizeUrlPrefix(value, fallback = "/static") {
+function normalizeUrlPrefix(value) {
 	const text = isString(value) ? value.trim() : "";
-	const prefix = text || fallback;
+	const prefix = text || "/static";
 	return ("/" + prefix.replace(/^\/+/, "")).replace(/\/+$/, "");
 }
 
@@ -380,7 +381,8 @@ export function localOnlyUrls() {
 				/*通配监听回落到本机回环；配置了具体 IP / 域名时按 host 拼接，IPv6 加方括号*/
 				const wildcard = host === true || host === "0.0.0.0" || host === "::";
 				const localHost = !host || wildcard ? "127.0.0.1" : host;
-				logger.info("  ➜  Local:   http://" + (localHost.indexOf(":") >= 0 ? "[" + localHost + "]" : localHost) + ":" + port + "/");
+				const base = isString(config.base) && config.base ? config.base : "/";
+				logger.info("  ➜  Local:   http://" + (localHost.indexOf(":") >= 0 ? "[" + localHost + "]" : localHost) + ":" + port + base);
 				/*非通配监听只绑定指定地址，不列出其它网卡*/
 				if (!wildcard) return;
 				const seen = new Set();
@@ -389,7 +391,7 @@ export function localOnlyUrls() {
 					if (item.address.startsWith("198.18.") || item.address.startsWith("198.19.")) continue;
 					if (seen.has(item.address)) continue;
 					seen.add(item.address);
-					logger.info("  ➜  Network: http://" + item.address + ":" + port + "/");
+					logger.info("  ➜  Network: http://" + item.address + ":" + port + base);
 				}
 			};
 		}
@@ -508,14 +510,13 @@ export function shearphotoapiguard(options = {}) {
 		let matched = "";
 		for (let i = 0; i < paths.length; i++) {
 			const item = paths[i];
-			if (rawUrl === item || rawUrl.indexOf(item + "?") === 0) {
+			/*与 Vite proxy 的前缀匹配保持同一口径：命中接口前缀本身及其子路径*/
+			if (item && rawUrl.indexOf(item) === 0) {
 				matched = item;
 				break;
 			}
 		}
 		if (!matched) return next();
-		const request = parseRequestUrl(rawUrl);
-		if (!request || request.urlPath !== matched) return next();
 		portOpen(port, host).then(function (open) {
 			if (open) {
 				next();

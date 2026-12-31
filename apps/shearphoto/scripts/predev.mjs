@@ -9,11 +9,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isProcessAlive, isString, killProcessTree, processState } from "../../../tools/util.mjs";
+import { isObject, isProcessAlive, isString, killProcessTree, processState } from "../../../tools/util.mjs";
 import { viteLockDirs } from "../../../tools/settings.mjs";
 
-const mode = process.argv[2] === "preview" ? "preview" : "dev";
-const tag = mode === "preview" ? "[prepreview]" : "[predev]";
+const previewMode = process.argv[2] === "preview";
+const tag = previewMode ? "[prepreview]" : "[predev]";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 for (const lockDir of viteLockDirs) {
@@ -23,8 +23,7 @@ for (const lockDir of viteLockDirs) {
 			return file.endsWith(".json");
 		});
 	} catch {
-		/*锁目录不存在或无权限时按空列表继续*/
-		files = [];
+		/*锁目录不存在或无权限时保持空列表*/
 	}
 
 	for (const file of files) {
@@ -35,18 +34,19 @@ for (const lockDir of viteLockDirs) {
 		} catch {
 			continue;
 		}
-		if (!isString(record.root) || !record.pid) continue;
+		if (!isObject(record) || !isString(record.root) || !record.pid) continue;
 		const sameRoot = process.platform === "win32"
 			? record.root.toLowerCase() === root.toLowerCase()
 			: record.root === root;
 		if (!sameRoot) continue;
 		/*dev 和 preview 的锁互不干扰*/
 		const isPreview = record.command === "preview";
-		if (mode === "preview" ? !isPreview : isPreview) continue;
-		const state = processState(record.pid);
-		const stale = !isProcessAlive(record.pid) || state.startsWith("T") || state.startsWith("Z");
+		if (isPreview !== previewMode) continue;
 		/*preview 可以重复启动，直接结束旧进程；dev 只清挂起或残留进程*/
-		if (mode !== "preview" && !stale) continue;
+		if (!previewMode && isProcessAlive(record.pid)) {
+			const state = processState(record.pid);
+			if (!state.startsWith("T") && !state.startsWith("Z")) continue;
+		}
 		console.log(tag + " 结束已有 " + (isPreview ? "preview" : "dev server") + "（PID " + record.pid + "）");
 		killProcessTree(record.pid, "SIGKILL");
 		fs.rmSync(lockFile, { force: true });

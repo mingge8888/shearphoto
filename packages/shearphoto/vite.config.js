@@ -17,27 +17,21 @@ const BACKSLASH_RE = /\\/g;
 /*Worker 以真实文件输出到 dist，适配层用文件 URL 创建 Worker，不再生成字符串 chunk / Blob。
   特效 / GIF / HEIC 共用同一份 Worker 脚本，只输出一个文件；源码里的相对路径用于开发模式直接读取仓库插件目录，构建后改写为 dist 内相对路径*/
 const SOURCE_PLUGIN_DIR = "../../../shearphoto_common/core/shearphoto-plugin/";
-const DIST_PLUGIN_DIR = "./chunks/shearphoto-plugin/";
+const PLUGIN_OUTPUT_DIR = "chunks/shearphoto-plugin/";
+const DIST_PLUGIN_DIR = "./" + PLUGIN_OUTPUT_DIR;
 /*Worker 与主线程兜底共用、通过固定文件名加载的插件文件：源码目录与 dist 内保持同名同目录，同样压缩输出；
   顺序固定为 worker 在前、依赖在后，保证输出文件顺序稳定*/
 const PLUGIN_ASSET_FILES = [
-	{
-		source: resolve(pluginDir, "shearphoto-worker.js"),
-		output: "chunks/shearphoto-plugin/shearphoto-worker.js"
-	},
-	{
-		source: resolve(pluginDir, "shearphoto-effects.js"),
-		output: "chunks/shearphoto-plugin/shearphoto-effects.js"
-	},
-	{
-		source: resolve(pluginDir, "shearphoto-gif.js"),
-		output: "chunks/shearphoto-plugin/shearphoto-gif.js"
-	},
-	{
-		source: resolve(pluginDir, "shearphoto-heic.js"),
-		output: "chunks/shearphoto-plugin/shearphoto-heic.js"
-	}
-];
+	"shearphoto-worker.js",
+	"shearphoto-effects.js",
+	"shearphoto-gif.js",
+	"shearphoto-heic.js"
+].map(function(fileName) {
+	return {
+		source: resolve(pluginDir, fileName),
+		output: PLUGIN_OUTPUT_DIR + fileName
+	};
+});
 async function readMinifiedPlugin(file) {
 	const source = await fs.promises.readFile(file, "utf8");
 	return (await transform(source, { loader: "js", minify: true, target: BUILD_TARGET })).code.trim() + "\n";
@@ -85,8 +79,8 @@ export default defineConfig({
 				chunkFileNames: function(chunkInfo) {
 					const facadeId = chunkInfo && chunkInfo.facadeModuleId;
 					const facade = (typeof facadeId === "string" ? facadeId : "").split("?")[0].replace(BACKSLASH_RE, "/");
-					if (facade.includes("/shearphoto-plugin/lang/")) return "chunks/shearphoto-plugin/lang/[name]-[hash].js";
-					if (facade.includes("/shearphoto-plugin/")) return "chunks/shearphoto-plugin/[name]-[hash].js";
+					if (facade.includes("/shearphoto-plugin/lang/")) return PLUGIN_OUTPUT_DIR + "lang/[name]-[hash].js";
+					if (facade.includes("/shearphoto-plugin/")) return PLUGIN_OUTPUT_DIR + "[name]-[hash].js";
 					return "chunks/[name]-[hash].js";
 				}
 			}
