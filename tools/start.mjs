@@ -69,6 +69,7 @@ import { ensureExecutable, findInPath, isWin, listDirs, listIPv4Interfaces, port
 
 /*类型判断工具*/
 const hasOwn = Object.prototype.hasOwnProperty;
+function noop() {}
 
 /*命令行：第一个非选项参数是后端名；--dist 预览生产产物，--backend-only 只启动后端，
   --port 临时换前端端口，--no-open 关闭自动打开*/
@@ -431,7 +432,7 @@ function startAspx(exe, args, env, cwd) {
 	};
 	listen(child.stdout);
 	listen(child.stderr);
-	child.stdin.on("error", function () {});
+	child.stdin.on("error", noop);
 	watchChild(child, "aspx");
 }
 

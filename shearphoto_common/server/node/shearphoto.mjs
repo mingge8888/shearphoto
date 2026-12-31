@@ -39,6 +39,8 @@ function isString(value) {
 	return typeof value === "string";
 }
 const isArray = Array.isArray;
+/*流级 error 事件只做兜底，业务错误由 _readBody / try-catch 处理*/
+function noop() {}
 
 // 接口路径：与其它后端保持一致
 const API_PATH = "/api/shearphoto";
@@ -164,8 +166,8 @@ let shearphoto = class shearphoto {
 	async _handleRequest(req, res) {
 		this._ensureInit();
 		const reply = this._createResponder(res);
-		req.on("error", function () {});
-		res.on("error", function () {});
+		req.on("error", noop);
+		res.on("error", noop);
 		res.on("finish", function () {
 			console.log("[node] " + req.method + " " + req.url + " " + res.statusCode);
 		});
