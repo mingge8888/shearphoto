@@ -343,7 +343,7 @@ See [apps/shearphoto-vue/src/views/index.vue](apps/shearphoto-vue/src/views/inde
 | `ready` | `object` (`shearphotoinstance`) | Component initialization finished |
 | `error` | `object` (`Error`) | Core loading or initialization failed |
 
-> Load failures, save failures, crop-box changes and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`. They are instance events, not the component events above; see [Event Hooks in Detail](#event-hooks-in-detail).
+> Load failures, save failures, crop-box changes, magnifier enter/leave and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`. They are instance events, not the component events above; see [Event Hooks in Detail](#event-hooks-in-detail).
 
 ### Calling methods through ref
 
@@ -388,6 +388,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | Runtime module directory (effects / gif / heic / ua / worker / lang); resolved relative to the directory containing the core JS file, or set to a root path or CDN URL; see [pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | Whether to inject the built-in styles automatically; no separate CSS is needed by default, or pass `false` when the page already includes the stylesheet |
 | `lang` | `string` | `""` | UI language: a language code `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`, or an external language-pack URL (relative paths such as `"./js/xx.mjs"` resolve against the current page URL; `http(s)://...` URLs load as-is). `zh` is built in, other codes load their pack on demand, and a failed load falls back to Chinese during `init`. Empty means Chinese. The language is global: with multiple instances, the last one set wins; see [Multi-language](#multi-language) and [lang](#lang) |
+| `ready` | `function \| false` | `false` | Fires when initialization completes (before `init` returns); callback argument is `instance`. Configure it in `init` or subscribe with `photo.on("ready", fn)` (register before `init`); see [ready](#ready) |
 
 ### Upload and saving
 
@@ -398,6 +399,9 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `localSave` | `boolean` | `false` | Detach from the backend: when `true`, screenshots are not uploaded; local Blob URLs are generated and `complete` still fires; see [localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | Extra business fields submitted to the backend; `false` means nothing is attached. Used automatically by the built-in save button only; see [extraParams](#extraparams) |
 | `beforeSubmit` | `function \| false` | `false` | Hook before submitting `(postData, instance)`; modify `postData` directly to take effect; return `false` to cancel; see [beforeSubmit](#beforesubmit) |
+| `loadImgEve` | `function \| false` | `false` | Fires after the imported image finishes loading; callback arguments are `(image, event)`. Use it to read image dimensions or update the UI; also available as `photo.on("loadImgEve", fn)`; see [loadImgEve](#loadimgeve) |
+| `complete` | `function \| false` | `false` | Fires after saving succeeds; callback arguments are `(serverdata)`, where `serverdata` is the result array. Returning `false` from the callback configured in `init` or assigned to `photo.complete` skips the built-in completion screen; also available as `photo.on("complete", fn)`; see [complete](#complete) |
+| `fail` | `function \| false` | `false` | Fires when loading an image or saving the screenshot fails; callback arguments are `(error, instance)`, where `error` contains `type`, `code`, `message` and `detail`. Also available as `photo.on("fail", fn)`; see [fail](#fail) |
 
 ### Editor and crop box
 
@@ -413,6 +417,8 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | Width and height of the 8 resize handles (CSS content-box pixels, excluding the 1px border); a number means a square, `[width, height]` sets width and height separately; top/bottom midpoints are horizontal, and left/right midpoints are automatically vertical with width and height swapped; round crop keeps the configured width and height with a radius based on half the border-box short side including the 1px border (`min(width, height) / 2 + 1px`, circle or pill shape); default `[8, 8]`; see [cropHandleSize](#crophandlesize) |
 | `traverse` | `boolean` | `true` | Whether the large image follows when the crop box is dragged or resized |
 | `isExternalApiTip` | `boolean` | `false` | Whether top tips are shown during external API operations; when `false` (default), external API operations do not show tips, external image imports (`run` / `loadFile`) and `autoLoadImg` keep the widget hidden while loading and show it once the image enters the crop area, while built-in UI interactions and explicit `showTip()` / `hideTip()` calls are unaffected; see [isExternalApiTip](#isexternalapitip) |
+| `afterLoad` | `function \| false` | `false` | Fires after the image is loaded and displayed in the crop area; callback arguments are `(image, instance)`. Use it to read the current image info, and return `false` to abort this load; also available as `photo.on("afterLoad", fn)`; see [afterLoad](#afterload) |
+| `cropChange` | `function \| false` | `false` | Fires on crop-box drag/resize, image zoom/rotation, effect switch or restoring the original, ratio or layout changes; callback arguments are `(crop, image)`. Also available as `photo.on("cropChange", fn)`; see [cropChange](#cropchange) |
 
 ### Preview and appearance
 
@@ -421,11 +427,14 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | Live preview sizes: a number is a square, `[width, height]` is a rectangle, and `"10%"` is relative to the mount container width (both width and height use the container width and are recalculated when it changes); a single non-array number or percentage means one square preview; `false` disables previews; see [preview](#preview) |
 | `mode` | `"crop" \| "magnifier"` | `"crop"` | Work mode: `"crop"` (default) for normal cropping; `"magnifier"` for product-image magnifier mode: entering the image with a mouse or touching it with one finger shows the crop box without a button press, its center follows the pointer/finger and stays inside the image, and it hides on leave/lift; saving is disabled; see [mode](#mode) |
 | `cursor` | `{ crop?: string, magnifier?: string }` | `{ crop: "move", magnifier: "" }` | Default cursor for the main image and crop-box area in each mode; accepts CSS `cursor` strings such as `"default"`, `"pointer"`, `"zoom-in"`, `"grab"`; an empty string disables the custom cursor and uses the page/browser default; omitted or non-string values fall back to the mode default; see [cursor](#cursor) |
+| `magnifierHoverIn` | `function \| false` | `false` | Fires when magnifier mode enters the actual visible image area; callback arguments are `(event, instance)`. Use it to show an external preview or custom UI; also available as `photo.on("magnifierHoverIn", fn)`; see [magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout) |
+| `magnifierHoverOut` | `function \| false` | `false` | Fires when magnifier mode leaves the actual visible image area; callback arguments are `(event, instance)`. Use it to hide the external preview or custom UI; also available as `photo.on("magnifierHoverOut", fn)`; see [magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout) |
 | `previewSource` | `"preview" \| "original"` | `"preview"` | Whether the right-side preview uses the preview image or the original image: `"preview"` (default) uses the current editing preview; `"original"` prefers the original image (an active effect still shows the effect result); see [previewSource](#previewsource) |
 | `previewRound` | `boolean` | `false` | Whether previews are displayed as circles; a true circle at 1:1, an ellipse for other ratios; the saved result screen follows the same style; see [preview](#preview) |
 | `maskBgColor` | `string \| false` | `"#000"` | Mask background color; accepts CSS colors such as `#000`, `rgba(0, 0, 0, 0.7)` and named colors; `false`, an empty string or `"transparent"` disables the mask and clears the shadow CSS; see [maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
 | `maskBgOpacity` | `number` | `0.7` | Mask opacity in the range `0~1`, multiplied by any alpha in the color; `0` hides the mask and clears the shadow CSS; see [maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
 | `cropBgColor` | `string \| false` | `""` | Background color inside the crop box; empty string means no color; supports CSS colors with alpha, e.g. `"rgba(255, 0, 0, 0.35)"`, `"#ff000080"`; `false` or `"transparent"` disables it; see [cropBgColor](#cropbgcolor) |
+| `bgStyle` | `string \| boolean` | `true` | Background for the select box and crop area; `true` uses the default checkerboard, `false` or `"none"` clears it, and a string sets the CSS `background` (color, image, gradient); see [bgStyle](#bgstyle) |
 | `cropBorder` | `number \| false` | `0` | `0` means a dynamic border; a value greater than `0` sets the static border thickness; `false` disables the border; see [cropBorder](#cropborder) |
 | `cropBorderStyle` | `string` | `"solid"` | Static border style; applies when `cropBorder > 0`; accepts CSS `border-style` values such as `"solid"`, `"dashed"`, `"dotted"`; see [cropBorderStyle](#cropborderstyle) |
 | `cropBorderColor` | `string` | `"#FFF"` | Static border color; applies when `cropBorder > 0`, white by default; accepts CSS colors with alpha, such as `"#FFF"`, `"rgba(255, 0, 0, 0.8)"`; see [cropBorderColor](#cropbordercolor) |
@@ -479,6 +488,7 @@ Native usage passes options through `photo.init(options)`; Vue passes them throu
 | `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | Whether resizing is allowed on mobile; defaults to `false`: the 8 resize handles disappear and the crop box can only be dragged as a whole; `true` shows the handles; `"auto"` follows the global `isStretchCrop`; does not affect pinch-to-zoom, which is controlled by `mobilePinch`; handles are created or removed dynamically when switching breakpoints; see [Mobile Adaptation](#mobile-adaptation) |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | Whether the crop box is displayed as a circle on mobile; defaults to `"auto"`, which follows the global `roundCrop`; an explicit `true` / `false` takes priority on mobile |
 | `mobilePinch` | `boolean` | `true` | Whether pinch-to-resize is enabled on mobile; when `false`, two-finger gestures no longer resize the crop box; see [Mobile Adaptation](#mobile-adaptation) |
+| `isTouch` | `boolean` | `true` | Whether touch interactions are enabled; defaults to `true`, and setting it to `false` disables all touch/gesture interactions while mouse interactions remain unaffected; unrelated to the static API `window.shearphoto.isTouch()` |
 
 > `scopeWidth` / `scopeHeight` only apply to desktop, while `mobileScopeWidth` / `mobileScopeHeight` only apply to mobile. All four accept a number, percentage or `"auto"`. For **width (sw)**, percentages and `"auto"` are based on the mount container width (not the viewport), and `"auto"` equals `"100%"`. **Height (sh)** follows three rules: a percentage or `"auto"` sh directly takes that percentage of the current actual crop-area width; when sh and sw are both fixed numbers, height is scaled with the current crop-area width by `sh / sw`; when sh is a fixed number and sw is a percentage / `"auto"`, height directly uses sh's value with no upper limit.
 >
@@ -596,7 +606,7 @@ sp.init({
 
 ## Options in Detail
 
-> The Options Overview lists common options and default values. The sections below group the options that need extra explanation by feature area; use the overview table for the rest. Event hooks (`ready`, `afterLoad`, `cropChange`, `beforeSubmit`, `complete`, `fail`) are documented separately in [Event Hooks in Detail](#event-hooks-in-detail).
+> The Options Overview lists all options and default values. The sections below group the options that need extra explanation by feature area; use the overview table for the rest. Event hooks (`ready`, `loadImgEve`, `afterLoad`, `cropChange`, `magnifierHoverIn`, `magnifierHoverOut`, `beforeSubmit`, `complete`, `fail`) are documented separately in [Event Hooks in Detail](#event-hooks-in-detail).
 
 ### Mounting and basics
 
@@ -793,6 +803,7 @@ In `mode: "magnifier"`:
 - Moving the pointer into the image display area automatically shows the crop box; no click or mouse-button press is needed.
 - As the pointer moves within the image area, the crop-box center follows the pointer in real time; near the image edges the crop box is clamped inside the image bounds.
 - Moving the pointer out of the image area hides the crop box automatically; on mobile, single-finger touch is supported as well: touch-down shows the crop box, dragging follows the finger, and lifting or touch cancel hides it; two-finger gestures do not drive the magnifier.
+- Entering/leaving the actual visible image area fires `magnifierHoverIn` / `magnifierHoverOut`, which can be used to show/hide an external preview or custom UI; see [magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout).
 - Crop-box position changes trigger `cropChange` and refresh `preview` / `sp.preview()` for the current crop box.
 - Saving is disabled: clicking the save button or calling `SendServer()` / `save()` does not save, upload or generate a screenshot; set `hideSaveAndAgain: true` as well if you want to hide the save and reselect buttons from the UI.
 - Crop-box size and appearance continue to use `proportional`, `cropBgColor`, `cropBorder` / `cropBorderStyle` / `cropBorderColor`, `roundCrop`, `cropHandleSize`, etc.; for example, `cropBgColor: "rgba(255, 255, 255, 0.4)"` gives a semi-transparent white lens frame, and `maskBgOpacity: 0` removes the outer shadow.
@@ -908,6 +919,21 @@ cropBgColor: ""                          // default: no color
 cropBgColor: "rgba(255, 0, 0, 0.35)"     // semi-transparent red
 cropBgColor: "#ff000080"                 // 8-digit hex with alpha
 cropBgColor: false                       // disabled
+```
+
+#### `bgStyle`
+
+Sets the background of the select box and crop area; defaults to `true` (built-in checkerboard).
+
+- `true`: uses the built-in checkerboard background.
+- `false` or `"none"`: clears the background.
+- CSS string: used directly as the `background` value, same syntax as CSS, e.g. solid color `"#0e9bd1"`, image `'url("./pattern.png")'`, repeat `'url("./pattern.png") repeat'`, gradient `"linear-gradient(...)"`.
+
+```js
+bgStyle: true                               // default: built-in checkerboard
+bgStyle: false                              // clear the background
+bgStyle: "#0e9bd1"                          // solid color
+bgStyle: 'url("./pattern.png") repeat'      // CSS background shorthand
 ```
 
 #### `cropBorder`
@@ -1081,7 +1107,7 @@ autoLoadImg: ""           //default: disabled
 
 - Governed by `isExternalApiTip`: with the default `false`, it is completely silent, the widget stays hidden during auto loading and is shown only after the image is loaded into the crop area, avoiding a visible picker-to-editor transition; with `isExternalApiTip: true`, it follows the normal external API tip flow;
 - In silent mode no loading, success or failure tips are shown; a failed load returns to the initial picker screen;
-- Hooks: `ready` fires during initialization; on success, `afterLoad` and `cropChange` fire after the image enters the crop area; on failure, `fail` fires while `afterLoad` / `cropChange` do not;
+- Hooks: `ready` fires during initialization; `loadImgEve` fires on the image `load` event; on success, `afterLoad` and `cropChange` fire after the image enters the crop area; on failure, `fail` fires while `afterLoad` / `cropChange` do not;
 - It reuses the URL loader's `load` / `error` listener binding, which is removed once either event fires, so no listener is left behind.
 
 ### Output and effects
@@ -1200,6 +1226,8 @@ window.shearphoto.MINGGE(function () {
     proportional: [1, "35%", "35%"],
     //mode: "crop", //optional: work mode; "crop" for normal cropping (default), "magnifier" for product-image magnifier
     //cursor: { crop: "move", magnifier: "" }, //optional: default cursor for each mode's main image / crop box
+    //magnifierHoverIn: function (event, instance) {}, //optional: fires when magnifier mode enters the actual visible image area
+    //magnifierHoverOut: function (event, instance) {}, //optional: fires when magnifier mode leaves the actual visible image area
     min: 50,
     max: "auto", //default: fit the crop area and follow viewport changes; a number such as 500 is also accepted
     preview: [[150, 200], [160, 210]],
@@ -1207,6 +1235,7 @@ window.shearphoto.MINGGE(function () {
     //maskBgOpacity: 0.7, //optional: mask opacity in the range 0~1; 0 disables the mask and clears the shadow CSS
     //previewSource: "preview", //optional: right-side preview source; "preview" uses the editing preview, "original" prefers the original image
     //cropBgColor: "", //optional: background color inside the crop box; supports CSS colors with alpha; no color by default
+    //bgStyle: true, //optional: background style for the select box / crop area; true uses the default checkerboard, false clears, string follows CSS background syntax
     //cropBorder: 0, //optional: 0 uses the dynamic border, greater than 0 sets the static border thickness, false disables the border
     //cropBorderStyle: "solid", //optional: static border style, applies when cropBorder > 0
     //cropBorderColor: "#FFF", //optional: static border color, applies when cropBorder > 0
@@ -1233,32 +1262,31 @@ window.shearphoto.MINGGE(function () {
 
 ## Event Hooks
 
-shearphoto provides 6 hooks (`afterLoad`, `cropChange`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. The table below lists argument shapes and shared rules only; full usage is in [Event Hooks in Detail](#event-hooks-in-detail).
+shearphoto provides 9 hooks (`loadImgEve`, `afterLoad`, `cropChange`, `magnifierHoverIn`, `magnifierHoverOut`, `beforeSubmit`, `fail`, `complete`, `ready`). Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. `magnifierHoverIn` / `magnifierHoverOut` only fire in `mode: "magnifier"`. The table below lists argument shapes and shared rules only; full usage is in [Event Hooks in Detail](#event-hooks-in-detail).
 
 ### Events and hooks overview
 
 | Name | Configuration / invocation | When it fires | Callback argument | Example argument |
 | --- | --- | --- | --- | --- |
+| [`loadImgEve`](#loadimgeve) | `init({ loadImgEve: fn })` or `photo.on("loadImgEve", fn)` | After the imported image finishes loading | `(image, event)` | `Image` / native `load` event |
 | [`afterLoad`](#afterload)<br>[Details: #afterload](#afterload) | `init({ afterLoad: fn })` or `photo.on("afterLoad", fn)` | Image loaded and displayed in the crop area | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | [`ready`](#ready)<br>[Details: #ready](#ready) | `init({ ready: fn })` or `photo.on("ready", fn)` | Plugin loaded, before `init` returns | `instance` (`object`) | The shearphoto instance itself |
 | [`cropChange`](#cropchange)<br>[Details: #cropchange](#cropchange) | `init({ cropChange: fn })` or `photo.on("cropChange", fn)` | After crop-box drag / resize, image zoom / rotation, effect switch / restoring the original, ratio change or layout change | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| [`magnifierHoverIn`](#magnifierhoverin-magnifierhoverout) | `init({ magnifierHoverIn: fn })` or `photo.on("magnifierHoverIn", fn)` | When the magnifier enters the actual visible image area | `(event, instance)` | `event` / instance |
+| [`magnifierHoverOut`](#magnifierhoverin-magnifierhoverout) | `init({ magnifierHoverOut: fn })` or `photo.on("magnifierHoverOut", fn)` | When the magnifier leaves the actual visible image area | `(event, instance)` | `event` / instance |
 | [`beforeSubmit`](#beforesubmit)<br>[Details: #beforesubmit](#beforesubmit) | `init({ beforeSubmit: fn })` or `photo.on("beforeSubmit", fn)` | Screenshot generated, before submitting to the backend (also fires first when no upload URL is configured) | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | [`fail`](#fail)<br>[Details: #fail](#fail) | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | [`complete`](#complete)<br>[Details: #complete](#complete) | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns successful image data, or after a local save succeeds with `localSave: true` (failures only go through `fail` and do not trigger `complete`) | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("name", fn)` returns the instance itself and supports chaining. `ready` fires inside `init`, so it must be registered before `init`; all other events can be registered before or after `init`. Event listeners and same-named options do not affect each other; `afterLoad` cannot replace the image: returning `false` from the event listener or the option aborts this load, returns to the initial screen and releases the loaded image resources; when an event listener returns `false`, the `afterLoad` option is not executed; returning `false` from either the `beforeSubmit` event listener or the `beforeSubmit` option cancels the submission; other controls that need a return value, such as skipping the completion screen, still require the option.
+`photo.on("name", fn)` returns the instance itself and supports chaining. Register `ready` before `init`; other events can be registered before or after `init`. Event listeners and same-named options can be used together. Returning `false` from `afterLoad` aborts the load, and returning `false` from `beforeSubmit` cancels the submit.
 
-Exceptions thrown inside `afterLoad`, `ready`, `cropChange`, `fail`, `complete` and `beforeSubmit` event listeners are caught silently; they do not interrupt the plugin flow or affect other listeners. The `beforeSubmit` **hook** (the `init` option) is the exception: an exception thrown there aborts the submission and is reported through `fail` as `SAVE_HOOK_ERROR`.
-
-If `afterLoad` calls `run` / `again` / `destroy` again, the old loading flow is aborted automatically; returning `false` from an `afterLoad` event listener or the option also aborts this load, returns to the initial screen and releases the current image resources; calling `again` / `destroy` inside `beforeSubmit` cancels the current submission.
-
-For `fail`, `type` is `"load"` (image load failure) or `"save"` (screenshot save failure); see [`fail` error codes](#onerror-codes) for the complete list.
+For `fail`, `type` is `"load"` (load failure) or `"save"` (save failure); see [`fail` error codes](#onerror-codes) for the complete list.
 
 ---
 
 ### Event Hooks in Detail
 
-> Complete documentation for the six event hooks. Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. For the overview and shared rules, see [Event Hooks](#event-hooks).
+> Complete documentation for the nine event hooks. Each hook can be configured in `init` or subscribed with `photo.on("name", fn)`; both styles can be used together. For the overview and shared rules, see [Event Hooks](#event-hooks).
 
 #### `ready`
 
@@ -1274,6 +1302,18 @@ ready: function (instance) {
 - `photo.on("ready", fn)` event listeners run first, then the `ready` option callback in `init`;
 - `photo.on("ready", fn)` must be registered before `init`; other events can be registered before or after `init`;
 - Exceptions thrown by the callback are caught and do not affect initialization; calling `destroy()` inside the callback stops the remaining callbacks.
+
+#### `loadImgEve`
+
+Fires after the imported image finishes loading; callback arguments are `(image, event)`, where `image` is the loaded image object and `event` is the native `load` event. Use it to read image dimensions or update the UI. Configure it in `init` or subscribe with `photo.on("loadImgEve", fn)`.
+
+```js
+loadImgEve: function (image, event) {
+  console.log(image.naturalWidth, image.naturalHeight);
+}
+
+photo.on("loadImgEve", function (image, event) { /* ... */ });
+```
 
 #### `afterLoad`
 
@@ -1358,6 +1398,25 @@ The hook passes the current preview and original packages by their raw object re
 | After applying an effect | Current effect result `Blob` (both regular and GIF effects) | Keeps the original package; same as `previewPackage` when no original package was recorded |
 
 > When there is no separate original (no `loadImgZip`, loaded directly by URL, or regular single-image import), `originalPackage` is the same package as `previewPackage`. The plugin releases these references after an image change, choosing another image or `destroy()`, so do not cache them long-term.
+
+#### `magnifierHoverIn` / `magnifierHoverOut`
+
+Only applies in magnifier mode (`mode: "magnifier"`), disabled by default (`false`). Fires when entering or leaving the actual visible image area; callback arguments are `(event, instance)`. Use it to show or hide an external preview or custom UI. `event` may be `undefined` in some auto-restore or cleanup cases. Configure it in `init` or subscribe with `photo.on("magnifierHoverIn", fn)` / `photo.on("magnifierHoverOut", fn)`.
+
+```js
+photo.init({
+  mode: "magnifier",
+  magnifierHoverIn: function (event, instance) {
+    //entered the image: show an external preview or custom UI
+  },
+  magnifierHoverOut: function (event, instance) {
+    //left the image: hide the external preview or custom UI
+  }
+});
+
+photo.on("magnifierHoverIn", function (event, instance) { /* ... */ });
+photo.on("magnifierHoverOut", function (event, instance) { /* ... */ });
+```
 
 #### `beforeSubmit`
 
@@ -1480,7 +1539,7 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Choose again | `sp.again()` | `spRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
 | Show the top tip | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
 | Hide the top tip | `sp.hideTip()` | `spRef.value.hideTip()` | `boolean` | Hides a tip shown by `showTip` using the original animation; see [showTip / hideTip](#method-showtip) |
-| Subscribe to events | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | the instance | `ready`, `complete`, `cropChange`, `fail`, `afterLoad`, `beforeSubmit`; see [on / destroy](#method-on) |
+| Subscribe to events | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | the instance | `ready`, `complete`, `cropChange`, `fail`, `loadImgEve`, `afterLoad`, `beforeSubmit`, `magnifierHoverIn`, `magnifierHoverOut`; see [on / destroy](#method-on) |
 | Destroy the instance | `sp.destroy()` | Called automatically when the component unmounts | none | Releases requests, images and DOM; see [on / destroy](#method-on) |
 | Load external JS on demand | `window.shearphoto.loadScript(url, options)` | N/A (static API) | `Promise` | A static API for loading your own JS scripts / third-party dependencies, with dedupe and readiness checks; see [Static API: loadScript](#method-loadscript) |
 | Run once the DOM is ready | `window.shearphoto.MINGGE(fn)` | N/A (static API) | none | Runs `fn` once the DOM is ready, so the plugin can be initialized after mounting; see [Quick Start](#quick-start) |
@@ -2031,7 +2090,7 @@ sp.on("fail", function (error, instance) {
 });
 ```
 
-`on` supports six events: `ready`, `complete`, `cropChange`, `fail`, `afterLoad`, `beforeSubmit`. It returns the instance itself, so calls can be chained; see [Event Hooks](#event-hooks) for details.
+`on` supports nine events: `ready`, `complete`, `cropChange`, `fail`, `loadImgEve`, `afterLoad`, `beforeSubmit`, `magnifierHoverIn`, `magnifierHoverOut`. It returns the instance itself, so calls can be chained; see [Event Hooks](#event-hooks) for details.
 
 `sp.destroy()` fully disposes the current instance: it cancels unfinished saves and image loads, closes previews and the camera, aborts effect tasks, unbinds window and global events, releases Blob image URLs, and removes the `.shearphoto-widget` DOM generated by the plugin (your page container element remains, only its contents are cleared). The Vue component calls it automatically on unmount, so manual calls are usually unnecessary. A destroyed instance cannot be used again; create a new one with `new shearphoto` and call `init`. Calling `destroy()` repeatedly is safe.
 

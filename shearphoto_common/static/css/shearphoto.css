@@ -2,6 +2,35 @@
 
 /*全局CSS文件，二次开发时小心操作里面的CSS样式 作者：明哥（大头仔） 版本号：shearphoto 3.0*/
 
+/*CSS 变量统一入口：改主题/尺寸优先改这里开始*/
+.shearphoto-widget {
+	/*预览格白边框：桌面 2px，移动端 1px（见下方 .shearphoto-mobile）*/
+	--shearphoto-preview-border: 2px;
+	/*拉伸手柄默认宽高、偏移与圆形圆角；cropHandleSize 参数会内联覆盖*/
+	--shearphoto-handle-width: 8px;
+	--shearphoto-handle-height: 8px;
+	--shearphoto-handle-x: -5px;
+	--shearphoto-handle-y: -5px;
+	--shearphoto-handle-round-radius: 5px;
+	/*特效栏默认宽度与最大宽度；脚本按布局写入内联变量*/
+	--shearphoto-effects-width: 124px;
+	--shearphoto-effects-max-width: none;
+	/*提示层背景色；脚本按提示类型写入*/
+	--shearphoto-tip-bg: transparent;
+	/*移动端布局变量；脚本按当前尺寸写入*/
+	--shearphoto-mobile-preview-offset: 0px;
+	--shearphoto-mobile-row-width: 100%;
+	--shearphoto-mobile-select-width: 100%;
+}
+
+.shearphoto-mobile {
+	/*移动端预览格白边框 1px，排列占位同步按 1px 计算*/
+	--shearphoto-preview-border: 1px;
+	/*移动端特效栏默认宽度*/
+	--shearphoto-effects-width: 104px;
+}
+/*CSS 变量统一入口结束*/
+
 /*公用开始*/
 
 /*Vue 包挂载层：占满父容器并居中插件，避免 flex/grid 父级按插件内容收缩导致尺寸误判*/
@@ -14,8 +43,6 @@
 /*所有选择器都限定在 .shearphoto-widget 内，避免影响用户页面原有元素*/
 .shearphoto-widget {
 	position: relative;
-	/*预览格白边框：桌面 2px，移动端 1px（见 .shearphoto-mobile）*/
-	--shearphoto-preview-border: 2px;
 	/*插件子树不参与滚动锚定：选图/编辑态切换时内部重排不应带动页面滚动*/
 	overflow-anchor: none;
 	/*消除 iOS 双击工具栏/按钮触发的页面缩放与双击等待，保留正常滚动*/
@@ -88,8 +115,11 @@
 	box-sizing: content-box;
 }
 
-/*圆形预览：比例 1:1 时为正圆，其它比例为椭圆*/
-.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile {
+/*圆形显示公共规则：预览框、外部预览、截框内容区、完成图统一 50% 圆角（非 1:1 比例显示为椭圆）*/
+.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile,
+.shearphoto-external-preview.shearphoto-external-preview-round,
+.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox,
+.shearphoto-complete.shearphoto-complete-round img {
 	border-radius: 50%;
 }
 
@@ -97,11 +127,6 @@
 	position: relative;
 	/*预览每帧更新走合成层，避免逐帧重绘*/
 	will-change: transform;
-}
-
-/*外部预览圆形裁切：容器不带边框与装饰，由使用方自行定义其它样式*/
-.shearphoto-external-preview.shearphoto-external-preview-round {
-	border-radius: 50%;
 }
 
 
@@ -154,19 +179,24 @@
 /*旋转结束*/
 
 
-/*截图区与选图区的棋盘格背景：内联 data URI，不再依赖外部图片*/
+/*截图区与选图区默认棋盘格背景；bgStyle 为 false 或自定义样式时由脚本直接内联覆盖*/
+.shearphoto-selectbox,
+.shearphoto-scope {
+	background-color: #e6e6e6;
+	background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC);
+}
+
 .shearphoto-root {
 	visibility: hidden;
-	--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC);
 }
 
 /*选择图片方式开始*/
 
 .shearphoto-selectbox {
-	background-color: #e6e6e6;
-	background: var(--shearphoto-checker);
 	position: absolute;
 	z-index: 180;
+	/*初始选图区空白处：保持默认箭头*/
+	cursor: default;
 	/*初始选图区四角圆角，与左侧特效栏圆角一致；裁掉棋盘格越界部分*/
 	border-radius: 8px;
 	overflow: hidden;
@@ -216,13 +246,14 @@
 }
 
 .shearphoto-selectbox .shearphoto-selectimage input {
-	height: 100%;
-	width: 100%;
+	width: 1px;
+	height: 1px;
 	left: 0;
 	top: 0;
 	opacity: 0;
 	position: absolute;
-	cursor: pointer;
+	overflow: hidden;
+	pointer-events: none;
 }
 
 .shearphoto-selectbox .shearphoto-selectimage,
@@ -237,6 +268,7 @@
 	box-sizing: border-box;
 	padding: 8px 18px 8px 20px;
 	gap: 10px;
+	cursor: pointer;
 	min-height: 74px;
 	outline: 0 none;
 	position: relative;
@@ -343,11 +375,13 @@
 	gap: 12px 8px;
 }
 
-.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate {
+.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate,
+.shearphoto-mobile .shearphoto-leftrotate {
 	grid-area: left;
 }
 
-.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate {
+.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate,
+.shearphoto-mobile .shearphoto-rightrotate {
 	grid-area: right;
 }
 
@@ -357,7 +391,8 @@
 	min-width: 0;
 }
 
-.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava {
+.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava,
+.shearphoto-mobile .shearphoto-psava {
 	grid-area: save;
 }
 
@@ -409,17 +444,23 @@
 	color: #333;
 }
 
-.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear {
+/*主操作按钮配色：工具栏保存截图与完成页按钮共用*/
+.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear,
+.shearphoto-complete .shearphoto-complete-txt a {
 	background-color: #0e9bd1;
 	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
-	border: 1px solid #0d93c6;
 	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
 	color: #FFF;
 }
 
-.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover {
+.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover,
+.shearphoto-complete .shearphoto-complete-txt a:hover {
 	background-color: #119fd8;
 	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
+}
+
+.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear {
+	border: 1px solid #0d93c6;
 }
 
 /*缩放条 + 左右两个放大镜按钮*/
@@ -517,9 +558,6 @@
 	-webkit-user-select: none;
 	-ms-user-select: none;
 	user-select: none;
-	-webkit-touch-callout: none;
-	background-color: #e6e6e6;
-	background: var(--shearphoto-checker);
 	overflow: hidden;
 	position: relative;
 	z-index: 50;
@@ -539,12 +577,6 @@
 .shearphoto-scope .shearphoto-movebox {
 	position: absolute;
 	z-index: 100;
-	/*手柄默认宽高与偏移集中定义一次，JS 会按 cropHandleSize 在 movebox 内联覆盖*/
-	--shearphoto-handle-width: 8px;
-	--shearphoto-handle-height: 8px;
-	--shearphoto-handle-x: -5px;
-	--shearphoto-handle-y: -5px;
-	--shearphoto-handle-round-radius: 5px;
 }
 
 /*单图遮罩：编辑时阴影由脚本整句写在截框内容区上，框外压暗*/
@@ -659,15 +691,10 @@
 
 /*拉伸截框的八个点结束*/
 
-/*圆形截框：截框圆角（比例非 1:1 时为椭圆），白边框、遮罩阴影自动跟随*/
-.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox {
-	border-radius: 50%;
-}
-
 /*圆形截框：8 个拉伸手柄保持原宽高，圆角半径按含 1px 描边的外框短边一半计算，形成正圆/胶囊形*/
 .shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle {
 	border-radius: 5px;
-	border-radius: var(--shearphoto-handle-round-radius, 5px);
+	border-radius: var(--shearphoto-handle-round-radius);
 }
 
 /*圆形截框：四角手柄回到圆边上（宽高各 14.645% / 85.355% 即 45° 对角点），不再落在方框四角*/
@@ -744,7 +771,6 @@
 .shearphoto-widget .point {
 	width: 100%;
 	line-height: 35px;
-	font-size: 12px;
 	position: absolute;
 	z-index: 200;
 	background: transparent;
@@ -795,7 +821,7 @@
 	top: 0;
 	right: 0;
 	bottom: 0;
-	background: var(--shearphoto-tip-bg, transparent);
+	background: var(--shearphoto-tip-bg);
 	opacity: 0.4;
 	z-index: -1;
 	pointer-events: none;
@@ -956,28 +982,21 @@
 }
 
 .shearphoto-complete .shearphoto-complete-txt a {
-	color: #FFF;
 	display: block;
 	font-size: 14px;
 	line-height: 42px;
 	width: 132px;
 	margin: 0 auto;
 	border-radius: 8px;
-	background-color: #0e9bd1;
-	background: linear-gradient(180deg, #2fb6e9 0%, #0e9bd1 100%);
-	box-shadow: 0 2px 6px rgba(14, 155, 209, .28);
 	transition: background-color .15s ease, box-shadow .15s ease;
 }
 
 .shearphoto-complete .shearphoto-complete-txt a:hover {
-	background-color: #119fd8;
-	background: linear-gradient(180deg, #3fc2f2 0%, #119fd8 100%);
 	box-shadow: 0 4px 10px rgba(14, 155, 209, .35);
 }
 
 .shearphoto-complete .shearphoto-complete-txt p {
 	color: #777;
-	font-size: 12px;
 	margin: 10px 0;
 }
 
@@ -991,11 +1010,6 @@
 	box-shadow: 0 0 4px 1px rgba(0, 0, 0, .5);
 	display: block;
 	box-sizing: border-box;
-}
-
-/*圆形完成界面：保存后的多尺寸截图跟随 previewRound 同步圆形显示*/
-.shearphoto-complete.shearphoto-complete-round img {
-	border-radius: 50%;
 }
 
 .shearphoto-complete .shearphoto-complete-txt strong i {
@@ -1321,8 +1335,6 @@
 		position: absolute;
 		left: 0;
 		top: 0;
-		width: 100%;
-		height: 100%;
 	}
 }
 
@@ -1471,9 +1483,9 @@
 	color: #e5e9f0;
 	overflow-x: hidden;
 	/*宽度由 effectsWidth 参数按容器宽度解析后写入 CSS 变量*/
-	width: var(--shearphoto-effects-width, 124px);
+	width: var(--shearphoto-effects-width);
 	/*特效区最大宽度 = 挂载容器宽度 × 0.2；超出时特效名用省略号截断*/
-	max-width: var(--shearphoto-effects-max-width, none);
+	max-width: var(--shearphoto-effects-max-width);
 	display: none;
 	float: left;
 	border-radius: 8px 0 0 8px;
@@ -1598,12 +1610,10 @@
 /*图片特效结束*/
 
 
-/*移动端自适应：由 JS 依据 mobile / mobileBreakpoint 参数给 .shearphoto-widget 添加 .shearphoto-mobile 类*/
+/*移动端自适应：由 JS 依据 mobile / mobileBreakpoint 参数给 .shearphoto-widget 添加 .shearphoto-mobile 类（变量见顶部统一入口）*/
 .shearphoto-mobile {
 	width: 100%;
 	max-width: 100%;
-	/*移动端预览格白边框 1px，排列占位同步按 1px 计算*/
-	--shearphoto-preview-border: 1px;
 }
 
 /*移动端选图方式：按钮缩小，固定适中间距并整体居中*/
@@ -1612,15 +1622,14 @@
 	gap: 12px;
 	gap: clamp(8px, 6%, 40px);
 	box-sizing: border-box;
-	position: absolute;
 	/*限宽后水平居中*/
 	left: 50%;
 	top: 0;
 	transform: translateX(-50%);
-	/*覆盖 JS 写入的内联 width（截图区像素宽度），移动端选图区要铺满整行*/
-	width: 100% !important;
+	/*移动端选图区铺满整行，宽度由 CSS 接管*/
+	width: 100%;
 	/*选图区宽度受 mobileScopeWidth 限制*/
-	max-width: var(--shearphoto-mobile-select-width, 100%);
+	max-width: var(--shearphoto-mobile-select-width);
 }
 
 /*移动端选图入口同样使用半透明面板，与桌面端保持一致*/
@@ -1662,31 +1671,14 @@
 	height: 22px;
 }
 
-.shearphoto-mobile .shearphoto-selectimage input {
-	width: 100%;
-	height: 100%;
-	left: 0;
-	top: 0;
-}
-
-/*按钮间距由 flex gap 控制*/
-
-/*极窄视口优先保证截图区，特效栏暂时隐藏，避免编辑区被压到无法裁剪*/
-@media (max-width: 280px) {
-	.shearphoto-mobile .shearphoto-effects {
-		/*覆盖 JS 写入的内联 display，极窄视口强制收起特效栏，保证截图区可操作*/
-		display: none !important;
-	}
-}
-
 /*移动端：截图效果在左，截图区在右，工具条和预览占满整行*/
 .shearphoto-mobile .shearphoto-root {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: center;
-	/*覆盖桌面布局写在 root 上的内联 width，切到移动端后仍要铺满整行*/
-	width: 100% !important;
+	/*移动端根节点铺满整行*/
+	width: 100%;
 	max-width: 100%;
 }
 
@@ -1714,7 +1706,7 @@
 
 /*左侧特效栏存在时，截图区最大宽度扣除特效栏宽度，避免小数宽度把截图区挤到下一行*/
 .shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope {
-	max-width: calc(100% - var(--shearphoto-effects-width, 104px));
+	max-width: calc(100% - var(--shearphoto-effects-width));
 }
 
 /*八个手柄加透明热区，手指更容易按住；只扩大命中范围，不改变 8×8 的视觉尺寸*/
@@ -1743,9 +1735,8 @@
 /*特效面板固定为左侧一列，宽度由 effectsWidth 解析结果决定，高度与截图区一致*/
 .shearphoto-mobile .shearphoto-effects {
 	order: 1;
-	flex: 0 0 var(--shearphoto-effects-width, 104px);
+	flex: 0 0 var(--shearphoto-effects-width);
 	float: none;
-	width: var(--shearphoto-effects-width, 104px);
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 }
@@ -1775,16 +1766,8 @@
 	font-size: 12px;
 }
 
-/*移动端没有真正的 hover，且部分浏览器点按后会残留 hover，选中项显式保持蓝色*/
-.shearphoto-mobile .shearphoto-effects a.Aclick {
-	background: #0E9BD1;
-	color: #FFF;
-	font-weight: 600;
-}
-
 /*effectsWidth:auto：宽度由文字内容撑开，选中态不再加粗，避免来回切换特效时宽度变化挤压截图区*/
-.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,
-.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick {
+.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a {
 	font-weight: 400;
 }
 
@@ -1799,8 +1782,7 @@
 
 /*预览图与 pc 端一致放在截图区右侧；未开启 mobilePreview 时隐藏*/
 .shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview {
-	/*覆盖 JS 写入的内联 display，未开启 mobilePreview 时强制隐藏预览*/
-	display: none !important;
+	display: none;
 }
 
 .shearphoto-mobile .shearphoto-preview {
@@ -1814,13 +1796,12 @@
 /*工具条改网格：宽度跟随特效栏 + 编辑区，旋转/缩放/保存分别占一行*/
 .shearphoto-mobile .shearphoto-shearbar {
 	order: 2;
-	flex: 0 0 var(--shearphoto-mobile-row-width, 100%);
-	/*覆盖 JS 写入的内联 width（桌面工具条总宽），移动端按整行宽度排版*/
-	width: var(--shearphoto-mobile-row-width, 100%) !important;
+	flex: 0 0 var(--shearphoto-mobile-row-width);
+	/*移动端按整行宽度排版*/
+	width: var(--shearphoto-mobile-row-width);
 	max-width: 100%;
-	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中；
-	  需要 !important 覆盖 JS 初始化写入的内联 margin-right: 0，否则预览显示时整条会往右偏*/
-	margin-right: var(--shearphoto-mobile-preview-offset, 0px) !important;
+	/*工具条只在特效区和截图区之间居中：右侧补预览区占位，预览区不参与居中*/
+	margin-right: var(--shearphoto-mobile-preview-offset);
 	/*旋转按钮上下留白一致：行间距 12px + 缩放行内图标居中留出的 9px = 上方 21px，
 	  让左右旋转按钮到上方截图区与下方缩放图标的可见间隔相等*/
 	padding: 21px 0 0;
@@ -1836,19 +1817,10 @@
 .shearphoto-mobile .shearphoto-rightrotate {
 	display: flex;
 	float: none;
-	width: auto;
 	min-width: 0;
 	padding: 0 6px;
 	font-size: 13px;
 	touch-action: manipulation;
-}
-
-.shearphoto-mobile .shearphoto-leftrotate {
-	grid-area: left;
-}
-
-.shearphoto-mobile .shearphoto-rightrotate {
-	grid-area: right;
 }
 
 /*移动端整组（左右放大镜 + 缩放条）占满缩放行*/
@@ -1860,11 +1832,8 @@
 }
 
 .shearphoto-mobile .shearphoto-zoomdist {
-	flex: 1 1 auto;
 	min-width: 0;
-	max-width: none;
 	height: 40px;
-	min-height: 40px;
 	margin: 2px 0 0;
 }
 
@@ -1903,8 +1872,6 @@
 	left: 0;
 	right: 0;
 	top: 50%;
-	width: 100%;
-	height: 8px;
 	margin-top: -4px;
 	z-index: 1;
 }
@@ -1916,7 +1883,6 @@
 }
 
 .shearphoto-mobile .shearphoto-psava {
-	grid-area: save;
 	/*移动端两个按钮之间同样拉开间隔，不贴在一起*/
 	gap: 32px;
 	width: 100%;
@@ -1926,9 +1892,6 @@
 .shearphoto-mobile .shearphoto-psava .shearphoto-againimg,
 .shearphoto-mobile .shearphoto-psava .shearphoto-saveshear {
 	position: relative;
-	flex: 0 1 auto;
-	/*移动端按钮加宽，点击更轻松：与桌面端保持同样的最小宽度，文案更长时按内容撑开*/
-	min-width: 112px;
 	padding: 0 16px;
 	/*移动端宽度有限：文案过长时换行，不撑破工具条*/
 	white-space: normal;
@@ -1946,21 +1909,16 @@
 	bottom: -8px;
 }
 
-/*移动端相册居中显示：横向垂直都以插件为基准居中，视觉样式与桌面端保持一致*/
+/*移动端相册限制宽度与高度，居中位置沿用桌面端规则*/
 .shearphoto-mobile .shearphoto-photoalbum {
-	left: 50%;
-	right: auto;
-	top: 50%;
 	width: auto;
 	max-width: 100%;
 	max-height: 30vh;
 	max-height: 30dvh;
-	transform: translate(-50%, -50%);
 }
 
-/*移动端改用 4 列并收紧间距，8 张图只占两行，避免相册卡片过高*/
+/*移动端收紧相册间距，8 张图只占两行，避免相册卡片过高*/
 .shearphoto-mobile .shearphoto-photoalbum ul {
-	grid-template-columns: repeat(4, 1fr);
 	gap: 6px;
 	padding: 8px;
 	max-height: calc(30vh - 46px);
@@ -2010,13 +1968,9 @@
 		flex-direction: column;
 		flex: 1 1 auto;
 		float: none;
-		/*覆盖桌面布局残留的内联 width，旧内核降级时按内容宽度排列*/
-		width: auto !important;
+		/*旧内核降级时按内容宽度排列*/
+		width: auto;
 		order: 1;
-	}
-
-	.shearphoto-mobile .shearphoto-shearbar {
-		order: 2;
 	}
 }
 
@@ -2076,8 +2030,8 @@
 	}
 
 	.shearphoto-cambox .shearphoto-camflash video {
-		/*覆盖 JS 写入的内联 height:100%，横屏矮窗口按视频内容高度收，避免底栏被挤出弹窗*/
-		height: auto !important;
+		/*横屏矮窗口按视频内容高度收，避免底栏被挤出弹窗*/
+		height: auto;
 	}
 }
 
@@ -2093,29 +2047,20 @@
 		margin: 0 8px 8px 0;
 	}
 
-	.shearphoto-photoalbum ul li:nth-child(4n) {
-		margin-right: 0;
-	}
-
 	.shearphoto-mobile .shearphoto-photoalbum ul li {
 		width: calc(25% - 4.5px);
 		margin-right: 6px;
 		margin-bottom: 6px;
 	}
 
+	.shearphoto-photoalbum ul li:nth-child(4n),
 	.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n) {
 		margin-right: 0;
 	}
 
-	.shearphoto-cambox .shearphoto-cambar {
-		display: flex;
-		justify-content: space-between;
-	}
-
+	.shearphoto-cambox .shearphoto-cambar,
 	.shearphoto-mobile .shearphoto-shearbar {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
 		justify-content: space-between;
 	}
 
@@ -2137,7 +2082,6 @@
 
 	.shearphoto-mobile .shearphoto-psava {
 		order: 4;
-		flex: 0 0 100%;
 		margin-top: 12px;
 	}
 }
@@ -2169,5 +2113,15 @@ html.shearphoto-touch-gesture body {
 .shearphoto-scope,
 .shearphoto-preview,
 .shearphoto-shearbar {
-	transition: none !important;
+	transition: none;
+}
+
+/*尊重系统“减少动态效果”设置：停止循环装饰与提示切换动画*/
+@media (prefers-reduced-motion: reduce) {
+	.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect,
+	.shearphoto-widget .point.shearphoto-point-switch-a,
+	.shearphoto-widget .point.shearphoto-point-switch-b,
+	.shearphoto-cambox .shearphoto-cam-spinner {
+		animation: none;
+	}
 }

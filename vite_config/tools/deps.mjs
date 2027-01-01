@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
+import { resolveDemoTarget, projectRoot as root } from "./settings.mjs";
 import { isFunction, isObject, isWin } from "./util.mjs";
 
 /*
@@ -47,15 +47,19 @@ function readJson(file) {
 	return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/*前端跑起来必需的依赖直接从根目录与前端 package.json 取，不另外维护清单；同一进程只读一次 package.json*/
+/*前端跑起来必需的依赖直接从根目录与当前 profileTarget 对应的前端 package.json 取，不另外维护清单；同一进程只读一次 package.json*/
 let cachedRequired = null;
 export function requiredPackages() {
 	if (cachedRequired) return cachedRequired;
 	const rootPackage = readJson(path.join(root, "package.json"));
-	const frontendPackage = readJson(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
+	const frontendPackage = readJson(resolveDemoTarget().packageJson);
 	cachedRequired = Array.from(new Set(
 		Object.keys(frontendPackage.dependencies || {})
-			.concat(Object.keys(frontendPackage.devDependencies || {}), Object.keys(rootPackage.devDependencies || {}))
+			.concat(
+				Object.keys(frontendPackage.devDependencies || {}),
+				Object.keys(rootPackage.dependencies || {}),
+				Object.keys(rootPackage.devDependencies || {})
+			)
 	));
 	return cachedRequired;
 }

@@ -37,7 +37,9 @@ export async function shrinkCssInlineImages(source, deps) {
 /*外置源码 → 去空背景 → 压缩内联图 → esbuild CSS minify，产出与核心内嵌一致的压缩样式*/
 export async function buildCoreCss(source, deps) {
 	const compressed = await shrinkCssInlineImages(source.replace(CSS_EMPTY_BACKGROUND_RE, "\n"), deps);
-	return (await deps.transform(compressed, { loader: "css", minify: true })).code.trim();
+	const output = (await deps.transform(compressed, { loader: "css", minify: true })).code.trim();
+	/*压缩产物为纯 ASCII，去掉只对外部 CSS 文件首行有意义的 @charset，避免内嵌进 <style> 时无效*/
+	return output.replace(/^@charset "UTF-8";/i, "");
 }
 
 /*查找核心脚本里的样式合并标记；标记缺失或顺序异常返回 null，由各脚本输出自己的错误文案*/

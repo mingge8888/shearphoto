@@ -1,16 +1,25 @@
 /*
- * shearphoto Vue 3 插件适配层（npm 包源码）
- * 核心文件随适配层静态导入，会被打进引用方入口 chunk（与 Vue 相同）；不再具备 SSR 延迟加载保护。
- * 公共组件逻辑放在 shearphoto_common/core/vue/shearphoto-vue-adapter.js，构建时一起打进 dist。
- * 样式：核心运行时自动注入内置样式，用户只 import 组件即可；需要外链样式时再额外
- * import "shearphoto/shearphoto.css" 并设 injectCss: false。
+ * shearphoto npm 包共享核心运行时
+ * Vue 与 React 入口都通过这里加载核心并注册同一套插件加载器，避免两份入口各维护一份插件地址映射
  */
-import * as Vue from "vue";
 import "../../../shearphoto_common/core/shearphoto.js";
-import { createShearphotoAdapter } from "../../../shearphoto_common/core/vue/shearphoto-vue-adapter.js";
 
 /*静态导入后核心已经挂载到 window，直接复用同一实例*/
-const Core = window.shearphoto;
+export const Core = window.shearphoto;
+
+/*核心静态接口直通：npm 的 Vue / React 入口共用这一份绑定和 addLang 包装*/
+export const loadEffects = Core.loadEffects;
+export const loadUA = Core.loadUA;
+export const deviceInfo = Core.deviceInfo;
+export const isTouch = Core.isTouch;
+export const isMobile = Core.isMobile;
+export const isIPad = Core.isIPad;
+export function addLang(code, dict) {
+	Core.addLang(code, dict);
+	return dict;
+}
+export const loadLang = Core.loadLang;
+export const langs = Core.langs;
 
 /*运行时依赖与 Worker 都以真实文件发布：源码相对路径供 dev 读取仓库插件目录，
   包构建时由 vite.config.js 统一改写为 dist 内相对路径；打包器消费包产物时再把这些真实文件按 hash 输出。
@@ -29,10 +38,10 @@ function loadClassicPlugin(name) {
 	return Core.loadScript(pluginUrls[name], { key: id, id: id });
 }
 
-/*装上插件加载器：GIF / 特效 / HEIC 固定资源走核心 loadScript，语言包与 UA 插件走动态 import，
+/*两个框架入口共用的插件加载器：核心加载后立即注册，GIF / 特效 / HEIC 固定资源走 loadScript，语言包与 UA 插件走动态 import，
   Worker 与 Worker 内依赖都只给地址；支持 Worker 时核心不会调用 script 加载主线程插件，不支持时也不会创建 Worker*/
 Core.setPluginLoader({
-	script: function(name) {
+	script: function (name) {
 		switch (name) {
 			case "effects":
 			case "gif":
@@ -44,19 +53,13 @@ Core.setPluginLoader({
 				return Promise.reject(new Error("未知插件：" + name));
 		}
 	},
-	lang: function(code) {
+	lang: function (code) {
 		return import(`../../../shearphoto_common/core/shearphoto-plugin/lang/${code}.mjs`);
 	},
-	resource: function(name) {
+	resource: function (name) {
 		return Object.prototype.hasOwnProperty.call(pluginUrls, name) ? pluginUrls[name] : "";
 	},
-	worker: function() {
+	worker: function () {
 		return pluginUrls.effectWorker;
 	}
 });
-
-const adapter = createShearphotoAdapter(Core, Vue);
-
-/*公开导出统一由公共工厂返回，入口只负责 npm 包核心导入与插件加载器配置*/
-export const { loadEffects, loadUA, deviceInfo, isTouch, isMobile, isIPad, addLang, loadLang, langs, shearphoto } = adapter;
-export default adapter.plugin;

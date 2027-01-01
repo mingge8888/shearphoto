@@ -220,9 +220,12 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的参数，默认空值不传；仅插件内置保存按钮自动使用，外部调用 `SendServer / save` 时请通过 `postData` 传入 |
 | `beforeSubmit` | `function \| false` | `false` | 提交前钩子 `(postData, instance)`：`postData` 就是最终提交内容，直接修改即生效，只包含你的 `extraParams` 字段和 `upImg`（单张为 Blob，多张为 Blob 数组，按 `saveImgDimension` 顺序）；截图生成后即触发，未配置 `uploadUrl` 且未开启 `localSave` 时也会先触发再以 `SAVE_NO_UPLOAD_URL` 中止；返回 `false` 取消提交，实例事件 `photo.on("beforeSubmit", fn)` 返回 `false` 同样取消提交（不再执行该 option） |
 | `afterLoad` | `function \| false` | `false` | 图片载入并在截图区显示后的钩子 `(image, instance)`；`image` 是当前截图区实际显示的图片（开启 `loadImgZip` 压缩或双图模式时为预览图，原图请取 `cropChange` 的 `image.originalPackage`）；不能替换图片；事件监听器或 `init` 里的 option 返回 `false` 会中止本次加载，回到初始界面并释放已加载的图片资源 |
+| `loadImgEve` | `function \| false` | `false` | 导入图片加载完成后触发 `(image, event)`，可读取图片尺寸或更新界面；也可用 `photo.on("loadImgEve", fn)` 订阅 |
 | `cropChange` | `function \| false` | `false` | 截图框变化钩子 `(crop, image)`：截框拖动、拉伸、放大镜模式下鼠标移动带动截框、图片缩放、旋转、切换特效 / 恢复原图、修改比例、布局变化时触发；`crop` 为相对图片显示区域的截框坐标/宽高；`image` 包含基准画布裁剪数据 `cropWidth`、`cropHeight`、`cropX`、`cropY`、`originalWidth`、`originalHeight`、当前 `effectName`、`rotate`，以及原样带出的 `previewPackage`、`originalPackage`（原内存引用，不复制） |
-| `complete` | `function \| false` | `false` | 截图完成回调 `(serverdata)`；后端返回成功的图片数据后触发，`localSave: true` 本地保存成功后同样触发；保存失败只走 `fail`，不触发 `complete`；内置完成界面默认显示，返回 `false` 可跳过并保留底部工具栏；Vue 中通常直接用 `@complete` 事件 |
-| `ready` | `function \| false` | `false` | 插件加载完毕回调 `(instance)`，等价于 `photo.on("ready", fn)`；Vue 中也可用 `@ready` 事件 |
+| `magnifierHoverIn` | `function \| false` | `false` | 放大镜模式下进入图片实际可见区域时触发 `(event, instance)`，可用于显示外部预览或自定义 UI；也可用 `photo.on("magnifierHoverIn", fn)` 订阅 |
+| `magnifierHoverOut` | `function \| false` | `false` | 放大镜模式下离开图片实际可见区域时触发 `(event, instance)`，可用于隐藏外部预览或自定义 UI；也可用 `photo.on("magnifierHoverOut", fn)` 订阅 |
+| `complete` | `function \| false` | `false` | 保存成功后触发 `(serverdata)`，`serverdata` 为结果数组；在 `init` 中配置或赋值 `photo.complete` 并返回 `false` 可跳过内置完成界面；也可用 `photo.on("complete", fn)` 订阅；Vue 中通常直接用 `@complete` 事件 |
+| `ready` | `function \| false` | `false` | 初始化完成时触发 `(instance)`（`init` 返回前）；等价于 `photo.on("ready", fn)`（需在 `init` 前注册）；Vue 中也可用 `@ready` 事件 |
 | `fail` | `function \| false` | `false` | 载入图片失败或保存截图失败时触发 `(error, instance)`；`error` 包含 `type`、`code`、`message`、`detail`，错误码与示例见主项目 README 的“fail”章节 |
 | `scopeWidth` | `number \| string` | `500` | PC 编辑区宽度；可写数字、百分比或 `"auto"`，百分比以挂载容器宽度为基准，`"auto"` 等价 `"100%"` |
 | `scopeHeight` | `number \| string` | `500` | PC 编辑区高度（sh）。百分比或 `"auto"` 直接取当前截图区实际宽度的百分比（`"auto"` 等同 `"100%"`）；当 sh 与 `scopeWidth`（sw）都是固定数值时，按 `sh / sw` 的比例随当前截图区实际宽度换算；当 sh 为固定数值而 `scopeWidth`（sw）为百分比 / `"auto"` 时，高度直接取 sh 的参数值，不做上限限制 |
@@ -235,6 +238,7 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `isStretchCrop`；不影响双指缩放（双指缩放由 `mobilePinch` 控制） |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放 |
+| `isTouch` | `boolean` | `true` | 是否启用触摸操作；默认 `true`，设为 `false` 后禁用所有触摸/手势操作，鼠标操作不受影响；与静态接口 `window.shearphoto.isTouch()` 无关 |
 | `mobileScopeWidth` | `number \| string` | `"100%"` | 移动端编辑区宽度；与 `scopeWidth` 完全同一套逻辑，默认铺满容器，只影响移动端；手机是响应式视口，建议使用百分比（默认 `"100%"`），固定像素只适合明确需要固定尺寸的场景 |
 | `mobileScopeHeight` | `number \| string` | `"100%"` | 移动端编辑区高度；与 `scopeHeight` 同一套逻辑：百分比或 `"auto"` 取当前截图区实际宽度的百分比，sh 与 `mobileScopeWidth` 都是固定数值时按 `sh / sw` 比例换算，sh 为固定数值而 sw 为百分比 / `"auto"` 时直接取 sh 参数值且不做上限限制；默认 `100%` 即与截图区同宽的正方形；手机是响应式视口，建议使用百分比（默认 `"100%"`），固定像素只适合明确需要固定尺寸的场景；只影响移动端 |
 | `mobilePreview` | `"auto" \| true \| false \| number \| string \| (number \| string \| [number \| string, number \| string])[]` | `false` | 移动端专用预览：默认 `false` 关闭移动端预览（PC 不受影响）；设为 `"auto"` 或 `true` 跟随全局 `preview`；数字 / 百分比 / `[宽, 高]` / 数组规则与 `preview` 一致 |
@@ -242,6 +246,7 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 | `maskBgColor` | `string \| false` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`、命名色）；`false`、空字符串或 `"transparent"` 表示关闭遮罩并清除阴影 CSS |
 | `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1`，与颜色自带透明度相乘；设为 `0` 时不显示遮罩并清除阴影 CSS |
 | `cropBgColor` | `string \| false` | `""` | 截框内背景颜色；默认空字符串表示无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示无颜色 |
+| `bgStyle` | `string \| boolean` | `true` | 选图区与截图区的背景样式；`true` 使用默认棋盘格，`false` 或 `"none"` 清空背景，字符串按 CSS `background` 写法设置（如 `"#0e9bd1"`、`url(...)`、`linear-gradient(...)`） |
 | `cropBorder` | `number \| false` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细，`false` 关闭边框 |
 | `cropBorderStyle` | `string` | `"solid"` | 静态边框样式；`cropBorder > 0` 时生效，支持 CSS `border-style` 值，如 `"solid"`、`"dashed"`、`"dotted"` |
 | `cropBorderColor` | `string` | `"#FFF"` | 静态边框颜色；`cropBorder > 0` 时生效，默认白色，支持 CSS 颜色及透明度，如 `"#FFF"`、`"rgba(255, 0, 0, 0.8)"` |
@@ -293,7 +298,7 @@ langs(); // 已注册语言代码列表，至少包含 "zh"
 
 初始化后自动按地址载入一张图片，默认 `""` 关闭；可传相对地址（如 `"./xxx.jpg"`）、绝对地址或 `data:` / `blob:` 地址。
 
-受 `isExternalApiTip` 管制：默认 `false` 时全程静默，自动加载期间组件保持隐藏，图片真正载入截图区后才显示；`isExternalApiTip: true` 时按普通外部接口流程显示加载提示。静默模式下不显示加载、成功或失败 tip，载入失败自动回到初始选图界面。载入成功进入截图区后触发 `afterLoad` / `cropChange`，失败只触发 `fail`（`ready` 仍在初始化时先触发）。内部复用地址载入的 `load` / `error` 事件绑定，事件触发后立即解绑。
+受 `isExternalApiTip` 管制：默认 `false` 时全程静默，自动加载期间组件保持隐藏，图片真正载入截图区后才显示；`isExternalApiTip: true` 时按普通外部接口流程显示加载提示。静默模式下不显示加载、成功或失败 tip，载入失败自动回到初始选图界面。图片 `load` 事件后触发 `loadImgEve`；载入成功进入截图区后触发 `afterLoad` / `cropChange`，失败只触发 `fail`（`ready` 仍在初始化时先触发）。
 
 ```js
 autoLoadImg: "./xxx.jpg"  //初始化后自动载入
@@ -307,6 +312,7 @@ autoLoadImg: "./xxx.jpg"  //初始化后自动载入
 - 鼠标移动时截框中心实时跟随；靠近图片边缘时自动夹紧在图片范围内。
 - 鼠标移出图片区域后截框自动隐藏；移动端同样支持单指触摸：按下显示截框，拖动跟随手指，抬起或触摸取消时隐藏，双指手势不驱动截框。
 - 截框位置变化时触发 `cropChange`，并按当前截框刷新 `preview` / `sp.preview()`。
+- 进入/离开图片实际可见区域时分别触发 `magnifierHoverIn` / `magnifierHoverOut`，参数 `(event, instance)`，支持 option 回调或 `photo.on(...)` 订阅；`event` 在刷新恢复或部分清理路径可能为 `undefined`。
 - 保存功能禁用：保存按钮以及 `SendServer()` / `save()` 都不会执行保存、上传或生成截图；可同时设置 `hideSaveAndAgain: true` 隐藏保存和重新选择按钮。
 - 截框尺寸和外观继续由 `proportional`、`cropBgColor`、`cropBorder*`、`roundCrop`、`cropHandleSize` 等参数控制；`cropBgColor: "rgba(255, 255, 255, 0.4)"` 可设置半透明白色镜框，`maskBgOpacity: 0` 可去掉框外阴影。
 
@@ -317,7 +323,9 @@ photo.init({
   cropBgColor: "rgba(255, 255, 255, 0.4)",  // 可选：截框半透明白底
   maskBgColor: "#000",
   maskBgOpacity: 0.7,
-  preview: [240]                            // 可选：右侧实时放大预览
+  preview: [240],                           // 可选：右侧实时放大预览
+  magnifierHoverIn: function (event, instance) {},  // 可选：进入图片实际可见区域时触发
+  magnifierHoverOut: function (event, instance) {}  // 可选：离开图片实际可见区域时触发
 });
 ```
 
@@ -335,6 +343,7 @@ cursor: { magnifier: "zoom-in" } // 仅修改放大镜模式光标
 - `maskBgOpacity`：遮罩透明度，默认 `0.7`，范围 `0~1`，超出范围夹紧，非数字回退默认值；设为 `0` 时不显示遮罩并清除阴影 CSS。
 - `previewSource`：默认 `"preview"` 使用当前编辑预览图；设为 `"original"` 时右侧预览优先使用原图，有生效特效时仍显示特效图。只复用已有图片地址/原图指针，不复制图片；右侧预览关闭时不执行该来源逻辑。
 - `cropBgColor`：默认 `""` 无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示关闭；重新选择、清理或退出编辑时自动清除。
+- `bgStyle`：选图区与截图区的背景样式，默认 `true` 使用内置棋盘格；`false` 或 `"none"` 清空背景；其他字符串按 CSS `background` 写法设置（如 `"#0e9bd1"`、`url(...)`、`linear-gradient(...)`）。
 - `cropBorder`：默认 `0` 为动态边框；大于 `0` 为静态边框粗细，配合 `cropBorderStyle` / `cropBorderColor`；设为 `false` 关闭边框，隐藏动态虚线并清除截框 CSS 边框，不影响拖拽手柄。
 - `cropBorderStyle`：静态边框样式（`cropBorder > 0` 时生效），默认 `"solid"`，支持 CSS `border-style` 值。
 - `cropBorderColor`：静态边框颜色（`cropBorder > 0` 时生效），默认 `"#FFF"`（白色），支持 CSS 颜色及透明度。
@@ -347,6 +356,7 @@ maskBgColor: false                       // 关闭遮罩并清除阴影 CSS
 maskBgOpacity: 0                         // 同样关闭遮罩并清除阴影 CSS
 previewSource: "original"                // 右侧预览优先显示原图
 cropBgColor: "rgba(255, 0, 0, 0.35)"     // 截框内半透明红色背景
+bgStyle: "#0e9bd1",                   // 背景样式：true 默认棋盘格，false 清空，字符串按 CSS background 写法设置
 cropBorder: 2,                           // 静态边框，2px
 cropBorderStyle: "dashed",               // 静态边框样式
 cropBorderColor: "rgba(255, 0, 0, 0.8)"  // 静态边框颜色
@@ -399,7 +409,7 @@ cropHandleSize: [10, 6]                  // 四角及上/下中点 10×6，左/�
 | `ready` | `shearphotoinstance` | 组件初始化完成 |
 | `error` | `Error` | 核心加载或初始化失败 |
 
-> 载入失败、保存失败、截框变化和载入后处理也可以用实例事件订阅：`spRef.value.instance.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`。它们是实例事件，不是上面的组件事件，可与 `@error` 同时配置。
+> 载入失败、保存失败、截框变化、图片 load 事件、载入后处理以及放大镜进入/离开也可以用实例事件订阅：`spRef.value.instance.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`。它们是实例事件，不是上面的组件事件，可与 `@error` 同时配置。
 
 `shearphotoresult`：
 

@@ -15,17 +15,23 @@ function isMagnifierHash() {
 	return window.location.hash.indexOf("magnifier") !== -1;
 }
 
-function resolveView() {
-	return isMagnifierHash() ? MagnifierView : IndexView;
+function pageTitle(isMagnifier) {
+	return isMagnifier ? MAGNIFIER_TITLE : INDEX_TITLE;
+}
+
+function resolveView(isMagnifier) {
+	return isMagnifier ? MagnifierView : IndexView;
 }
 
 function syncPage() {
-	view.value = resolveView();
-	document.title = isMagnifierHash() ? MAGNIFIER_TITLE : INDEX_TITLE;
+	const isMagnifier = isMagnifierHash();
+	view.value = resolveView(isMagnifier);
+	document.title = pageTitle(isMagnifier);
 }
 
-const view = shallowRef(resolveView());
-document.title = isMagnifierHash() ? MAGNIFIER_TITLE : INDEX_TITLE;
+const initialMagnifier = isMagnifierHash();
+const view = shallowRef(resolveView(initialMagnifier));
+document.title = pageTitle(initialMagnifier);
 
 onMounted(function () {
 	window.addEventListener("hashchange", syncPage);

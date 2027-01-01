@@ -15,7 +15,7 @@ export const HOOK_CONFIG = {
 	      // file.includes 前后匹配
 	      // file.startsWith 只匹配开头
 	  },*/
-	buildFileHook: function(file, meta) { //构建生成进dist的钩子
+	buildFileHook: function(file) { //构建生成进dist的钩子
 		/*默认不干预：按需写条件并返回 chunk 名称*/
 		//if (file.endsWith("/shearphoto.js")) return "shearphoto";
 	},

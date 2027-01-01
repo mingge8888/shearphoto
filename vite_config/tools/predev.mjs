@@ -3,17 +3,24 @@
  * 只用 Vite 自己写的锁文件判断，不影响其他项目的进程。
  *
  * 用法：
- *   node vite_config/tools/predev.mjs         清理 dev 的残留进程
- *   node vite_config/tools/predev.mjs preview 结束已有 preview，保证可以重新启动
+ *   node vite_config/tools/predev.mjs [项目名]            清理 dev 的残留进程
+ *   node vite_config/tools/predev.mjs preview [项目名]    结束已有 preview，保证可以重新启动
  */
 import fs from "node:fs";
 import path from "node:path";
 import { isObject, isProcessAlive, isString, killProcessTree, processState } from "./util.mjs";
-import { mainPath, SETTINGS, viteLockDirs } from "./settings.mjs";
+import { SETTINGS, resolveDemoByDir, resolveDemoTarget, viteLockDirs } from "./settings.mjs";
 
-const previewMode = process.argv[2] === "preview";
+/*用法：predev.mjs [preview] [profileConf 项目名]；直接 npm -w 启动时按运行目录识别演示项目*/
+const args = process.argv.slice(2);
+const previewMode = args.indexOf("preview") !== -1;
 const tag = previewMode ? "[prepreview]" : "[predev]";
-const root = path.resolve(mainPath, SETTINGS.frontendDir);
+const requestedDemo = args.filter(function(arg) {
+	return Object.prototype.hasOwnProperty.call(SETTINGS.profileConf, arg);
+})[0];
+/*只清理目标演示项目的 Vite 锁，不影响其他目录；按当前目录匹配项目时共用 settings 的嵌套目录识别*/
+const cwdDemo = resolveDemoByDir(process.cwd());
+const root = resolveDemoTarget(requestedDemo || (cwdDemo ? cwdDemo.name : undefined)).frontendRoot;
 
 for (const lockDir of viteLockDirs) {
 	let files = [];

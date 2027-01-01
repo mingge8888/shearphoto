@@ -13,10 +13,13 @@
  * ========================================================================
  */
 
-/* 拉伸、截图、HTML5 压缩、剪图处理核心 */
-/* 使用 IIFE 隔离插件内部变量，避免向用户页面泄漏全局变量 */
+/* 拉伸、截图、HTML5 压缩、剪图处理核心；使用 IIFE 隔离插件内部变量，避免向用户页面泄漏全局变量 */
 (function(window) {
 "use strict";
+/*__shearphoto_css_start__*/
+const CORE_CSS = ".shearphoto-widget{--shearphoto-preview-border: 2px;--shearphoto-handle-width: 8px;--shearphoto-handle-height: 8px;--shearphoto-handle-x: -5px;--shearphoto-handle-y: -5px;--shearphoto-handle-round-radius: 5px;--shearphoto-effects-width: 124px;--shearphoto-effects-max-width: none;--shearphoto-tip-bg: transparent;--shearphoto-mobile-preview-offset: 0px;--shearphoto-mobile-row-width: 100%;--shearphoto-mobile-select-width: 100%}.shearphoto-mobile{--shearphoto-preview-border: 1px;--shearphoto-effects-width: 104px}.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview .shearphoto-preview-tile{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile,.shearphoto-external-preview.shearphoto-external-preview-round,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox,.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-preview .shearphoto-preview-tile img{position:relative;will-change:transform}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-selectbox,.shearphoto-scope{background-color:#e6e6e6;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-root{visibility:hidden}.shearphoto-selectbox{position:absolute;z-index:180;cursor:default;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-widget.shearphoto-effects-off .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{width:1px;height:1px;left:0;top:0;opacity:0;position:absolute;overflow:hidden;pointer-events:none}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:8px 18px 8px 20px;gap:10px;cursor:pointer;min-height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:normal;font-size:inherit;min-width:0;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 auto}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate,.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava,.shearphoto-mobile .shearphoto-psava{grid-area:save}.shearphoto-shearbar.shearphoto-shearbar-compact.shearphoto-shearbar-no-save,.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-save{grid-template-areas:\"left . right\" \"zoom zoom zoom\"}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear,.shearphoto-complete .shearphoto-complete-txt a{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover,.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{border:1px solid #0d93c6}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;overflow:hidden;position:relative;z-index:50;float:left;border-radius:0 8px 8px 0}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51;will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;box-sizing:content-box;bottom:var(--shearphoto-handle-y);cursor:nw-resize;display:block;height:var(--shearphoto-handle-height);opacity:.5;overflow:hidden;position:absolute;right:var(--shearphoto-handle-x);width:var(--shearphoto-handle-width);z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:var(--shearphoto-handle-y);cursor:ne-resize;left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:var(--shearphoto-handle-y);cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);margin-top:var(--shearphoto-handle-x);right:var(--shearphoto-handle-y);top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);left:var(--shearphoto-handle-y);margin-top:var(--shearphoto-handle-x);right:auto;top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:5px;border-radius:var(--shearphoto-handle-round-radius)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:var(--shearphoto-handle-y) 0 0 var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width);max-width:var(--shearphoto-effects-max-width);display:none;float:left;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;left:50%;top:0;transform:translate(-50%);width:100%;max-width:var(--shearphoto-mobile-select-width)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 auto;width:168px;min-height:56px;padding:4px 10px 4px 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-root:after{content:\"\";flex:0 0 100%;height:0;order:1;pointer-events:none}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width);float:none;overflow-y:auto;-webkit-overflow-scrolling:touch}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width);width:var(--shearphoto-mobile-row-width);max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset);padding:21px 0 0}.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-rotate{grid-template-areas:\"save save save\"}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{min-width:0;height:40px;margin:2px 0 0}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{width:auto;max-width:100%;max-height:30vh;max-height:30dvh}.shearphoto-mobile .shearphoto-photoalbum ul{gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;max-width:100%;padding:0 10px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@media(max-width:380px){.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 6px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{padding:0 5px;font-size:10.5px}}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto;order:1}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-photoalbum ul li:nth-child(4n),.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar,.shearphoto-mobile .shearphoto-shearbar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none}@media(prefers-reduced-motion:reduce){.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect,.shearphoto-widget .point.shearphoto-point-switch-a,.shearphoto-widget .point.shearphoto-point-switch-b,.shearphoto-cambox .shearphoto-cam-spinner{animation:none}}";
+/*__shearphoto_css_end__*/
+/*源文件是 shearphoto_common/static/css/shearphoto.css, 改完执行 npm run css:merge; 标记之间由脚本生成, 勿手改*/
 let shearphotouid = 0;
 /*存活实例集合：语言切换后特效名长度会变，需要通知每个实例按新文案重算布局*/
 const LIVE_INSTANCES = new Set();
@@ -285,26 +288,29 @@ function cancelFrameRef(holder, field) {
 }
 /*位图解码能力同样只探测一次：特效与 GIF 引用路径复用同一绑定函数*/
 const createBitmap = isFunction(window.createImageBitmap) ? window.createImageBitmap.bind(window) : false;
-/*--------------------------运行样式开始-------------------------------------------------------------------------------*/
-/*源文件是 shearphoto_common/static/css/shearphoto.css, 改完执行 npm run css:merge; 标记之间由脚本生成, 勿手改*/
-/*__shearphoto_css_start__*/
-const CORE_CSS = "@charset \"UTF-8\";.shearphoto-vue-mount{display:flex;justify-content:center;width:100%}.shearphoto-widget{position:relative;--shearphoto-preview-border: 2px;overflow-anchor:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-ms-touch-action:manipulation}.shearphoto-widget *{font-family:Helvetica Neue,Helvetica,Arial,sans-serif;border-style:none;font-size:12px;list-style-type:none;margin:0;padding:0;text-decoration:none}.shearphoto-widget a:focus-visible{outline:2px solid #2F8CFF;outline-offset:2px}.shearphoto-loading{width:100px;text-align:center;line-height:130px;color:#999;margin:0 auto;background:url(data:image/gif;base64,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) no-repeat}.shearphoto-preview{float:left;position:relative;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:10px}.shearphoto-preview .shearphoto-preview-tile{border-radius:5px;box-shadow:1px 1px 3px 1px #999;overflow:hidden;position:relative;box-sizing:content-box}.shearphoto-preview.shearphoto-preview-round .shearphoto-preview-tile{border-radius:50%}.shearphoto-preview .shearphoto-preview-tile img{position:relative;will-change:transform}.shearphoto-external-preview.shearphoto-external-preview-round{border-radius:50%}.shearphoto-shearbar .shearphoto-leftrotate svg,.shearphoto-shearbar .shearphoto-rightrotate svg{display:block;width:18px;height:18px;margin:0 4px 0 0;pointer-events:none}.shearphoto-shearbar .shearphoto-leftrotate,.shearphoto-shearbar .shearphoto-rightrotate{border:1px solid #CCC;border-radius:8px;color:#666;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;float:left;font-size:14px;height:44px;line-height:1;min-width:110px;text-align:center;padding:0 16px;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.shearphoto-shearbar .shearphoto-leftrotate:hover,.shearphoto-shearbar .shearphoto-rightrotate:hover{border:1px solid #919191;color:#414141;background:#f2f4f7}.shearphoto-shearbar .shearphoto-rightrotate svg{margin:0 0 0 4px}.shearphoto-root{visibility:hidden;--shearphoto-checker: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAABlBMVEXMzMz////TjRV2AAAACXBIWXMAAAIVAAACFQEa0KbfAAAAFUlEQVQY02NghAIGGBgggQG2HiYAAEUQAIEnpAxuAAAAAElFTkSuQmCC)}.shearphoto-selectbox{background-color:#e6e6e6;background:var(--shearphoto-checker);position:absolute;z-index:180;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}.shearphoto-widget.shearphoto-effects-off .shearphoto-scope{border-radius:8px}.shearphoto-selectbox:before{content:\"\";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 18px 44px #00000038;pointer-events:none}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox:before{width:300px;height:320px;width:min(300px,calc(100% - 32px));height:min(360px,calc(100% - 32px));border:1px solid rgba(255,255,255,.6);background:#ffffff38}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 32px))}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-select-count-2:before{height:250px;height:min(250px,calc(100% - 32px))}.shearphoto-selectbox .shearphoto-selectimage input{height:100%;width:100%;left:0;top:0;opacity:0;position:absolute;cursor:pointer}.shearphoto-selectbox .shearphoto-selectimage,.shearphoto-selectbox .shearphoto-photoloading,.shearphoto-selectbox .shearphoto-camerasimage{border-radius:10px;box-shadow:2px 2px 7px 1px #3e4044;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:8px 18px 8px 20px;gap:10px;min-height:74px;outline:0 none;position:relative;width:223px;overflow:hidden;font-size:24px;font-weight:500;line-height:1;color:#e8eaee;text-shadow:1px 0 0 rgba(0,0,0,.4),-1px 0 0 rgba(0,0,0,.4),0 1px 0 rgba(0,0,0,.4),0 -1px 0 rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.5)}.shearphoto-selectbox .shearphoto-selectimage{background:#0e9bd1}.shearphoto-selectbox .shearphoto-photoloading{background:#f4ca2b}.shearphoto-selectbox .shearphoto-camerasimage{background:#b68947}.shearphoto-selectbox .shearphoto-entry-icon{width:28px;height:28px;flex:0 0 auto;pointer-events:none;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.5))}.shearphoto-selectbox .shearphoto-entry-text{pointer-events:none;white-space:normal;font-size:inherit;min-width:0;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;flex:0 1 auto}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading:hover,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage:hover{outline:3px solid #666;outline-offset:-3px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectbox{gap:28px;gap:clamp(28px,5vmin,48px)}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-selectimage,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{flex:0 0 auto}.shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;clear:both;gap:12px 14px;padding:18px 0 10px;width:100%;box-sizing:border-box}.shearphoto-shearbar.shearphoto-shearbar-compact,.shearphoto-mobile .shearphoto-shearbar{display:grid;grid-template-columns:minmax(88px,112px) minmax(24px,1fr) minmax(88px,112px);grid-template-areas:\"left . right\" \"zoom zoom zoom\" \"save save save\";align-items:center;gap:12px 8px}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-leftrotate{grid-area:left}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-rightrotate{grid-area:right}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-zoomgroup{grid-area:zoom;width:100%;min-width:0}.shearphoto-shearbar.shearphoto-shearbar-compact .shearphoto-psava{grid-area:save}.shearphoto-shearbar.shearphoto-shearbar-compact.shearphoto-shearbar-no-save,.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-save{grid-template-areas:\"left . right\" \"zoom zoom zoom\"}.shearphoto-shearbar .shearphoto-psava{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:48px;box-sizing:border-box}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg,.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#666;font-size:14px;line-height:1;text-align:center;min-width:112px;height:48px;padding:0 14px;white-space:nowrap;box-sizing:border-box;transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{background:#f4f5f7;border:1px solid #d8dce2}.shearphoto-shearbar .shearphoto-psava .shearphoto-againimg:hover{background:#e9ecf1;border-color:#c7ccd5;color:#333}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear{background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);border:1px solid #0d93c6;box-shadow:0 2px 6px #0e9bd147;color:#fff}.shearphoto-shearbar .shearphoto-psava .shearphoto-saveshear:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8)}.shearphoto-shearbar .shearphoto-zoomgroup{display:flex;align-items:center;flex:1 1 auto;gap:10px;min-width:140px}.shearphoto-shearbar .shearphoto-zoombtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;color:#7a828f;border-radius:50%;cursor:pointer;transition:color .15s ease,background-color .15s ease}.shearphoto-shearbar .shearphoto-zoombtn:hover{color:#333;background:#0000000d}.shearphoto-shearbar .shearphoto-zoombtn svg{display:block;width:22px;height:22px;pointer-events:none}.shearphoto-shearbar .shearphoto-zoomout svg{transform:scaleX(-1)}.shearphoto-shearbar .shearphoto-zoomdist{flex:1 1 auto;min-width:60px;height:20px;position:relative;cursor:pointer}.shearphoto-shearbar .shearphoto-zoomdist .shearphoto-zoombar{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNSIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE1IDIwIj48cGF0aCBmaWxsPSIjMGU5YmQxIiBkPSJNMSAwaDEzYTEgMSAwIDAgMSAxIDF2MTNsLTcgNkg3bC03LTZWMWExIDEgMCAwIDEgMS0xIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTNhOWUzIiBkPSJNLjUgMTRWMUEuNS41IDAgMCAxIDEgLjVoMTNhLjUuNSAwIDAgMSAuNS41djEzIi8+PC9zdmc+) no-repeat;opacity:.8;height:20px;left:0;position:absolute;width:15px}.shearphoto-zoomdist .shearphoto-zoomcentre{height:9px;left:50%;top:25px;position:absolute;width:10px;margin-left:-4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSI5IiB2aWV3Qm94PSIwIDAgMTAgOSI+PHBhdGggZmlsbD0iIzk5OSIgZD0iTTUgLjUgOS45IDlILjF6Ii8+PC9zdmc+) no-repeat}.shearphoto-zoomdist .progress{border-radius:15px;background:#999;display:block;height:8px;margin-top:4px;overflow:hidden;width:100%}.shearphoto-primary{float:left}.shearphoto-scope{-webkit-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none;background-color:#e6e6e6;background:var(--shearphoto-checker);overflow:hidden;position:relative;z-index:50;float:left;border-radius:0 8px 8px 0}.shearphoto-scope .shearphoto-bigimg{float:left;position:relative;z-index:51;will-change:transform}.shearphoto-scope .shearphoto-movebox{position:absolute;z-index:100;--shearphoto-handle-width: 8px;--shearphoto-handle-height: 8px;--shearphoto-handle-x: -5px;--shearphoto-handle-y: -5px;--shearphoto-handle-round-radius: 5px}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash{display:block;margin:-1px;width:100%;width:calc(100% + 2px);height:100%;height:calc(100% + 2px);opacity:.6;pointer-events:none}.shearphoto-scope .shearphoto-smallbox .shearphoto-dash rect{fill:none;stroke:#000;stroke-width:1;stroke-dasharray:4 4;animation:shearphoto-dash-move .8s linear infinite}@keyframes shearphoto-dash-move{to{stroke-dashoffset:-8}}.shearphoto-scope .shearphoto-movebox .shearphoto-handle{background:#000;border:1px solid #FFF;box-sizing:content-box;bottom:var(--shearphoto-handle-y);cursor:nw-resize;display:block;height:var(--shearphoto-handle-height);opacity:.5;overflow:hidden;position:absolute;right:var(--shearphoto-handle-x);width:var(--shearphoto-handle-width);z-index:105}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bl{bottom:var(--shearphoto-handle-y);cursor:ne-resize;left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm{bottom:var(--shearphoto-handle-y);cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);margin-top:var(--shearphoto-handle-x);right:var(--shearphoto-handle-y);top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tr{cursor:ne-resize;right:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tl{cursor:nw-resize;left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm{cursor:n-resize;left:50%;margin-left:var(--shearphoto-handle-x);top:var(--shearphoto-handle-y)}.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm{bottom:auto;cursor:e-resize;height:var(--shearphoto-handle-width);left:var(--shearphoto-handle-y);margin-top:var(--shearphoto-handle-x);right:auto;top:50%;width:var(--shearphoto-handle-height)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-smallbox{border-radius:50%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-handle{border-radius:5px;border-radius:var(--shearphoto-handle-round-radius, 5px)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl,.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{right:auto;bottom:auto;margin:var(--shearphoto-handle-y) 0 0 var(--shearphoto-handle-x)}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tl{left:14.645%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-tr{left:85.355%;top:14.645%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-bl{left:14.645%;top:85.355%}.shearphoto-scope .shearphoto-movebox.shearphoto-crop-round .shearphoto-h-br{left:85.355%;top:85.355%}.shearphoto-scope .shearphoto-movebox .shearphoto-h-tm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-bm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-lm,.shearphoto-scope .shearphoto-movebox .shearphoto-h-rm{background:#2299c7}.shearphoto-scope .shearphoto-relat{position:relative;z-index:60}.shearphoto-scope .shearphoto-smallbox{position:relative;z-index:100;box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}.shearphoto-widget .shearphoto-point-clip{position:absolute;z-index:200;overflow:hidden;pointer-events:none}.shearphoto-widget .shearphoto-point-clip .point{left:0;top:0}.shearphoto-widget .point{width:100%;line-height:35px;font-size:12px;position:absolute;z-index:200;background:transparent;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 6px rgba(0,0,0,.5);will-change:transform,opacity}.shearphoto-widget .point.shearphoto-point-switch-a{animation:shearphoto-point-switch-a .24s cubic-bezier(.22,1,.36,1)}.shearphoto-widget .point.shearphoto-point-switch-b{animation:shearphoto-point-switch-b .24s cubic-bezier(.22,1,.36,1)}@keyframes shearphoto-point-switch-a{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}@keyframes shearphoto-point-switch-b{0%{opacity:0;transform:translate3d(0,-10px,0)}to{opacity:1;transform:translateZ(0)}}.shearphoto-widget .point:before{content:\"\";position:absolute;inset:0;background:var(--shearphoto-tip-bg, transparent);opacity:.4;z-index:-1;pointer-events:none}.shearphoto-widget .point i{display:flex;box-sizing:border-box;align-items:center;justify-content:center;height:12px;width:12px;float:left;margin:11px 7px 0 15px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px #ffffffd9,0 1px 4px #0f172a52}.shearphoto-widget .point i[data-tip-icon=info]{background-color:#2563eb;background:linear-gradient(135deg,#60a5fa,#2563eb)}.shearphoto-widget .point i[data-tip-icon=success]{background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a)}.shearphoto-widget .point i[data-tip-icon=wait]{background-color:#f59e0b;background:linear-gradient(135deg,#fde047,#f59e0b);color:#78350f}.shearphoto-widget .point i[data-tip-icon=error]{background-color:#dc2626;background:linear-gradient(135deg,#fb7185,#dc2626)}.shearphoto-widget .point i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}.shearphoto-widget .point .shearphoto-point-text{display:block;margin-left:34px;padding-right:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-complete{overflow:hidden;position:absolute;width:100%;z-index:250;padding:10px 0 0 5px;box-sizing:border-box;border-radius:8px;background:url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAZABkAAD/7AARRHVja3kAAQAEAAAASwAA/+4ADkFkb2JlAGTAAAAAAf/bAIQAAwICAgICAwICAwUDAwMFBQQDAwQFBgUFBQUFBggGBwcHBwYICAkKCgoJCAwMDAwMDA4ODg4OEBAQEBAQEBAQEAEDBAQGBgYMCAgMEg4MDhIUEBAQEBQREBAQEBARERAQEBAQEBEQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAHgAeAwERAAIRAQMRAf/EAF8AAQEBAQAAAAAAAAAAAAAAAAEAAgkBAQAAAAAAAAAAAAAAAAAAAAAQAAIBAwMDBAMAAAAAAAAAAAERAgAhMUFREnEyQvBhgZGx0SIRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOmRPORM8EkFC/x9UCQDEW6/s5oDiExJvtHXegeH891zfNkC80EZE8S7ZEdtTmgoykWI9QsqNBF5HdEI5LYoHTi9coL6WKAkPExcmiikDZjSgLnHcGdvcUFxhx5RLJJHUgetKCMTYo/KWTcFUAQQcskeWAb70Gt9l5ZS0oIc+btsRo96AIhZyHHQq2fxQf/Z) #ccc}.shearphoto-complete .shearphoto-complete-list{position:absolute;left:5px;right:5px;top:10px;display:flex;-webkit-overflow-scrolling:touch;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;align-items:flex-start;gap:10px;padding:6px;box-sizing:border-box;overflow:hidden}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar{width:8px}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-track{border-radius:4px;background:#0003}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb{border-radius:4px;background:#000}.shearphoto-complete .shearphoto-complete-list::-webkit-scrollbar-thumb:hover{background:#333}@supports not selector(::-webkit-scrollbar){.shearphoto-complete .shearphoto-complete-list{scrollbar-width:thin;scrollbar-color:#000 rgba(0,0,0,.2)}}.shearphoto-complete .shearphoto-complete-txt{border-radius:14px;bottom:30px;box-shadow:0 12px 32px #00000029;position:absolute;right:30px;text-align:center;width:280px;max-width:calc(100% - 60px);padding:28px 0;box-sizing:border-box;background:#fff}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt{padding:14px 0;border-radius:12px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt p{margin:6px 0 10px}.shearphoto-complete.shearphoto-complete-compact .shearphoto-complete-txt a{line-height:36px}.shearphoto-complete .shearphoto-complete-txt a{color:#fff;display:block;font-size:14px;line-height:42px;width:132px;margin:0 auto;border-radius:8px;background-color:#0e9bd1;background:linear-gradient(180deg,#2fb6e9,#0e9bd1);box-shadow:0 2px 6px #0e9bd147;transition:background-color .15s ease,box-shadow .15s ease}.shearphoto-complete .shearphoto-complete-txt a:hover{background-color:#119fd8;background:linear-gradient(180deg,#3fc2f2,#119fd8);box-shadow:0 4px 10px #0e9bd159}.shearphoto-complete .shearphoto-complete-txt p{color:#777;font-size:12px;margin:10px 0}.shearphoto-complete .shearphoto-complete-txt strong{font-size:14px}.shearphoto-complete img{border:1px solid #FFF;box-shadow:0 0 4px 1px #00000080;display:block;box-sizing:border-box}.shearphoto-complete.shearphoto-complete-round img{border-radius:50%}.shearphoto-complete .shearphoto-complete-txt strong i{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;height:16px;width:16px;vertical-align:middle;margin:-3px 5px 0 0;border-radius:50%;background-color:#16a34a;background:linear-gradient(135deg,#4ade80,#16a34a);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1;box-shadow:0 2px 5px #16a34a59,inset 0 1px #ffffff59}.shearphoto-complete .shearphoto-complete-txt strong i svg{display:block;width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.shearphoto-photoalbum{border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 0 10px #0f172a3d,0 0 28px #0f172a4d,0 0 64px #0f172a38;display:none;width:465px;max-width:calc(100% - 20px);max-height:290px;left:50%;top:50%;position:absolute;z-index:210;transform:translate(-50%,-50%);background-color:#0c88b8;background:radial-gradient(circle at 88% -12%,#ffffff2e,#fff0 55%),radial-gradient(circle at 2% 112%,#ffffff1f,#fff0 52%),linear-gradient(135deg,#0e9bd1,#0c88b8 55%,#0a7099);color:#fff;overflow:hidden;box-sizing:border-box;overscroll-behavior:contain}.shearphoto-photoalbum h1{background-color:transparent;background-image:linear-gradient(180deg,#064a683d,#064a681f 56%,#064a6800);color:#fff;font-size:14px;font-weight:600;height:46px;line-height:46px;padding:0 52px 0 14px;border-bottom:1px solid rgba(255,255,255,.12);box-sizing:border-box}.shearphoto-photoalbum .shearphoto-close{display:flex;align-items:center;justify-content:center;position:absolute;left:auto;right:8px;top:5px;width:36px;height:36px;box-sizing:border-box;border:1px solid rgba(255,255,255,.3);border-radius:50%;background-color:#ffffff1f;box-shadow:0 2px 6px #032d422e,inset 0 1px #ffffff2e;cursor:pointer;touch-action:manipulation;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}.shearphoto-photoalbum .shearphoto-close:hover{background-color:#ffffff2e;border-color:#ffffff75;box-shadow:0 4px 10px #032d4238,inset 0 1px #ffffff38}.shearphoto-photoalbum .shearphoto-close:active{background-color:#ffffff3d;transform:scale(.94)}.shearphoto-photoalbum .shearphoto-close:before,.shearphoto-photoalbum .shearphoto-close:after{content:\"\";position:absolute;left:50%;top:50%;width:14px;height:2px;border-radius:1px;background:#f5f6f8;transform:translate(-50%,-50%) rotate(45deg);transition:transform .18s ease,background-color .18s ease}.shearphoto-photoalbum .shearphoto-close:after{transform:translate(-50%,-50%) rotate(-45deg)}.shearphoto-photoalbum .shearphoto-close:hover:before{background:#fff;transform:translate(-50%,-50%) rotate(135deg)}.shearphoto-photoalbum .shearphoto-close:hover:after{background:#fff;transform:translate(-50%,-50%) rotate(45deg)}.shearphoto-photoalbum ul{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;max-height:244px;overflow-y:auto;box-sizing:border-box;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.shearphoto-photoalbum ul::-webkit-scrollbar{width:0;height:0}.shearphoto-photoalbum .shearphoto-album-scroll{position:absolute;right:4px;top:46px;bottom:8px;width:4px;display:none;z-index:2;pointer-events:none;border-radius:2px;background:#ffffff38}.shearphoto-photoalbum .shearphoto-album-scroll i{position:absolute;left:0;top:0;width:100%;height:24px;border-radius:2px;background:#ffffffb3}.shearphoto-photoalbum ul li{position:relative;display:block;cursor:pointer;height:0;padding:0 0 100%;border-radius:10px;overflow:hidden;background:#075f8559;box-shadow:0 0 0 1px #fff3 inset}.shearphoto-photoalbum ul li img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover}.shearphoto-photoalbum ul li:hover{box-shadow:0 0 0 2px #fff inset}.shearphoto-cambox{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);z-index:2147483000;display:none;background:#16181d;border-radius:18px;box-shadow:0 24px 60px #0000008c,0 0 0 1px #ffffff14 inset;overflow:hidden;-webkit-user-select:none;-ms-user-select:none;user-select:none}.shearphoto-cambox[open],.shearphoto-cambox.shearphoto-cam-fallback{display:block}.shearphoto-cambox.shearphoto-cam-fallback{box-shadow:0 24px 60px #0000008c,0 0 0 9999px #0000008c,0 0 0 1px #ffffff14 inset}.shearphoto-cambox::backdrop{background:#0000008c}.shearphoto-cambox .shearphoto-cam-head{position:relative;height:54px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.06)}.shearphoto-cambox .shearphoto-cam-title{font-size:15px;font-weight:600;letter-spacing:.08em;color:#f5f6f8}.shearphoto-cambox .shearphoto-camclose{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;line-height:32px;text-align:center;font-size:24px;color:#aeb4c0;border-radius:50%;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-camclose:hover{background:#ffffff1a;color:#fff}.shearphoto-cambox .shearphoto-cam-stage{margin:0 16px;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4 / 3;position:relative}@media(max-height:480px){.shearphoto-cambox .shearphoto-cam-stage{aspect-ratio:auto;height:48vh;height:48dvh}}@supports not (aspect-ratio: 4 / 3){.shearphoto-cambox .shearphoto-cam-stage{position:relative;height:0;padding-top:75%}.shearphoto-cambox .shearphoto-camflash{position:absolute;left:0;top:0;width:100%;height:100%}}.shearphoto-cambox .shearphoto-camflash{width:100%;height:100%;background:#000}.shearphoto-cambox .shearphoto-cam-status{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0000008c;color:#e9ecf2;font-size:14px;letter-spacing:.06em;z-index:2}.shearphoto-cambox .shearphoto-cam-status.shearphoto-cam-on{display:flex}.shearphoto-cambox .shearphoto-cam-spinner{width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:shearphoto-cam-spin .8s linear infinite}@keyframes shearphoto-cam-spin{to{transform:rotate(360deg)}}.shearphoto-cambox .shearphoto-camflash video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.shearphoto-cambox .shearphoto-cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 30px 22px}.shearphoto-cambox .shearphoto-setcam{justify-self:start;min-width:96px;height:38px;line-height:38px;padding:0 18px;box-sizing:border-box;border-radius:19px;background:#ffffff14;color:#d6dae2;font-size:13px;text-align:center;white-space:nowrap;transition:background .15s ease,color .15s ease}.shearphoto-cambox .shearphoto-setcam:hover{background:#ffffff29;color:#fff}.shearphoto-cambox .shearphoto-camok{justify-self:center;width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #ffffff2e;transition:transform .15s ease,opacity .15s ease}.shearphoto-cambox .shearphoto-camok:hover{transform:scale(1.05)}.shearphoto-cambox .shearphoto-camok:active{transform:scale(.96)}.shearphoto-cambox .shearphoto-camok-inner{display:block;width:48px;height:48px;border-radius:50%;background:#eef0f4}.shearphoto-cambox .shearphoto-camok.shearphoto-cam-busy{opacity:.4;pointer-events:none;transform:none;box-shadow:0 0 0 4px #ffffff14}.shearphoto-cambox .shearphoto-cam-spacer{width:96px;height:38px}.shearphoto-effects.shearphoto-effects-busy{pointer-events:none;opacity:.6}.shearphoto-shearbar.shearphoto-toolbar-locked{pointer-events:none}.shearphoto-effects{color:#e5e9f0;overflow-x:hidden;width:var(--shearphoto-effects-width, 124px);max-width:var(--shearphoto-effects-max-width, none);display:none;float:left;border-radius:8px 0 0 8px;background-color:#39414f;background:linear-gradient(180deg,#3c4452,#333b48);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects{width:auto}.shearphoto-effects .shearphoto-effects-strong{display:block;position:sticky;top:0;z-index:2;height:38px;line-height:38px;font-size:13px;font-weight:600;letter-spacing:2px;text-align:center;color:#c3cede;background:#1b202a;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 2px 8px #0000004d;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a{position:relative;display:block;height:36px;line-height:36px;padding:0 25px 0 22px;font-size:13px;color:#e9eef7;text-shadow:none;border-bottom:1px solid rgba(0,0,0,.16);transition:background-color .18s ease,color .18s ease;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.shearphoto-effects a:before{content:\"\";position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#8e9bb1;transition:background-color .18s ease,transform .18s ease}.shearphoto-effects a:hover{background:#ffffff1f;color:#fff}.shearphoto-effects a:hover:before{background:#7fa6ff}.shearphoto-effects .Aclick{background:#0e9bd1;color:#fff;font-weight:600;box-shadow:inset 3px 0 #7fd3ee}.shearphoto-effects a.Aclick:hover{background:#0e9bd1;color:#fff}.shearphoto-effects .Aclick:before{background:#fff;transform:scale(1.3)}.shearphoto-effects::-webkit-scrollbar{height:6px;width:6px}.shearphoto-effects::-webkit-scrollbar-thumb{background:#ffffff47;border:0;border-radius:3px;min-height:28px}.shearphoto-effects::-webkit-scrollbar-thumb:hover{background:#ffffff6b}.shearphoto-effects::-webkit-scrollbar-track-piece{background:transparent;border:0}.shearphoto-mobile{width:100%;max-width:100%;--shearphoto-preview-border: 1px}.shearphoto-mobile .shearphoto-selectbox{gap:12px;gap:clamp(8px,6%,40px);box-sizing:border-box;position:absolute;left:50%;top:0;transform:translate(-50%);width:100%!important;max-width:var(--shearphoto-mobile-select-width, 100%)}.shearphoto-mobile .shearphoto-selectbox:before{width:240px;height:284px;width:min(240px,calc(100% - 24px));height:min(284px,calc(100% - 24px));border:1px solid rgba(255,255,255,.85);background:#ffffff73}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-2:before{height:212px;height:min(212px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectbox.shearphoto-select-count-1:before{height:140px;height:min(140px,calc(100% - 24px))}.shearphoto-mobile .shearphoto-selectimage,.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{flex:0 0 auto;width:168px;min-height:56px;padding:4px 10px 4px 12px;gap:8px;border-radius:8px;box-shadow:1px 2px 5px #3e404466}.shearphoto-mobile .shearphoto-entry-icon{width:22px;height:22px}.shearphoto-mobile .shearphoto-selectimage input{width:100%;height:100%;left:0;top:0}@media(max-width:280px){.shearphoto-mobile .shearphoto-effects{display:none!important}}.shearphoto-mobile .shearphoto-root{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;width:100%!important;max-width:100%}.shearphoto-mobile .shearphoto-primary{display:contents}.shearphoto-mobile .shearphoto-root:after{content:\"\";flex:0 0 100%;height:0;order:1;pointer-events:none}.shearphoto-mobile .shearphoto-scope{order:1;flex:0 0 auto;float:none;max-width:100%}.shearphoto-mobile.shearphoto-mobile-effects .shearphoto-scope{max-width:calc(100% - var(--shearphoto-effects-width, 104px))}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle{overflow:visible}.shearphoto-mobile .shearphoto-movebox .shearphoto-handle:after{content:\"\";position:absolute;inset:-18px}.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-tr,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-bl,.shearphoto-mobile .shearphoto-movebox .shearphoto-h-br{z-index:106}.shearphoto-mobile .shearphoto-effects{order:1;flex:0 0 var(--shearphoto-effects-width, 104px);float:none;width:var(--shearphoto-effects-width, 104px);overflow-y:auto;-webkit-overflow-scrolling:touch}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-effects{flex:0 0 auto;width:auto}.shearphoto-mobile.shearphoto-effects-auto .shearphoto-scope{max-width:100%}.shearphoto-mobile .shearphoto-effects .shearphoto-effects-strong{height:34px;line-height:34px;font-size:12px;letter-spacing:1px}.shearphoto-mobile .shearphoto-effects a{height:40px;line-height:40px;padding:0 25px 0 10px;font-size:12px}.shearphoto-mobile .shearphoto-effects a.Aclick{background:#0e9bd1;color:#fff;font-weight:600}.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a,.shearphoto-widget.shearphoto-effects-auto .shearphoto-effects a.Aclick{font-weight:400}.shearphoto-mobile .shearphoto-effects a:before{display:none}.shearphoto-mobile .shearphoto-effects::-webkit-scrollbar{width:4px}.shearphoto-mobile:not(.shearphoto-mobile-preview) .shearphoto-preview{display:none!important}.shearphoto-mobile .shearphoto-preview{order:1;flex:0 0 auto;max-width:100%;text-align:left;align-self:flex-start}.shearphoto-mobile .shearphoto-shearbar{order:2;flex:0 0 var(--shearphoto-mobile-row-width, 100%);width:var(--shearphoto-mobile-row-width, 100%)!important;max-width:100%;margin-right:var(--shearphoto-mobile-preview-offset, 0px)!important;padding:21px 0 0}.shearphoto-mobile .shearphoto-shearbar.shearphoto-shearbar-no-rotate{grid-template-areas:\"save save save\"}.shearphoto-mobile .shearphoto-leftrotate,.shearphoto-mobile .shearphoto-rightrotate{display:flex;float:none;width:auto;min-width:0;padding:0 6px;font-size:13px;touch-action:manipulation}.shearphoto-mobile .shearphoto-leftrotate{grid-area:left}.shearphoto-mobile .shearphoto-rightrotate{grid-area:right}.shearphoto-mobile .shearphoto-zoomgroup{grid-area:zoom;gap:6px;width:100%;min-width:0}.shearphoto-mobile .shearphoto-zoomdist{flex:1 1 auto;min-width:0;max-width:none;height:40px;min-height:40px;margin:2px 0 0}.shearphoto-mobile .shearphoto-zoombtn{width:32px;height:32px}.shearphoto-mobile .shearphoto-zoombtn svg{width:24px;height:24px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar{z-index:3;margin-top:-2px}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoombar:before{content:\"\";position:absolute;left:50%;top:50%;width:28px;height:44px;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-zoomdist .progress{position:absolute;left:0;right:0;top:50%;width:100%;height:8px;margin-top:-4px;z-index:1}.shearphoto-mobile .shearphoto-zoomdist .shearphoto-zoomcentre{z-index:2;top:29px}.shearphoto-mobile .shearphoto-psava{grid-area:save;gap:32px;width:100%;padding:2px 0 0}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear{position:relative;flex:0 1 auto;min-width:112px;padding:0 16px;white-space:normal;touch-action:manipulation}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg:after,.shearphoto-mobile .shearphoto-psava .shearphoto-saveshear:after{content:\"\";position:absolute;inset:-8px 0}.shearphoto-mobile .shearphoto-photoalbum{left:50%;right:auto;top:50%;width:auto;max-width:100%;max-height:30vh;max-height:30dvh;transform:translate(-50%,-50%)}.shearphoto-mobile .shearphoto-photoalbum ul{grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;max-height:calc(30vh - 46px);max-height:calc(30dvh - 46px)}.shearphoto-mobile .shearphoto-cambox{max-height:90vh;max-height:90dvh;overflow-y:auto}.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 16px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{min-width:84px;max-width:100%;padding:0 10px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.shearphoto-mobile .shearphoto-cambox .shearphoto-cam-spacer{width:64px}@media(max-width:380px){.shearphoto-mobile .shearphoto-cambox .shearphoto-cambar{padding:12px 6px 16px}.shearphoto-mobile .shearphoto-cambox .shearphoto-setcam{padding:0 5px;font-size:10.5px}}@supports not (display: contents){.shearphoto-mobile .shearphoto-primary{display:flex;flex-direction:column;flex:1 1 auto;float:none;width:auto!important;order:1}.shearphoto-mobile .shearphoto-shearbar{order:2}}@supports not (gap: 1px){.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-photoloading,.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-camerasimage{margin-top:28px}.shearphoto-mobile .shearphoto-photoloading,.shearphoto-mobile .shearphoto-camerasimage{margin-top:24px}.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-shearbar .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:10px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-zoomgroup{margin:0 14px}.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoombtn+.shearphoto-zoomdist,.shearphoto-mobile .shearphoto-zoomgroup .shearphoto-zoomdist+.shearphoto-zoombtn{margin-left:6px}.shearphoto-widget:not(.shearphoto-mobile) .shearphoto-shearbar .shearphoto-psava .shearphoto-againimg{margin-right:32px}.shearphoto-mobile .shearphoto-psava .shearphoto-againimg{margin-right:16px}}@supports not selector(:focus-visible){.shearphoto-widget a:focus{outline:2px solid #2F8CFF;outline-offset:2px}}@supports not (object-fit: cover){.shearphoto-photoalbum ul li img{left:50%;top:50%;width:auto;height:auto;min-width:100%;min-height:100%;transform:translate(-50%,-50%)}.shearphoto-cambox .shearphoto-camflash video{height:auto!important}}@supports not (display: grid){.shearphoto-photoalbum ul{display:flex;flex-wrap:wrap}.shearphoto-photoalbum ul li{width:calc(25% - 6px);margin:0 8px 8px 0}.shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-mobile .shearphoto-photoalbum ul li{width:calc(25% - 4.5px);margin-right:6px;margin-bottom:6px}.shearphoto-mobile .shearphoto-photoalbum ul li:nth-child(4n){margin-right:0}.shearphoto-cambox .shearphoto-cambar{display:flex;justify-content:space-between}.shearphoto-mobile .shearphoto-shearbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}.shearphoto-mobile .shearphoto-leftrotate{order:1;flex:0 1 112px}.shearphoto-mobile .shearphoto-rightrotate{order:2;flex:0 1 112px}.shearphoto-mobile .shearphoto-zoomgroup{order:3;flex:0 0 100%;margin-top:12px}.shearphoto-mobile .shearphoto-psava{order:4;flex:0 0 100%;margin-top:12px}}html.shearphoto-touch-gesture,html.shearphoto-touch-gesture body{overscroll-behavior:none}.shearphoto-widget,.shearphoto-widget *{-webkit-touch-callout:none;-webkit-user-drag:none}.shearphoto-widget.shearphoto-saving .shearphoto-shearbar,.shearphoto-widget.shearphoto-saving .shearphoto-shearbar *{cursor:not-allowed}.shearphoto-widget,.shearphoto-root,.shearphoto-effects,.shearphoto-primary,.shearphoto-scope,.shearphoto-preview,.shearphoto-shearbar{transition:none!important}";
-/*__shearphoto_css_end__*/
+/*样式注入：CORE_CSS 已提到文件顶部定义*/
 let cssStyleNode = null;
-/*注入一次即可：多实例、多次 init 共用同一份样式；复用已有 #shearphoto-style，
-   节点被页面清理移除后下次 init 会重新挂回；追加成功后再缓存，失败可重试*/
+/*挂载位置：title 后 -> 最后一个 meta 后 -> head 第一个；没有 head 时挂到 html 第一个*/
+function mountCss(style) {
+	const head = document.head;
+	const parent = head || document.documentElement;
+	const anchor = head && (head.querySelector("title") || head.querySelector("meta:last-of-type"));
+	const before = anchor ? anchor.nextSibling : parent.firstChild;
+	if (before === style || (style.parentNode === parent && style.nextSibling === before)) return;
+	parent.insertBefore(style, before);
+}
+/*注入一次即可：多实例、多次 init 共用同一份样式；复用已有 #shearphoto-style，节点被页面清理移除后下次 init 会重新挂回；挂载成功后再缓存，失败可重试*/
 function injectCss() {
-	const root = document.head || document.documentElement;
 	let style = cssStyleNode || document.getElementById("shearphoto-style");
 	if (!style || style.tagName !== "STYLE") {
 		style = document.createElement("style");
 		style.id = "shearphoto-style";
 	}
 	if (style.textContent !== CORE_CSS) style.textContent = CORE_CSS;
-	if (style.parentNode !== root) root.appendChild(style);
+	mountCss(style);
 	cssStyleNode = style;
 }
-/*--------------------------运行样式结束-------------------------------------------------------------------------------*/
+/*--------------------------样式注入结束-------------------------------------------------------------------------------*/
 /*--------------------------界面文案（语言包）开始-------------------------------------------------------------------------------*/
 /*语言字典表与内置中文包都使用无原型对象：语言代码与文案 key 都不会命中 Object.prototype 属性*/
 const LANG = Object.assign(Object.create(null), {
@@ -620,7 +626,6 @@ function preventDefaultEvent(event) {
 
 /*安全读取第一个触点: touches 为空时退回 changedTouches, 避免个别安卓 WebView 抛异常*/
 function firstTouchPoint(event, clientXY) {
-	if (!event) return 0;
 	let touch = event.touches && event.touches[0];
 	if (!touch) touch = event.changedTouches && event.changedTouches[0];
 	return touch ? touch[clientXY] : isNumber(event[clientXY]) ? event[clientXY] : 0;
@@ -663,7 +668,7 @@ function clearWindowSelection() {
 	if (WINDOW_SELECTION && WINDOW_SELECTION.rangeCount) WINDOW_SELECTION.removeAllRanges();
 }
 
-/*按帧合并最后一次事件值：拖拽/拉伸与放大镜悬停共用同一套 rAF 合并、补帧与取消逻辑*/
+/*按帧合并最后一次事件值：拖拽/拉伸、双指缩放与放大镜悬停共用同一套 rAF 合并、补帧与取消逻辑*/
 class FrameBatcher {
 	constructor() {
 		this._pendingValue = null;
@@ -678,10 +683,11 @@ class FrameBatcher {
 		this.flush();
 	}
 	flush() {
-		this._cancelFrame();
 		const value = this._pendingValue;
+		if (!value) return;
+		this._cancelFrame();
 		this._pendingValue = null;
-		if (value) this.applyFrame(value);
+		this.applyFrame(value);
 	}
 	cancel() {
 		this._cancelFrame();
@@ -931,9 +937,9 @@ function unbindDrag(this_) {
 	this_.eveMold = false;
 }
 
-/*解绑截框/移动组件的拖拽与缩放监听，换图、重选、重置共用*/
+/*解绑截框/移动组件的拖拽与缩放监听并清掉手势光标，换图、重选、重置共用*/
 function releaseCropDrag(this_) {
-	if (this_.arg && this_.DomMoveEve) this_.DelPointerShape();
+	applyInstanceCursor(this_.arg, "");
 	unbindDrag(this_);
 	if (this_.MoveDiv) {
 		unbindDrag(this_.MoveDiv);
@@ -953,6 +959,71 @@ function eventCapture(options) {
 	return isBoolean(options) ? options : !!(options && options.capture);
 }
 
+/*触摸/手势事件名判断: isTouch:false 时统一跳过绑定，所有触摸相关事件都不执行*/
+function isTouchEventName(type) {
+	return type.indexOf("touch") === 0 || type.indexOf("gesture") === 0;
+}
+
+/*实例级 isTouch 开关判断: 各模式与内部拖动组件共用同一套跳过规则*/
+function skipTouchEvents(arg) {
+	return arg.isTouch === false;
+}
+
+/*PointerEvent 是否来自触摸: 全局触摸兜底与放大镜 pointer 监听共用同一判断*/
+function isTouchPointerEvent(event) {
+	return event.pointerType === "touch";
+}
+
+/*isTouch:false 的全局触摸兜底: 拦截触摸 pointerdown 派生的兼容鼠标事件，并阻止触摸补发的 click；
+  鼠标 pointerdown 会重置标记，键盘/脚本触发的 click(detail=0)不受影响*/
+class TouchGuardHandler {
+	constructor() {
+		this._suppressClick = false;
+	}
+	handleEvent(event) {
+		if (event.type === "click") {
+			const suppressClick = this._suppressClick;
+			this._suppressClick = false;
+			const touchClick = isTouchPointerEvent(event) ||
+				!!(event.sourceCapabilities && event.sourceCapabilities.firesTouchEvents) ||
+				(suppressClick && event.detail !== 0);
+			if (!touchClick) return;
+			preventDefaultEvent(event);
+			event.stopPropagation();
+			return;
+		}
+		this._suppressClick = isTouchPointerEvent(event);
+		if (this._suppressClick) preventDefaultEvent(event);
+	}
+}
+
+/*无 PointerEvent 旧浏览器兜底：被动监听触摸时间戳，首次触摸后才懒绑鼠标捕获拦截，不阻止页面滚动*/
+const LEGACY_TOUCH_SUPPRESS_MS = 700;
+function createLegacyTouchGuard(widget, records) {
+	let suppressUntil = 0, mouseBound = false;
+	function handleEvent(event) {
+		const type = event.type;
+		if (type === "touchstart") {
+			suppressUntil = Infinity;
+			if (!mouseBound) {
+				mouseBound = true;
+				on(widget, { mousedown: handleEvent, mousemove: handleEvent, click: handleEvent }, { capture: true }, undefined, records);
+			}
+			return;
+		}
+		if (!suppressUntil) return;
+		if (type === "touchend" || type === "touchcancel") {
+			if (!event.touches.length) suppressUntil = Date.now() + LEGACY_TOUCH_SUPPRESS_MS;
+			return;
+		}
+		if (Date.now() < suppressUntil) {
+			preventDefaultEvent(event);
+			event.stopPropagation();
+		} else suppressUntil = 0;
+	}
+	on(widget, { touchstart: handleEvent, touchend: handleEvent, touchcancel: handleEvent }, { capture: true, passive: true }, undefined, records);
+}
+
 /*DOM 事件工具: 支持单事件与事件映射, 统一走 addEventListener/removeEventListener:
   on(target, "click", handler, options)
   on(target, { click: handler, change: [handler, options] }, options)
@@ -960,7 +1031,7 @@ function eventCapture(options) {
   off(target, { click: handler, change: [handler, options] }, options)
   records 为实例监听登记表：传入时统一记录/清理，避免 addEvent/delEvent 再重复遍历事件映射。
   触摸事件未显式传 options 时默认 passive:false, 避免 iOS 拖动页面跟着滚动*/
-function on(target, type, handler, options, records) {
+function on(target, type, handler, options, records, skipTouch) {
 	if (!target || !isFunction(target.addEventListener)) return false;
 	if (isObject(type)) {
 		const baseOptions = handler;
@@ -969,13 +1040,14 @@ function on(target, type, handler, options, records) {
 		for (let i = 0; i < keys.length; i++) {
 			const event = keys[i], value = type[event];
 			if (isEventListener(value)) {
-				bound = on(target, event, value, baseOptions, records) || bound;
+				bound = on(target, event, value, baseOptions, records, skipTouch) || bound;
 			} else if (isArray(value) && isEventListener(value[0])) {
-				bound = on(target, event, value[0], value.length > 1 ? value[1] : baseOptions, records) || bound;
+				bound = on(target, event, value[0], value.length > 1 ? value[1] : baseOptions, records, skipTouch) || bound;
 			}
 		}
 		return bound;
 	}
+	if (skipTouch && isTouchEventName(type)) return false;
 	if (!isEventListener(handler)) return false;
 	if (options !== undefined) {
 		try {
@@ -2038,6 +2110,13 @@ function releaseOrigin(html5) {
 	html5.previewBlob = false;
 	html5.previewObjectUrl = false;
 	html5.separateOriginal = false;
+}
+
+/*替换取图 Image：先中止上一张图仍在进行的加载/解码，再换成新图或 false；换图、重置、失败与销毁共用*/
+function replaceLoaderImage(html5, nextImage) {
+	const previous = html5.Images;
+	if (previous && previous.src) previous.src = "";
+	html5.Images = nextImage;
 }
 
 /*释放主图 Blob 地址与对应 Blob 引用：撤销后立刻清空，避免同一地址被重复撤销或长期占内存*/
@@ -3135,6 +3214,13 @@ function mainStyleOf(arg) {
 	return arg && (arg.ImgMainStyle || (arg.ImgMain && arg.ImgMain.style));
 }
 
+/*主图换源统一入口：先清掉旧图的尺寸/位移/旋转样式，再写入新地址；
+  新图切换与清空回占位图共用，避免加载期间旧图退回原始尺寸或残留样式*/
+function replaceMainImageSource(arg, src) {
+	mainStyleOf(arg).cssText = "";
+	arg.ImgMain.src = src;
+}
+
 /*统一写入主图尺寸；值没变时跳过写入*/
 function setImageSize(arg, width, height) {
 	const mainStyle = mainStyleOf(arg),
@@ -3235,22 +3321,22 @@ function saveMagnifierPointer(key, value) {
 }
 
 /*放大镜模式：复用现有截框节点显隐*/
-function setMagnifierCropVisible(instance, visible) {
+/*截框显隐统一入口：初始/选图界面隐藏，进入裁剪编辑显示；放大镜模式只在命中图片内显示*/
+function setCropBoxVisible(instance, visible) {
 	const box = instance.formParent || (instance.arg && instance.arg.form && instance.arg.form.parentNode);
 	setStyleIfChanged(box, "visibility", visible ? "visible" : "hidden");
 }
 
 /*鼠标与单指触摸共用：截框中心跟随坐标、贴边夹紧并刷新预览*/
-function magnifierFollow(instance, clientX, clientY) {
+function magnifierFollow(instance, clientX, clientY, rect) {
 	/*放大镜模式不支持拖动/拉伸与双指缩放，保存已禁用且销毁会取消待执行帧，仅保留布局就绪判断*/
 	const width = instance.formAllW;
 	const height = instance.formAllH;
 	if (!(instance.ImgWidth > 0) || !(width > 0) ||
 		!(height > 0) || !(instance.relatW > 0) || !(instance.relatH > 0)) return;
-	const rect = instance.arg.relat.getBoundingClientRect();
 	const x = clampRange(clientX - rect.left - width * .5, 0, instance.relatW - width);
 	const y = clampRange(clientY - rect.top - height * .5, 0, instance.relatH - height);
-	setMagnifierCropVisible(instance, true);
+	setCropBoxVisible(instance, true);
 	if (x === instance.formLeft && y === instance.formTop) return;
 	setFormPosition(instance, x, y);
 	instance.MovePhoto(true, 0, 0);
@@ -3265,28 +3351,38 @@ class MagnifierHoverHandler extends FrameBatcher {
 		this._point = { mold: DRAG_MOUSE_MOLD, clientX: 0, clientY: 0 };
 		this._inside = false;
 		this._restoreRelat = null;
-		this._onRestorePointerMove = this._onRestorePointerMove.bind(this);
+		this._onRestorePointerEvent = this._onRestorePointerEvent.bind(this);
 	}
-	removeRestorePointerMove() {
+	removeRestoreListener() {
 		if (!this._restoreRelat) return;
-		window.removeEventListener("pointermove", this._onRestorePointerMove);
+		window.removeEventListener("pointermove", this._onRestorePointerEvent);
+		window.removeEventListener("pointerdown", this._onRestorePointerEvent);
 		this._restoreRelat = null;
 	}
-	_onRestorePointerMove(event) {
+	_onRestorePointerEvent(event) {
 		const relat = this._restoreRelat;
 		if (!relat || relat.contains(event.target)) return;
-		this.clear();
-		this.hide();
+		this.pointerLeave(event);
 	}
-	hide() {
-		this.removeRestorePointerMove();
+	/*状态切换时才通知；复用统一的事件 + option 回调派发；滚动监听只在放大镜激活期间存在*/
+	setInside(inside, event) {
+		this._inside = inside;
+		const instance = this._instance;
+		const arg = instance.arg;
+		if (!arg) return;
+		if (inside) window.addEventListener("scroll", this, { passive: true, capture: true });
+		else window.removeEventListener("scroll", this, true);
+		const name = inside ? "magnifierHoverIn" : "magnifierHoverOut";
+		notifyEventAndHook(instance, name, arg[name], event, instance);
+	}
+	hide(event) {
+		this.removeRestoreListener();
 		this.cancel();
-		this._inside = false;
 		this._instance.pinchState.magnifierTouch = false;
-		setMagnifierCropVisible(this._instance, false);
+		setCropBoxVisible(this._instance, false);
+		if (this._inside) this.setInside(false, event);
 	}
 	clear() {
-		this._inside = false;
 		saveMagnifierPointer(this._pointerKey, "");
 	}
 	persist() {
@@ -3295,65 +3391,103 @@ class MagnifierHoverHandler extends FrameBatcher {
 		saveMagnifierPointer(this._pointerKey, (this._point.clientX - rect.left) + "," + (this._point.clientY - rect.top));
 	}
 	restore() {
-		this.removeRestorePointerMove();
+		this.removeRestoreListener();
 		const raw = readMagnifierPointer(this._pointerKey);
 		if (!raw) return;
 		const parts = raw.split(",");
 		const dx = Number(parts[0]);
 		const dy = Number(parts[1]);
+		if (!isFiniteNumber(dx) || !isFiniteNumber(dy)) return;
 		const rect = this._instance.arg.relat.getBoundingClientRect();
-		if (!isFiniteNumber(dx) || !isFiniteNumber(dy) || dx < 0 || dx > rect.width || dy < 0 || dy > rect.height) return;
 		const x = rect.left + dx;
 		const y = rect.top + dy;
-		this._inside = true;
 		this._point.clientX = x;
 		this._point.clientY = y;
-		magnifierFollow(this._instance, x, y);
-		/*刷新后浏览器不会补发 mouseleave，首次真实移动到区外时补收起*/
+		if (!this.pointInImage(rect)) return;
+		magnifierFollow(this._instance, x, y, rect);
+		/*刷新后浏览器不会补发 mouseleave：首次真实移动到区外或在图外按下时补收起*/
 		this._restoreRelat = this._instance.arg.relat;
-		window.addEventListener("pointermove", this._onRestorePointerMove, { passive: true, once: true });
+		window.addEventListener("pointermove", this._onRestorePointerEvent, { passive: true, once: true });
+		window.addEventListener("pointerdown", this._onRestorePointerEvent, { passive: true, once: true });
+		if (!this._inside) this.setInside(true);
 	}
 	dispose() {
-		this.removeRestorePointerMove();
+		window.removeEventListener("scroll", this, true);
+		this.removeRestoreListener();
 		this.cancel();
 		this._inside = false;
 	}
-	applyFrame(point) {
-		magnifierFollow(this._instance, point.clientX, point.clientY);
+	applyFrame(point, event) {
+		const instance = this._instance;
+		const arg = instance.arg;
+		if (!arg) return;
+		const rect = arg.relat.getBoundingClientRect();
+		/*指针越出图片边界立即收起：触摸目标固定在 scope 上，或滚动让图片移离固定指针都靠这里兜底*/
+		if (!this.pointInImage(rect)) {
+			this.hide(event);
+			return;
+		}
+		magnifierFollow(instance, point.clientX, point.clientY, rect);
+	}
+	/*当前指针坐标是否仍在图片可见区域内：resize、scroll 与按帧越界判断共用*/
+	pointInImage(rect) {
+		const point = this._point;
+		const left = rect.left;
+		const top = rect.top;
+		return point.clientX >= left && point.clientX <= left + rect.width &&
+			point.clientY >= top && point.clientY <= top + rect.height;
+	}
+	/*仅 isTouch:false 的 PointerEvent 路径使用：已按 pointerType 排除触摸，直接更新最新坐标*/
+	pointerMove(event) {
+		const point = this._point;
+		point.mold = DRAG_MOUSE_MOLD;
+		point.clientX = event.clientX;
+		point.clientY = event.clientY;
+		this.enqueue(point);
+		if (!this._inside) this.setInside(true, event);
+	}
+	pointerLeave(event) {
+		this.clear();
+		this.hide(event);
 	}
 	handleEvent(event) {
 		switch (event.type) {
+			case "pointermove":
 			case "mousemove":
-			case "touchmove":
 			case "mouseenter":
+				this.pointerMove(event);
+				return;
+			case "touchmove":
 			case "touchstart": {
-				const point = pointerPoint(event, this._point);
-				if (point.mold.touch) preventDefaultEvent(event);
-				this._inside = true;
+				const point = this._point;
+				point.mold = DRAG_TOUCH_MOLD;
+				point.clientX = firstTouchPoint(event, "clientX");
+				point.clientY = firstTouchPoint(event, "clientY");
+				preventDefaultEvent(event);
 				this.enqueue(point);
+				if (!this._inside) this.setInside(true, event);
 				return;
 			}
 			case "pagehide":
 				this.persist();
 				return;
-			case "resize": {
-				/*刷新后布局变化会补发 resize：指针仍在图片区内就按新矩形重新定位，不把刚恢复的放大镜隐藏*/
+			case "resize":
+				/*刷新后布局变化会补发 resize：仍在图内同步重定位，移出图外复用 applyFrame 的收起与事件通知*/
 				if (this._inside) {
-					const rect = this._instance.arg.relat.getBoundingClientRect();
-					if (this._point.clientX >= rect.left && this._point.clientX <= rect.left + rect.width &&
-						this._point.clientY >= rect.top && this._point.clientY <= rect.top + rect.height) {
-						this.cancel();
-						magnifierFollow(this._instance, this._point.clientX, this._point.clientY);
-						return;
-					}
+					this.cancel();
+					this.applyFrame(this._point, event);
+					return;
 				}
 				break;
-			}
+			case "scroll":
+				/*滚动只入队，越界判断与重新跟随统一在 applyFrame 按帧处理，避免每个 scroll 事件重复读布局*/
+				if (this._inside) this.enqueue(this._point);
+				return;
 			case "mouseleave":
-				this.clear();
-				break;
+				this.pointerLeave(event);
+				return;
 		}
-		this.hide();
+		this.hide(event);
 	}
 }
 
@@ -3368,8 +3502,11 @@ function movePhotoStill(instance) {
 	const arg = instance.arg;
 	const traverse = arg.traverse;
 	arg.traverse = false;
-	instance.MovePhoto(true, 0, 0);
-	arg.traverse = traverse;
+	try {
+		instance.MovePhoto(true, 0, 0);
+	} finally {
+		arg.traverse = traverse;
+	}
 }
 
 /*缩放后同步工作图尺寸: ImgWidth/ImgHeight 为旋转后的逻辑宽高, style 与 preview.WH 用未旋转的显示宽高*/
@@ -4060,6 +4197,14 @@ function clearExternalPreviewImage(ext) {
 	state.HTML3D = false;
 }
 
+/*切图/清理前清空全部外部预览图片：保留容器与预览壳，释放上一张图留在预览节点/运行态里的引用*/
+function clearExternalPreviewImages(instance) {
+	if (!(instance._extViewCount > 0)) return;
+	for (let i = 0; i < instance._extPreviews.length; i++) {
+		if (instance._extPreviews[i].view) clearExternalPreviewImage(instance._extPreviews[i]);
+	}
+}
+
 /*预览基准宽高是否有效：外部预览刷新与旋转同步共用*/
 function previewWHReady(wh) {
 	return isArray(wh) && hasValidSize(wh[0], wh[1]);
@@ -4328,9 +4473,9 @@ function restoreOriginalPreview(instance) {
 	return true;
 }
 
-/*截图框变化钩子缓存复位：清空去重键，并释放基准图描述里持有的图包引用*/
-function resetCropHookState(instance) {
-	if (!instance || !instance._cropHookActive) return;
+/*截图框变化钩子缓存复位：清空去重键并释放基准图描述持有的图包引用；force 用于派发结束或销毁时跳过 active 守卫强制清理*/
+function resetCropHookState(instance, force) {
+	if (!force && !instance._cropHookActive) return;
 	const crop = instance._cropHookCrop;
 	const image = instance._cropHookImage;
 	const rect = instance._cropHookRect;
@@ -4350,11 +4495,11 @@ function resetCropHookState(instance) {
 	}
 }
 
-/*复位裁剪运行态: 清恢复尺寸与静默标志, 并清空钩子去重缓存; reset 与 destroy 共用*/
-function resetCropRuntimeState(instance) {
+/*复位裁剪运行态: 清恢复尺寸与静默标志；force 透传给钩子缓存复位，销毁时一次清完*/
+function resetCropRuntimeState(instance, force) {
 	instance._cropRestore = false;
 	instance._cropQuiet = false;
-	resetCropHookState(instance);
+	resetCropHookState(instance, force);
 }
 
 /*统一调用可吞异常的可选钩子：按原始参数个数调用，异常返回 undefined 不影响插件流程*/
@@ -4380,7 +4525,7 @@ function dispatchEvent(instance, name, args, guard, guardArg) {
 	let list = instance._events && instance._events[eventKeyOf(name)];
 	let i;
 	let canceled = false;
-	if (!isArray(list) || !list.length) return instance;
+	if (!list || !list.length) return instance;
 	const lifecycleToken = instance._loadToken;
 	if (guard ? guard(instance, guardArg) : lifecycleAborted(instance, lifecycleToken)) return instance;
 	list = list.slice();
@@ -4401,9 +4546,36 @@ function hasHookListener(instance, name) {
 	return !!(list && list.length);
 }
 
+/*按 option 与剩余监听器同步 cropChange 开关：没有回调时清理裁剪钩子缓存并跳过整套裁剪钩子计算*/
+function syncCropHookActive(instance) {
+	const active = isFunction(instance.arg && instance.arg.cropChange) || hasHookListener(instance, "cropChange");
+	if (!active && instance._cropHookActive) {
+		if (instance._cropNotifying) instance._cropHookClearPending = true;
+		else resetCropHookState(instance);
+	}
+	instance._cropHookActive = active;
+}
+
+/*事件 + option 回调统一派发：先派发实例事件，再执行 option 回调；
+  两者都不存在时直接返回，回调内销毁/重选/换图/重置后立即停止后续通知。参数与原调用保持一致*/
+function notifyEventAndHook(instance, name, hook, arg1, arg2) {
+	const hasEvent = hasHookListener(instance, name);
+	const hasHook = isFunction(hook);
+	if (!hasEvent && !hasHook) return;
+	const twoArgs = arguments.length > 4;
+	if (hasEvent) {
+		const lifecycleToken = instance._loadToken;
+		if (twoArgs) instance.emit(name, arg1, arg2);
+		else instance.emit(name, arg1);
+		if (!hasHook || lifecycleAborted(instance, lifecycleToken)) return;
+	}
+	if (twoArgs) invokeHook(hook, instance, arg1, arg2);
+	else invokeHook(hook, instance, arg1);
+}
+
 /*截图框变化钩子入口：钩子内调用会再次触发布局/比例的 API 时，先登记挂起重算，等本轮回调结束再按最终状态统一通知一次*/
 function notifyCropChange(instance) {
-	if (!instance || !instance.arg) return;
+	if (!instance || !instance.arg || !instance._cropHookActive) return;
 	if (instance._cropNotifying) {
 		instance._cropNotifyPending = true;
 		return;
@@ -4415,10 +4587,14 @@ function notifyCropChange(instance) {
 		do {
 			instance._cropNotifyPending = false;
 			if (!notifyCropChangePass(instance)) break;
-		} while (instance._cropNotifyPending && !instance._cropQuiet);
+		} while (instance._cropNotifyPending && !instance._cropQuiet && instance._cropHookActive);
 	} finally {
 		instance._cropNotifying = false;
 		instance._cropNotifyPending = false;
+		if (instance._cropHookClearPending) {
+			instance._cropHookClearPending = false;
+			if (!instance._cropHookActive) resetCropHookState(instance, true);
+		}
 	}
 }
 /*单轮截框数据通知：同一组截框/图片数据只触发一次，避免一次操作里多个调用点重复回调*/
@@ -4560,7 +4736,7 @@ function notifyCropChangePass(instance) {
 	listeners = instance._events && instance._events[EVENT_CROP_CHANGE];
 	/*高频事件直接分发：避免 emit 的 arguments/监听数组复制分配；先取长度保持本轮快照语义；
 	  单个监听器异常由 invokeHook 统一吞掉，不影响其他监听器和截框流程*/
-	if (isArray(listeners)) {
+	if (listeners) {
 		len = listeners.length;
 		for (i = 0; i < len; i++) {
 			invokeHook(listeners[i], instance, crop, image);
@@ -4607,6 +4783,11 @@ function normalizeColorOption(value, name) {
 	return !color || color.toLowerCase() === "transparent" ? "" : color;
 }
 
+/*选图区/截图区背景样式：true 沿用 CSS；false 清空；其它字符串原样作为 CSS background 值；未传或空值回退默认值*/
+function normalizeBgStyle(value) {
+	return value === false ? "none" : trimText(value) || window.shearphoto.defaults.bgStyle;
+}
+
 /*旋转角度归一: 换算到 0~359 度，非有限值回退 0*/
 function normalizeRotateAngle(angle) {
 	const value = angle % 360;
@@ -4629,6 +4810,7 @@ function resolveModeCursor(arg) {
 
 /*写入光标前先清空旧值：非法 CSS cursor 会被浏览器忽略，避免拖动结束后残留操作光标*/
 function applyCursorStyle(style, cursor) {
+	if (!style) return;
 	style.cursor = "";
 	if (cursor) style.cursor = cursor;
 }
@@ -4828,7 +5010,7 @@ function imageTypeDeniedMessage(types, instance) {
 /*图片类型被白名单拒绝：统一顶部提示 + load 错误上报；外部接口静默时只上报不提示*/
 function notifyTypeDenied(instance, allowedTypes, detail, tipMuted) {
 	const message = imageTypeDeniedMessage(allowedTypes, instance);
-	if (!tipMuted) showErrorTip(instance, message, 2000);
+	showErrorTip(instance, message, tipMuted, 2000);
 	instance.emitError("load", "TYPE_NOT_ALLOWED", message, Object.assign({}, detail, { allowed: allowedTypes }));
 }
 
@@ -6607,7 +6789,7 @@ function effectRollbackCtx(instance, effectNode) {
 /*外部特效入口公共锁检查: 保存/特效处理中提示忙并返回 true, 调用方直接退出*/
 function effectEntryBlocked(instance, tipMuted) {
 	if (!instance.HTML5.lock) return false;
-	if (!tipMuted) pointTip(instance, "wait", instanceT(instance, "tip.effectBusy"));
+	pointTip(instance, "wait", instanceT(instance, "tip.effectBusy"), tipMuted);
 	return true;
 }
 
@@ -6632,9 +6814,8 @@ function restoreEffectState(ctx) {
 }
 
 /*特效应用中的统一等待提示: 普通图在提示结束后通过 onReady 继续执行, GIF 不需要回调*/
-function showEffectApplying(instance, name, onReady) {
-	instance.pointhandle(0, 1, instanceT(instance, "effect.applying", { effect: instanceEffectName(instance, name) }), 1, TIP_COLORS.wait, "#fff", onReady);
-	markPointLang(instance, "effect.applying", name);
+function showEffectApplying(instance, name, onReady, tipMuted = false) {
+	withWaitTip(instance, tipMuted, "effect.applying", 1, onReady, { effect: instanceEffectName(instance, name) }, name);
 }
 
 /*特效失败统一出口：回滚调用方的界面状态（高亮/特效名），再按入口位置提示*/
@@ -6715,8 +6896,7 @@ function applyEffectPipeline(instance, name, options) {
 		if (!alive()) return;
 		applyImageEffect(source, name, HTML5.ImagesType, options.quality, apply, fail);
 	};
-	if (tipMuted) start();
-	else showEffectApplying(instance, name, start);
+	showEffectApplying(instance, name, start, tipMuted);
 }
 
 /*
@@ -6758,7 +6938,7 @@ function applyGifEffectPipeline(instance, name, options) {
 	/*命中缓存直接换地址，不重算*/
 	if (GifEngine.applyCached(instance, name, applyUrl)) return true;
 
-	if (!tipMuted) showEffectApplying(instance, name);
+	showEffectApplying(instance, name, undefined, tipMuted);
 	GifEngine.preview(instance, name, applyUrl, fail);
 	return true;
 }
@@ -6939,6 +7119,10 @@ function setStyleIfChanged(el, prop, value) {
 function setStyleSize(el, width, height) {
 	setStyleIfChanged(el, "width", width);
 	setStyleIfChanged(el, "height", height);
+}
+/*布局宽度：桌面写像素值，移动端清掉内联宽度，交给 CSS/变量布局并保留用户自定义样式*/
+function setLayoutWidth(el, width, mobile) {
+	setStyleIfChanged(el, "width", mobile ? "" : width);
 }
 
 /*文案值变化才写 textContent, 返回是否写入过, 供需要切换动画/重排的调用方复用*/
@@ -7410,7 +7594,8 @@ const POINT_TIP_PRESETS = {
 };
 
 /*按预设展示裁剪层动画提示: message 由调用方按实例语言生成; 同类型同文案仍在显示时直接复用, 避免重复建节点与定时器*/
-function pointTip(instance, kind, message) {
+function pointTip(instance, kind, message, tipMuted = false) {
+	if (tipMuted) return;
 	const text = toDisplayText(message);
 	const presetKind = hasOwn.call(POINT_TIP_PRESETS, kind) ? kind : "error";
 	const key = presetKind + "\n" + text;
@@ -7465,7 +7650,7 @@ const PENDING_TIP_KEYS = Object.assign(Object.create(null), {
 /*当前提示节点的语言 key; 显式 showTip 会移除该标记*/
 function pendingTipKey(instance) {
 	const node = instance._pointTextNode;
-	if (!node || !isFunction(node.getAttribute)) return "";
+	if (!node) return "";
 	return node.getAttribute("data-shearphoto-lang") || "";
 }
 
@@ -7498,7 +7683,7 @@ function saveSessionStale(instance, session) {
 
 /*保存失败统一出口：顶部错误提示 + fail 上报；外部接口静默时只上报不提示*/
 function notifySaveError(instance, code, message, detail, tipText, tipMuted) {
-	if (!tipMuted) showErrorTip(instance, tipText || instanceT(instance, "error.save.failed"));
+	showErrorTip(instance, tipText || instanceT(instance, "error.save.failed"), tipMuted);
 	instance.emitError("save", code, message, detail);
 }
 
@@ -7591,7 +7776,7 @@ function submitAborted(instance, session) {
 /*beforeSubmit 事件监听器或 option 返回 false 时统一取消提交*/
 function cancelSubmitByHook(instance, session) {
 	settleSaveSession(instance, session);
-	if (!session.tipMuted) tipWithLang(instance, "tip.submitCancelled", { duration: 1500, position: 2, background: TIP_COLORS.info });
+	tipWithLang(instance, "tip.submitCancelled", { duration: 1500, position: 2, background: TIP_COLORS.info }, session.tipMuted);
 	return false;
 }
 
@@ -7631,7 +7816,7 @@ function buildSubmitPayload(instance, session, outputs) {
 		/*截图已生成就触发钩子；需要提交后端时再校验上传地址，未配置则不再继续准备和发送*/
 		if (!instance.arg.localSave && !session.saveUrl) {
 			settleSaveSession(instance, session);
-			if (!session.tipMuted) tipWithLang(instance, "error.upload.noUrl", { duration: 3e3 });
+			tipWithLang(instance, "error.upload.noUrl", { duration: 3e3 }, session.tipMuted);
 			emitLangError(instance, "save", "SAVE_NO_UPLOAD_URL", "error.upload.noUrl");
 			return false;
 		}
@@ -7687,7 +7872,7 @@ function executeSave(instance, saveToken, postArgs, saveUrl, tipMuted) {
 	/*等待提示期间用户可能已经点了特效，避免带着锁继续裁剪*/
 	if (HTML5.lock) {
 		instance.endSaving();
-		if (!tipMuted) tipWithLang(instance, "tip.effectBusy", { duration: 1500, position: 1, background: TIP_COLORS.wait });
+		tipWithLang(instance, "tip.effectBusy", { duration: 1500, position: 1, background: TIP_COLORS.wait }, tipMuted);
 		emitLangError(instance, "save", "SAVE_LOCKED", "tip.effectBusy");
 		return;
 	}
@@ -7729,7 +7914,7 @@ function executeSave(instance, saveToken, postArgs, saveUrl, tipMuted) {
 		failSaveSession(instance, session, code, message, error, tipText);
 	};
 	if (instance._gifSource || instance._gifRemoteUrl) {
-		if (!tipMuted) tipWithLang(instance, "tip.gifBuilding", { duration: 0, position: 1, background: TIP_COLORS.wait, mark: true });
+		tipWithLang(instance, "tip.gifBuilding", { duration: 0, position: 1, background: TIP_COLORS.wait, mark: true }, tipMuted);
 		GifEngine.save(HTML5, sendArray, instance, instance.arg.saveImgDimension, submit, function(error) {
 			const gifErrorText = error && error.langKey ? errorTextFor(instance, error) : instanceT(instance, "error.gif.build");
 			onFailure("GIF_ENCODE_ERROR", gifErrorText, error, instanceT(instance, "error.prefix") + gifErrorText);
@@ -8187,8 +8372,11 @@ function effectsEnabled(arg, mobileLayout) {
 /*特效栏显示状态: 只在值变化时写 DOM, 显示时回到列表顶部*/
 function syncEffectsDisplay(arg, visible) {
 	const effects = arg && arg.Effects;
+	if (!effects) return;
+	/*极窄移动视口收起特效栏，避免编辑区被压到无法裁剪*/
+	if (visible && arg.mobileUI && readViewportSize()[0] <= 280) visible = false;
 	const display = visible ? "block" : "none";
-	if (!effects || effects.style.display === display) return;
+	if (effects.style.display === display) return;
 	effects.style.display = display;
 	if (visible) effects.scrollTop = 0;
 }
@@ -8201,12 +8389,19 @@ function effectsVisible(arg, mobileLayout) {
 }
 
 /*仅在值变化时写 CSS 变量，避免 resize 期间反复触发样式计算*/
-function setMobileVar(widget, name, value) {
+function setWidgetVar(widget, name, value) {
 	if (value === null) {
 		if (widget.style.getPropertyValue(name)) widget.style.removeProperty(name);
 	} else if (widget.style.getPropertyValue(name) !== value) {
 		widget.style.setProperty(name, value);
 	}
+}
+
+/*选图区与截图区背景样式：默认 true 沿用 CSS 默认背景，其余值直接内联覆盖两个区域*/
+function applyBgStyle(arg) {
+	const value = arg.bgStyle === true ? "" : arg.bgStyle;
+	setStyleIfChanged(arg.SelectBox, "background", value);
+	setStyleIfChanged(arg.scope, "background", value);
 }
 
 /*同步移动端宽度变量: 工具条 = 特效栏 + 编辑区; 选图区宽度跟随 mobileScopeWidth。
@@ -8218,21 +8413,21 @@ function syncMobileMetrics(arg, widget, visible) {
 	let previewWidth = 0;
 	if (!arg || !widget) return;
 	if (!arg.mobileUI) {
-		setMobileVar(widget, "--shearphoto-mobile-row-width", null);
-		setMobileVar(widget, "--shearphoto-mobile-select-width", null);
-		setMobileVar(widget, "--shearphoto-mobile-preview-offset", null);
+		setWidgetVar(widget, "--shearphoto-mobile-row-width", null);
+		setWidgetVar(widget, "--shearphoto-mobile-select-width", null);
+		setWidgetVar(widget, "--shearphoto-mobile-preview-offset", null);
 		return;
 	}
 	width = (visible ? arg._spEffectsWidth : 0) + (safeParseFloat(arg.scopeWidth) || 0);
-	setMobileVar(widget, "--shearphoto-mobile-row-width", width > 0 ? Math.round(width) + "px" : null);
+	setWidgetVar(widget, "--shearphoto-mobile-row-width", width > 0 ? Math.round(width) + "px" : null);
 	previewWidth = safeParseFloat(arg._spPreviewAreaWidth) || 0;
-	setMobileVar(widget, "--shearphoto-mobile-preview-offset", previewWidth > 0 ? Math.round(previewWidth) + "px" : null);
+	setWidgetVar(widget, "--shearphoto-mobile-preview-offset", previewWidth > 0 ? Math.round(previewWidth) + "px" : null);
 	/*选图区复用截图区同一套宽度解析与取整规则*/
 	const containerWidth = getContainerWidth(widget);
 	if (containerWidth > 0) {
 		selectWidth = clampScopeValue(resolveScopeValue(arg.mobileScopeWidth, containerWidth), containerWidth);
 	}
-	setMobileVar(widget, "--shearphoto-mobile-select-width", selectWidth > 0 ? selectWidth + "px" : null);
+	setWidgetVar(widget, "--shearphoto-mobile-select-width", selectWidth > 0 ? selectWidth + "px" : null);
 }
 
 /*当前模式下的截图区基宽: 移动端用 mobileScopeWidth, 桌面用初始化时的 _spBaseWidth*/
@@ -8397,12 +8592,12 @@ function syncEffectsWidth(arg, widget, visible) {
 		arg._spInstance._scopeRenderedW = 0;
 	}
 	if (auto) {
-		setMobileVar(widget, "--shearphoto-effects-width", null);
+		setWidgetVar(widget, "--shearphoto-effects-width", null);
 		addClass(widget, "shearphoto-effects-auto");
 		return;
 	}
 	removeClass(widget, "shearphoto-effects-auto");
-	setMobileVar(widget, "--shearphoto-effects-width", width > 0 ? width + "px" : null);
+	setWidgetVar(widget, "--shearphoto-effects-width", width > 0 ? width + "px" : null);
 }
 
 /*工具条列间距：从 CSS 实时读取，读不到按 0*/
@@ -8464,7 +8659,8 @@ function applyScopeSize(instance, width, height) {
 	arg.scopeWidth = width;
 	arg.scopeHeight = height;
 	setStyleSize(scope, w, h);
-	setStyleSize(selectBox, w, h);
+	setLayoutWidth(selectBox, w, arg.mobileUI);
+	setStyleIfChanged(selectBox, "height", h);
 }
 
 /*工具条宽度 = 特效区宽 + 截图区宽；语言切换只改特效区宽度时也要同步，
@@ -8488,7 +8684,7 @@ function syncShearbarWidth(arg, effectsShown) {
 	effects = effectsShown ? arg._spEffectsWidth || 0 : 0;
 	width = effects + scopeWidth;
 	styleWidth = width + "px";
-	setStyleIfChanged(bar, "width", styleWidth);
+	setLayoutWidth(bar, styleWidth, arg.mobileUI);
 	syncShearbarCompact(bar, width, instance);
 	/*同步截图区外层宽度：有预览时 = 截图区 + 预览区 + 间距；移动端根节点仍由 CSS 100% 接管*/
 	if (!arg.scope) return;
@@ -8500,9 +8696,9 @@ function syncShearbarWidth(arg, effectsShown) {
 	primaryWidth = scopeWidth + (previewShown ? preview.domWidth + PREVIEW_MARGIN : 0);
 	rootWidth = primaryWidth + effects;
 	styleWidth = primaryWidth + "px";
-	setStyleIfChanged(primary, "width", styleWidth);
+	setLayoutWidth(primary, styleWidth, arg.mobileUI);
 	styleWidth = rootWidth + "px";
-	setStyleIfChanged(root, "width", styleWidth);
+	setLayoutWidth(root, styleWidth, arg.mobileUI);
 }
 
 /*特效区高度始终等于截图区实际高度：值未变不写 DOM*/
@@ -9126,6 +9322,7 @@ function syncAlbumEntry(instance) {
 	}
 	for (k = 0; k <= entries.length; k++) removeClass(selectBox, `shearphoto-select-count-${k}`);
 	addClass(selectBox, `shearphoto-select-count-${count}`);
+	arg._hasSourceEntry = count > 0;
 	setStyleIfChanged(selectBox, "display", count ? "" : "none");
 }
 
@@ -9309,6 +9506,8 @@ const shearphotodefaults = {
 	mobileIsStretchCrop: false,
 	/*移动端是否启用双指缩放截框；默认开启*/
 	mobilePinch: true,
+	/*是否启用触摸操作；false 时不绑定任何触摸/手势事件，所有触摸相关事件不执行，鼠标操作不受影响*/
+	isTouch: true,
 	/*截框是否圆形显示；圆形时四角手柄沿圆角/椭圆边缘调整，比例非 1:1 时为椭圆*/
 	roundCrop: false,
 	/*移动端截框是否圆形; 默认 "auto" 跟随 roundCrop, 显式 true/false 时移动端优先*/
@@ -9382,6 +9581,8 @@ const shearphotodefaults = {
 	maskBgOpacity: 0.7,
 	/*截框内背景颜色: 默认空字符串表示无颜色; 支持带透明度的 CSS 颜色(如 rgba()、#RRGGBBAA)*/
 	cropBgColor: "",
+	/*选图区与截图区的背景样式: true 默认沿用 CSS 默认背景; false 清空; 字符串原样作为 CSS background 值（颜色、url()、渐变等）*/
+	bgStyle: true,
 	/*截框边框: 0 为动态边框, 大于 0 为静态边框粗细, false 关闭边框*/
 	cropBorder: 0,
 	cropBorderStyle: "solid",
@@ -9404,10 +9605,16 @@ const shearphotodefaults = {
 	extraParams: false,
 	/*提交后端前的钩子：可修改提交参数，返回 false 取消本次提交*/
 	beforeSubmit: false,
+	/*图片 load 事件钩子：导入图片的 load 事件触发后原样通知 (image, event)，只做通知；等价于 on("loadImgEve", fn)*/
+	loadImgEve: false,
 	/*载入图片并在截图区显示后的钩子：只做通知，返回 false 中止本次加载并回到初始界面*/
 	afterLoad: false,
 	/*截图框变化钩子：拖动、拉伸、缩放、旋转、布局变化时触发 (crop, image)*/
 	cropChange: false,
+	/*放大镜模式进入主图区时触发：(event, instance)；等价于 on("magnifierHoverIn", fn)，刷新恢复时 event 为 undefined*/
+	magnifierHoverIn: false,
+	/*放大镜模式离开主图区时触发：(event, instance)；等价于 on("magnifierHoverOut", fn)，部分清理路径 event 为 undefined*/
+	magnifierHoverOut: false,
 	/*载入或保存失败时的钩子：收到 { type, code, message, detail }*/
 	fail: false,
 	/*截图完成回调: 等价于 photo.complete = fn, 也可以直接在 init 里传*/
@@ -9424,11 +9631,11 @@ const EFFECT_NODES = new WeakMap();
 function handleEffectClick(this_, HTML5, StrEvent, effectNode, tipMuted) {
 	if (HTML5.lock) return;
 	if (this_._saving) {
-		if (!tipMuted) pointTip(this_, "wait", instanceT(this_, "tip.saving"));
+		pointTip(this_, "wait", instanceT(this_, "tip.saving"), tipMuted);
 		return;
 	}
 	if (HTML5.Aclick === effectNode) {
-		if (!tipMuted) pointTip(this_, "success", instanceT(this_, "effect.applied", { effect: instanceEffectName(this_, StrEvent) }));
+		pointTip(this_, "success", instanceT(this_, "effect.applied", { effect: instanceEffectName(this_, StrEvent) }), tipMuted);
 		return;
 	}
 	/*特效失败时恢复上一个高亮项，保证同一个效果可以再次点击重试*/
@@ -10205,7 +10412,7 @@ const shearphotopreview = {
 			}
 			this.dom = previewDom;
 			this.dom.innerHTML = HTML;
-			setStyleIfChanged(this.dom.parentNode, "width", arg.scopeWidth + "px");
+			setLayoutWidth(this.dom.parentNode, arg.scopeWidth + "px", arg.mobileUI);
 			const imgNodes = this.dom.getElementsByTagName("img");
 			const tileNodes = this.dom.querySelectorAll(PREVIEW_TILE_SELECTOR);
 			/*裁切层与图片节点一起缓存，布局时直接复用*/
@@ -10245,11 +10452,11 @@ const shearphotopreview = {
 			}
 			resetPreviewCaches(this);
 			if (this.dom) {
-				setStyleIfChanged(this.dom.parentNode, "width", widthValue);
-				setStyleIfChanged(this.dom.parentNode.parentNode, "width", widthValue);
+				setLayoutWidth(this.dom.parentNode, widthValue, arg.mobileUI);
+				setLayoutWidth(this.dom.parentNode.parentNode, widthValue, arg.mobileUI);
 			}
 			if (!liveDom && arg.Shearbar) {
-				setStyleIfChanged(arg.Shearbar, "width", widthValue);
+				setLayoutWidth(arg.Shearbar, widthValue, arg.mobileUI);
 				syncShearbarCompact(arg.Shearbar, arg.scopeWidth, arg._spInstance);
 			}
 			syncEffectsDisplay(arg, false);
@@ -10279,15 +10486,15 @@ const shearphotopreview = {
 				root = primary.parentNode;
 				parentWidth = scopeWidth + this.domWidth + PREVIEW_MARGIN;
 				widthValue = parentWidth + "px";
-				setStyleIfChanged(primary, "width", widthValue);
-				setStyleIfChanged(root, "width", parentWidth + efffwidth + "px");
+				setLayoutWidth(primary, widthValue, arg.mobileUI);
+				setLayoutWidth(root, parentWidth + efffwidth + "px", arg.mobileUI);
 			} else if (arg.Effects) {
-				setStyleIfChanged(arg.Effects.parentNode, "width", scopeWidth + this.domWidth + efffwidth + "px");
+				setLayoutWidth(arg.Effects.parentNode, scopeWidth + this.domWidth + efffwidth + "px", arg.mobileUI);
 			}
 			/*工具条从插件左边缘延伸到截图区右边缘*/
 			if (arg.Shearbar) {
 				barWidth = efffwidth + scopeWidth;
-				setStyleIfChanged(arg.Shearbar, "width", barWidth + "px");
+				setLayoutWidth(arg.Shearbar, barWidth + "px", arg.mobileUI);
 				syncShearbarCompact(arg.Shearbar, barWidth, arg._spInstance);
 			}
 		}
@@ -10382,12 +10589,14 @@ const markPointLang = function(instance, key, effectSource) {
  * mark=true 时同时给提示节点标上语言 key, 切换语言后同一条提示跟着刷新。
  * options 省略即错误提示默认值: 5 秒、speed 0、错误色、不收工具条; effect 配合 mark 记录特效标识。
  */
-/*顶部错误提示统一入口：默认 5 秒，按需联动底部工具条显隐；外部静默由调用处判断*/
-function showErrorTip(instance, text, duration = 5e3, hideBar = false) {
+/*顶部错误提示统一入口：默认 5 秒，按需联动底部工具条显隐；静默时直接跳过*/
+function showErrorTip(instance, text, tipMuted = false, duration = 5e3, hideBar = false) {
+	if (tipMuted) return;
 	instance.SendUserMsg(text, duration, 0, TIP_COLORS.error, "#fff", hideBar, hideBar);
 }
 
-function tipWithLang(instance, key, options = {}) {
+function tipWithLang(instance, key, options = {}, tipMuted = false) {
+	if (tipMuted) return;
 	const text = instanceT(instance, key);
 	instance.SendUserMsg(
 		text,
@@ -10399,6 +10608,21 @@ function tipWithLang(instance, key, options = {}) {
 		options.hideBar
 	);
 	if (options.mark) markPointLang(instance, key, options.effect);
+}
+
+/*等待提示统一入口：静默时直接继续；非静默先展示提示，回调在提示入场后执行；读取与特效处理共用*/
+function withWaitTip(instance, tipMuted, key, delay, callback, args, effectSource) {
+	if (tipMuted) {
+		if (isFunction(callback)) callback();
+		return;
+	}
+	instance.pointhandle(0, delay, instanceT(instance, key, args), 1, TIP_COLORS.wait, "#fff", callback);
+	markPointLang(instance, key, effectSource);
+}
+
+/*HEIC 转码等待提示：地址下载与本地文件两条流程共用*/
+function showHeicConvertingTip(instance, tipMuted) {
+	tipWithLang(instance, "tip.heicConverting", { duration: 0, position: 1, background: TIP_COLORS.wait, hideBar: true, mark: true }, tipMuted);
 }
 
 /*编辑被拒绝：按需弹顶部提示，保存上下文额外上报 fail 钩子；始终返回 false*/
@@ -10431,8 +10655,9 @@ const instanceEffectName = function(instance, id) {
 	return effectName(id, instance && instance._lang);
 };
 
-/*选图提示：文案跟着语言包刷新；标上 key 后全局切换或实例切换都会同步*/
+/*选图提示：文案跟着语言包刷新；标上 key 后全局切换或实例切换都会同步；无任何可用入口时不弹*/
 const showSourceTip = function(instance) {
+	if (!instance.arg._hasSourceEntry) return;
 	pointTip(instance, "info", instanceT(instance, "tip.chooseSource"));
 	markPointLang(instance, "tip.chooseSource");
 };
@@ -10715,21 +10940,14 @@ function setInstanceRootVisible(instance, visible) {
 	setStyleIfChanged(root, "visibility", visible ? "visible" : "hidden");
 }
 
-/*静默导入判定: 非静默或比例原地复跑(SetPro)不走隐藏过渡*/
-function isSilentImport(tipMuted, skipHide) {
-	return !!tipMuted && !skipHide;
-}
-
 /*插件加载完毕：先触发 ready 事件，再执行 init 里的 ready 回调，参数都是实例本身；回调异常不影响初始化，回调内销毁实例后不再继续*/
 function fireReady(instance, arg) {
-	const ready = arg.ready;
-	const hasEvent = hasHookListener(instance, "ready");
-	if (!hasEvent && !isFunction(ready)) return;
-	const lifecycleToken = instance._loadToken;
-	if (hasEvent) instance.emit("ready", instance);
-	/*ready 事件监听器内重选/换图/重置/销毁后，旧初始化的 option ready 不再执行*/
-	if (lifecycleAborted(instance, lifecycleToken) || !isFunction(ready)) return;
-	invokeHook(ready, instance, instance);
+	notifyEventAndHook(instance, "ready", arg.ready, instance);
+}
+
+/*导入图片 load 事件通知：统一走事件 + option 回调派发，原样透传 load 回调参数 (image, event)*/
+function fireLoadImgEve(instance, image, event) {
+	notifyEventAndHook(instance, "loadImgEve", instance.arg.loadImgEve, image, event);
 }
 
 /*初始化参数归一化: defaults 合并、类型归一、入口文案与移动端默认值; 返回同一个 arg*/
@@ -10802,6 +11020,7 @@ function normalizeInitOptions(arg) {
 	arg.maskBgOpacity = normalizeUnitRange(arg.maskBgOpacity, defaults.maskBgOpacity);
 	arg.maskBgColor = normalizeColorOption(arg.maskBgColor, "maskBgColor");
 	arg.cropBgColor = normalizeColorOption(arg.cropBgColor, "cropBgColor");
+	arg.bgStyle = normalizeBgStyle(arg.bgStyle);
 	arg.cursor = isPlainObject(arg.cursor) ? arg.cursor : defaults.cursor;
 	arg.previewSource = normalizePreviewSource(arg.previewSource);
 	arg.cropBorderStyle = normalizeStringOption(arg.cropBorderStyle, "cropBorderStyle");
@@ -10869,6 +11088,7 @@ function normalizeInitOptions(arg) {
 	arg.mobileIsStretchCrop = arg.mobileIsStretchCrop === null ? "auto" :
 		normalizeAutoBool(arg.mobileIsStretchCrop, defaults.mobileIsStretchCrop);
 	arg.mobilePinch = arg.mobilePinch !== false;
+	arg.isTouch = arg.isTouch !== false;
 	arg.isExternalApiTip = !!arg.isExternalApiTip;
 	arg.roundCrop = !!arg.roundCrop;
 	arg.mobileRoundCrop = normalizeAutoBool(arg.mobileRoundCrop, defaults.mobileRoundCrop);
@@ -10951,15 +11171,14 @@ function createUploader(instance) {
 		},
 		fileClick: function() {
 			this_.pointhandle(-1);
-		},
-		preced: function(fun) {
-			hideAlbum(this_);
-			this_.closeCamera();
-			this_.pointhandle(0, 10, instanceT(this_, "tip.loading"), 1, TIP_COLORS.wait, "#fff", fun);
-			markPointLang(this_, "tip.loading");
 		}
 	});
 	up.run();
+	/*隐藏的文件输入不接收鼠标事件，避免浏览器显示原生“没有选择任何文件”提示；点击按钮时代为唤起选择器*/
+	instance.addEvent(dom.selectImage, "click", function(event) {
+		if (!up.upfile || event.target === up.upfile) return;
+		up.upfile.click();
+	});
 
 	return up;
 }
@@ -11027,7 +11246,7 @@ function releaseCamera(instance) {
 function reportCameraError(instance, err, key, fallbackKey, duration, hideBar) {
 	if (err.code === CAMERA_CANCEL_CODE) return;
 	instance.closeCamera();
-	showErrorTip(instance, instanceT(instance, key) + errorTextFor(instance, err, fallbackKey), duration, hideBar);
+	showErrorTip(instance, instanceT(instance, key) + errorTextFor(instance, err, fallbackKey), false, duration, hideBar);
 }
 
 /*相机启动/切换统一收口：先置忙，成功复位忙状态，失败走统一错误提示*/
@@ -11230,7 +11449,7 @@ function bindAlbumUI(instance, noCamera) {
   截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
   run 的 onload 只负责令牌校验与来源替换*/
 function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skipAfterLoad, tipMuted) {
-	arg.ImgMain.src = relatImgUrl;
+	replaceMainImageSource(arg, relatImgUrl);
 	instance.ImgScales = StageGeometry.scale(image.width, image.height);
 	const imageSize = imagePixelSize(image);
 	/*未压缩单图模式：原图尺寸 = 解码尺寸；双图模式已有探测尺寸，不覆盖*/
@@ -11263,7 +11482,9 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	instance.formAllH = CropBox.outer(H, instance.Mdouble);
 	setPreviewWH(instance, instance.artworkW, instance.artworkH);
 	instance.formParent = arg.form.offsetParent;
-	if (arg.mode === "magnifier") setMagnifierCropVisible(instance, false);
+	setCropBoxVisible(instance, arg.mode !== "magnifier");
+	/*图片已载入且截框已显示，按当前模式 cursor 配置写入手势光标*/
+	applyInstanceCursor(arg, resolveModeCursor(arg));
 	/*未生成拉伸手柄时不进入拉伸触点事件绑定*/
 	if (instance._hasStretchHandles !== false) instance.et();
 	resetCropHookState(instance);
@@ -11314,6 +11535,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	str.run({
 		to: new Array(arg.form),
 		form: instance.formParent,
+		isTouch: arg.isTouch,
 		cursor: resolveModeCursor(arg),
 		MoveWidth: instance.relatW,
 		MoveHeight: instance.relatH,
@@ -11638,6 +11860,22 @@ function fitRatioWidthInMax(height, ratio, maxW) {
 	return [width, height];
 }
 
+/*双指触点距离：触点重合时回退 1，避免缩放比例除以 0*/
+function pinchDistance(touches) {
+	const t0 = touches[0],
+		t1 = touches[1],
+		dx = t0.clientX - t1.clientX,
+		dy = t0.clientY - t1.clientY;
+	return Math.sqrt(dx * dx + dy * dy) || 1;
+}
+
+/*结束或取消双指缩放时统一清除实例与移动组件的活动标记，避免两处状态不同步*/
+function deactivatePinch(instance, state) {
+	if (state) state.active = false;
+	instance.pinchActive = false;
+	if (instance.MoveDiv) instance.MoveDiv.pinchActive = false;
+}
+
 class shearphoto {
 	constructor() {
 		this.transform = "transform";
@@ -11650,6 +11888,7 @@ class shearphoto {
 		this._cropHookActive = false;
 		this._cropNotifying = false;
 		this._cropNotifyPending = false;
+		this._cropHookClearPending = false;
 		/*GIF 原图像素尺寸：压缩预览只用于显示，裁剪钩子与保存链都以原图尺寸为画布基准*/
 		this._gifOriginalWidth = this._gifOriginalHeight = 0;
 		this._gifPreviewPackage = false;
@@ -12248,12 +12487,7 @@ class shearphoto {
 				this_.HTML5.ImagesType = Type;
 			};
 		this._preview.close_();
-		if (tipMuted) {
-			reload();
-		} else {
-			this.pointhandle(0, 1, instanceT(this, "tip.changingRatio"), 1, TIP_COLORS.wait, "#fff", reload);
-			markPointLang(this, "tip.changingRatio");
-		}
+		withWaitTip(this, tipMuted, "tip.changingRatio", 1, reload);
 		return true;
 	}
 	/*外部预览接口: 传配置创建/更新；传 delete 清除界面保留容器；hide/show 控制容器显隐*/
@@ -12318,7 +12552,7 @@ class shearphoto {
 		let item;
 		let i;
 		if (!target) {
-			if (!tipMuted) tipWithLang(this, "error.effect.noName", { duration: 2000 });
+			tipWithLang(this, "error.effect.noName", { duration: 2000 }, tipMuted);
 			return false;
 		}
 		const targetLower = target.toLowerCase();
@@ -12343,7 +12577,7 @@ class shearphoto {
 			}
 		}
 		if (resolved) return this.applyEffectExternal(resolved, tipMuted);
-		if (!tipMuted) showErrorTip(this, instanceT(this, "error.effect.notFound") + target, 2000);
+		showErrorTip(this, instanceT(this, "error.effect.notFound") + target, tipMuted, 2000);
 		return false;
 	}
 	/*关闭特效面板时的外部特效入口：预览照常更新，保存时按 effectCropOrder 从原图重新应用*/
@@ -12356,7 +12590,7 @@ class shearphoto {
 		const ctx = effectRollbackCtx(this, false);
 		if (effectEntryBlocked(this, tipMuted)) return false;
 		if (!HTML5.Images) {
-			if (!tipMuted) pointTip(this, "error", instanceT(this, "error.image.notLoaded"));
+			pointTip(this, "error", instanceT(this, "error.image.notLoaded"), tipMuted);
 			return false;
 		}
 		setEffectBusy(this, true);
@@ -12450,12 +12684,9 @@ class shearphoto {
 		if (!this.arg || this._destroyed) return false;
 		const this_ = this;
 		const tipMuted = resolveTipMuted(this, tipMutedOverride);
-		const silentImport = isSilentImport(tipMuted, SetPro);
 		if (isString(ImgUrl)) ImgUrl = trimText(ImgUrl);
 		if (!isString(ImgUrl) || ImgUrl === "") {
-			/*自动加载初始化时已隐藏根节点，同步校验失败也要先恢复界面再触发 fail 钩子*/
-			if (silentImport) setInstanceRootVisible(this, true);
-			if (!tipMuted) tipWithLang(this, "error.image.badUrl", { duration: 2000 });
+			tipWithLang(this, "error.image.badUrl", { duration: 2000 }, tipMuted);
 			emitLangError(this, "load", "INVALID_URL", "error.image.badUrl", ImgUrl);
 			if (isFunction(done)) done(false);
 			return false;
@@ -12463,17 +12694,14 @@ class shearphoto {
 		const allowedTypes = this.arg.imageTypes;
 		/*白名单为空表示所有类型都已排除: data/blob 地址也必须拒绝, 不能借协议绕过空名单;
 		  非空白名单沿用约定, data/blob 地址不做扩展名限制*/
-		if (allowedTypes && (allowedTypes.length === 0 || !/^(data|blob):/i.test(ImgUrl))) {
-			const urlExt = getImageExtension(ImgUrl);
+		if (allowedTypes) {
+			const urlExt = allowedTypes.length === 0 || /^(data|blob):/i.test(ImgUrl) ? "" : getImageExtension(ImgUrl);
 			if (allowedTypes.length === 0 || (urlExt && !allowedTypes.includes(urlExt))) {
-				if (silentImport) setInstanceRootVisible(this, true);
 				notifyTypeDenied(this, allowedTypes, { url: ImgUrl }, tipMuted);
 				if (isFunction(done)) done(false);
 				return false;
 			}
 		}
-		/*校验通过后才进入真正的载图流程：静默外部导入/自动加载先隐藏界面，避免用户看到选图到编辑的过渡*/
-		if (silentImport) setInstanceRootVisible(this, false);
 		/*校验通过后立即关闭相册并释放残留摄像头，避免旧弹层与媒体流跨图残留*/
 		prepareSourceImport(this);
 		const html5 = this.HTML5;
@@ -12552,11 +12780,9 @@ class shearphoto {
 		if (!delivery && !reuseOrigin) {
 			if (dataType) {
 				/*外部直接 run(dataURL): 一次性转 Blob, 原字符串立即丢弃(不常驻、不进 originalPackage)*/
-				html5.ImagesType = dataType[1];
 				let blob = false;
 				try { blob = html5.FormBlob(ImgUrl); } catch (error) { blob = false; }
-				const URLFun = urlApiOf(html5);
-				const blobUrl = blob ? createBlobUrl(URLFun, blob) : "";
+				const blobUrl = blob ? createBlobUrl(urlApiOf(html5), blob) : "";
 				if (blobUrl) {
 					delivery = createDelivery({
 						blob: blob,
@@ -12634,6 +12860,8 @@ class shearphoto {
 				this._gifRemoteUrl = false;
 			}
 		}
+		/*真正换入新图前清空外部预览里的上一张图；原地复跑/复用当前 GIF 或特效地址时保留当前预览*/
+		if (!reuseOrigin && !reuseGifDisplay) clearExternalPreviewImages(this);
 		/*切图: 先撤销旧的特效 URL(BOLBID)与旧静态图对象地址; GIF 的 BOLBID 归 releaseGifSource 管, 不在这里碰*/
 		if (!reuseGifDisplay && html5.BOLBID && html5.BOLBID !== relatImgUrl) releaseBlobUrl(html5);
 		/*GIF 路径（本地 GIF / 远端 GIF / 强制静态由静态交付处理）保持现状：不套用静态图 delivery 字段*/
@@ -12661,14 +12889,21 @@ class shearphoto {
 			/*静态图: 一次性把原图/预览/尺寸登记到 HTML5, 旧字段由 releaseOrigin 内部释放*/
 			applyOriginDelivery(html5, delivery);
 		}
-		SetPro || (html5.EffectsReturn(), html5.Images = image, releaseEffectCache(this), nextMainEffectToken(html5));
+		if (!SetPro) {
+			html5.EffectsReturn();
+			replaceLoaderImage(html5, image);
+			releaseEffectCache(this);
+			nextMainEffectToken(html5);
+		}
 		this.defaultShear();
 		this.arg = arg;
 		if (isHeicUrl(relatImgUrl)) {
 			this.loadHeicUrl(relatImgUrl, loadToken, SetPro, done, tipMuted);
 			return true;
 		}
-		bindLoadError(image, function() {
+		bindLoadError(image, function(currentImg, event) {
+			if (stale()) return;
+			fireLoadImgEve(this_, currentImg, event);
 			if (stale()) return;
 			this.width = Math.round(this.width);
 			this.height = Math.round(this.height);
@@ -12720,10 +12955,7 @@ class shearphoto {
 			if (stale()) return;
 			handleRunError(this_, relatImgUrl, done, undefined, tipMuted);
 		});
-		if (!tipMuted) {
-			this.pointhandle(0, 1, instanceT(this, "tip.creating"), 1, TIP_COLORS.wait, "#fff");
-			markPointLang(this, "tip.creating");
-		}
+		withWaitTip(this, tipMuted, "tip.creating", 1);
 		/*立即开始解码图片，不再等待提示动画的定时器，避免后台标签页被节流*/
 		/*取图分流交给 StageSource: 只决定解码方式, 裁剪与 DOM 初始化仍在 run*/
 		StageSource.attach(this, image, relatImgUrl, {
@@ -12792,7 +13024,7 @@ class shearphoto {
 		/*HEIC 失败统一回到初始选图界面并释放本轮状态，再提示/上报/回调；无 fetch 与下载转码失败共用同一清理链*/
 		const failHeic = function(code, langKey, detail) {
 			resetAfterLoadFailure(this_, tipMuted);
-			if (!tipMuted) tipWithLang(this_, langKey);
+			tipWithLang(this_, langKey, undefined, tipMuted);
 			emitLangError(this_, "load", code, langKey, detail);
 			if (isFunction(done)) done(false);
 		};
@@ -12800,7 +13032,7 @@ class shearphoto {
 			failHeic("HEIC_UNSUPPORTED", "error.heic.unsupported", { url: url });
 			return;
 		}
-		if (!tipMuted) tipWithLang(this, "tip.heicConverting", { duration: 0, position: 1, background: TIP_COLORS.wait, hideBar: true, mark: true });
+		showHeicConvertingTip(this, tipMuted);
 		openImageSourceFor(this, {
 			source: url,
 			guard: makeLoadGuard(this_, loadToken),
@@ -12819,77 +13051,44 @@ class shearphoto {
 	/*从外部 input 的 File 对象导入图片: 自动校验类型/大小, 按 loadImgZip 压缩后载入; callback 收到加载完成的图片对象或 false*/
 	loadFile(file, callback, tipMutedOverride) {
 		const this_ = this;
-		let loadToken;
-		let silentHidden = false;
 		if (!this.arg || this._destroyed) {
 			if (isFunction(callback)) callback(false);
 			return false;
 		}
 		const tipMuted = resolveTipMuted(this, tipMutedOverride);
-		const silentImport = isSilentImport(tipMuted, false);
-		const fileInfo = ImageSource.describeFile(file, file && file.type, this.arg);
-		const fileType = fileInfo.mime;
-		const heic = fileInfo.isHeic;
-		const type = fileInfo.saveType;
-		const forcedSaveType = fileInfo.forcedSaveType;
-		let maxSize;
 		const previousImagesType = this.HTML5.ImagesType;
-		maxSize = this.arg.selectImgSize * 1024 * 1024;
 
 		function fail(message, code, detail) {
-			if (silentHidden) setInstanceRootVisible(this_, true);
 			this_.HTML5.ImagesType = previousImagesType;
-			if (!tipMuted) showErrorTip(this_, message);
+			showErrorTip(this_, message, tipMuted);
 			this_.emitError("load", code || "LOAD_ERROR", message, detail);
 			if (isFunction(callback)) callback(false);
 			return false;
 		}
 
-		/*本地导入统一走 ImageSource: 这里只补充实例、格式与并发令牌*/
-		function readSource(source, originalBlob) {
-			return openImageSourceFor(this_, {
-				source: source,
-				mime: fileType,
-				type: type,
-				forcedSaveType: forcedSaveType,
-				keepGif: fileType === "image/gif" && !forcedSaveType,
-				originalBlob: originalBlob,
-				guard: makeLoadGuard(this_, loadToken),
-				success: function(previewUrl) {
-					this_.run(previewUrl, callback, undefined, undefined, tipMuted);
-				},
-				fail: function(reason, detail) {
-					if (reason === "gif") {
-						fail(instanceT(this_, "error.gif.noAnim"), "GIF_UNSUPPORTED");
-					} else if (reason === "read") {
-						fail(instanceT(this_, "error.image.readRetry"), "READ_ERROR");
-					} else if (reason === "convert") {
-						fail(instanceT(this_, "error.heic.convertHint"), "HEIC_DECODE_ERROR", detail);
-					} else {
-						fail(instanceT(this_, "error.image.decode"), "DECODE_ERROR");
-					}
-				}
-			});
-		}
-
 		if (!file || !isFiniteNumber(file.size)) {
 			return fail(instanceT(this_, "error.file.choose"), "INVALID_FILE", file || null);
 		}
+		const fileName = file.name || "";
+		const maxSize = this.arg.selectImgSize * 1024 * 1024;
+		const fileInfo = ImageSource.describeFile(file, file.type, this.arg);
+		const fileType = fileInfo.mime;
+		const heic = fileInfo.isHeic;
+		const type = fileInfo.saveType;
+		const forcedSaveType = fileInfo.forcedSaveType;
 		/*先按真实 MIME 排除明确的非图片类型(text/plain 等), 避免被误报成“白名单不允许”;
 		  通用二进制 MIME 交给扩展名白名单和浏览器解码，兼容 imageTypes 自定义格式*/
-		const mimeIsImage = /^image\//i.test(fileType),
-			mimeGeneric = !fileType || fileType === "application/octet-stream";
-		if (!heic && fileType && (
-			(!mimeIsImage && !mimeGeneric) ||
+		if (!heic && fileType && fileType !== "application/octet-stream" && (
+			!/^image\//i.test(fileType) ||
 			(!this.arg.imageTypes && !LOAD_ALLOWED_TYPES.includes(fileType))
 		)) {
 			return fail(instanceT(this_, "error.file.chooseTypes"), "UNSUPPORTED_TYPE", {
-				fileName: file.name || "",
+				fileName: fileName,
 				fileType: fileType,
 				size: file.size
 			});
 		}
-		const nameExt = getImageExtension(file && file.name);
+		const nameExt = getImageExtension(fileName);
 		const mimeExt = getExtensionByType(fileType);
 		/*扩展名与真实 MIME 只要有一方能识别，就都必须落在最终白名单内，避免改名文件绕过排除列表*/
 		if (this.arg.imageTypes && (
@@ -12898,7 +13097,7 @@ class shearphoto {
 			(mimeExt && !this.arg.imageTypes.includes(mimeExt))
 		)) {
 			return fail(imageTypeDeniedMessage(this.arg.imageTypes, this_), "TYPE_NOT_ALLOWED", {
-				fileName: file.name || "",
+				fileName: fileName,
 				fileType: fileType,
 				allowed: this.arg.imageTypes
 			});
@@ -12915,24 +13114,48 @@ class shearphoto {
 		if (!window.FileReader) {
 			return fail(instanceT(this_, "error.file.localUnsupported"), "READER_UNSUPPORTED");
 		}
-		/*校验通过后才进入真正的载图流程：静默外部导入先隐藏界面，失败时由 fail 统一恢复*/
-		if (silentImport) {
-			silentHidden = true;
-			setInstanceRootVisible(this, false);
-		}
 		/*校验通过后才关闭相册、释放摄像头并占用新令牌：无效文件不影响当前图片、相册、完成层与相机占用；本地结果地址等真正导入新图时由 run 释放*/
 		prepareSourceImport(this);
-		loadToken = nextLoadToken(this);
-		/*强制静态 GIF 的旧动画源等 readSource 成功进入 run 时再统一释放；读取失败则保留当前图片的 GIF 状态*/
+		const loadToken = nextLoadToken(this);
+		const keepGif = fileType === "image/gif" && !forcedSaveType;
+		const sourceFile = fileType === "image/gif" && forcedSaveType ? null : file;
+		/*强制静态 GIF 的旧动画源等读取成功进入 run 时再统一释放；读取失败则保留当前图片的 GIF 状态*/
 		/*HEIC 的 PNG 只作为加载/裁剪基准, 截图输出默认 JPEG; saveImgType 强制时按强制格式; HEIC 解码成功后再写入类型, 避免失败污染当前图片*/
-		if (!(fileType === "image/gif" && !forcedSaveType) && !heic) {
-			this.HTML5.ImagesType = saveImgMime(forcedSaveType, type);
-		}
+		if (!keepGif && !heic) this.HTML5.ImagesType = type;
+
+		/*本地导入统一走 ImageSource: 这里只补充实例、格式与并发令牌*/
+		const startRead = function() {
+			openImageSourceFor(this_, {
+				source: file,
+				mime: fileType,
+				type: type,
+				forcedSaveType: forcedSaveType,
+				keepGif: keepGif,
+				originalBlob: sourceFile,
+				guard: makeLoadGuard(this_, loadToken),
+				success: function(previewUrl) {
+					this_.run(previewUrl, callback, undefined, undefined, tipMuted);
+				},
+				fail: function(reason, detail) {
+					if (reason === "gif") {
+						fail(instanceT(this_, "error.gif.noAnim"), "GIF_UNSUPPORTED");
+					} else if (reason === "read") {
+						fail(instanceT(this_, "error.image.readRetry"), "READ_ERROR");
+					} else if (reason === "convert") {
+						fail(instanceT(this_, "error.heic.convertHint"), "HEIC_DECODE_ERROR", detail);
+					} else {
+						fail(instanceT(this_, "error.image.decode"), "DECODE_ERROR");
+					}
+				}
+			});
+		};
 		if (heic) {
-			if (!tipMuted) tipWithLang(this, "tip.heicConverting", { duration: 0, position: 1, background: TIP_COLORS.wait, hideBar: true, mark: true });
+			showHeicConvertingTip(this, tipMuted);
+			startRead();
+		} else {
+			/*内置“选择图片”与外部 loadFile 共用同一流程：提示入场后再开始读取*/
+			withWaitTip(this_, tipMuted, "tip.loading", 10, startRead);
 		}
-		/*强制静态的 GIF 不保留原始动图作为保存基准，保存统一使用重编码后的首帧静态图*/
-		readSource(file, fileType === "image/gif" && forcedSaveType ? null : file);
 		return true;
 	}
 	on(name, fun) {
@@ -12940,8 +13163,32 @@ class shearphoto {
 		if (isFunction(fun)) {
 			const key = eventKeyOf(name);
 			(this._events[key] || (this._events[key] = [])).push(fun);
-			if (key === EVENT_CROP_CHANGE) this._cropHookActive = true;
+			if (key === EVENT_CROP_CHANGE) syncCropHookActive(this);
 		}
+		return this;
+	}
+	/*解绑事件监听：不传 callback 时移除该事件全部回调，传 callback 时移除对应指针；
+	  约定：本方法直接索引遍历，不使用内嵌闭包或带回调的数组方法*/
+	off(name, callback) {
+		const key = eventKeyOf(name);
+		const events = this._events;
+		const list = events[key];
+		let next;
+		let i;
+		if (!list) return this;
+		if (callback === undefined) {
+			delete events[key];
+		} else {
+			if (!isFunction(callback)) return this;
+			next = [];
+			for (i = 0; i < list.length; i++) {
+				if (list[i] !== callback) next.push(list[i]);
+			}
+			if (next.length === list.length) return this;
+			if (next.length) events[key] = next;
+			else delete events[key];
+		}
+		if (key === EVENT_CROP_CHANGE) syncCropHookActive(this);
 		return this;
 	}
 	emit(name) {
@@ -13025,16 +13272,31 @@ class shearphoto {
 			syncMobileMetrics(arg, widget, false);
 		}
 		/*特效栏宽度变量桌面和移动端都要同步*/
-		syncEffectsWidth(arg, widgetOf(this), false);
+		const widget = widgetOf(this);
+		syncEffectsWidth(arg, widget, false);
+		applyBgStyle(arg);
+		/*isTouch:false 时不限制浏览器触摸手势，各模式统一放开默认 touch-action*/
+		const noTouch = skipTouchEvents(arg);
+		const pointerEvents = noTouch && typeof window.PointerEvent === "function";
+		if (noTouch) widget.style.touchAction = "auto";
 		if (!arg.scope) throw langError("error.init.containerScope");
 		this.arg = arg;
+		setCropBoxVisible(this, false);
+		if (pointerEvents) {
+			const touchGuard = new TouchGuardHandler();
+			this.addEvent(widget, {
+				pointerdown: [touchGuard, { capture: true, passive: false }],
+				click: [touchGuard, { capture: true }]
+			});
+		} else if (noTouch) {
+			createLegacyTouchGuard(widget, this._domEvents);
+		}
 		const autoLoadImg = arg.autoLoadImg;
 		/*option 钩子或提前通过 on 订阅的 cropChange 监听器存在时才启用钩子计算*/
-		const cropListeners = this._events[EVENT_CROP_CHANGE];
-		this._cropHookActive = isFunction(arg.cropChange) || !!(cropListeners && cropListeners.length);
+		syncCropHookActive(this);
 		/*按参数与当前断点同步截框类名（手柄显隐/圆形）与遮罩*/
 		syncCropBoxState(this);
-		applyInstanceCursor(arg, resolveModeCursor(arg));
+		/*未载入图片时不设置手势光标，等进入编辑态后再按 cursor 配置写入*/
 		/*供预览/特效面板切换显示状态时回调，重新计算移动端宽度*/
 		arg._spInstance = this;
 		LIVE_INSTANCES.add(this);
@@ -13043,15 +13305,14 @@ class shearphoto {
 		setStyleIfChanged(arg.Shearbar, "display", "none");
 		applyScopeSize(this, arg.scopeWidth, arg.scopeHeight);
 		const scopeparentNode = arg.scope.parentNode;
-		scopeparentNode.style.width = scopeparentNode.parentNode.style.width = arg.scopeWidth + "px";
+		setLayoutWidth(scopeparentNode, arg.scopeWidth + "px", arg.mobileUI);
+		setLayoutWidth(scopeparentNode.parentNode, arg.scopeWidth + "px", arg.mobileUI);
 		applyCropBorder(arg);
 		/*未生成拉伸手柄时不写入手柄尺寸变量*/
 		if (this._hasStretchHandles !== false) applyCropHandleSize(arg);
 		this._preview.arg = arg;
 		/*工具条拉满整个插件宽度，旋转按钮分列滑条左右*/
-		arg.Shearbar.style.width = "100%";
-		arg.Shearbar.style.marginLeft = "0";
-		arg.Shearbar.style.marginRight = "0";
+		setLayoutWidth(arg.Shearbar, "100%", arg.mobileUI);
 		/*安卓长按图片会弹出“保存图片”菜单并打断拖动，编辑态统一屏蔽截图区右键/长按菜单；
 		  完成界面（桌面端挂在截图区内）保留右键，方便直接另存结果图*/
 		this.addEvent(arg.scope, {
@@ -13063,11 +13324,24 @@ class shearphoto {
 		if (arg.mode === "magnifier") {
 			const handler = new MagnifierHoverHandler(this);
 			this._magnifierHoverHandler = handler;
-			setMagnifierCropVisible(this, false);
 			/*截框仅作放大镜显示层，不拦截鼠标/触摸；触摸事件复用 bindPinch 已绑定的 scope 触摸监听*/
 			arg.form.parentNode.style.pointerEvents = "none";
-			arg.relat.style.touchAction = "none";
-			this.addEvent(arg.relat, { mouseenter: handler, mousemove: handler, mouseleave: handler });
+			/*isTouch:true 时禁止图片区触摸滚动；false 时初始化已统一放开 widget 的 touch-action*/
+			if (!noTouch) arg.relat.style.touchAction = "none";
+			/*isTouch:true 只绑鼠标事件，不引入任何 pointer 判断；触摸由 bindPinch 的 touch 事件单独处理。
+			  isTouch:false 且支持 PointerEvent 时才用 pointer 事件并按 pointerType 排除触摸，避免 iOS 合成 mouse 触发白框*/
+			if (pointerEvents) {
+				this.addEvent(arg.relat, {
+					pointermove: [function(event) {
+						if (!isTouchPointerEvent(event)) handler.pointerMove(event);
+					}, { passive: true }],
+					pointerleave: function(event) {
+						if (!isTouchPointerEvent(event)) handler.pointerLeave(event);
+					}
+				});
+			} else {
+				this.addEvent(arg.relat, { mousemove: handler, mouseleave: handler });
+			}
 			/*窗口失焦、尺寸变化或刷新卸载时复用同一个 handler 隐藏/保存最后指针位置*/
 			this.addEvent(window, { blur: handler, resize: handler, pagehide: handler });
 		}
@@ -13097,7 +13371,11 @@ class shearphoto {
 		fireReady(this, arg);
 		/*语言包必须等插件加载完毕(ready 之后)再请求; ready 内已销毁或自行切换语言时不再用 init 的 lang 反覆盖*/
 		if (!this._destroyed && this._langToken === langTokenBeforeReady) applyInitLang(this, arg);
-		if (autoLoadImg && this._loadToken === 0) this.run(autoLoadImg, undefined, undefined, undefined, autoLoadSilent);
+		if (autoLoadImg && this._loadToken === 0) {
+			if (this.run(autoLoadImg, undefined, undefined, undefined, autoLoadSilent) === false && autoLoadSilent) {
+				setInstanceRootVisible(this, true);
+			}
+		}
 		return this;
 	}
 	/*监听窗口变化，动态切换移动端布局 / 调整编辑区尺寸*/
@@ -13215,7 +13493,7 @@ class shearphoto {
 		effectsSetting = arg.effectsWidth;
 		effectsMax = effectsMaxWidth(containerWidth);
 		/*特效区最大宽度 = 容器宽度 x 0.2: 上限写进 CSS 变量, auto 撑开时也在这里截断, 文字用省略号*/
-		if (widget) setMobileVar(widget, "--shearphoto-effects-max-width", effectsMax > 0 ? effectsMax + "px" : null);
+		if (widget) setWidgetVar(widget, "--shearphoto-effects-max-width", effectsMax > 0 ? effectsMax + "px" : null);
 		if (effectsSetting !== "auto") {
 			arg._spEffectsWidth = clampEffectsWidth(resolveScopeValue(effectsSetting, containerWidth), containerWidth);
 		}
@@ -13317,11 +13595,12 @@ class shearphoto {
 			/*跨断点重建预览 DOM 时，上一轮在真正重排前就 return 了：
 			   截图区 DOM 可能还停在上一个断点的尺寸，这里按最终尺寸补一次同步*/
 			let resized = false;
+			const selectBoxWidth = arg.mobileUI ? "" : size.width + "px";
 			/*选择器尺寸也要和截框一起同步：编辑态收窄后完成界面恢复初始尺寸，再次回到选图界面时
 			  若只判断截图区样式, 隐藏期间残留旧宽度的选择器会跳过 resizeLayout, 导致选图按钮居中偏移*/
 			if (arg.scope.style.width !== size.width + "px" ||
 				arg.scope.style.height !== size.height + "px" ||
-				(arg.SelectBox && (arg.SelectBox.style.width !== size.width + "px" ||
+				(arg.SelectBox && (arg.SelectBox.style.width !== selectBoxWidth ||
 					arg.SelectBox.style.height !== size.height + "px"))) {
 				this.resizeLayout();
 				resized = true;
@@ -13643,6 +13922,7 @@ class shearphoto {
 		zoom.run({
 			to: [Draggable],
 			form: Draggable,
+			isTouch: this_.arg.isTouch,
 			MoveWidth: zoom.ReckonWH.W,
 			MoveHeight: zoom.ReckonWH.H,
 			center: 1,
@@ -13691,16 +13971,11 @@ class shearphoto {
 		const state = this.pinchState,
 			wasActive = !!(state && state.active);
 		if (state) {
-			state.active = false;
 			state.magnifierTouch = false;
-			cancelFrameRef(state, "raf");
-			state.last = null;
+			if (state.batch) state.batch.cancel();
 		}
+		deactivatePinch(this, state);
 		if (this._magnifierHoverHandler) this._magnifierHoverHandler.hide();
-		this.pinchActive = false;
-		if (this.MoveDiv) {
-			this.MoveDiv.pinchActive = false;
-		}
 		/*手势被外部中断（旋转、重置、销毁）时也要解除页面手势锁，避免页面永久不能滚动*/
 		if (wasActive) unlockPageGesture();
 	}
@@ -13709,47 +13984,30 @@ class shearphoto {
 			arg = this.arg,
 			scope = arg.scope,
 			magnifier = arg.mode === "magnifier",
-			state = this.pinchState = magnifier ? {
-				active: false,
-				raf: 0,
-				last: null,
-				magnifierTouch: false
-			} : {
-				active: false,
-				dist: 0,
-				w: 0,
-				h: 0,
-				cx: 0,
-				cy: 0,
-				min: 0,
-				max: 0,
-				raf: 0,
-				last: null,
-				p0: { clientX: 0, clientY: 0 },
-				p1: { clientX: 0, clientY: 0 },
-				magnifierTouch: false
-			};
+			state = this.pinchState = { active: false, magnifierTouch: false };
 		if (!magnifier) {
-			/*坐标对象与数组全程复用，避免高刷屏每个 touchmove 分配小对象*/
-			state.lastArr = [state.p0, state.p1];
+			state.invDist = state.w = state.h = state.cx = state.cy = state.min = state.max = 0;
+			state.p0 = { clientX: 0, clientY: 0 };
+			state.p1 = { clientX: 0, clientY: 0 };
 		}
-		if (!scope || !scope.addEventListener) return;
-		function distance(touches) {
-			const dx = touches[0].clientX - touches[1].clientX,
-				dy = touches[0].clientY - touches[1].clientY;
-			return Math.sqrt(dx * dx + dy * dy) || 1;
+		/*isTouch:false 时无需创建触摸/手势处理器，所有触摸监听由绑定层统一跳过*/
+		if (skipTouchEvents(arg)) return;
+		if (!magnifier) {
+			/*坐标对象与数组全程复用，避免高刷屏每个 touchmove 分配小对象；按帧合并复用统一 FrameBatcher*/
+			state.lastArr = [state.p0, state.p1];
+			state.batch = new FrameBatcher();
+			state.batch.applyFrame = apply;
 		}
 		function start(e) {
 			const touches = e.touches;
 			if (magnifier) {
 				/*只接管落在图片区内的单指触摸；多指出现时隐藏放大镜，不进入捏合事件逻辑*/
-				if (touches.length === 1 && arg.relat.contains(e.target)) {
+				if (touches.length === 1 && this_.arg.relat.contains(e.target)) {
 					state.magnifierTouch = true;
 					this_._magnifierHoverHandler.handleEvent(e);
-					return;
-				}
-				if (touches.length > 1) {
-					this_._magnifierHoverHandler.hide();
+				} else if (this_._magnifierHoverHandler._inside) {
+					/*单指落在图外或多指落下：只要放大镜仍处于激活态就收起并通知离开*/
+					this_._magnifierHoverHandler.hide(e);
 				}
 				return;
 			}
@@ -13757,79 +14015,85 @@ class shearphoto {
 			if (this_._saving) return;
 			/*移动端关闭双指缩放后，不启动捏合手势，也不抢占页面触摸*/
 			if (this_.arg.mobilePinch === false && this_.arg.mobileUI) return;
-			if (!this_.formAllW || !touches || touches.length !== 2) return;
+			/*缩放进行中额外落下的手指一并拦截默认行为，避免页面跟着滚动或缩放*/
+			if (this_.pinchActive) {
+				preventDefaultEvent(e);
+				return;
+			}
+			/*两指都必须起始于截图区内，避免一指在页面外时误触发缩放*/
+			if (!this_.formAllW || touches.length !== 2 ||
+				!scope.contains(touches[0].target) || !scope.contains(touches[1].target)) return;
 			preventDefaultEvent(e);
 			e.stopPropagation && e.stopPropagation();
 			/*双指开始前先结算上一路拖动还没执行的最后一帧，避免尺寸回跳*/
 			if (this_.DomMoveEve) this_.DomMoveEve.flush();
 			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) this_.MoveDiv.DomMoveEve.flush();
 			/*补帧可能触发 cropChange 钩子销毁或重置实例，重新确认仍处于可缩放编辑态*/
-			if (!this_.arg || this_._destroyed || !this_.formAllW) return;
+			if (this_._destroyed || !this_.formAllW) return;
 			/*取消上一轮尚未执行的帧，避免旧坐标覆盖本轮手势*/
-			cancelFrameRef(state, "raf");
-			state.last = null;
+			state.batch.cancel();
 			this_.pinchActive = true;
 			if (this_.MoveDiv) this_.MoveDiv.pinchActive = true;
 			state.active = true;
 			lockPageGesture();
-			state.dist = distance(touches);
+			state.invDist = 1 / pinchDistance(touches);
 			state.w = this_.formAllW;
 			state.h = this_.formAllH;
 			state.cx = this_.formLeft + state.w / 2;
 			state.cy = this_.formTop + state.h / 2;
-			state.min = Math.max(this_.min / state.w, this_.min / state.h);
-			/*最大不超过整张图片；靠近边缘时由 L/T 约束自动向图片内部扩展*/
-			state.max = Math.min(this_.relatW / state.w, this_.relatH / state.h);
-			if (!(state.max > state.min)) state.max = state.min;
-		}
-		function apply(touches) {
-			if (this_._destroyed) return;
-			const ratio = this_.arg.proportional[0];
+			const minSize = this_.min;
 			const maxW = this_.relatW;
 			const maxH = this_.relatH;
-			const minW = this_.min < maxW ? this_.min : maxW;
-			const minH = this_.min < maxH ? this_.min : maxH;
-			let loH;
-			let hiH;
-			let scale = distance(touches) / state.dist;
-			let iW;
-			let iH;
-			let L;
-			let T;
-			scale < state.min && (scale = state.min);
-			scale > state.max && (scale = state.max);
-			iW = Math.round(state.w * scale);
-			iH = Math.round(state.h * scale);
+			const minW = minSize < maxW ? minSize : maxW;
+			const minH = minSize < maxH ? minSize : maxH;
+			const ratio = this_.arg.proportional[0];
+			state.min = Math.max(minSize / state.w, minSize / state.h);
+			/*最大不超过整张图片；靠近边缘时由 L/T 约束自动向图片内部扩展*/
+			state.max = Math.max(Math.min(maxW / state.w, maxH / state.h), state.min);
+			/*比例、最小/最大边界在整个手势期间不变，开始时快照供每帧复用，避免重复读配置和算整数区间*/
+			state.ratio = ratio;
+			state.maxW = maxW;
+			state.maxH = maxH;
+			state.minW = minW;
+			state.minH = minH;
 			if (ratio) {
-				/*按比例计算可用的整数高度区间，避免最小/最大尺寸把宽高比拉坏*/
-				loH = Math.max(minH, Math.ceil(minW / ratio));
-				hiH = Math.min(maxH, Math.floor(maxW / ratio));
-				if (loH > hiH) {
-					loH = Math.min(hiH, minH);
-				}
-				iH = clampRange(Math.round(iH), loH, hiH);
+				let loH = Math.max(minH, Math.ceil(minW / ratio));
+				const hiH = Math.min(maxH, Math.floor(maxW / ratio));
+				if (loH > hiH) loH = Math.min(hiH, minH);
+				state.loH = loH;
+				state.hiH = hiH;
+				const fitH = Math.max(1, Math.floor(minW / ratio));
+				state.fitW = Math.round(fitH * ratio);
+				state.fitH = Math.min(fitH, maxH);
+			}
+		}
+		function apply(touches) {
+			if (!state.active) return;
+			const ratio = state.ratio;
+			const maxW = state.maxW;
+			const maxH = state.maxH;
+			const minW = state.minW;
+			const scale = clampRange(pinchDistance(touches) * state.invDist, state.min, state.max);
+			let iW = Math.round(state.w * scale);
+			let iH = Math.round(state.h * scale);
+			if (ratio) {
+				/*高度可用区间已按手势快照预计算，每帧只做夹紧与比例取整*/
+				iH = clampRange(iH, state.loH, state.hiH);
 				iW = Math.round(iH * ratio);
-				if (iW > maxW) {
-					iH = Math.max(1, Math.floor(maxW / ratio));
-					iW = Math.round(iH * ratio);
-				} else if (iW < minW) {
-					iW = minW;
-					iH = Math.max(1, Math.floor(iW / ratio));
-					iW = Math.round(iH * ratio);
+				if (iW < minW) {
+					iW = state.fitW;
+					iH = state.fitH;
 				}
 			} else {
 				iW = clampRange(iW, minW, maxW);
-				iH = clampRange(iH, minH, maxH);
+				iH = clampRange(iH, state.minH, maxH);
 			}
-			/*兜底：四舍五入后仍不能超出图片*/
-			iW > maxW && (iW = maxW);
-			iH > maxH && (iH = maxH);
-			/*位置保留亚像素：尺寸取整后中心可能落在 .5px，四舍五入会让连续双指缩放每次偏移 0.5px*/
-			L = state.cx - iW / 2;
-			T = state.cy - iH / 2;
-			L = clampRange(L, 0, maxW - iW);
-			T = clampRange(T, 0, maxH - iH);
 			this_._cropRestore = false;
+			/*中心与最大边界未变时，尺寸相同则位置必然相同，直接跳过位置计算与 DOM 写入*/
+			if (iW === this_.formAllW && iH === this_.formAllH) return;
+			/*位置保留亚像素：尺寸取整后中心可能落在 .5px，四舍五入会让连续双指缩放每次偏移 0.5px*/
+			const L = clampRange(state.cx - iW / 2, 0, maxW - iW);
+			const T = clampRange(state.cy - iH / 2, 0, maxH - iH);
 			setCropFrameSize(this_, iW, iH, false);
 			/*尺寸加在小图上，位置移动外层的截框容器，和拉伸手柄的布局方式保持一致*/
 			setFormPosition(this_, L, T);
@@ -13839,70 +14103,55 @@ class shearphoto {
 		}
 		function move(e) {
 			const touches = e.touches;
-			if (magnifier) {
-				if (state.magnifierTouch) {
-					if (touches.length === 1) this_._magnifierHoverHandler.handleEvent(e);
-					else this_._magnifierHoverHandler.hide();
-				}
-				return;
-			}
-			if (!state.active || !touches || touches.length !== 2) {
-				/*单指拖动/拉伸时, 部分 WebView 会把 document 级 touchmove 当 passive,
-				  这里在 scope 上再兜底阻止一次页面滚动*/
-				if (touches && touches.length === 1 &&
-					(this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve))) {
+			if (!state.active || touches.length !== 2) {
+				/*缩放进行中触点数量异常时也阻止页面滚动；单指拖动/拉伸时,
+				  部分 WebView 会把 document 级 touchmove 当 passive，这里在 scope 上再兜底阻止一次页面滚动*/
+				if (state.active || (touches.length === 1 &&
+					(this_.DomMoveEve || (this_.MoveDiv && this_.MoveDiv.DomMoveEve)))) {
 					preventDefaultEvent(e);
 				}
 				return;
 			}
 			preventDefaultEvent(e);
 			/*只记录最新坐标, 每帧最多更新一次 DOM, 降低高刷屏上的重排次数*/
-			state.p0.clientX = touches[0].clientX;
-			state.p0.clientY = touches[0].clientY;
-			state.p1.clientX = touches[1].clientX;
-			state.p1.clientY = touches[1].clientY;
-			state.last = state.lastArr;
-			if (state.raf) return;
-			if (!requestFrame) {
-				apply(state.last);
-				state.last = null;
-				return;
-			}
-			state.raf = requestFrame(frame);
+			const t0 = touches[0],
+				t1 = touches[1];
+			state.p0.clientX = t0.clientX;
+			state.p0.clientY = t0.clientY;
+			state.p1.clientX = t1.clientX;
+			state.p1.clientY = t1.clientY;
+			state.batch.enqueue(state.lastArr);
 		}
-		function frame() {
-			state.raf = 0;
-			const touches = state.last;
-			state.last = null;
-			if (state.active && touches) apply(touches);
+		function moveMagnifier(e) {
+			if (!state.magnifierTouch) return;
+			if (e.touches.length === 1) this_._magnifierHoverHandler.handleEvent(e);
+			else this_._magnifierHoverHandler.hide(e);
 		}
 		function end(e) {
 			if (magnifier) {
-				if (state.magnifierTouch) this_._magnifierHoverHandler.hide();
+				if (state.magnifierTouch) this_._magnifierHoverHandler.hide(e);
 				return;
 			}
-			/*手指离开前把最后一帧坐标补上，避免松手时停在上一帧*/
-			cancelFrameRef(state, "raf");
-			if (state.last && state.active) {
-				apply(state.last);
-				state.last = null;
+			/*手指离开前把最后一帧坐标补上，避免松手时停在上一帧；非活动态由 apply 统一拦截*/
+			try {
+				state.batch.flush();
+			} finally {
+				/*touchcancel 必须无条件结束缩放；touchend 还有多指残留时继续当前手势*/
+				if (state.active && (e.type === "touchcancel" || e.touches.length <= 1)) {
+					deactivatePinch(this_, state);
+					unlockPageGesture();
+					/*DomUp 内部已经触发过 UpFun, 这里只补没有拖动时的结束回调, 避免重复触发*/
+					const drag = this_.DomMoveEve;
+					if (drag) finishDrag(this_);
+					if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) finishDrag(this_.MoveDiv);
+					if (!drag && this_.arg && isFunction(this_.arg.UpFun)) this_.arg.UpFun();
+				}
 			}
-			if (!state.active) return;
-			if (e.touches && e.touches.length > 1) return;
-			state.active = false;
-			this_.pinchActive = false;
-			if (this_.MoveDiv) this_.MoveDiv.pinchActive = false;
-			unlockPageGesture();
-			/*DomUp 内部已经触发过 UpFun, 这里只补没有拖动时的结束回调, 避免重复触发*/
-			const hadDrag = !!this_.DomMoveEve;
-			if (this_.DomMoveEve) finishDrag(this_);
-			if (this_.MoveDiv && this_.MoveDiv.DomMoveEve) finishDrag(this_.MoveDiv);
-			if (!hadDrag && this_.arg && isFunction(this_.arg.UpFun)) this_.arg.UpFun();
 		}
 		/*触摸开始必须捕获且非被动, touchmove 必须 passive:false, 否则 iOS 会忽略 preventDefault*/
 		const touchEvents = {
 			touchstart: [start, { capture: true, passive: false }],
-			touchmove: [move, { passive: false }],
+			touchmove: [magnifier ? moveMagnifier : move, { passive: false }],
 			touchend: end,
 			touchcancel: end
 		};
@@ -13915,7 +14164,7 @@ class shearphoto {
 		this_.addEvent(scope, touchEvents);
 	}
 	addEvent(obj, evetype, fun, options) {
-		on(obj, evetype, fun, options, this._domEvents);
+		on(obj, evetype, fun, options, this._domEvents, skipTouchEvents(this.arg));
 	}
 	delEvent(obj, evetype, fun, options) {
 		off(obj, evetype, fun, options, this._domEvents);
@@ -13953,13 +14202,12 @@ class shearphoto {
 	}
 	defaultShear() {
 		this.cancelPinch();
-		/*换图/重载前关闭单图遮罩并清空图片，避免选图界面沿用编辑态样式*/
+		/*换图/重载前关闭单图遮罩，避免选图界面沿用编辑态样式*/
 		setCropMaskActive(this, false);
 		/*换图/重载前清掉上一轮特效忙状态，避免特效栏一直处于不可点击*/
 		setEffectBusy(this, false);
 		setStyleIfChanged(this.arg.Shearbar, "display", "none");
 		releaseCropDrag(this);
-		this.arg.ImgMain.style.cssText = "";
 		this.arg = this.formW = this.formH = this.formAllW = this.formAllH = this.formParent = this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = this.BoxW = this.BoxH = this.cropBorder = this.Mdouble = this.ImgScales = this.min = this.formLeft = this.formTop = this.relatL = this.relatT = this.relatW = this.relatH = this.saveL = this.ImgOWidth = this.ImgOHeight = this.saveT = this.HTML5.lock = false;
 		this.rotate = this.ImgMainT = this.ImgDomT = this.ImgMainL = this.ImgDomL = 0;
 		resetPreviewCaches(this._preview);
@@ -14089,6 +14337,7 @@ class shearphoto {
 			}
 			if (options.show !== undefined) config.show = options.show !== false;
 		}
+		const hadSourceEntry = !!arg._hasSourceEntry;
 		list = !hasList ? arg.album : (append ? arg.album.concat(config.list) : config.list);
 		dom.albumList.innerHTML = buildAlbumMarkup(list, items);
 		/*过滤无效项后以实际渲染的列表为准，追加导入直接基于它*/
@@ -14102,6 +14351,9 @@ class shearphoto {
 		/*覆盖导入回到列表顶部；追加导入保留当前滚动位置*/
 		if (!append) dom.albumList.scrollTop = 0;
 		syncAlbumEntry(this);
+		/*初始化时没有可用入口，运行中导入后出现了入口且仍停留在选图界面，补弹初始选图提示*/
+		if (!hadSourceEntry && arg._hasSourceEntry && arg.SelectBox.style.visibility !== "hidden" &&
+			this.dom.root && this.dom.root.style.visibility !== "hidden") showSourceTip(this);
 		if (items.length) refreshAlbumView(this);
 		return true;
 	}
@@ -14134,7 +14386,7 @@ class shearphoto {
 		if (opt.editing) {
 			releaseEffectCache(this);
 			nextMainEffectToken(html5);
-			if (this.arg && this.arg.ImgMain) this.arg.ImgMain.src = BLANK_IMAGE;
+			if (this.arg && this.arg.ImgMain) replaceMainImageSource(this.arg, BLANK_IMAGE);
 		}
 		if (opt.editing || opt.fields || opt.fail) {
 			html5.previewPackage = false;
@@ -14147,13 +14399,11 @@ class shearphoto {
 			this._freezeGifFirstFrame = false;
 			resetCropHookState(this);
 		}
-		if (opt.image || opt.fail) html5.Images = false;
+		if (opt.image || opt.fail) replaceLoaderImage(html5, false);
 		if (opt.fail) this.runImgUrl = false;
 		/*图片、原图/GIF 或源地址释放后同步清空外部预览图片，容器与预览壳保留；未创建或已删除时跳过*/
-		if (this._extViewCount > 0 && (opt.fields || opt.fail || opt.image || opt.editing || opt.gif || opt.blob || opt.origin)) {
-			for (let i = 0; i < this._extPreviews.length; i++) {
-				if (this._extPreviews[i].view) clearExternalPreviewImage(this._extPreviews[i]);
-			}
+		if (opt.fields || opt.fail || opt.image || opt.editing || opt.gif || opt.blob || opt.origin) {
+			clearExternalPreviewImages(this);
 		}
 		if (opt.drag) {
 			this.cancelPinch();
@@ -14184,7 +14434,8 @@ class shearphoto {
 		const tipMuted = resolveTipMuted(this, tipMutedOverride);
 		/*已在初始界面时只做清理，不再重复弹出选图提示；载图中止时提示要恢复成选图提示*/
 		const initialNoImage = !this.artworkW || !this.artworkH;
-		const loadingTip = pendingTipKey(this) === "tip.creating";
+		const tipKey = pendingTipKey(this);
+		const loadingTip = tipKey !== "tip.chooseSource" && !!PENDING_TIP_KEYS[tipKey];
 		/*重置前先记下容器宽度: close_/reset 会按旧 scopeWidth 收窄节点,
 		  自适应宽度的外部容器会跟着变窄，之后再取宽就回不到初始尺寸；
 		  百分比/auto 宽度取稳定布局宽度，不受组件收窄影响*/
@@ -14195,9 +14446,7 @@ class shearphoto {
 		this.ResponsiveLayout(containerWidth);
 		/*GIF/特效缓存已随 reset 清理释放; Worker 线程与已加载依赖保留, 同页下次选图点特效直接复用*/
 		/*外部直接调用 again() 时同步回到选图提示；初始界面调用且未在载图中止时不重复提示*/
-		if (!tipMuted && (!initialNoImage || loadingTip) && this.arg.scope && this.arg.scope.children) {
-			showSourceTip(this);
-		}
+		if (!tipMuted && (!initialNoImage || loadingTip)) showSourceTip(this);
 	}
 	/*呼起插件原有的顶部提示（初始化提示所在位置），不修改用户容器*/
 	showTip(text, options) {
@@ -14329,6 +14578,7 @@ class shearphoto {
 		this.releaseMemory({ drag: true });
 		resetCropRuntimeState(this);
 		hideAlbum(this);
+		setCropBoxVisible(this, false);
 		this.arg.SelectBox.style.visibility = "visible";
 		setInstanceRootVisible(this, true);
 		setStyleIfChanged(this.arg.Shearbar, "display", "none");
@@ -14343,7 +14593,8 @@ class shearphoto {
 		this.ImgWidth = this.ImgHeight = this.artworkW = this.artworkH = false;
 		/*截图区 class 与尺寸都变了，实际渲染尺寸缓存一并失效*/
 		invalidateScopeCache(this);
-		this.arg.ImgMain.src = BLANK_IMAGE;
+		/*重选/失败返回后清理主图，避免残留样式影响下次布局*/
+		replaceMainImageSource(this.arg, BLANK_IMAGE);
 	}
 	/*销毁实例：供 Vue 等组件卸载时调用*/
 	destroy() {
@@ -14425,10 +14676,11 @@ class shearphoto {
 		/*释放大图、选择器、拖拽组件和业务回调对 DOM 的引用*/
 		this.runImgUrl = false;
 		this._previewBase = false;
-		resetCropRuntimeState(this);
 		this._cropHookActive = false;
 		this._cropNotifying = false;
 		this._cropNotifyPending = false;
+		this._cropHookClearPending = false;
+		resetCropRuntimeState(this, true);
 		invalidateScopeCache(this);
 		this._updateAlbumScroll = false;
 		if (this.up && isFunction(this.up.destroy)) this.up.destroy();
@@ -14542,7 +14794,7 @@ class shearphoto {
 		/*beginSaving 会结束拖动并触发 UpFun 等外部回调：回调里取消保存/重置/销毁后不得再提示或排帧*/
 		if (saveToken !== this._saveToken) return;
 		/*保存中工具栏保持可见，只禁用插件内交互；成功后由 finishSaveSuccess 隐藏*/
-		if (!tipMuted) tipWithLang(this, "tip.processing", { duration: 0, position: 1, background: TIP_COLORS.wait, mark: true });
+		tipWithLang(this, "tip.processing", { duration: 0, position: 1, background: TIP_COLORS.wait, mark: true }, tipMuted);
 		const startSave = function() {
 			executeSave(this_, saveToken, postArgs, saveUrl, tipMuted);
 		};
@@ -15119,8 +15371,10 @@ class MoveDiv {
 		this.et();
 	}
 }
-/*事件监听直接复用公共实现，不再多包一层转发方法*/
-MoveDiv.prototype.addEvent = on;
+/*拖动组件沿用公共事件工具，并跟随所属实例的 isTouch 开关过滤触摸监听*/
+MoveDiv.prototype.addEvent = function(obj, evetype, fun, options) {
+	return on(obj, evetype, fun, options, null, skipTouchEvents(this.arg));
+};
 MoveDiv.prototype.delEvent = off;
 window.shearphoto.MoveDiv = MoveDiv;
 
@@ -15369,8 +15623,7 @@ class frameUpImg {
 	  强制输出格式与 GIF/HEIC 处理只保留一处入口，避免两套加载逻辑产生行为差异*/
 	Upsubmit(upfile) {
 		let file;
-		let instance = this.options.instance;
-		let self;
+		const instance = this.options.instance;
 		try {
 			file = upfile && upfile.files && upfile.files[0];
 			if (!file) {
@@ -15381,13 +15634,8 @@ class frameUpImg {
 				this._reportError(instance, "error.image.formatUnsupported");
 				return;
 			}
-			self = this;
-			const load = function() {
-				self.DelCreateUpfile();
-				callUiApi(instance, instance.loadFile, file);
-			};
-			if (isFunction(this.options.preced)) this.options.preced(load);
-			else load();
+			this.DelCreateUpfile();
+			callUiApi(instance, instance.loadFile, file);
 		} catch (e) {
 			this._reportError(instance, "error.image.notImage");
 		}
@@ -15543,10 +15791,6 @@ class Camera {
 		video.setAttribute("muted", "");
 		video.setAttribute("playsinline", "");
 		video.setAttribute("webkit-playsinline", "");
-		video.style.width = "100%";
-		video.style.height = "100%";
-		video.style.objectFit = "contain";
-		video.style.background = "#000";
 		this.container.appendChild(video);
 		this.video = video;
 		requestCameraStream(this.options, this.facingMode).then(function(stream) {

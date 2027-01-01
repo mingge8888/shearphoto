@@ -2,32 +2,80 @@
  * ║  手动设置项  SETTINGS                                                               ║
  * ║                                                                                    ║
  * ║  端口、接口路径、静态资源目录、各后端运行目录都只改这里；npm 包相关设置在                     ║
- * ║  npmConfig.js，构建钩子在 hookConfig.js（都自动合并进 SETTINGS）。                     ║
+ * ║  packageConfig.js，构建钩子在 hookConfig.js（都自动合并进 SETTINGS）。                     ║
  * ║  vite.config.js 与 vite_config/tools/ 下的启动脚本（npm run dev / *-dev / stop）共用这一份。║
  * ║  本文件只放数据、不 import 构建依赖：vite_config/tools/ 读端口时不必加载 Vite 配置。   ║
  * ║------------------------------------------------------------                   ║
- * ║   Vite 运行目录为 apps/shearphoto-vue（配置文件在仓库根目录 vite_config/ 下），      ║
+ * ║   Vite 运行目录由下方 profileConf 的 vue / react 配置决定，                         ║
+ * ║     配置文件在仓库根目录 vite_config/ 下，                                      ║
  * ║    所以http://127.0.0.1:9527/public/img/avatar.png 默认能打开                       ║     
  * ╚═══════════════════════════════════════════════════════════════════════════════════╝ */
-import { NPM_CONFIG } from "./npmConfig.js";
+import { PACKAGE_CONFIG } from "./packageConfig.js";
 import { HOOK_CONFIG } from "./hookConfig.js";
 const API_PATH = "/api/shearphoto";
 export const SETTINGS = {
 	/*主路径基准 MAIN_PATH（相对 vite_config 目录或绝对路径），默认 "../" 即项目根目录。
-	  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
+	  profileConf、backendLang、urlMap、copyPaths、imageCacheDir 以及 npm 包相关物理路径
 	  全部以它为参照物解析；换基准目录只改这一处*/
 	MAIN_PATH: "../",
 
-	/*前端 Vue 脚手架目录（相对 MAIN_PATH）：npm run dev / build 都在这个目录里跑 Vite*/
-	frontendDir: "apps/shearphoto-vue",
+	/*前端演示站配置（路径相对 MAIN_PATH）：按项目名配置，profileTarget 决定当前使用哪一个。
+	  pash = 前端工程目录；
+	  framework = 框架类型："vue" / "react" / "none"（none 不加载框架插件，适合纯 HTML/JS）；
+	  hasPackage = 是否关联 ShearPhoto npm 包；false 时无需填写下面包相关字段，也不会构建/校验/映射包；
+	  packageEntry = 包源码入口，packageDistFile = 包构建产物文件名；
+	  npmEntrySpec = node_modules 包入口（回退路径由 dist/ + packageDistFile 推导）；
+	  optimizeDeps / dedupe = 该框架的 Vite 依赖预构建与去重列表（可省略，默认空数组）。
 
-	/*前端开发服务器（npm run dev）：host 是监听地址（0.0.0.0 = 所有网卡）；
-	  strictPort 为 true 时端口被占用直接报错，不会自动换一个端口*/
-	frontend: { host: "0.0.0.0", port: 9527, strictPort: true },
+	  新增项目：在 profileConf 里加一项，再把 profileTarget 改成项目名即可。
+	  1) 不关联 npm 包项目（纯 HTML/JS 或普通前端项目）示例：
+	     demo: {
+	         pash: "apps/demo",
+	         framework: "none", // 普通前端项目按实际填 "vue" / "react"；纯 HTML/JS 填 "none"
+	         hasPackage: false
+	     }
+	     包相关字段（packageEntry / packageDistFile / npmEntrySpec）不用填；
+	     项目如果用到框架依赖，再按需补 optimizeDeps / dedupe。
+	  2) 关联 npm 包项目：复制上面 vue 或 react 整项，改 pash、framework、packageEntry、
+	     packageDistFile、npmEntrySpec，保持 hasPackage: true，并按需调整 optimizeDeps / dedupe。
+	  3) 每个项目自己的 package.json 仍需手动准备；项目放在 apps/ 下会被根 package.json
+	     的 workspaces（apps/*）自动包含，放到其它目录时要手动把目录加入根 package.json 的 workspaces。*/
+	profileConf: {
+		vue: {
+			pash: "apps/shearphoto-vue", //前端工程目录（相对 MAIN_PATH）
+			framework: "vue", //框架插件类型："vue" / "react" / "none"
+			hasPackage: true, //是否关联 ShearPhoto npm 包；false 时跳过包构建、校验、别名和资源映射
+			isGet_Node_modules: false, //包来源：true=node_modules 里的 shearphoto-npm 正式包；false=项目内 packages/shearphoto（dev 源码热更新，build/dist 用包产物）
+			packageEntry: "packages/shearphoto/src/vue.js", //包源码入口（本项目 isGet_Node_modules=false 时使用）
+			packageDistFile: "shearphoto.vue.js", //包构建产物文件名（build / dist 时从 packageDist 目录读取）
+			npmEntrySpec: "shearphoto-npm", //node_modules 中 npm 包入口（解析失败时回退 dist/<packageDistFile>）
+			optimizeDeps: ["vue"], //Vite 开发期预构建依赖（noDiscovery 已关闭，只认这里显式列出的依赖）
+			dedupe: ["vue"] //Vite 去重依赖，避免框架运行时被打包出多份
+		},
+		react: {
+			pash: "apps/shearphoto-react", //前端工程目录（相对 MAIN_PATH）
+			framework: "react", //框架插件类型："vue" / "react" / "none"
+			hasPackage: true, //是否关联 ShearPhoto npm 包；false 时跳过包构建、校验、别名和资源映射
+			isGet_Node_modules: false, //包来源：true=node_modules 里的 shearphoto-npm 正式包；false=项目内 packages/shearphoto（dev 源码热更新，build/dist 用包产物）
+			packageEntry: "packages/shearphoto/src/react.js", //包源码入口（本项目 isGet_Node_modules=false 时使用）
+			packageDistFile: "shearphoto.react.js", //包构建产物文件名（build / dist 时从 packageDist 目录读取）
+			npmEntrySpec: "shearphoto-npm/react", //node_modules 中 npm 包入口（解析失败时回退 dist/<packageDistFile>）
+			optimizeDeps: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"], //Vite 开发期预构建依赖
+			dedupe: ["react", "react-dom"] //Vite 去重依赖，避免 React 运行时被打包出多份
+		}
+	},
 
-	/*前端生产预览服务器（npm run dist / npm run preview）：提供 apps/shearphoto-vue/dist 的构建产物；
-	  strictPort 同样为 true：9528 被旧进程占着时直接报错，不会悄悄换端口让人以为卡在旧页面上*/
-	preview: { host: "0.0.0.0", port: 9528, strictPort: true },
+	/*演示项目目标：profileConf 中的项目名，例如 "vue" / "react"（默认 vue）；
+	  同时决定 npm run build 的构建对象，以及 npm run dev / dist / preview 启动和展示的前端项目*/
+	profileTarget: "react",
+
+	/*前端开发服务器（npm run dev）：所有演示项目共用 9527，由 profileTarget 决定当前启动哪一个；
+	  host 是监听地址（0.0.0.0 = 所有网卡），strictPort 为 true 时端口被占用直接报错，不会自动换端口*/
+	profileDev: { host: "0.0.0.0", port: 9527, strictPort: true },
+
+	/*前端生产预览服务器（npm run dist / npm run preview）：所有演示项目共用 9528；
+	  strictPort 同样为 true：端口被旧进程占着时直接报错，不会悄悄换端口让人以为卡在旧页面上*/
+	profileDist: { host: "0.0.0.0", port: 9528, strictPort: true },
 
 	/*构建产物资源前缀（Vite base）："./" = 相对路径，dist 放到任意子目录都能加载 js/css/favicon；
 	  "/" = 站点根目录。dev 始终按 "/" 处理，不受这里影响*/
@@ -38,7 +86,7 @@ export const SETTINGS = {
 	cssCodeSplit: false,
 
 	/*构建产物目录（相对 dist 产物根）：JS / CSS / 图片与运行时插件目录名；
-	  pluginName 需与 npmConfig.js 的 pluginPath 目录名保持一致*/
+	  pluginName 需与 packageConfig.js 的 pluginPath 目录名保持一致*/
 	jsDir: "static/js",
 	cssDir: "static/css",
 	imageDir: "static/images",
@@ -57,7 +105,7 @@ export const SETTINGS = {
 		/*默认统一接口地址：Vite 代理按它转发到后端（后端可在 backendLang.<后端>.viteProxyPash 单独覆盖）；
 		  viteProxyPash 可写字符串或数组，不配置时不注册默认接口代理，只保留 viteProxy 的代理映射；
 		  isProxy 设为 false 时 Vite 端不做任何代理：viteProxyPash 与 viteProxy 全部无效（都不注册）；
-		  四份演示页的 uploadUrl 也固定写这个路径，修改这里时要同步改 index.html、index-vue.html、index-module.html 与 apps/shearphoto-vue/src/views/index.vue*/
+		  四份演示页的 uploadUrl 也固定写这个路径，修改这里时要同步改 index.html、index-vue.html、index-module.html、apps/shearphoto-vue/src/views/index.vue 与 apps/shearphoto-react/src/views/index.jsx*/
 		viteProxyPash: API_PATH,
 		isProxy: true
 	},
@@ -131,9 +179,9 @@ export const SETTINGS = {
 		}
 	},
 
-	/*npm 包相关设置（核心脚本 / 样式 / 插件地址、包源码与产物目录）统一在 npmConfig.js，
+	/*npm 包相关设置（核心脚本 / 样式 / 插件地址、包源码与产物目录）统一在 packageConfig.js，
 	  这里合并进 SETTINGS，vite.config.js 与 vite_config/tools/ 继续通过 SETTINGS 读取*/
-	...NPM_CONFIG,
+	...PACKAGE_CONFIG,
 
 	/*构建复制：从 from（相对 MAIN_PATH 的目录或单个文件）复制到产物根目录下的 to。
 	  单条、{ from, to, isZip } 或数组均可；目录把内容复制到 to 目录，单个文件复制为 to 文件，
@@ -149,7 +197,7 @@ export const SETTINGS = {
 		 { from: "./README.md", to: "README.md" }
 	],
 
-	/*路径别名（键是相对前端目录 frontendDir 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
+	/*路径别名（键是相对当前框架演示目录 profileConf.<vue|react>.pash 的目录，值是别名）：模板 / 脚本里写 "<别名>/<文件>" 就能引用，
 	  dev 与构建都按这一份解析，不用再写 ../../ 这种相对路径。
 	  例：public/img/avatar.png → @img/avatar.png，构建后是 dist/static/images/avatar-<hash>.png；
 	      src/views/index.vue → @/views/index.vue*/
@@ -160,7 +208,7 @@ export const SETTINGS = {
 	/*构建时图片压缩缓存目录（相对 MAIN_PATH）：默认在 node_modules 下，想集中管理可以改到 runtime/ 里*/
 	imageCacheDir: "node_modules/.cache/shearphoto-images/playground",
 
-	/*前端与后端端口都就绪后是否自动打开浏览器（地址固定为 http://127.0.0.1:<frontend.port>/，命令行 --no-open 可临时关闭）*/
+	/*前端与后端端口都就绪后是否自动打开浏览器（地址固定为 http://127.0.0.1:<profileDev.port>/，命令行 --no-open 可临时关闭）*/
 	openBrowser: true,
 
 	/*各后端便携运行时（绿色版）下载地址：首次启动对应后端且系统没装该环境时，自动下载并解压到 runtime/<后端>/。

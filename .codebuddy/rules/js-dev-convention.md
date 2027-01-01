@@ -22,7 +22,7 @@ enabled: true
 - Worker 必须真实文件 URL，禁 Blob Worker（本项目 Worker 均为独立文件）。
 - **MD/README 只读**：严禁往用户 `.md` 写任何东西（除非用户点名）。README.md / README.en.md 是参数唯一来源，`packages/shearphoto/README.md` 与 `packages/shearphoto/index.d.ts` 需手动同步；`官方开发手册.html` 运行时读取 README，改参数后需确认手册展示同步。
 - 不写基线：不新建基线文件/快照/测试/报告；临时脚本放 `/tmp`；禁 `// ... 其余不变`。
-- 不恢复用户本地未提交的删除或改动；`vite_config/appConfig.js` 的配置改动（如 `is-shearphoto-node_modules`）需随代码一起暂存提交，不再排除。
+- 不恢复用户本地未提交的删除或改动；`vite_config/appConfig.js` 的配置改动（如 `isGet_Node_modules`）需随代码一起暂存提交，不再排除。
 - 改动后必须跑项目既有构建 + 校验 + 冒烟，全绿才交付。
 
 ## §3 不能删的必要判断

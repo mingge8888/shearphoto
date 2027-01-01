@@ -6,7 +6,7 @@
  *   <shearphoto :options="{ ... }" @complete="onComplete" />
  */
 import * as Vue from "vue";
-import Core from "../shearphoto.esm.js";
+import Core, { loadEffects, loadUA, deviceInfo, isTouch, isMobile, isIPad, addLang, loadLang, langs } from "../shearphoto.esm.js";
 import { createShearphotoAdapter } from "./shearphoto-vue-adapter.js";
 
 /*ESM 核心不挂全局：适配层补挂 window.shearphoto，供运行时模块与插件共享*/
@@ -14,6 +14,7 @@ window.shearphoto = Core;
 
 const adapter = createShearphotoAdapter(Core, Vue);
 
-/*公开导出统一由公共工厂返回，入口只负责浏览器 ESM 核心挂载*/
-export const { loadEffects, loadUA, deviceInfo, isTouch, isMobile, isIPad, addLang, loadLang, langs, shearphoto } = adapter;
+/*公开导出：静态接口直接复用 ESM 核心，组件与插件由公共工厂创建*/
+export { loadEffects, loadUA, deviceInfo, isTouch, isMobile, isIPad, addLang, loadLang, langs };
+export const { shearphoto } = adapter;
 export default adapter.plugin;

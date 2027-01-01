@@ -2,7 +2,7 @@
 	"name": "shearphoto-workspace",
 	"version": "3.0.22",
 	"private": true,
-	"description": "shearphoto 3.0 图片裁剪插件、Vue 3 包与本地演示工作区",
+	"description": "shearphoto 3.0 图片裁剪插件、Vue / React 包与本地演示工作区",
 	"workspaces": [
 		"apps/*",
 		"packages/*"
@@ -45,8 +45,7 @@
 		"css:check": "node vite_config/tools/css-consistency.mjs",
 		"prebuild:lib": "node vite_config/tools/ensure-deps.mjs",
 		"build:lib": "npm run build -w shearphoto",
-		"prepreview": "node vite_config/tools/ensure-deps.mjs",
-		"preview": "npm run preview -w shearphoto-playground",
+		"preview": "node vite_config/tools/start.mjs --preview-only",
 		"stop": "node vite_config/tools/stop-servers.mjs",
 		"doctor": "node vite_config/tools/doctor.mjs",
 		"clean": "node vite_config/tools/clean.mjs",

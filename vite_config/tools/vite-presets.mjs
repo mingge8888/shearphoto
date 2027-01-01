@@ -96,8 +96,9 @@ const MIME = {
 	".woff2": "font/woff2"
 };
 
-/*产物按扩展名分类：CSS 进 css，图片进 img，其余放产物根目录*/
+/*产物按扩展名分类：CSS 进 css，图片进 image，字体进 font，其余放 JS 目录*/
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".bmp", ".ico", ".apng"]);
+const FONT_EXTENSIONS = new Set([".woff", ".woff2", ".ttf", ".otf", ".eot"]);
 
 /*内联 base64 图片：构建后还原成独立文件*/
 const INLINE_IMAGE_RE = /data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/gi;
@@ -120,6 +121,7 @@ const INLINE_SCAN_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 function normalizeUrlPrefix(value) {
 	const text = isString(value) ? value.trim() : "";
 	const prefix = text || "/static";
+	if (prefix === "/") return "/";
 	return ("/" + prefix.replace(/^\/+/, "")).replace(/\/+$/, "");
 }
 
@@ -276,6 +278,12 @@ export function shearphotostatic(options = {}) {
 			});
 			return;
 		}
+		if (urlPrefix === "/") {
+			server.middlewares.use(function (req, res, next) {
+				serveStaticFile(sourceRoot, immutableFlag, extensions, req, res, next);
+			});
+			return;
+		}
 		server.middlewares.use(urlPrefix, function (req, res, next) {
 			serveStaticFile(sourceRoot, immutableFlag, extensions, req, res, next);
 		});
@@ -418,6 +426,7 @@ export function shearphotobuild(options = {}) {
 	const jsDir = stringOption(opts.jsDir, assetDir + "/js");
 	const cssDir = stringOption(opts.cssDir, assetDir + "/css");
 	const imageDir = stringOption(opts.imageDir, assetDir + "/img");
+	const fontDir = stringOption(opts.fontDir, jsDir);
 	const pluginName = stringOption(opts.pluginName, "shearphoto-plugin");
 	const pluginDir = stringOption(opts.pluginDir, jsDir + "/" + pluginName);
 	const langDir = stringOption(opts.langDir, jsDir);
@@ -452,6 +461,7 @@ export function shearphotobuild(options = {}) {
 			const ext = path.extname(source).toLowerCase();
 			if (ext === ".css") return cssDir + "/" + cssName + "[extname]";
 			if (IMAGE_EXTENSIONS.has(ext)) return imageDir + "/[name]-[hash][extname]";
+			if (FONT_EXTENSIONS.has(ext)) return fontDir + "/[name]-[hash][extname]";
 			if (workerAssetRe.test(source)) return pluginDir + "/[name]-[hash][extname]";
 			return jsDir + "/[name]-[hash][extname]";
 		}

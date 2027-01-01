@@ -6,16 +6,27 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { SETTINGS, mainPath, projectRoot as root } from "./settings.mjs";
+import { SETTINGS, mainPath, projectRoot as root, resolveDemo } from "./settings.mjs";
 
-const targets = [
-	["前端构建产物", path.resolve(mainPath, SETTINGS.frontendDir, "dist")],
-	["npm 包构建产物", path.resolve(mainPath, SETTINGS.packageDist)],
-	["前端依赖", path.resolve(mainPath, SETTINGS.frontendDir, "node_modules")],
-	["npm 包依赖", path.join(root, "packages/shearphoto/node_modules")],
+const demos = Object.keys(SETTINGS.profileConf).map(resolveDemo);
+const hasPackage = demos.some(function(demo) {
+	return demo.hasPackage === true;
+});
+const packageDist = path.resolve(mainPath, SETTINGS.packageDist);
+const packageRoot = path.dirname(packageDist);
+const targets = [];
+for (const demo of demos) {
+	targets.push([demo.label + "构建产物", path.join(demo.frontendRoot, "dist")]);
+}
+if (hasPackage) targets.push(["npm 包构建产物", packageDist]);
+for (const demo of demos) {
+	targets.push([demo.label + "依赖", path.join(demo.frontendRoot, "node_modules")]);
+}
+if (hasPackage) targets.push(["npm 包依赖", path.join(packageRoot, "node_modules")]);
+targets.push(
 	["根依赖", path.join(root, "node_modules")],
 	["后端便携运行时", path.join(root, "runtime")]
-];
+);
 /*--all（npm run cleanAll）：在常规清理基础上连 .git 一起删掉*/
 if (process.argv.includes("--all")) {
 	targets.push(["Git 仓库（.git）", path.join(root, ".git")]);

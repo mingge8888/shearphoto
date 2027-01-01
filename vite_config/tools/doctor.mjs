@@ -8,7 +8,7 @@ import path from "node:path";
 import { ENV_HOME } from "./runtime-env.mjs";
 import { urlMapPrefix } from "./backend-config.mjs";
 import { missingPackages } from "./deps.mjs";
-import { SETTINGS, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
+import { SETTINGS, projectRoot as root, resolveBackend, resolveDemoTarget, runtimeRoot } from "./settings.mjs";
 import { isPortableRuntimeDir } from "./toolchain.mjs";
 import { isArray, isObject, isString, portOpen } from "./util.mjs";
 
@@ -26,6 +26,7 @@ const ENV_FILES = Object.keys(ENV_HOME).map(function (name) {
 });
 
 async function main() {
+	const activeDemo = resolveDemoTarget();
 	console.log("shearphoto 环境体检（只读）");
 	console.log("");
 
@@ -48,8 +49,8 @@ async function main() {
 	console.log("");
 	console.log("端口占用");
 	const ports = [
-		["前端 " + SETTINGS.frontend.port, SETTINGS.frontend.port],
-		["预览 " + SETTINGS.preview.port, SETTINGS.preview.port],
+		[activeDemo.shortLabel + " 前端 " + activeDemo.profileDev.port, activeDemo.profileDev.port],
+		[activeDemo.shortLabel + " 预览 " + activeDemo.profileDist.port, activeDemo.profileDist.port],
 		["后端 " + SETTINGS.backend.port, SETTINGS.backend.port]
 	];
 	for (const item of ports) {
@@ -59,9 +60,12 @@ async function main() {
 	console.log("");
 	console.log("当前设置（vite_config/appConfig.js 的 SETTINGS）");
 	row("MAIN_PATH", SETTINGS.MAIN_PATH);
-	row("frontendDir", SETTINGS.frontendDir);
-	row("frontend", SETTINGS.frontend.host + ":" + SETTINGS.frontend.port);
-	row("preview", SETTINGS.preview.host + ":" + SETTINGS.preview.port);
+	row("profileTarget", activeDemo.name);
+	row("profileConf", Object.keys(SETTINGS.profileConf).map(function(name) {
+		return name + ": " + SETTINGS.profileConf[name].pash;
+	}).join(" · "));
+	row("profileDev", activeDemo.profileDev.host + ":" + activeDemo.profileDev.port);
+	row("profileDist", activeDemo.profileDist.host + ":" + activeDemo.profileDist.port);
 	const proxyPaths = isArray(SETTINGS.backend.viteProxyPash) ? SETTINGS.backend.viteProxyPash.join(", ") : SETTINGS.backend.viteProxyPash || "";
 	row("backend", SETTINGS.backend.host + ":" + SETTINGS.backend.port + proxyPaths);
 	/*urlMap 逐条打印：物理路径 → 对外 URL（含可选后缀限制），第一条决定构建产物与截图地址*/
@@ -78,12 +82,13 @@ async function main() {
 		return isString(item) ? item : (item.from + (item.to ? " → " + item.to : ""));
 	}).join(", "));
 	row("coreCssUrl", SETTINGS.coreCssUrl);
-	row("packageEntry", SETTINGS.packageEntry);
+	if (activeDemo.hasPackage) row("packageEntry", activeDemo.packageEntry);
+	else row("packageEntry", "未关联 npm 包");
 	row("openBrowser", String(SETTINGS.openBrowser));
 
 	console.log("");
 	console.log("目录");
-	row("前端目录", exists(path.resolve(mainPath, SETTINGS.frontendDir)) ? "存在" : "缺失：" + SETTINGS.frontendDir);
+	row("前端目录", exists(activeDemo.frontendRoot) ? "存在" : "缺失：" + activeDemo.pash);
 	for (const name of Object.keys(SETTINGS.backendLang)) {
 		const backend = resolveBackend(name);
 		row("后端 " + name, exists(backend.dir) ? "存在：" + SETTINGS.backendLang[name].dir + " · " + backend.entry : "缺失：" + SETTINGS.backendLang[name].dir);

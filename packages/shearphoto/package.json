@@ -1,7 +1,7 @@
 {
 	"name": "shearphoto",
 	"version": "3.0.22",
-	"description": "shearphoto 3.0 正式版的 Vue 3 插件封装，支持头像裁剪、旋转、HTML5 本地切图和上传。",
+	"description": "shearphoto 3.0 正式版，支持 Vue 3 与 React 组件封装，提供头像裁剪、旋转、HTML5 本地切图和上传。",
 	"homepage": "https://mingge8888.github.io/shearphoto/",
 	"repository": {
 		"type": "git",
@@ -12,14 +12,24 @@
 		"url": "https://github.com/mingge8888/shearphoto/issues"
 	},
 	"type": "module",
-	"main": "./dist/shearphoto.js",
-	"module": "./dist/shearphoto.js",
+	"main": "./dist/shearphoto.vue.js",
+	"module": "./dist/shearphoto.vue.js",
 	"types": "./index.d.ts",
 	"exports": {
 		".": {
 			"types": "./index.d.ts",
-			"import": "./dist/shearphoto.js",
-			"default": "./dist/shearphoto.js"
+			"import": "./dist/shearphoto.vue.js",
+			"default": "./dist/shearphoto.vue.js"
+		},
+		"./vue": {
+			"types": "./index.d.ts",
+			"import": "./dist/shearphoto.vue.js",
+			"default": "./dist/shearphoto.vue.js"
+		},
+		"./react": {
+			"types": "./react.d.ts",
+			"import": "./dist/shearphoto.react.js",
+			"default": "./dist/shearphoto.react.js"
 		},
 		"./shearphoto.css": "./dist/chunks/css/shearphoto.css",
 		"./package.json": "./package.json"
@@ -27,16 +37,27 @@
 	"files": [
 		"dist",
 		"index.d.ts",
+		"types.d.ts",
+		"react.d.ts",
 		"README.md",
 		"LICENSE"
 	],
 	"scripts": {
-		"build": "vite build",
+		"build": "vite build && vite build --config vite.react.config.js",
 		"postbuild": "node ../../vite_config/tools/extract-css-assets.mjs",
 		"prepublishOnly": "npm run build"
 	},
 	"peerDependencies": {
+		"react": ">=16.8.0",
 		"vue": "^3.2.0"
+	},
+	"peerDependenciesMeta": {
+		"react": {
+			"optional": true
+		},
+		"vue": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"vite": "^8.4.1"
@@ -45,6 +66,8 @@
 		"shearphoto",
 		"vue",
 		"vue3",
+		"react",
+		"reactjs",
 		"avatar",
 		"crop",
 		"image",

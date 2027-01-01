@@ -7,8 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { SETTINGS } from "./appConfig.js";
+import { SETTINGS, mainPath, projectRoot as repoRoot, resolveDemoByDir, resolveDemoTarget } from "./tools/settings.mjs";
 import { connectHost, normalizeProxyPaths, resolveBackendLang, urlMapPrefix } from "./tools/backend-config.mjs";
 /*通用能力全部来自仓库内的构建预设：静态映射 / 缓存头 / base64 外置 / 构建参数 / 接口代理*/
 import {
@@ -31,6 +30,13 @@ import {
 /*保持既有引用路径：脚本与文档里从 vite.config.js 取 SETTINGS 的写法仍然有效*/
 export { SETTINGS };
 
+/*高频匹配的正则提到模块级，避免每次模块请求重复创建*/
+const BACKSLASH_RE = /\\/g;
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+const HOT_UPDATE_QUERY_RE = /^\?t=\d+$/;
+const JS_FILE_RE = /\.m?js$/i;
+const HTTP_URL_RE = /^https?:\/\//i;
+
 /*构建钩子返回值：空值不干预，其他非字符串直接报错*/
 function hookResultName(name, label) {
 	if (name == null || name === "") return undefined;
@@ -52,18 +58,6 @@ function buildAssetFileNames(asset) {
 	return hookResultName(SETTINGS.buildAssetHook(asset), "SETTINGS.buildAssetHook");
 }
 
-const configRoot = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(configRoot, "..");
-/*高频匹配的正则提到模块级，避免每次模块请求重复创建*/
-const BACKSLASH_RE = /\\/g;
-const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
-const HOT_UPDATE_QUERY_RE = /^\?t=\d+$/;
-const JS_FILE_RE = /\.m?js$/i;
-const HTTP_URL_RE = /^https?:\/\//i;
-
-/*主路径基准 MAIN_PATH：参照物是本配置文件所在目录 vite_config（默认值由 appConfig.js 提供，默认 ../ 即项目根目录）；
-  frontendDir、backendLang、urlMap、copyPaths、imageCacheDir 与 npm 包物理路径都以它为参照物*/
-const mainPath = path.resolve(configRoot, SETTINGS.MAIN_PATH);
 /*MAIN_PATH 改到仓库外时也要允许 Vite 读取对应源码与包目录；默认路径不重复加入*/
 const allowedRoots = mainPath === repoRoot ? [repoRoot] : [repoRoot, mainPath];
 
@@ -86,7 +80,7 @@ const urlMappings = Object.keys(SETTINGS.urlMap).map(function(source) {
 		root: root,
 		rootDir: isFile ? "" : root + path.sep,
 		urlPrefix: urlPrefix,
-		urlDir: isFile ? "" : urlPrefix + "/",
+		urlDir: isFile ? "" : urlPrefix === "/" ? "/" : urlPrefix + "/",
 		isFile: isFile,
 		extensions: targetIsObject ? normalizeExtensions(target.ext) : null
 	};
@@ -138,12 +132,14 @@ function mappingForFile(file) {
 /*映射项 + 映射后的路径名 → 磁盘绝对路径：文件映射直接返回 root，目录映射拼相对路径*/
 function mappingFilePath(mapping, pathname) {
 	if (mapping.isFile) return mapping.root;
-	return path.join(mapping.root, pathname.slice(mapping.urlPrefix.length + 1));
+	const relative = mapping.urlPrefix === "/" ? pathname.slice(1) : pathname.slice(mapping.urlPrefix.length + 1);
+	return path.join(mapping.root, relative);
 }
 /*映射项 + 磁盘文件 → 对外 URL：文件用配置的完整 URL，目录拼上相对路径*/
 function mappedFileUrl(mapping, file) {
 	if (mapping.isFile) return mapping.urlPrefix;
-	return mapping.urlPrefix + "/" + path.relative(mapping.root, file).split(path.sep).join("/");
+	const relative = path.relative(mapping.root, file).split(path.sep).join("/");
+	return mapping.urlPrefix === "/" ? "/" + relative : mapping.urlPrefix + "/" + relative;
 }
 
 /*当前启动的后端（vite_config/tools/start.mjs 通过 shearphoto_backend 传入）：
@@ -167,52 +163,67 @@ const coreUrlPrefix = path.posix.dirname(SETTINGS.coreJsUrl);
 if (!urlMappings.some(function(item) { return item.urlPrefix === coreUrlPrefix; })) {
 	throw new Error("SETTINGS.urlMap 里缺少核心目录映射：urlPrefix 需要等于 " + coreUrlPrefix);
 }
-/*构建复制项：from 是相对 MAIN_PATH 的目录或单个文件，to 是相对产物根的目标路径；
-  可写字符串、{ from, to, isZip } 或数组，省略 to 时按来源同名放置，isZip 默认 false 不压缩*/
-const distRoot = path.resolve(mainPath, SETTINGS.frontendDir, "dist");
-const copyItems = [].concat(SETTINGS.copyPaths).map(function(item) {
-	const itemIsObject = isObject(item);
-	const from = itemIsObject ? item.from : item;
-	const to = (itemIsObject && item.to) || path.basename(from);
-	return {
-		source: path.resolve(mainPath, from),
-		target: path.join(distRoot, to),
-		isZip: itemIsObject && item.isZip === true
-	};
-});
-const packageEntry = path.resolve(mainPath, SETTINGS.packageEntry);
 /*npm 包产物：演示站构建时从这里拿核心 js / 核心 css / 插件，与 npm install shearphoto 的新用户一致*/
 const packageDistRoot = path.resolve(mainPath, SETTINGS.packageDist);
-const packageDistEntry = path.join(packageDistRoot, "shearphoto.js");
 const packageDistCss = path.join(packageDistRoot, "chunks/css/shearphoto.css");
-/*node_modules 正式包：消费前端应用依赖里的 shearphoto-npm（npm 别名安装的正式包），
-  普通 npm install 就会装好，与工作区 packages/shearphoto 互不影响*/
-const requireFromApp = createRequire(path.join(mainPath, SETTINGS.frontendDir, "package.json"));
-function resolveNpmPackage(spec, fallback) {
-	try {
-		return requireFromApp.resolve(spec);
-	} catch {
-		return path.join(mainPath, "node_modules/shearphoto-npm", fallback);
-	}
-}
-const npmPackageEntry = resolveNpmPackage("shearphoto-npm", "dist/shearphoto.js");
-const npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/chunks/css/shearphoto.css");
 /*SETTINGS.coreCssUrl 反查仓库里的源码 CSS：dev 下 shearphoto/shearphoto.css 指向它*/
 const coreCssMapping = mappingForUrl(SETTINGS.coreCssUrl);
 if (!coreCssMapping) {
 	throw new Error("SETTINGS.urlMap 里找不到核心样式映射：" + SETTINGS.coreCssUrl);
 }
 const coreCssSource = mappingFilePath(coreCssMapping, SETTINGS.coreCssUrl);
-/*路径别名来自 SETTINGS.alias：键是相对前端目录（frontendDir）的路径，值是别名；模板 / 脚本里写 <别名>/<文件>*/
-const frontendRoot = path.resolve(mainPath, SETTINGS.frontendDir);
-const aliasEntries = Object.keys(SETTINGS.alias).map(function(target) {
-	const name = SETTINGS.alias[target];
+
+/*前端相关路径：按演示应用解析构建复制项、包入口、npm 包入口与路径别名*/
+function createFrontendPaths(demo, hasPackage) {
+	const frontendRoot = path.resolve(mainPath, demo.pash);
+	const distRoot = path.resolve(frontendRoot, "dist");
+	const copyItems = [].concat(SETTINGS.copyPaths).map(function(item) {
+		const itemIsObject = isObject(item);
+		const from = itemIsObject ? item.from : item;
+		const to = (itemIsObject && item.to) || path.basename(from);
+		return {
+			source: path.resolve(mainPath, from),
+			target: path.join(distRoot, to),
+			isZip: itemIsObject && item.isZip === true
+		};
+	});
+	let packageEntry = null;
+	let packageDistEntry = null;
+	let npmPackageEntry = null;
+	let npmPackageCss = null;
+	if (hasPackage) {
+		packageEntry = path.resolve(mainPath, demo.packageEntry);
+		packageDistEntry = path.join(packageDistRoot, demo.packageDistFile);
+		const requireFromApp = createRequire(path.join(frontendRoot, "package.json"));
+		const resolveNpmPackage = function(spec, fallback) {
+			try {
+				return requireFromApp.resolve(spec);
+			} catch {
+				return path.join(mainPath, "node_modules/shearphoto-npm", fallback);
+			}
+		};
+		npmPackageEntry = resolveNpmPackage(demo.npmEntrySpec, "dist/" + demo.packageDistFile);
+		npmPackageCss = resolveNpmPackage("shearphoto-npm/shearphoto.css", "dist/chunks/css/shearphoto.css");
+	}
+	const aliasEntries = Object.keys(SETTINGS.alias).map(function(target) {
+		const name = SETTINGS.alias[target];
+		return {
+			/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
+			find: new RegExp("^" + escapeRegExp(name) + "/"),
+			replacement: path.resolve(frontendRoot, target) + "/"
+		};
+	});
 	return {
-		/*按“别名 + /”前缀匹配：@img/ 命中 @img，@/ 命中 @，两者互不抢*/
-		find: new RegExp("^" + escapeRegExp(name) + "/"),
-		replacement: path.resolve(frontendRoot, target) + "/"
+		frontendRoot: frontendRoot,
+		distRoot: distRoot,
+		copyItems: copyItems,
+		packageEntry: packageEntry,
+		packageDistEntry: packageDistEntry,
+		npmPackageEntry: npmPackageEntry,
+		npmPackageCss: npmPackageCss,
+		aliasEntries: aliasEntries
 	};
-});
+}
 
 /*复制单个文件：isZip 为 true 时图片按构建规则无损压缩，失败或压完更大时回退原图，不阻断构建；
   isZip 为 false 时直接原样复制*/
@@ -266,7 +277,7 @@ function copyPluginRuntimeFiles(sourceDir, targetDir) {
 }
 
 /*构建时把 copyPaths 配置的目录 / 文件复制进产物；npm 包模式再补齐旧包依赖的固定运行时文件*/
-function packageDemoAssets(sharp, pluginRuntime) {
+function packageDemoAssets(sharp, pluginRuntime, copyItems) {
 	return {
 		name: "shearphoto-package-assets",
 		apply: "build",
@@ -297,7 +308,7 @@ function urlMapPlugin() {
 		apply: "serve",
 		enforce: "pre",
 		resolveId: function(id, importer) {
-			if (!id || !importer || !isString(id) || !isString(importer) || id.charAt(0) === "\0" || URL_SCHEME_RE.test(id)) return null;
+			if (!id || !isString(id) || !isString(importer) || id.charAt(0) === "\0" || URL_SCHEME_RE.test(id)) return null;
 			const queryIndex = id.indexOf("?");
 			const query = queryIndex < 0 ? "" : id.slice(queryIndex);
 			const pathname = queryIndex < 0 ? id : id.slice(0, queryIndex);
@@ -366,9 +377,8 @@ if (proxyEnabled) {
 			  不会像默认行为那样把 Location 透传给浏览器导致地址栏跳到目标站*/
 			const route = { target: url.origin, changeOrigin: true, followRedirects: true };
 			route.rewrite = function(requestPath) {
-				const raw = isString(requestPath) ? requestPath : "";
-				const queryIndex = raw.indexOf("?");
-				const requestSearch = queryIndex >= 0 ? raw.slice(queryIndex) : "";
+				const queryIndex = requestPath.indexOf("?");
+				const requestSearch = queryIndex >= 0 ? requestPath.slice(queryIndex) : "";
 				return url.pathname + (url.search || requestSearch);
 			};
 			const proxyPath = SETTINGS.viteProxy[backendPath];
@@ -379,29 +389,63 @@ if (proxyEnabled) {
 }
 
 /*插件与 vite 本身按需加载：vite_config/tools/ 下的启动脚本只读 SETTINGS，不会拖起整套构建依赖*/
-export default async function config(configEnv) {
+async function createDemoConfig(configEnv, demo) {
+	const target = demo.name;
+	const framework = demo.framework;
+	const hasPackage = demo.hasPackage;
+	const useNpmPackage = demo.useNpmPackage;
+	const paths = createFrontendPaths(demo, hasPackage);
 	const build = configEnv.command === "build";
-	/*包来源由 npmConfig.js 的 is-shearphoto-node_modules 全程控制*/
-	const useNpmPackage = SETTINGS["is-shearphoto-node_modules"];
-	if (typeof useNpmPackage !== "boolean") {
-		throw new Error("SETTINGS.is-shearphoto-node_modules 必须是 true 或 false");
-	}
-	if (useNpmPackage) {
-		if (!fs.existsSync(npmPackageEntry)) {
-			throw new Error("找不到 node_modules 里的 shearphoto 正式包（shearphoto-npm）：" + npmPackageEntry +
-				"，请先在仓库根目录执行 npm ci");
+	/*包来源由当前项目的 isGet_Node_modules 控制；无包项目不走包校验*/
+	if (hasPackage) {
+		if (useNpmPackage) {
+			if (!fs.existsSync(paths.npmPackageEntry)) {
+				throw new Error("找不到 node_modules 里的 shearphoto 正式包（shearphoto-npm）：" + paths.npmPackageEntry +
+					"，请先在仓库根目录执行 npm ci");
+			}
+		} else if (build && !fs.existsSync(paths.packageDistEntry)) {
+			/*构建必须消费 npm 包产物：包还没构出来时直接报错，避免演示站又退回源码打包*/
+			throw new Error("找不到 npm 包构建产物：" + paths.packageDistEntry + "，请先执行 npm run build:lib");
 		}
-	} else if (build && !fs.existsSync(packageDistEntry)) {
-		/*构建必须消费 npm 包产物：包还没构出来时直接报错，避免演示站又退回源码打包*/
-		throw new Error("找不到 npm 包构建产物：" + packageDistEntry + "，请先执行 npm run build:lib");
 	}
 	const { defineConfig } = await import("vite");
-	const { default: vue } = await import("@vitejs/plugin-vue");
+	let frameworkPlugin = null;
+	const frameworkModules = { vue: "@vitejs/plugin-vue", react: "@vitejs/plugin-react" };
+	if (framework === "vue" || framework === "react") {
+		/*按需加载，避免未安装对应框架插件的项目在 Vite 解析配置时报缺包警告*/
+		frameworkPlugin = (await import(frameworkModules[framework])).default;
+	} else if (framework !== "none") {
+		throw new Error("SETTINGS.profileConf." + target + ".framework 只支持 vue / react / none");
+	}
 	/*sharp 与图片优化插件只在构建期使用：dev / preview 不加载构建专用依赖*/
-	const sharp = build ? (await import("sharp")).default : null;
-	const imageOptimizer = build ? (await import("vite-plugin-image-optimizer")).ViteImageOptimizer : null;
+	const buildPlugins = [];
+	if (build) {
+		const sharp = (await import("sharp")).default;
+		const imageOptimizer = (await import("vite-plugin-image-optimizer")).ViteImageOptimizer;
+		const pluginRuntime = useNpmPackage ? {
+			source: path.join(path.dirname(paths.npmPackageEntry), "chunks", SETTINGS.pluginName),
+			target: path.join(paths.distRoot, SETTINGS.jsDir, SETTINGS.pluginName)
+		} : null;
+		buildPlugins.push(
+			packageDemoAssets(sharp, pluginRuntime, paths.copyItems),
+			imageOptimizer(imageOptimizerOptions(path.resolve(mainPath, SETTINGS.imageCacheDir)))
+		);
+	}
+	const packageAliases = [];
+	if (hasPackage) {
+		const packageRuntimeEntry = useNpmPackage ? paths.npmPackageEntry : build ? paths.packageDistEntry : paths.packageEntry;
+		packageAliases.push({
+			find: framework === "react" ? /^shearphoto\/react$/ : /^shearphoto$/,
+			replacement: packageRuntimeEntry
+		}, {
+			find: /^shearphoto\/shearphoto\.css$/,
+			replacement: useNpmPackage ? paths.npmPackageCss : build ? packageDistCss : coreCssSource
+		});
+	}
 
 	return defineConfig({
+		/*显式根目录：配置文件在 vite_config/ 下，Vite 仍以对应演示应用目录作为 root / dist 基准*/
+		root: paths.frontendRoot,
 		/*单入口但没有 history 路由：不存在的 html / 路径直接 404，不回落 index.html*/
 		appType: "mpa",
 		/*资源前缀取 SETTINGS.base：构建用相对路径，dist 放子目录也能打开；dev 固定 "/"*/
@@ -414,7 +458,7 @@ export default async function config(configEnv) {
 			urlMapPlugin(),
 			/*后端未启动时由守护中间件直接响应接口探测，避免控制台刷 Vite 代理连接错误*/
 			shearphotoapiguard({ target: backendTarget, viteProxyPash: guardPaths }),
-			vue(),
+			...(frameworkPlugin ? [frameworkPlugin()] : []),
 			/*SETTINGS.urlMap 逐条挂载成静态目录或单文件：截图在 /static/file 下，越界文件一律拒绝*/
 			...urlMappings.map(function(mapping) {
 				return shearphotostatic({
@@ -428,30 +472,17 @@ export default async function config(configEnv) {
 			/*通配监听时打印本机地址与真实局域网地址，过滤 VPN / 虚拟网卡的 Network 行；指定 host 时只打印该地址*/
 			localOnlyUrls(),
 			/*构建专用插件：示例图片/相册复制、npm 包固定运行时文件补齐、产物图片无损压缩*/
-			...(build ? [
-				packageDemoAssets(sharp, useNpmPackage ? {
-					source: path.join(path.dirname(npmPackageEntry), "chunks", SETTINGS.pluginName),
-					target: path.join(distRoot, SETTINGS.jsDir, SETTINGS.pluginName)
-				} : null),
-				imageOptimizer(imageOptimizerOptions(path.resolve(mainPath, SETTINGS.imageCacheDir)))
-			] : [])
+			...buildPlugins
 		],
 		resolve: {
-			/*包来源：is-shearphoto-node_modules=true 用 node_modules 正式包；false 时 build 用工作区包产物、dev 用工作区源码（热更新）*/
+			/*包来源：当前项目 isGet_Node_modules=true 用 node_modules 正式包；false 时 build 用工作区包产物、dev 用工作区源码（热更新）*/
 			alias: [
-				{
-					find: /^shearphoto$/,
-					replacement: useNpmPackage ? npmPackageEntry : build ? packageDistEntry : packageEntry
-				},
-				{
-					find: /^shearphoto\/shearphoto\.css$/,
-					replacement: useNpmPackage ? npmPackageCss : build ? packageDistCss : coreCssSource
-				},
+				...packageAliases,
 				/*源码与图片短路径：路径在 SETTINGS.alias 里改（默认 public/img → @img，相对前端目录）*/
-				...aliasEntries
+				...paths.aliasEntries
 			],
-			/*示例和 npm 包共用同一份 Vue，避免打包出两个实例*/
-			dedupe: ["vue"]
+			/*示例和 npm 包共用同一份框架运行时，避免打包出两个实例*/
+			dedupe: demo.dedupe || []
 		},
 		/*产物布局：dist/index.html + favicon.ico / apple-touch-icon.png（copyPaths 复制），
 		  JS / CSS / 图片统一收进 dist/static/：static/js/（入口 index-<hash>.js 与核心 chunk）、
@@ -462,9 +493,10 @@ export default async function config(configEnv) {
 			cssDir: SETTINGS.cssDir,
 			imageDir: SETTINGS.imageDir,
 			pluginName: SETTINGS.pluginName,
+			fontDir: SETTINGS.fontDir,
 			langDir: SETTINGS.jsDir + "/" + SETTINGS.pluginName + "/lang",
-			/*核心与插件来自 npm 包产物，文件名本身已带包构建 hash，不再叠一层*/
-			chunkName: "[name]",
+			/*带本地 npm 包的项目消费已带 hash 的预构建文件，不再叠一层；无包项目仍按 [name]-[hash] 生成缓存安全文件名*/
+			chunkName: hasPackage ? "[name]" : "[name]-[hash]",
 			/*hookConfig.js 的构建文件钩子：决定某模块进入哪个 chunk，返回空则由打包器默认拆分*/
 			manualChunks: buildFileChunks,
 			/*hookConfig.js 的构建资源钩子：决定 CSS / 图片等资源的输出路径，返回空走既定目录布局*/
@@ -473,17 +505,17 @@ export default async function config(configEnv) {
 			cssCodeSplit: SETTINGS.cssCodeSplit
 		}),
 		/*dev 依赖预构建只认显式 include：扫描器会把核心的 /js/... 短路径当文件解析而报错，
-		  跳过自动发现后，vue 仍会正常预构建*/
+		  跳过自动发现后，框架运行时仍会正常预构建*/
 		optimizeDeps: {
 			noDiscovery: true,
-			include: ["vue"]
+			include: demo.optimizeDeps || []
 		},
 		server: {
-			host: SETTINGS.frontend.host,
+			host: SETTINGS.profileDev.host,
 			/*关闭跨域响应头，降低 dev server 被其他网站读取的风险*/
 			cors: false,
-			port: SETTINGS.frontend.port,
-			strictPort: SETTINGS.frontend.strictPort,
+			port: SETTINGS.profileDev.port,
+			strictPort: SETTINGS.profileDev.strictPort,
 			fs: {
 				/*允许读取仓库内的 npm 包源码与静态目录（都在应用目录之外）*/
 				allow: allowedRoots,
@@ -493,11 +525,16 @@ export default async function config(configEnv) {
 			proxy: proxyRoutes
 		},
 		preview: {
-			host: SETTINGS.preview.host,
-			port: SETTINGS.preview.port,
-			strictPort: SETTINGS.preview.strictPort,
+			host: SETTINGS.profileDist.host,
+			port: SETTINGS.profileDist.port,
+			strictPort: SETTINGS.profileDist.strictPort,
 			/*预览同样提供静态资源和截图接口，保证构建产物可完整验收*/
 			proxy: proxyRoutes
 		}
 	});
+}
+
+/*Vite 在前端应用目录内启动（独立命令与 start.mjs 都如此），按运行目录匹配 profileConf 中任意项目；其它目录用 profileTarget*/
+export default async function config(configEnv) {
+	return createDemoConfig(configEnv, resolveDemoByDir(process.cwd()) || resolveDemoTarget());
 }

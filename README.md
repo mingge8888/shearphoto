@@ -343,7 +343,7 @@ function fail(error) {
 | `ready` | `object`（`shearphotoinstance`） | 组件初始化完成 |
 | `error` | `object`（`Error`） | 核心加载或初始化失败 |
 
-> 载入失败、保存失败、截框变化和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "afterLoad" | "beforeSubmit", fn)`。它们是实例事件，不是上面的组件事件，详见[事件钩子详解](#事件钩子详解)。
+> 载入失败、保存失败、截框变化、放大镜进入/离开和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`。它们是实例事件，不是上面的组件事件，详见[事件钩子详解](#事件钩子详解)。
 
 ### 通过 ref 调用方法
 
@@ -388,6 +388,7 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `pluginUrl` | `string` | `"shearphoto-plugin"` | 运行时模块目录（effects / gif / heic / ua / worker / lang）；相对核心 JS 所在目录解析，也可写根路径或 CDN 地址；详细请看[pluginUrl](#pluginurl) |
 | `injectCss` | `boolean` | `true` | 是否自动注入内置样式；默认无需再引入 CSS，页面已自行引入样式时传 `false` |
 | `lang` | `string` | `""` | 界面语言：可传语言代码 `zh` / `en` / `zh-TW` / `ja` / `ko` / `ru` / `de` / `fr`，或外挂语言包地址（相对路径如 `"./js/xx.mjs"` 按当前页面地址解析，`http(s)://...` 绝对地址原样加载）；`zh` 内置，其它语言代码按需加载对应语言包，加载失败 `init` 回退中文；空值表示中文。语言是全局的，多实例设置不同 `lang` 时后设置者生效；详细请看[多语言](#多语言)中的 [lang](#lang) |
+| `ready` | `function \| false` | `false` | 初始化完成时触发 `(instance)`（`init` 返回前）；可在 `init` 中配置，也可用 `photo.on("ready", fn)` 订阅（需在 `init` 前注册）；详细请看[ready](#ready) |
 
 ### 上传与保存
 
@@ -398,6 +399,9 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `localSave` | `boolean` | `false` | 脱离后端：`true` 时截图不发送后端，直接生成本地 Blob 地址并触发 `complete`；详细请看[localSave](#localsave) |
 | `extraParams` | `object \| false` | `false` | 额外提交到后端的业务字段；默认 `false` 表示不附加，仅插件内置保存按钮自动使用；详细请看[extraParams](#extraparams) |
 | `beforeSubmit` | `function \| false` | `false` | 提交后端前的钩子 `(postData, instance)`；修改 `postData` 即生效，返回 `false` 取消提交；详细请看[beforeSubmit](#beforesubmit) |
+| `loadImgEve` | `function \| false` | `false` | 导入图片加载完成后触发 `(image, event)`，可读取图片尺寸或更新界面；也可用 `photo.on("loadImgEve", fn)` 订阅；详细请看[loadImgEve](#loadimgeve) |
+| `complete` | `function \| false` | `false` | 保存成功后触发 `(serverdata)`，`serverdata` 为结果数组；在 `init` 中配置或赋值 `photo.complete` 并返回 `false` 可跳过内置完成界面；也可用 `photo.on("complete", fn)` 订阅；详细请看[complete](#complete) |
+| `fail` | `function \| false` | `false` | 载入图片或保存截图失败时触发 `(error, instance)`，`error` 包含 `type`、`code`、`message`、`detail`；也可用 `photo.on("fail", fn)` 订阅；详细请看[fail](#fail) |
 
 ### 编辑区与截框
 
@@ -413,6 +417,8 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `cropHandleSize` | `number \| [number, number]` | `[8, 8]` | 8 个拉伸手柄的宽高（CSS 内容区像素，不含 1px 描边）；数字表示正方形，`[宽, 高]` 分别设置宽高；上/下中点横放，左/右中点自动竖放（宽高对调）；圆形截框下保持原宽高，圆角半径按含 1px 描边的外框短边一半计算（`min(宽, 高) / 2 + 1px`，正圆/胶囊形）；默认 `[8, 8]`；详细请看[cropHandleSize](#crophandlesize) |
 | `traverse` | `boolean` | `true` | 拖动或拉伸截框时大图是否跟随移动 |
 | `isExternalApiTip` | `boolean` | `false` | 外部接口操作时是否显示顶部 tip 提示；`false`（默认）时外部接口操作不显示 tip 提示，外部图片导入（`run` / `loadFile`）与 `autoLoadImg` 载入期间隐藏组件，载入截图区后再显示，内置界面操作与显式 `showTip()` / `hideTip()` 不受影响；详细请看[isExternalApiTip](#isexternalapitip) |
+| `afterLoad` | `function \| false` | `false` | 图片载入并显示到截图区后触发 `(image, instance)`，可在此读取当前图片信息；返回 `false` 可中止本次加载；也可用 `photo.on("afterLoad", fn)` 订阅；详细请看[afterLoad](#afterload) |
+| `cropChange` | `function \| false` | `false` | 拖动或拉伸截框、缩放或旋转图片、切换特效或恢复原图、修改比例或布局变化时触发 `(crop, image)`；也可用 `photo.on("cropChange", fn)` 订阅；详细请看[cropChange](#cropchange) |
 
 ### 预览与外观
 
@@ -421,11 +427,14 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `preview` | `number \| string \| (number \| string \| [number \| string, number \| string])[] \| false` | `[150]` | 即时预览尺寸：数字为正方形，`[宽, 高]` 为矩形，`"10%"` 按挂载容器宽度计算（宽高都以容器宽度为基准，容器变化时重算）；非数组直接写数字或百分比时视为一张正方形预览；`false` 关闭；详细请看[preview](#preview) |
 | `mode` | `"crop" \| "magnifier"` | `"crop"` | 工作模式：`"crop"`（默认）正常裁剪；`"magnifier"` 为商品主图放大镜模式，鼠标移入或单指触摸图片自动显示截框，无需按键，截框中心实时跟随并限制在图片范围内，移出/抬手隐藏；保存功能禁用；详细请看[mode](#mode) |
 | `cursor` | `{ crop?: string, magnifier?: string }` | `{ crop: "move", magnifier: "" }` | 各模式主图与截框区域默认鼠标光标；值支持 CSS `cursor` 字符串，如 `"default"`、`"pointer"`、`"zoom-in"`、`"grab"`；空字符串表示不设置光标，使用页面/浏览器默认光标；省略或非字符串使用该模式默认值；详细请看[cursor](#cursor) |
+| `magnifierHoverIn` | `function \| false` | `false` | 放大镜模式下进入图片实际可见区域时触发 `(event, instance)`，可用于显示外部预览或自定义 UI；也可用 `photo.on("magnifierHoverIn", fn)` 订阅；详细请看[magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout) |
+| `magnifierHoverOut` | `function \| false` | `false` | 放大镜模式下离开图片实际可见区域时触发 `(event, instance)`，可用于隐藏外部预览或自定义 UI；也可用 `photo.on("magnifierHoverOut", fn)` 订阅；详细请看[magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout) |
 | `previewSource` | `"preview" \| "original"` | `"preview"` | 右侧预览区图片使用预览图还是原图：`"preview"`（默认）使用当前编辑预览图；`"original"` 优先使用原图，有生效特效时仍显示特效图；详细请看[previewSource](#previewsource) |
 | `previewRound` | `boolean` | `false` | 预览是否圆形显示；比例 1:1 时为正圆，其它比例为椭圆；保存后的截图完成界面同步圆形显示；详细请看[preview](#preview) |
 | `maskBgColor` | `string \| false` | `"#000"` | 遮罩背景颜色，支持 CSS 颜色（如 `#000`、`rgba(0, 0, 0, 0.7)`、命名色）；`false`、空字符串或 `"transparent"` 表示关闭遮罩并清除阴影 CSS；详细请看[maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
 | `maskBgOpacity` | `number` | `0.7` | 遮罩透明度，范围 `0~1`，与颜色自带透明度相乘；设为 `0` 时不显示遮罩并清除阴影 CSS；详细请看[maskBgColor / maskBgOpacity](#maskbgcolor-maskbgopacity) |
 | `cropBgColor` | `string \| false` | `""` | 截框内背景颜色；默认空字符串表示无颜色；支持带透明度的 CSS 颜色，如 `"rgba(255, 0, 0, 0.35)"`、`"#ff000080"`；`false` 或 `"transparent"` 表示无颜色；详细请看[cropBgColor](#cropbgcolor) |
+| `bgStyle` | `string \| boolean` | `true` | 选图区与截图区的背景样式；`true` 使用默认棋盘格，`false` 或 `"none"` 清空背景，字符串按 CSS `background` 写法设置颜色、图片或渐变；详细请看[bgStyle](#bgstyle) |
 | `cropBorder` | `number \| false` | `0` | `0` 为动态边框，大于 `0` 为静态边框粗细，`false` 关闭边框；详细请看[cropBorder](#cropborder) |
 | `cropBorderStyle` | `string` | `"solid"` | 静态边框样式；`cropBorder > 0` 时生效，支持 CSS `border-style` 值，如 `"solid"`、`"dashed"`、`"dotted"`；详细请看[cropBorderStyle](#cropborderstyle) |
 | `cropBorderColor` | `string` | `"#FFF"` | 静态边框颜色；`cropBorder > 0` 时生效，默认白色，支持 CSS 颜色及透明度，如 `"#FFF"`、`"rgba(255, 0, 0, 0.8)"`；详细请看[cropBorderColor](#cropbordercolor) |
@@ -479,6 +488,7 @@ spRef.value.instance;                //原始 shearphoto 实例
 | `mobileIsStretchCrop` | `boolean \| "auto"` | `false` | 移动端是否允许拉伸截框；默认 `false`：8 个拉伸手柄消失，截框只能整体拖动；显式 `true` 显示手柄；`"auto"` 跟随全局 `isStretchCrop`；不影响双指缩放（双指缩放由 `mobilePinch` 控制）；跨断点切换时按当前生效值动态创建或删除手柄 |
 | `mobileRoundCrop` | `boolean \| "auto"` | `"auto"` | 移动端截框是否圆形显示；默认 `"auto"` 跟随全局 `roundCrop`，显式 `true` / `false` 时移动端优先 |
 | `mobilePinch` | `boolean` | `true` | 移动端是否启用双指缩放截框；`false` 时双指手势不再缩放；详细请看[移动端适配](#移动端适配) |
+| `isTouch` | `boolean` | `true` | 是否启用触摸操作；默认 `true`，设为 `false` 后禁用所有触摸/手势操作，鼠标操作不受影响；与静态接口 `window.shearphoto.isTouch()` 无关 |
 
 > `scopeWidth` / `scopeHeight` 只作用于 PC，`mobileScopeWidth` / `mobileScopeHeight` 只作用于移动端。四个参数都可写数字、百分比或 `"auto"`。**宽度（sw）**的百分比与 `"auto"` 以挂载容器宽度（不是视口宽度）为基准，`"auto"` 等同 `"100%"`；**高度（sh）**按三条规则解析：sh 为百分比或 `"auto"` 时直接取当前截图区实际宽度的百分比；sh 与 sw 都是固定数值时按 `sh / sw` 的比例随当前截图区宽度换算；sh 为固定数值而 sw 为百分比 / `"auto"` 时高度直接取 sh 的参数值，不做上限限制。
 >
@@ -594,7 +604,7 @@ sp.init({
 
 ## 参数详解
 
-> 参数总览已列出常用参数和默认值；下面按功能分类只展开需要额外说明的部分，其余按总览表使用即可。事件钩子（`ready`、`afterLoad`、`cropChange`、`beforeSubmit`、`complete`、`fail`）的详细说明统一放在[事件钩子详解](#事件钩子详解)。
+> 参数总览已列出全部参数和默认值；下面按功能分类只展开需要额外说明的部分，其余按总览表使用即可。事件钩子（`ready`、`loadImgEve`、`afterLoad`、`cropChange`、`magnifierHoverIn`、`magnifierHoverOut`、`beforeSubmit`、`complete`、`fail`）的详细说明统一放在[事件钩子详解](#事件钩子详解)。
 
 ### 基础与挂载
 
@@ -791,6 +801,7 @@ cropHandleSize: [10, 6]    // 四角及上/下中点宽 10px、高 6px；左/右
 - 鼠标移入图片显示区域后自动显示截框，不需要点击或按住鼠标键。
 - 鼠标在图片区域内移动时，截框中心实时跟随鼠标位置；靠近图片边缘时截框自动夹紧在图片范围内。
 - 鼠标移出图片区域后截框自动隐藏；移动端同样支持单指触摸：按下显示截框，拖动跟随手指，抬起或触摸取消时隐藏，双指手势不驱动截框。
+- 进入/离开图片实际可见区域时分别触发 `magnifierHoverIn` / `magnifierHoverOut`，可按需监听用于显示/隐藏外部预览或 UI，详见[magnifierHoverIn / magnifierHoverOut](#magnifierhoverin-magnifierhoverout)。
 - 截框位置变化时触发 `cropChange`，并按当前截框刷新 `preview` / `sp.preview()`。
 - 保存功能禁用：点击保存按钮以及调用 `SendServer()` / `save()` 都不会执行保存、上传或生成截图；需要隐藏保存和重新选择按钮时可同时设置 `hideSaveAndAgain: true`。
 - 截框尺寸和外观继续由 `proportional`、`cropBgColor`、`cropBorder` / `cropBorderStyle` / `cropBorderColor`、`roundCrop`、`cropHandleSize` 等参数控制；例如 `cropBgColor: "rgba(255, 255, 255, 0.4)"` 可设置半透明白色镜框，`maskBgOpacity: 0` 可去掉框外阴影。
@@ -906,6 +917,21 @@ cropBgColor: ""                          // 默认：无颜色
 cropBgColor: "rgba(255, 0, 0, 0.35)"     // 半透明红色
 cropBgColor: "#ff000080"                 // 8 位十六进制带透明度
 cropBgColor: false                       // 关闭
+```
+
+#### `bgStyle`
+
+设置选图区与截图区的背景，默认 `true` 使用内置棋盘格。
+
+- `true`：使用内置棋盘格背景。
+- `false` 或 `"none"`：清空背景。
+- CSS 字符串：直接作为 `background` 值，写法与 CSS 一致，例如纯色 `"#0e9bd1"`、图片 `'url("./pattern.png")'`、平铺 `'url("./pattern.png") repeat'`、渐变 `"linear-gradient(...)"`。
+
+```js
+bgStyle: true                               //默认：内置棋盘格
+bgStyle: false                              //清空背景
+bgStyle: "#0e9bd1"                          //纯色
+bgStyle: 'url("./pattern.png") repeat'      //CSS background 简写
 ```
 
 #### `cropBorder`
@@ -1079,7 +1105,7 @@ autoLoadImg: ""           //默认：不自动载入
 
 - 受 `isExternalApiTip` 管制：默认 `false` 时全程静默，自动加载期间组件保持隐藏，图片真正载入截图区后才显示，不展示选图界面到编辑界面的过渡；`isExternalApiTip: true` 时按普通外部接口流程显示加载提示；
 - 静默模式下不显示加载、成功或失败 tip；载入失败自动回到初始选图界面；
-- 钩子触发：`ready` 在初始化时先触发；载入成功进入截图区后触发 `afterLoad` 和 `cropChange`；载入失败触发 `fail`，不触发 `afterLoad` / `cropChange`；
+- 钩子触发：`ready` 在初始化时先触发；`loadImgEve` 在图片 `load` 事件后触发；载入成功进入截图区后触发 `afterLoad` 和 `cropChange`；载入失败触发 `fail`，不触发 `afterLoad` / `cropChange`；
 - 内部复用地址载入的 `load` / `error` 事件绑定，事件触发后立即解绑，不残留监听。
 
 ### 输出与特效
@@ -1198,6 +1224,8 @@ window.shearphoto.MINGGE(function () {
     proportional: [1, "35%", "35%"],
     //mode: "crop", //可选：工作模式，crop 正常裁剪（默认），magnifier 商品主图放大镜
     //cursor: { crop: "move", magnifier: "" }, //可选：各模式主图/截框默认鼠标光标
+    //magnifierHoverIn: function (event, instance) {}, //可选：放大镜进入图片实际可见区域时触发
+    //magnifierHoverOut: function (event, instance) {}, //可选：放大镜离开图片实际可见区域时触发
     min: 50,
     max: "auto", //默认：工作图不超出截图区并随视口调整；也可改为数字，如 500
     preview: [[150, 200], [160, 210]],
@@ -1205,6 +1233,7 @@ window.shearphoto.MINGGE(function () {
     //maskBgOpacity: 0.7, //可选：遮罩透明度，范围 0~1；设为 0 关闭遮罩并清除阴影 CSS
     //previewSource: "preview", //可选：右侧预览来源，preview 使用编辑预览图，original 优先使用原图
     //cropBgColor: "", //可选：截框内背景色，支持带透明度 CSS 颜色；默认无颜色
+    //bgStyle: true, //可选：选图区/截图区背景样式；true 默认棋盘格，false 清空，字符串按 CSS background 写法设置
     //cropBorder: 0, //可选：0 动态边框，大于 0 静态边框粗细，false 关闭边框
     //cropBorderStyle: "solid", //可选：静态边框样式，cropBorder > 0 时生效
     //cropBorderColor: "#FFF", //可选：静态边框颜色，cropBorder > 0 时生效
@@ -1231,32 +1260,31 @@ window.shearphoto.MINGGE(function () {
 
 ## 事件钩子
 
-shearphoto 提供 6 个钩子（`afterLoad`、`cropChange`、`beforeSubmit`、`fail`、`complete`、`ready`），每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。下面只列参数结构与公共规则，完整用法见[事件钩子详解](#事件钩子详解)。
+shearphoto 提供 9 个钩子（`loadImgEve`、`afterLoad`、`cropChange`、`magnifierHoverIn`、`magnifierHoverOut`、`beforeSubmit`、`fail`、`complete`、`ready`），每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。`magnifierHoverIn` / `magnifierHoverOut` 只在 `mode: "magnifier"` 下触发。下面只列参数结构与公共规则，完整用法见[事件钩子详解](#事件钩子详解)。
 
 ### 事件与钩子总览
 
 | 名称 | 配置 / 调用方式 | 触发时机 | 回调参数 | 参数示例 |
 | --- | --- | --- | --- | --- |
+| [`loadImgEve`](#loadimgeve) | `init({ loadImgEve: fn })` 或 `photo.on("loadImgEve", fn)` | 导入图片加载完成后 | `(image, event)` | `Image` / 原生 `load` 事件 |
 | [`afterLoad`](#afterload)<br>[详情点击 #afterload](#afterload) | `init({ afterLoad: fn })` 或 `photo.on("afterLoad", fn)` | 图片载入并在截图区显示后 | `image` (`object`), `instance` (`object`) | { src: "blob:http://127.0.0.1:9527/8f3c...", naturalWidth: 270, naturalHeight: 270, width: 270, height: 270 } |
 | [`ready`](#ready)<br>[详情点击 #ready](#ready) | `init({ ready: fn })` 或 `photo.on("ready", fn)` | 插件加载完毕，`init` 返回前 | `instance` (`object`) | shearphoto 实例本身 |
 | [`cropChange`](#cropchange)<br>[详情点击 #cropchange](#cropchange) | `init({ cropChange: fn })` 或 `photo.on("cropChange", fn)` | 截框拖动、拉伸、图片缩放、旋转、切换特效 / 恢复原图、修改比例或布局变化后 | `crop` (`object`), `image` (`object`) | { left: 120, top: 80, width: 130, height: 130 } / { cropWidth: 347, cropHeight: 347, cropX: 213, cropY: 160, originalWidth: 1600, originalHeight: 1200, effectName: "", rotate: 0, previewPackage: Blob, originalPackage: File } |
+| [`magnifierHoverIn`](#magnifierhoverin-magnifierhoverout) | `init({ magnifierHoverIn: fn })` 或 `photo.on("magnifierHoverIn", fn)` | 放大镜进入图片实际可见区域时 | `(event, instance)` | `event` / 实例 |
+| [`magnifierHoverOut`](#magnifierhoverin-magnifierhoverout) | `init({ magnifierHoverOut: fn })` 或 `photo.on("magnifierHoverOut", fn)` | 放大镜离开图片实际可见区域时 | `(event, instance)` | `event` / 实例 |
 | [`beforeSubmit`](#beforesubmit)<br>[详情点击 #beforesubmit](#beforesubmit) | `init({ beforeSubmit: fn })` 或 `photo.on("beforeSubmit", fn)` | 截图已生成，提交后端之前（无上传地址也先触发） | `postData` (`object`), `instance` (`object`) | { userId: 1001, token: "demo-token", upImg: [Blob, Blob, Blob] } |
 | [`fail`](#fail)<br>[详情点击 #fail](#fail) | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | [`complete`](#complete)<br>[详情点击 #complete](#complete) | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功的图片数据后，或 `localSave: true` 本地保存成功后（失败只走 `fail`，不触发 `complete`） | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("名称", fn)` 返回实例本身，支持链式调用。`ready` 在 `init` 内触发，必须在 `init` 之前注册；其余事件在 `init` 前后注册都可以。事件监听与同名 option 互不影响；`afterLoad` 不能替换图片：事件监听器或 option 返回 `false` 都会中止本次加载，回到初始界面并释放已加载的图片资源；事件监听器返回 `false` 时不再执行 `afterLoad` option；`beforeSubmit` 事件和 option 返回 `false` 都可以取消提交；跳过完成界面等其它带返回值的控制仍要配置 option。
+`photo.on("名称", fn)` 返回实例本身，可链式调用。`ready` 需在 `init` 前注册，其余事件在 `init` 前后均可；事件监听与同名 option 可以同时使用。`afterLoad` 返回 `false` 中止本次加载，`beforeSubmit` 返回 `false` 取消提交。
 
-`afterLoad`、`ready`、`cropChange`、`fail`、`complete`、`beforeSubmit` 事件监听器内部抛出的异常会被捕获，不会中断插件流程，也不会影响其他监听器。`beforeSubmit` **钩子**（`init` 里的 option）抛出的异常例外：它会中止本次提交，并通过 `fail` 上报 `SAVE_HOOK_ERROR`。
-
-`afterLoad` 内如果再次调用 `run` / `again` / `destroy`，旧的加载流程会自动中止；`afterLoad` 事件监听器或 option 返回 `false` 也会中止本次加载，回到初始界面并释放当前图片资源；`beforeSubmit` 内调用 `again` / `destroy` 会取消本次提交。
-
-`fail` 的 `type` 为 `"load"`（载入图片失败）或 `"save"`（保存截图失败）；完整错误码见 [`fail` 错误码](#onerror-codes)。
+`fail` 的 `type` 为 `"load"`（载入失败）或 `"save"`（保存失败）；完整错误码见 [`fail` 错误码](#onerror-codes)。
 
 ---
 
 ### 事件钩子详解
 
-> 这里逐一说明 6 个事件钩子的完整用法；每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。总览与公共规则见[事件钩子](#事件钩子)。
+> 这里逐一说明 9 个事件钩子的完整用法；每个钩子既可以在 `init` 里配置，也可以用 `photo.on("名称", fn)` 订阅，两种写法可以同时使用。总览与公共规则见[事件钩子](#事件钩子)。
 
 #### `ready`
 
@@ -1272,6 +1300,18 @@ ready: function (instance) {
 - 先触发 `photo.on("ready", fn)` 事件监听器，再执行 `init` 里的 `ready` 回调；
 - `photo.on("ready", fn)` 必须在 `init` 之前注册，其余事件在 `init` 前后注册都可以；
 - 回调异常会被捕获，不影响初始化；回调内调用 `destroy()` 后不再继续执行后续回调。
+
+#### `loadImgEve`
+
+导入图片加载完成后触发 `(image, event)`，`image` 为加载完成的图片对象，`event` 为原生 `load` 事件；可用于读取图片尺寸或更新界面。可在 `init` 中配置，也可用 `photo.on("loadImgEve", fn)` 订阅。
+
+```js
+loadImgEve: function (image, event) {
+  console.log(image.naturalWidth, image.naturalHeight);
+}
+
+photo.on("loadImgEve", function (image, event) { /* ... */ });
+```
 
 #### `afterLoad`
 
@@ -1356,6 +1396,25 @@ cropChange: function (crop, image) {
 | 应用特效后 | 当前特效结果 `Blob`（普通特效与 GIF 特效相同） | 保持原图包；未记录原图包时与 `previewPackage` 相同 |
 
 > 没有独立原图（未开启 `loadImgZip`、按地址直接载入或普通单图导入）时，`originalPackage` 与 `previewPackage` 是同一份包。换图、重新选择或销毁后，插件会释放对应引用，请不要长期缓存包对象。
+
+#### `magnifierHoverIn` / `magnifierHoverOut`
+
+仅在放大镜模式（`mode: "magnifier"`）生效，默认 `false`。进入 / 离开图片实际可见区域时触发 `(event, instance)`，可在回调中显示或隐藏外部预览、自定义 UI；部分自动恢复或清理场景 `event` 可能为 `undefined`。支持在 `init` 中配置，也可用 `photo.on("magnifierHoverIn", fn)` / `photo.on("magnifierHoverOut", fn)` 订阅。
+
+```js
+photo.init({
+  mode: "magnifier",
+  magnifierHoverIn: function (event, instance) {
+    //进入图片区域：显示外部预览或自定义 UI
+  },
+  magnifierHoverOut: function (event, instance) {
+    //离开图片区域：隐藏外部预览或自定义 UI
+  }
+});
+
+photo.on("magnifierHoverIn", function (event, instance) { /* ... */ });
+photo.on("magnifierHoverOut", function (event, instance) { /* ... */ });
+```
 
 #### `beforeSubmit`
 
@@ -1478,7 +1537,7 @@ fail: function (error, instance) {
 | 重新选择 | `sp.again()` | `spRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
 | 呼起顶部提示 | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
 | 收起顶部提示 | `sp.hideTip()` | `spRef.value.hideTip()` | `boolean` | 按原动画收起由 `showTip` 呼起的提示；详细请看[showTip / hideTip](#method-showtip) |
-| 事件订阅 | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | 实例本身 | `ready`、`complete`、`cropChange`、`fail`、`afterLoad`、`beforeSubmit`；详细请看[on / destroy](#method-on) |
+| 事件订阅 | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | 实例本身 | `ready`、`complete`、`cropChange`、`fail`、`loadImgEve`、`afterLoad`、`beforeSubmit`、`magnifierHoverIn`、`magnifierHoverOut`；详细请看[on / destroy](#method-on) |
 | 销毁实例 | `sp.destroy()` | 组件卸载时自动调用 | 无 | 释放请求、图片和 DOM；详细请看[on / destroy](#method-on) |
 | 按需加载外部 JS | `window.shearphoto.loadScript(url, options)` | 无（静态接口） | `Promise` | 提供给用户自己加载 JS 脚本 / 第三方依赖的接口，支持去重与就绪校验；详细请看[静态接口：loadScript](#method-loadscript) |
 | DOM 就绪后执行 | `window.shearphoto.MINGGE(fn)` | 无（静态接口） | 无 | DOM 就绪后执行 `fn`，用于等待页面可挂载再初始化插件；详细请看[快速开始](#快速开始) |
@@ -2029,7 +2088,7 @@ sp.on("fail", function (error, instance) {
 });
 ```
 
-`on` 支持 `ready`、`complete`、`cropChange`、`fail`、`afterLoad`、`beforeSubmit` 六个事件，返回实例本身，可以链式调用；详细说明见[事件钩子](#事件钩子)。
+`on` 支持 `ready`、`complete`、`cropChange`、`fail`、`loadImgEve`、`afterLoad`、`beforeSubmit`、`magnifierHoverIn`、`magnifierHoverOut` 九个事件，返回实例本身，可以链式调用；详细说明见[事件钩子](#事件钩子)。
 
 `sp.destroy()` 会彻底销毁当前实例：取消未完成的保存和图片加载、关闭预览与摄像头、终止特效任务、解绑窗口和全局事件、释放 Blob 图片地址，并删除插件生成的 `.shearphoto-widget` DOM（你页面里的容器元素会保留，只清空内容）。Vue 组件卸载时会自动调用，通常不需要手动执行；销毁后的实例不可再使用，需要重新 `new shearphoto` 并 `init`。重复调用 `destroy()` 是安全的。
 

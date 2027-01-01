@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 一键启动前端 Vue 脚手架（apps/shearphoto-vue），可选同时启动后端；--dist 构建后预览生产产物。
+ * 按 profileTarget 启动 profileConf 中配置的前端项目，可选同时启动后端；--dist 构建后预览生产产物。
  * 开发服务和生产预览都由这里启动，所以文件名是 start。
  *
  * 用法：
@@ -14,13 +14,14 @@
  *   node vite_config/tools/start.mjs rust     前端 + Rust 后端
  *   node vite_config/tools/start.mjs aspx     前端 + C# ASPX 后端（仅 Windows，IIS Express 缺失时自动解包到 runtime/）
  *   node vite_config/tools/start.mjs --dist   构建后预览生产产物
+ *   node vite_config/tools/start.mjs --preview-only   直接预览已有 dist（不重新构建）
  *   node vite_config/tools/start.mjs php --dist   构建后预览生产产物 + PHP 后端（其它后端同理）
  *   node vite_config/tools/start.mjs php --backend-only   只启动 PHP 后端，不启前端（其它后端同理）
  *
- * shearphoto 包来源统一由 vite_config/npmConfig.js 的 is-shearphoto-node_modules 控制。
+ * shearphoto 包来源按 profileConf 中各项目的 isGet_Node_modules 控制；hasPackage 为 false 的项目跳过包构建与校验。
  *
  * 端口、监听地址、各后端运行目录等设置只在 vite_config/appConfig.js 的 SETTINGS 里改。
- * --dist 先完整构建一次，再启动 preview 预览生产产物（端口取 SETTINGS.preview.port），后端照常启动；
+ * --dist 先完整构建一次，再启动 preview 预览生产产物（端口取 SETTINGS.profileDist.port），后端照常启动；
  *   构建失败会直接停止，不会拿旧产物充数。
  * --backend-only 只启动后端、不启动前端；启动前同样会清理本项目已有服务和端口占用，避免端口冲突。
  *
@@ -46,7 +47,7 @@
  *   绿色启动文件（便携版运行时）直接放 runtime/<后端>/ 下，如 runtime/php/php-8.6.1-win32-x64、
  *   runtime/java/jdk-25-win32-x64（win32-arm64 为 jdk-21-win32-arm64）、runtime/java/maven-3.9.9、runtime/aspx/iisexpress。
  * 任一子进程退出都会停止其余服务；Ctrl+C / Ctrl+Z / 关闭终端都会整组结束所有后端进程，不留残留。
- * 前端就绪后自动打开浏览器（地址取 SETTINGS.frontend.port，SETTINGS.openBrowser 可关闭）；
+ * 前端就绪后自动打开浏览器（地址取 SETTINGS.profileDev.port，SETTINGS.openBrowser 可关闭）；
  *   带后端时会等后端端口也可连接后再打开，避免首次编译期间页面请求接口出现代理失败。
  * 首次运行自检：Node 版本不够会直接提示升级；项目依赖没装会自动执行 npm ci（无需手动安装，也不询问）。
  * 临时参数（不改 SETTINGS）：--port 9631 临时换前端端口，--no-open 不自动打开浏览器。
@@ -62,7 +63,7 @@ import { prepareAspxSite, warmUpAspx } from "./aspx-runtime.mjs";
 import { printStartupBanner } from "./banner.mjs";
 import { runtimeEnv } from "./runtime-env.mjs";
 import { phpServerArgs } from "./php-runtime.mjs";
-import { connectHost, normalizeBackendName, normalizeProxyPaths, SETTINGS, useNpmPackage, mainPath, projectRoot as root, resolveBackend, runtimeRoot } from "./settings.mjs";
+import { connectHost, normalizeBackendName, normalizeProxyPaths, SETTINGS, projectRoot as root, resolveBackend, resolveDemoTarget, runtimeRoot } from "./settings.mjs";
 import { killProcessTree, stopServices } from "./stop-servers.mjs";
 import { ensureDependencies, npmInvocation } from "./deps.mjs";
 import { ensureExecutable, findInPath, isWin, listDirs, listIPv4Interfaces, portOpen, prependEnvPath, sleep, VIRTUAL_INTERFACE_RE, winProgramRoots } from "./util.mjs";
@@ -71,16 +72,17 @@ import { ensureExecutable, findInPath, isWin, listDirs, listIPv4Interfaces, port
 const hasOwn = Object.prototype.hasOwnProperty;
 function noop() {}
 
-/*命令行：第一个非选项参数是后端名；--dist 预览生产产物，--backend-only 只启动后端，
-  --port 临时换前端端口，--no-open 关闭自动打开*/
+/*命令行：第一个非选项参数是后端名；--dist 构建并预览生产产物，--preview-only 直接预览已有 dist，
+  --backend-only 只启动后端，--port 临时换前端端口，--no-open 关闭自动打开*/
 function parseArgs(argv) {
-	const options = { backend: "", port: 0, open: SETTINGS.openBrowser, dist: false, backendOnly: false };
+	const options = { backend: "", port: 0, open: SETTINGS.openBrowser, dist: false, previewOnly: false, backendOnly: false };
 	let portRaw = null;
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--no-open") options.open = false;
 		else if (arg === "--open") options.open = true;
 		else if (arg === "--dist") options.dist = true;
+		else if (arg === "--preview-only") options.previewOnly = true;
 		else if (arg === "--backend-only") options.backendOnly = true;
 		else if (arg === "--port" || arg === "-p") portRaw = argv[++i];
 		else if (arg.indexOf("--port=") === 0) portRaw = arg.slice(7);
@@ -103,7 +105,8 @@ function parseArgs(argv) {
 const cli = parseArgs(process.argv.slice(2));
 const backend = cli.backend;
 const backendKey = normalizeBackendName(backend);
-const isDist = cli.dist;
+const previewOnly = cli.previewOnly;
+const isDist = cli.dist || previewOnly;
 const backendOnly = cli.backendOnly;
 /*当前启动的后端配置：dir / entry 取 backendLang，host / port / viteProxyPash 未单独配置时跟随全局 backend*/
 const backendConfig = backendKey && hasOwn.call(SETTINGS.backendLang, backendKey) ? SETTINGS.backendLang[backendKey] : null;
@@ -115,14 +118,30 @@ const backendPagePath = backendOptions && backendKey === "aspx" ? "/" + backendO
 const backendUrlPath = backendPagePath || backendProxyPaths[0] || "";
 const backendEntryPath = backendOptions ? path.resolve(backendOptions.dir, backendOptions.entry) : "";
 const backendConnectHost = connectHost(backendOptions ? backendOptions.host : SETTINGS.backend.host);
-/*包来源由 npmConfig.js 的 is-shearphoto-node_modules 控制（vite_config/tools/settings.mjs 读取并校验）*/
-const requireFromApp = createRequire(path.resolve(mainPath, SETTINGS.frontendDir, "package.json"));
+/*当前 profileTarget 对应的演示项目：profileConf 中的项目名*/
+function getDemoTarget() {
+	try {
+		return resolveDemoTarget();
+	} catch (error) {
+		console.error("[start] " + error.message);
+		process.exit(1);
+	}
+}
+const demo = getDemoTarget();
+/*前端端口：开发用当前项目的 profileDev，预览用 preview，命令行 --port 可临时覆盖*/
+const frontendPort = cli.port > 0 ? cli.port : (isDist ? demo.profileDist.port : demo.profileDev.port);
+const frontendUrl = "http://127.0.0.1:" + frontendPort + "/";
+/*包来源由 profileConf 中各项目的 isGet_Node_modules 控制（vite_config/tools/settings.mjs 读取并校验）*/
+function appRequire(demo) {
+	return createRequire(demo.packageJson);
+}
 /*node_modules 正式包信息：没有安装（或没执行过 npm install）时返回 null*/
-function npmPackageInfo() {
+function npmPackageInfo(demo) {
+	const demoRequire = appRequire(demo);
 	try {
 		return {
-			entry: requireFromApp.resolve("shearphoto-npm"),
-			version: requireFromApp("shearphoto-npm/package.json").version
+			entry: demoRequire.resolve("shearphoto-npm"),
+			version: demoRequire("shearphoto-npm/package.json").version
 		};
 	} catch {
 		return null;
@@ -131,12 +150,13 @@ function npmPackageInfo() {
 
 /*前端 Vite 入口：直接交给当前 node 执行，不再经 npm 生命周期嵌套 cmd.exe / vite.cmd 批处理，
   Ctrl+C 时不会弹出“Terminate batch job (Y/N)?”询问*/
-function resolveViteBin() {
+function resolveViteBin(demo) {
 	const message = "找不到 Vite 可执行文件，请先执行 npm ci 重新安装依赖";
+	const demoRequire = appRequire(demo);
 	let pkgPath = "";
 	let pkg;
 	try {
-		pkgPath = requireFromApp.resolve("vite/package.json");
+		pkgPath = demoRequire.resolve("vite/package.json");
 		pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 	} catch (error) {
 		throw new Error(message + "：" + error.message);
@@ -145,9 +165,6 @@ function resolveViteBin() {
 	if (!bin) throw new Error(message);
 	return path.resolve(path.dirname(pkgPath), bin);
 }
-/*前端端口：开发用 SETTINGS.frontend，预览生产产物用 SETTINGS.preview，命令行 --port 可临时覆盖*/
-const frontendPort = cli.port > 0 ? cli.port : (isDist ? SETTINGS.preview.port : SETTINGS.frontend.port);
-const frontendUrl = "http://127.0.0.1:" + frontendPort + "/";
 const backendOrigin = "http://" + backendConnectHost + ":" + backendPort;
 /*npm 调用方式统一由 deps.mjs 解析：Windows 上直接跑 npm-cli.js，不经过 cmd.exe*/
 const npm = npmInvocation();
@@ -1000,17 +1017,19 @@ async function main() {
 	/*所有启动命令（含 --backend-only）首次运行都自动 npm ci，不允许因缺少依赖在启动阶段报错*/
 	if (!(await ensureDependencies())) process.exit(1);
 
-	/*包来源自检：is-shearphoto-node_modules=true 时必须已经装好正式包（shearphoto-npm），提前报错，不让 Vite 半路失败*/
+	/*包来源自检：当前项目 isGet_Node_modules=true 时必须已经装好正式包（shearphoto-npm），提前报错，不让 Vite 半路失败*/
 	if (!backendOnly) {
-		if (useNpmPackage) {
-			const info = npmPackageInfo();
+		if (!demo.hasPackage) {
+			console.log("[start] 项目来源：工作区 " + demo.pash + "（未关联 npm 包）");
+		} else if (demo.useNpmPackage) {
+			const info = npmPackageInfo(demo);
 			if (!info) {
 				console.error("[start] 找不到 node_modules 里的 shearphoto（shearphoto-npm），请先在仓库根目录执行 npm install");
 				process.exit(1);
 			}
 			console.log("[start] 包来源：node_modules 里的 shearphoto@" + info.version + "（" + path.relative(root, info.entry) + "）");
 		} else {
-			console.log("[start] 包来源：工作区 " + (isDist ? SETTINGS.packageDist : SETTINGS.packageEntry));
+			console.log("[start] 包来源：工作区 " + (isDist ? SETTINGS.packageDist : demo.packageEntry));
 		}
 	}
 
@@ -1021,8 +1040,9 @@ async function main() {
 		Boolean(backendKey) && portOpen(backendPort)
 	]);
 	if (frontendBusy) {
-		console.error("[setup] " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 vite_config/appConfig.js 的 " +
-			(isDist ? "SETTINGS.preview.port" : "SETTINGS.frontend.port") + " 换一个端口（临时可用 --port）。");
+		const portSetting = "SETTINGS." + (isDist ? "profileDist.port" : "profileDev.port");
+		console.error("[setup] " + demo.label + " " + (isDist ? "预览" : "前端") + "端口 " + frontendPort + " 已被其他程序占用：请关闭它，或在 vite_config/appConfig.js 的 " +
+			portSetting + " 换一个端口（临时可用 --port）。");
 		process.exit(1);
 	}
 	if (backendBusy) {
@@ -1062,14 +1082,12 @@ async function main() {
 	  --backend-only 跳过整个前端段*/
 	if (!backendOnly) {
 		const frontendEnv = backendKey ? { ...process.env, shearphoto_backend: backendKey } : process.env;
-		const frontendCwd = path.resolve(mainPath, SETTINGS.frontendDir);
-		const viteBin = resolveViteBin();
+		const viteBin = resolveViteBin(demo);
 		const predevScript = path.join(root, "vite_config", "tools", "predev.mjs");
-		const viteConfig = path.join(root, "vite_config", "vite.config.js");
-		if (isDist) {
+		if (isDist && !previewOnly) {
 			console.log("[build] 构建生产产物");
 			try {
-				/*是否构建工作区 packages/shearphoto 由 npmConfig.js 的 is-shearphoto-node_modules 决定*/
+				/*是否构建工作区 packages/shearphoto 由当前项目的 isGet_Node_modules 决定*/
 				await exec(npm.command, npm.args.concat(["run", "build"]));
 			} catch {
 				console.error("[build] 生产构建失败，停止启动");
@@ -1079,14 +1097,17 @@ async function main() {
 		}
 		const frontendLabel = isDist ? "preview" : "frontend";
 		try {
-			await exec(process.execPath, isDist ? [predevScript, "preview"] : [predevScript]);
+			await exec(process.execPath, isDist ? [predevScript, "preview", demo.name] : [predevScript, demo.name]);
 		} catch {
-			console.error("[" + frontendLabel + "] 静态资源同步失败，停止启动");
+			console.error("[" + frontendLabel + "] 启动前清理失败，停止启动");
 			shutdown(1);
 			return;
 		}
-		const viteArgs = isDist ? [viteBin, "preview", "--config", viteConfig, "--port", String(frontendPort)] : [viteBin, "--config", viteConfig, "--port", String(frontendPort)];
-		run(frontendLabel, process.execPath, viteArgs, frontendEnv, frontendCwd);
+		const viteArgs = [viteBin].concat(isDist ? ["preview"] : [], [
+			"--config", demo.viteConfigPath,
+			"--port", String(frontendPort)
+		]);
+		run(frontendLabel, process.execPath, viteArgs, frontendEnv, demo.frontendRoot);
 	}
 
 	/*所有启动命令都等服务就绪后输出启动信息卡（前端命令此时再打开浏览器）*/

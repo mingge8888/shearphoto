@@ -24,7 +24,11 @@ export { killProcessTree };
 const backendPorts = new Set([SETTINGS.backend.port].concat(Object.keys(SETTINGS.backendLang).map(function(name) {
 	return resolveBackend(name).port;
 })));
-const basePorts = [...new Set([SETTINGS.frontend.port, SETTINGS.preview.port, ...backendPorts])];
+const basePorts = [...new Set([
+	SETTINGS.profileDev.port,
+	SETTINGS.profileDist.port,
+	...backendPorts
+])];
 const rootLower = root.toLowerCase();
 const winRootPrefix = rootLower + "\\";
 /*项目内可执行 / 脚本路径的目录前缀：命令行里出现这些路径才算项目进程，避免误杀打开本目录的编辑器插件*/
@@ -66,7 +70,7 @@ function normalizeScope(options) {
 	const frontend = options.backendOnly ? "" : (options.dist ? "preview" : "dev");
 	const rawFrontendPort = Number(options.frontendPort);
 	const frontendPort = frontend ? (rawFrontendPort > 0 ? rawFrontendPort :
-		(frontend === "preview" ? SETTINGS.preview.port : SETTINGS.frontend.port)) : 0;
+		(frontend === "preview" ? SETTINGS.profileDist.port : SETTINGS.profileDev.port)) : 0;
 	let backendPort = 0;
 	if (backendConfig) {
 		const rawBackendPort = Number(options.backendPort);
