@@ -1,6 +1,6 @@
 /*!
  * ========================================================================
- *  shearphoto 3.0.22 正式版
+ *  shearphoto 3.0.23 正式版
  *  纯原生 JavaScript 图片裁剪 / 头像截取插件
  *
  *  作者：明哥（大头仔）
@@ -32,7 +32,7 @@ function urlWithoutSuffix(url) {
 /*核心自身地址：ESM 固定以当前模块所在目录为参照*/
 const CORE_BASE = new URL(".", import.meta.url).href;
 /*运行时依赖版本号：用于 ?v= 查询串缓存失效，改动特效 / GIF / HEIC / UA 依赖文件时同步升级*/
-const WORKER_VERSION = "3.0.22";
+const WORKER_VERSION = "3.0.23";
 /*依赖模块文件名统一写死在这里：全部直接拼在 pluginUrl 参数后面，不做其他路径判断*/
 const PLUGIN_FILES = {
 	effects: "shearphoto-effects.js",
@@ -3281,6 +3281,8 @@ function setFormPosition(instance, left, top) {
 }
 
 const MAGNIFIER_POINTER_KEY = "shearphoto-magnifier-core-pointer";
+const MAGNIFIER_SCROLL_OPTIONS = { passive: true, capture: true };
+const MAGNIFIER_RESTORE_OPTIONS = { passive: true, once: true };
 
 /*多实例按挂载容器 id 分开存指针，避免同页多个放大镜互相覆盖刷新位置；容器无 id 时沿用原单实例 key*/
 function magnifierPointerKey(instance) {
@@ -3306,12 +3308,10 @@ function saveMagnifierPointer(key, value) {
 		if (value) sessionStorage.setItem(key, value);
 		else sessionStorage.removeItem(key);
 	} catch (error) {
-		return false;
+		return;
 	}
-	return true;
 }
 
-/*放大镜模式：复用现有截框节点显隐*/
 /*截框显隐统一入口：初始/选图界面隐藏，进入裁剪编辑显示；放大镜模式只在命中图片内显示*/
 function setCropBoxVisible(instance, visible) {
 	const box = instance.formParent || (instance.arg && instance.arg.form && instance.arg.form.parentNode);
@@ -3323,14 +3323,17 @@ function magnifierFollow(instance, clientX, clientY, rect) {
 	/*放大镜模式不支持拖动/拉伸与双指缩放，保存已禁用且销毁会取消待执行帧，仅保留布局就绪判断*/
 	const width = instance.formAllW;
 	const height = instance.formAllH;
-	if (!(instance.ImgWidth > 0) || !(width > 0) ||
-		!(height > 0) || !(instance.relatW > 0) || !(instance.relatH > 0)) return;
-	const x = clampRange(clientX - rect.left - width * .5, 0, instance.relatW - width);
-	const y = clampRange(clientY - rect.top - height * .5, 0, instance.relatH - height);
+	const relatW = instance.relatW;
+	const relatH = instance.relatH;
+	if (!instance.ImgWidth || !width || !height || !relatW || !relatH) return false;
+	const x = clampRange(clientX - rect.left - width * .5, 0, relatW - width);
+	const y = clampRange(clientY - rect.top - height * .5, 0, relatH - height);
 	setCropBoxVisible(instance, true);
-	if (x === instance.formLeft && y === instance.formTop) return;
-	setFormPosition(instance, x, y);
-	instance.MovePhoto(true, 0, 0);
+	if (x !== instance.formLeft || y !== instance.formTop) {
+		setFormPosition(instance, x, y);
+		instance.MovePhoto(true, 0, 0);
+	}
+	return true;
 }
 
 class MagnifierHoverHandler extends FrameBatcher {
@@ -3342,7 +3345,14 @@ class MagnifierHoverHandler extends FrameBatcher {
 		this._point = { mold: DRAG_MOUSE_MOLD, clientX: 0, clientY: 0 };
 		this._inside = false;
 		this._restoreRelat = null;
+		this._exposeRaf = 0;
 		this._onRestorePointerEvent = this._onRestorePointerEvent.bind(this);
+		this._onExposeFrame = this._onExposeFrame.bind(this);
+	}
+	_relat(arg) {
+		const current = arg || this._instance.arg;
+		const relat = current && current.relat;
+		return relat && isFunction(relat.getBoundingClientRect) ? relat : null;
 	}
 	removeRestoreListener() {
 		if (!this._restoreRelat) return;
@@ -3352,93 +3362,135 @@ class MagnifierHoverHandler extends FrameBatcher {
 	}
 	_onRestorePointerEvent(event) {
 		const relat = this._restoreRelat;
-		if (!relat || relat.contains(event.target)) return;
-		this.pointerLeave(event);
+		if (relat && !relat.contains(event.target)) this.hide(event);
 	}
 	/*状态切换时才通知；复用统一的事件 + option 回调派发；滚动监听只在放大镜激活期间存在*/
 	setInside(inside, event) {
 		this._inside = inside;
-		const instance = this._instance;
-		const arg = instance.arg;
-		if (!arg) return;
-		if (inside) window.addEventListener("scroll", this, { passive: true, capture: true });
+		const arg = this._instance.arg;
+		cancelFrameRef(this, "_exposeRaf");
+		if (inside && arg) window.addEventListener("scroll", this, MAGNIFIER_SCROLL_OPTIONS);
 		else window.removeEventListener("scroll", this, true);
+		if (!arg) return;
+		const instance = this._instance;
 		const name = inside ? "magnifierHoverIn" : "magnifierHoverOut";
 		notifyEventAndHook(instance, name, arg[name], event, instance);
 	}
-	hide(event) {
+	_clearPending() {
+		cancelFrameRef(this, "_exposeRaf");
 		this.removeRestoreListener();
 		this.cancel();
-		this._instance.pinchState.magnifierTouch = false;
-		setCropBoxVisible(this._instance, false);
-		if (this._inside) this.setInside(false, event);
 	}
-	clear() {
-		saveMagnifierPointer(this._pointerKey, "");
+	hide(event) {
+		this._clearPending();
+		const instance = this._instance;
+		instance.pinchState.magnifierTouch = false;
+		setCropBoxVisible(instance, false);
+		if (this._inside) this.setInside(false, event);
 	}
 	persist() {
 		if (!this._inside || this._point.mold.touch) return;
-		const rect = this._instance.arg.relat.getBoundingClientRect();
+		const relat = this._relat();
+		if (!relat) return;
+		const rect = relat.getBoundingClientRect();
 		saveMagnifierPointer(this._pointerKey, (this._point.clientX - rect.left) + "," + (this._point.clientY - rect.top));
 	}
 	restore() {
 		this.removeRestoreListener();
 		const raw = readMagnifierPointer(this._pointerKey);
-		if (!raw) return;
+		if (!raw || this._inside) return;
+		const relat = this._relat();
 		const parts = raw.split(",");
 		const dx = Number(parts[0]);
 		const dy = Number(parts[1]);
-		if (!isFiniteNumber(dx) || !isFiniteNumber(dy)) return;
-		const rect = this._instance.arg.relat.getBoundingClientRect();
+		const rect = relat.getBoundingClientRect();
 		const x = rect.left + dx;
 		const y = rect.top + dy;
-		this._point.clientX = x;
-		this._point.clientY = y;
-		if (!this.pointInImage(rect)) return;
-		magnifierFollow(this._instance, x, y, rect);
+		if (!this.pointInRect(x, y, rect)) return;
+		if (!this._followAt(x, y, rect)) return;
 		/*刷新后浏览器不会补发 mouseleave：首次真实移动到区外或在图外按下时补收起*/
-		this._restoreRelat = this._instance.arg.relat;
-		window.addEventListener("pointermove", this._onRestorePointerEvent, { passive: true, once: true });
-		window.addEventListener("pointerdown", this._onRestorePointerEvent, { passive: true, once: true });
-		if (!this._inside) this.setInside(true);
+		this._restoreRelat = relat;
+		window.addEventListener("pointermove", this._onRestorePointerEvent, MAGNIFIER_RESTORE_OPTIONS);
+		window.addEventListener("pointerdown", this._onRestorePointerEvent, MAGNIFIER_RESTORE_OPTIONS);
+		this.setInside(true);
+	}
+	/*新图布局完成后按最后指针重验悬停：仍在图内就重新对齐截框，已移出则收起并允许下次重新进入*/
+	reapply() {
+		if (!this._inside) return;
+		this.applyFrame(this._point);
+	}
+	/*加载期间根节点隐藏收不到指针事件；显示后等下一帧按 :hover 兜底，鼠标已停在图上时按图片中心激活*/
+	_activateExposed(relat) {
+		if (!isFunction(relat.matches) || !relat.matches(":hover")) return;
+		const rect = relat.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+		const x = rect.left + rect.width * .5;
+		const y = rect.top + rect.height * .5;
+		if (this._followAt(x, y, rect)) this.setInside(true);
+	}
+	hoverExposed() {
+		if (this._inside || this._exposeRaf) return;
+		const arg = this._instance.arg;
+		if (!arg || arg.isTouch !== false) return;
+		const relat = this._relat(arg);
+		if (!relat) return;
+		if (!requestFrame) {
+			this._activateExposed(relat);
+			return;
+		}
+		this._exposeRaf = requestFrame(this._onExposeFrame);
+	}
+	_onExposeFrame() {
+		this._exposeRaf = 0;
+		this._activateExposed(this._relat());
+	}
+	_followAt(x, y, rect) {
+		if (!magnifierFollow(this._instance, x, y, rect)) return false;
+		const point = this._point;
+		point.clientX = x;
+		point.clientY = y;
+		return true;
 	}
 	dispose() {
+		this._clearPending();
 		window.removeEventListener("scroll", this, true);
-		this.removeRestoreListener();
-		this.cancel();
 		this._inside = false;
 	}
 	applyFrame(point, event) {
-		const instance = this._instance;
-		const arg = instance.arg;
-		if (!arg) return;
-		const rect = arg.relat.getBoundingClientRect();
+		const relat = this._relat();
+		if (!relat) return;
+		const rect = relat.getBoundingClientRect();
+		const x = point.clientX;
+		const y = point.clientY;
 		/*指针越出图片边界立即收起：触摸目标固定在 scope 上，或滚动让图片移离固定指针都靠这里兜底*/
-		if (!this.pointInImage(rect)) {
+		if (!this.pointInRect(x, y, rect)) {
 			this.hide(event);
 			return;
 		}
-		magnifierFollow(instance, point.clientX, point.clientY, rect);
+		this._followAt(x, y, rect);
 	}
-	/*当前指针坐标是否仍在图片可见区域内：resize、scroll 与按帧越界判断共用*/
-	pointInImage(rect) {
-		const point = this._point;
+	/*坐标是否在图片可见区域内：恢复指针与当前指针判断共用*/
+	pointInRect(x, y, rect) {
 		const left = rect.left;
 		const top = rect.top;
-		return point.clientX >= left && point.clientX <= left + rect.width &&
-			point.clientY >= top && point.clientY <= top + rect.height;
+		return x >= left && x <= left + rect.width &&
+			y >= top && y <= top + rect.height;
 	}
-	/*仅 isTouch:false 的 PointerEvent 路径使用：已按 pointerType 排除触摸，直接更新最新坐标*/
-	pointerMove(event) {
+	/*鼠标与触摸移动共用的入队路径：复用同一坐标对象，仅在首次激活时通知进入*/
+	_moveAt(clientX, clientY, mold, event) {
 		const point = this._point;
-		point.mold = DRAG_MOUSE_MOLD;
-		point.clientX = event.clientX;
-		point.clientY = event.clientY;
+		point.mold = mold;
+		point.clientX = clientX;
+		point.clientY = clientY;
 		this.enqueue(point);
 		if (!this._inside) this.setInside(true, event);
 	}
+	/*仅 isTouch:false 的 PointerEvent 路径使用：已按 pointerType 排除触摸，直接更新最新坐标*/
+	pointerMove(event) {
+		this._moveAt(event.clientX, event.clientY, DRAG_MOUSE_MOLD, event);
+	}
 	pointerLeave(event) {
-		this.clear();
+		saveMagnifierPointer(this._pointerKey, "");
 		this.hide(event);
 	}
 	handleEvent(event) {
@@ -3446,35 +3498,30 @@ class MagnifierHoverHandler extends FrameBatcher {
 			case "pointermove":
 			case "mousemove":
 			case "mouseenter":
+				if (isTouchPointerEvent(event)) return;
 				this.pointerMove(event);
 				return;
 			case "touchmove":
-			case "touchstart": {
-				const point = this._point;
-				point.mold = DRAG_TOUCH_MOLD;
-				point.clientX = firstTouchPoint(event, "clientX");
-				point.clientY = firstTouchPoint(event, "clientY");
+			case "touchstart":
 				preventDefaultEvent(event);
-				this.enqueue(point);
-				if (!this._inside) this.setInside(true, event);
+				this._moveAt(firstTouchPoint(event, "clientX"), firstTouchPoint(event, "clientY"), DRAG_TOUCH_MOLD, event);
 				return;
-			}
 			case "pagehide":
 				this.persist();
 				return;
 			case "resize":
-				/*刷新后布局变化会补发 resize：仍在图内同步重定位，移出图外复用 applyFrame 的收起与事件通知*/
-				if (this._inside) {
-					this.cancel();
-					this.applyFrame(this._point, event);
-					return;
-				}
-				break;
+				/*刷新后布局变化会补发 resize：仅激活态同步重定位，移出图外复用 applyFrame 的收起与事件通知；未激活直接忽略*/
+				if (!this._inside) return;
+				this.cancel();
+				this.applyFrame(this._point, event);
+				return;
 			case "scroll":
 				/*滚动只入队，越界判断与重新跟随统一在 applyFrame 按帧处理，避免每个 scroll 事件重复读布局*/
 				if (this._inside) this.enqueue(this._point);
 				return;
+			case "pointerleave":
 			case "mouseleave":
+				if (isTouchPointerEvent(event)) return;
 				this.pointerLeave(event);
 				return;
 		}
@@ -11440,11 +11487,12 @@ function bindAlbumUI(instance, noCamera) {
   截框预设、单图遮罩、预览、拖拽组件、工具栏与首次响应式布局都在这里，
   run 的 onload 只负责令牌校验与来源替换*/
 function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skipAfterLoad, tipMuted) {
+	const hoverHandler = instance._magnifierHoverHandler;
 	replaceMainImageSource(arg, relatImgUrl);
 	instance.ImgScales = StageGeometry.scale(image.width, image.height);
 	const imageSize = imagePixelSize(image);
 	/*未压缩单图模式：原图尺寸 = 解码尺寸；双图模式已有探测尺寸，不覆盖*/
-	if (!(instance.HTML5.originalWidth > 0 && instance.HTML5.originalHeight > 0)) {
+	if (!hasValidSize(instance.HTML5.originalWidth, instance.HTML5.originalHeight)) {
 		instance.HTML5.originalWidth = imageSize[0];
 		instance.HTML5.originalHeight = imageSize[1];
 	}
@@ -11561,8 +11609,11 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	/*载图进入编辑界面：按特效栏/预览占位重新收缩一次，初始界面不预留这些宽度；
 	  这里先保持静默，等 afterLoad 通过后再统一通知初始裁剪位置，避免 afterLoad 中止或重入时先弹出 cropChange*/
 	instance.ResponsiveLayout();
-	/*刷新后浏览器不会补发进入事件：尺寸就绪后恢复刷新前仍停在图片区内的放大镜位置*/
-	if (instance._magnifierHoverHandler) instance._magnifierHoverHandler.restore();
+	if (hoverHandler) {
+		/*新图布局完成后先按最后指针重验悬停状态，再恢复刷新前保存的指针位置*/
+		hoverHandler.reapply();
+		hoverHandler.restore();
+	}
 	/*外部接口静默时先收起仍在显示的加载/等待提示，不误清显式 showTip 或 afterLoad 钩子新提示*/
 	if (tipMuted) dismissPendingTip(instance);
 	/*图片已在截图区显示: 此时触发 afterLoad, 只做通知; 钩子重入时跳过本轮后续通知与回调*/
@@ -11572,6 +11623,7 @@ function enterEditStage(instance, arg, image, relatImgUrl, done, loadToken, skip
 	instance.refreshPreview();
 	if (lifecycleAborted(instance, loadToken)) return;
 	setInstanceRootVisible(instance, true);
+	if (hoverHandler) hoverHandler.hoverExposed();
 	if (!tipMuted) instance.pointhandle(2e3, 10, instanceT(instance, "tip.dragHint"), 3, TIP_COLORS.success, "#fff");
 	if (isFunction(done)) done(image);
 }
@@ -12898,7 +12950,7 @@ class shearphoto {
 			if (stale()) return;
 			this.width = Math.round(this.width);
 			this.height = Math.round(this.height);
-			if (!(this.width > 0) || !(this.height > 0)) {
+			if (!hasValidSize(this.width, this.height)) {
 				const wrongFile = instanceT(this_, "error.image.wrongFile");
 				handleRunError(this_, relatImgUrl, done, {
 					tip: wrongFile,
@@ -13323,12 +13375,8 @@ class shearphoto {
 			  isTouch:false 且支持 PointerEvent 时才用 pointer 事件并按 pointerType 排除触摸，避免 iOS 合成 mouse 触发白框*/
 			if (pointerEvents) {
 				this.addEvent(arg.relat, {
-					pointermove: [function(event) {
-						if (!isTouchPointerEvent(event)) handler.pointerMove(event);
-					}, { passive: true }],
-					pointerleave: function(event) {
-						if (!isTouchPointerEvent(event)) handler.pointerLeave(event);
-					}
+					pointermove: [handler, { passive: true }],
+					pointerleave: handler
 				});
 			} else {
 				this.addEvent(arg.relat, { mousemove: handler, mouseleave: handler });
@@ -13961,10 +14009,7 @@ class shearphoto {
 	cancelPinch() {
 		const state = this.pinchState,
 			wasActive = !!(state && state.active);
-		if (state) {
-			state.magnifierTouch = false;
-			if (state.batch) state.batch.cancel();
-		}
+		if (state && state.batch) state.batch.cancel();
 		deactivatePinch(this, state);
 		if (this._magnifierHoverHandler) this._magnifierHoverHandler.hide();
 		/*手势被外部中断（旋转、重置、销毁）时也要解除页面手势锁，避免页面永久不能滚动*/

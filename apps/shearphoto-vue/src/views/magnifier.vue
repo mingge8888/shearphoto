@@ -292,7 +292,7 @@ function buildOptions(initial) {
 		afterLoad: onAfterLoad,
 		/* 放大镜进入/离开主图（回调参数 event, instance）：Demo 只负责显示/隐藏外部预览 */
 		magnifierHoverIn: function () {
-			setZoom(true);
+			if (imageReady) setZoom(true);
 		},
 		magnifierHoverOut: function () {
 			setZoom(false);
@@ -329,6 +329,8 @@ let previewReady = false;             // 外部预览是否已创建
 let zoomActive = false;               // 外部预览当前是否显示
 let resizeFrame = 0;                  // resize 按帧合并
 let scrollFrame = 0;                  // scroll 按帧合并
+let zoomSize = -1;                    // 最近写入的预览尺寸，值未变不重复写 CSS 变量
+let zoomTop = -1;
 let scopeWidth = 0;                   // 最近一次同步给核心的截区尺寸
 let scopeHeight = 0;
 let zoomOptions = null;               // sp.preview() 的外部预览配置
@@ -354,7 +356,7 @@ function readStageSize() {
 // 同步截区尺寸；首图加载后创建外部预览
 function syncStage() {
 	const api = spRef.value;
-	if (!imageReady || !api) return;
+	if (!imageReady) return;
 	const size = readStageSize();
 	if (size.width !== scopeWidth || size.height !== scopeHeight) {
 		scopeWidth = size.width;
@@ -382,19 +384,27 @@ function syncStage() {
 function setZoom(active) {
 	const api = spRef.value;
 	const zoom = zoomPopup.value;
-	if (!zoom || !api || !previewReady || active === zoomActive) return;
+	if (!previewReady || active === zoomActive) return;
 	zoomActive = active;
 	zoom.setAttribute("aria-hidden", active ? "false" : "true");
-	if (active) {
-		positionZoom();
-		api.preview("show");
-	} else {
-		api.preview("hide");
-	}
+	if (active) positionZoom();
+	api.preview(active ? "show" : "hide");
+}
+
+// 隐藏外部预览容器并复位状态，供就绪重置/加载失败/卸载共用
+function hideZoomPopup() {
+	previewReady = false;
+	zoomActive = false;
+	const zoom = zoomPopup.value;
+	if (!zoom) return;
+	zoom.classList.remove("is-ready");
+	zoom.setAttribute("aria-hidden", "true");
 }
 
 // 初始化完成：保存核心截图区与截框节点，供移动端预览定位与刷新恢复判断
 function onPluginReady() {
+	// 新核心实例就绪时重置外部预览状态，避免旧实例残留
+	hideZoomPopup();
 	const host = magnifierHost.value;
 	scopeEl = host ? host.querySelector(".shearphoto-scope") : null;
 	moveBoxEl = scopeEl ? scopeEl.querySelector(".shearphoto-movebox") : null;
@@ -409,8 +419,9 @@ function onAfterLoad() {
 function showLoadError(error) {
 	const detail = typeof error === "string" ? error : error && error.message ? error.message : "请检查图片地址";
 	imageReady = false;
-	previewReady = false;
-	zoomActive = false;
+	hideZoomPopup();
+	scopeEl = null;
+	moveBoxEl = null;
 	loadError.value = "商品主图加载失败：" + detail;
 }
 
@@ -431,6 +442,10 @@ function positionZoom() {
 	const zoom = zoomPopup.value;
 	if (window.innerWidth > 760 || !zoom || !scopeEl) return;
 	const rect = scopeEl.getBoundingClientRect();
+	if (rect.bottom <= 0 || rect.top >= window.innerHeight || !rect.width || !rect.height) {
+		zoom.classList.add("is-mobile-empty");
+		return;
+	}
 	const gap = 10;
 	const margin = 12;
 	const buyBar = buyActions.value;
@@ -439,13 +454,18 @@ function positionZoom() {
 	const size = Math.min(Math.floor(rect.height), viewportWidth - 28);
 	const above = Math.max(0, Math.floor(rect.top) - gap - margin);
 	const below = Math.max(0, window.innerHeight - reserved - Math.ceil(rect.bottom) - gap - margin);
-	const outside = rect.bottom <= 0 || rect.top >= window.innerHeight;
-	const useBelow = !outside && below >= above;
+	const useBelow = below >= above;
 	const boxSize = Math.max(0, Math.min(size, useBelow ? below : above));
 	const top = useBelow ? Math.ceil(rect.bottom) + gap : Math.max(margin, Math.floor(rect.top) - boxSize - gap);
-	zoom.style.setProperty("--zoom-size", boxSize + "px");
-	zoom.style.setProperty("--zoom-top", top + "px");
-	zoom.classList.toggle("is-mobile-empty", outside || boxSize < 1);
+	if (boxSize !== zoomSize) {
+		zoomSize = boxSize;
+		zoom.style.setProperty("--zoom-size", boxSize + "px");
+	}
+	if (top !== zoomTop) {
+		zoomTop = top;
+		zoom.style.setProperty("--zoom-top", top + "px");
+	}
+	zoom.classList.toggle("is-mobile-empty", boxSize < 1);
 }
 
 function onWindowResize() {
@@ -475,11 +495,18 @@ onMounted(function () {
 onBeforeUnmount(function () {
 	window.removeEventListener("resize", onWindowResize);
 	window.removeEventListener("scroll", onWindowScroll);
+	hideZoomPopup();
 	scopeEl = null;
 	moveBoxEl = null;
 	zoomOptions = null;
-	if (resizeFrame) cancelAnimationFrame(resizeFrame);
-	if (scrollFrame) cancelAnimationFrame(scrollFrame);
+	if (resizeFrame) {
+		cancelAnimationFrame(resizeFrame);
+		resizeFrame = 0;
+	}
+	if (scrollFrame) {
+		cancelAnimationFrame(scrollFrame);
+		scrollFrame = 0;
+	}
 });
 </script>
 

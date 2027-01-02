@@ -17,7 +17,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shearphoto": "*",
-    "shearphoto-npm": "npm:shearphoto@3.0.22"
+    "shearphoto-npm": "npm:shearphoto@3.0.23"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.4.0",

@@ -73,7 +73,7 @@ export default function MagnifierView() {
 			afterLoad: onAfterLoad,
 			/* 放大镜进入/离开主图（回调参数 event, instance）：Demo 只负责显示/隐藏外部预览 */
 			magnifierHoverIn: function () {
-				setZoom(true);
+				if (state.imageReady) setZoom(true);
 			},
 			magnifierHoverOut: function () {
 				setZoom(false);
@@ -109,6 +109,8 @@ export default function MagnifierView() {
 			zoomActive: false,         // 外部预览当前是否显示
 			resizeFrame: 0,            // resize 按帧合并
 			scrollFrame: 0,            // scroll 按帧合并
+			zoomSize: -1,              // 最近写入的预览尺寸，值未变不重复写 CSS 变量
+			zoomTop: -1,
 			scopeWidth: 0,             // 最近一次同步给核心的截区尺寸
 			scopeHeight: 0,
 			zoomOptions: null,         // sp.preview() 的外部预览配置
@@ -141,7 +143,7 @@ export default function MagnifierView() {
 	// 同步截区尺寸；首图加载后创建外部预览
 	function syncStage() {
 		const api = spRef.current;
-		if (!state.imageReady || !api) return;
+		if (!state.imageReady) return;
 		const size = readStageSize();
 		if (size.width !== state.scopeWidth || size.height !== state.scopeHeight) {
 			state.scopeWidth = size.width;
@@ -169,22 +171,25 @@ export default function MagnifierView() {
 	function setZoom(active) {
 		const api = spRef.current;
 		const zoom = zoomPopupRef.current;
-		if (!zoom || !api || !state.previewReady || active === state.zoomActive) return;
+		if (!state.previewReady || active === state.zoomActive) return;
 		state.zoomActive = active;
 		zoom.setAttribute("aria-hidden", active ? "false" : "true");
-		if (active) {
-			positionZoom();
-			api.preview("show");
-		} else {
-			api.preview("hide");
-		}
+		if (active) positionZoom();
+		api.preview(active ? "show" : "hide");
+	}
+
+	function hideZoomPopup() {
+		state.previewReady = false;
+		state.zoomActive = false;
+		const zoom = zoomPopupRef.current;
+		if (!zoom) return;
+		zoom.classList.remove("is-ready");
+		zoom.setAttribute("aria-hidden", "true");
 	}
 
 	function onPluginReady() {
 		/*每次 ready 对应新核心实例：旧外部预览已随旧实例销毁，重置后由 afterLoad 重新创建*/
-		state.previewReady = false;
-		state.zoomActive = false;
-		if (zoomPopupRef.current) zoomPopupRef.current.classList.remove("is-ready");
+		hideZoomPopup();
 		const host = magnifierHostRef.current;
 		state.scopeEl = host ? host.querySelector(".shearphoto-scope") : null;
 		state.moveBoxEl = state.scopeEl ? state.scopeEl.querySelector(".shearphoto-movebox") : null;
@@ -199,8 +204,9 @@ export default function MagnifierView() {
 	function showLoadError(error) {
 		const detail = typeof error === "string" ? error : error && error.message ? error.message : "请检查图片地址";
 		state.imageReady = false;
-		state.previewReady = false;
-		state.zoomActive = false;
+		hideZoomPopup();
+		state.scopeEl = null;
+		state.moveBoxEl = null;
 		setLoadError("商品主图加载失败：" + detail);
 	}
 
@@ -221,6 +227,10 @@ export default function MagnifierView() {
 		const zoom = zoomPopupRef.current;
 		if (window.innerWidth > 760 || !zoom || !state.scopeEl) return;
 		const rect = state.scopeEl.getBoundingClientRect();
+		if (rect.bottom <= 0 || rect.top >= window.innerHeight || !rect.width || !rect.height) {
+			zoom.classList.add("is-mobile-empty");
+			return;
+		}
 		const gap = 10;
 		const margin = 12;
 		const buyBar = buyActionsRef.current;
@@ -229,13 +239,18 @@ export default function MagnifierView() {
 		const size = Math.min(Math.floor(rect.height), viewportWidth - 28);
 		const above = Math.max(0, Math.floor(rect.top) - gap - margin);
 		const below = Math.max(0, window.innerHeight - reserved - Math.ceil(rect.bottom) - gap - margin);
-		const outside = rect.bottom <= 0 || rect.top >= window.innerHeight;
-		const useBelow = !outside && below >= above;
+		const useBelow = below >= above;
 		const boxSize = Math.max(0, Math.min(size, useBelow ? below : above));
 		const top = useBelow ? Math.ceil(rect.bottom) + gap : Math.max(margin, Math.floor(rect.top) - boxSize - gap);
-		zoom.style.setProperty("--zoom-size", boxSize + "px");
-		zoom.style.setProperty("--zoom-top", top + "px");
-		zoom.classList.toggle("is-mobile-empty", outside || boxSize < 1);
+		if (boxSize !== state.zoomSize) {
+			state.zoomSize = boxSize;
+			zoom.style.setProperty("--zoom-size", boxSize + "px");
+		}
+		if (top !== state.zoomTop) {
+			state.zoomTop = top;
+			zoom.style.setProperty("--zoom-top", top + "px");
+		}
+		zoom.classList.toggle("is-mobile-empty", boxSize < 1);
 	}
 
 	function onWindowResize() {
@@ -266,8 +281,15 @@ export default function MagnifierView() {
 		return function () {
 			window.removeEventListener("resize", onWindowResize);
 			window.removeEventListener("scroll", onWindowScroll);
-			if (state.resizeFrame) cancelAnimationFrame(state.resizeFrame);
-			if (state.scrollFrame) cancelAnimationFrame(state.scrollFrame);
+			hideZoomPopup();
+			if (state.resizeFrame) {
+				cancelAnimationFrame(state.resizeFrame);
+				state.resizeFrame = 0;
+			}
+			if (state.scrollFrame) {
+				cancelAnimationFrame(state.scrollFrame);
+				state.scrollFrame = 0;
+			}
 		};
 	}, []);
 

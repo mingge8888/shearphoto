@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "shearphoto": "*",
-    "shearphoto-npm": "npm:shearphoto@3.0.22",
+    "shearphoto-npm": "npm:shearphoto@3.0.23",
     "vue": "3.5.47"
   },
   "devDependencies": {

@@ -2579,7 +2579,7 @@ Make sure the imported image is PNG / APNG / WebP. JPG and AVIF / JPEG XL / BMP 
 
 **Copyright © 2026 明哥（大头仔 / Mingge "Datouzi")**
 
-- Version: shearphoto 3.0.22
+- Version: shearphoto 3.0.23
 - License: MIT
 
 > shearphoto was built with the author's dedication and hard work.
