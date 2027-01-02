@@ -343,7 +343,7 @@ See [apps/shearphoto-vue/src/views/index.vue](apps/shearphoto-vue/src/views/inde
 | `ready` | `object` (`shearphotoinstance`) | Component initialization finished |
 | `error` | `object` (`Error`) | Core loading or initialization failed |
 
-> Load failures, save failures, crop-box changes, magnifier enter/leave and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`. They are instance events, not the component events above; see [Event Hooks in Detail](#event-hooks-in-detail).
+> Load failures, save failures, crop-box changes, magnifier enter/leave and pre-submit handling can also be subscribed as instance events: `photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`, and unsubscribed with `photo.off(...)` when needed. They are instance events, not the component events above; see [Event Hooks in Detail](#event-hooks-in-detail).
 
 ### Calling methods through ref
 
@@ -1278,7 +1278,7 @@ shearphoto provides 9 hooks (`loadImgEve`, `afterLoad`, `cropChange`, `magnifier
 | [`fail`](#fail)<br>[Details: #fail](#fail) | `init({ fail: fn })` or `photo.on("fail", fn)` | Image load failure or screenshot save failure | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | [`complete`](#complete)<br>[Details: #complete](#complete) | `init({ complete: fn })`, `photo.complete = fn` or `photo.on("complete", fn)` | After the backend returns successful image data, or after a local save succeeds with `localSave: true` (failures only go through `fail` and do not trigger `complete`) | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("name", fn)` returns the instance itself and supports chaining. Register `ready` before `init`; other events can be registered before or after `init`. Event listeners and same-named options can be used together. Returning `false` from `afterLoad` aborts the load, and returning `false` from `beforeSubmit` cancels the submit.
+`photo.on("name", fn)` subscribes a listener, and `photo.off("name")` or `photo.off("name", fn)` unsubscribes it; both return the instance itself and support chaining. Register `ready` before `init`; other events can be registered before or after `init`. Event listeners and same-named options can be used together; `off` only removes event listeners and does not affect option callbacks. Returning `false` from `afterLoad` aborts the load, and returning `false` from `beforeSubmit` cancels the submit.
 
 For `fail`, `type` is `"load"` (load failure) or `"save"` (save failure); see [`fail` error codes](#onerror-codes) for the complete list.
 
@@ -1539,8 +1539,9 @@ Besides clicking the plugin UI, you can call instance methods from your own butt
 | Choose again | `sp.again()` | `spRef.value.again()` | none | Returns to the initial image picker; see [again](#method-again) |
 | Show the top tip | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | Shows or updates the plugin's existing top tip; see [showTip / hideTip](#method-showtip) |
 | Hide the top tip | `sp.hideTip()` | `spRef.value.hideTip()` | `boolean` | Hides a tip shown by `showTip` using the original animation; see [showTip / hideTip](#method-showtip) |
-| Subscribe to events | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | the instance | `ready`, `complete`, `cropChange`, `fail`, `loadImgEve`, `afterLoad`, `beforeSubmit`, `magnifierHoverIn`, `magnifierHoverOut`; see [on / destroy](#method-on) |
-| Destroy the instance | `sp.destroy()` | Called automatically when the component unmounts | none | Releases requests, images and DOM; see [on / destroy](#method-on) |
+| Subscribe to events | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | the instance | `ready`, `complete`, `cropChange`, `fail`, `loadImgEve`, `afterLoad`, `beforeSubmit`, `magnifierHoverIn`, `magnifierHoverOut`; see [on / off / destroy](#method-on) |
+| Unsubscribe from events | `sp.off(name)` / `sp.off(name, callback)` | `spRef.value.instance.off(name, callback)` | the instance | Omit `callback` to remove all listeners for the event; pass `callback` to remove only that function; see [on / off / destroy](#method-on) |
+| Destroy the instance | `sp.destroy()` | Called automatically when the component unmounts | none | Releases requests, images and DOM; see [on / off / destroy](#method-on) |
 | Load external JS on demand | `window.shearphoto.loadScript(url, options)` | N/A (static API) | `Promise` | A static API for loading your own JS scripts / third-party dependencies, with dedupe and readiness checks; see [Static API: loadScript](#method-loadscript) |
 | Run once the DOM is ready | `window.shearphoto.MINGGE(fn)` | N/A (static API) | none | Runs `fn` once the DOM is ready, so the plugin can be initialized after mounting; see [Quick Start](#quick-start) |
 | Prepare device detection | `window.shearphoto.loadUA()` | N/A (static API) | `Promise` | Waits until device detection is ready and resolves with `window.shearphoto`; see [Static API: Device Detection](#method-device) |
@@ -2074,16 +2075,19 @@ raw.on("complete", function (serverdata) {
 `instance` is the raw `shearphoto` instance. Any method the Vue wrapper does not expose (such as `on`, `destroy`, `renderComplete`) can be called through it.
 
 <a id="method-on"></a>
-### `on` / `destroy`: Event subscription and disposal
+### `on` / `off` / `destroy`: Event subscription, unsubscribing and disposal
 
 ```js
 sp.on("complete", function (serverdata) {
   console.log(serverdata);
 });
 
-sp.on("cropChange", function (crop, image) {
+var onCropChange = function (crop, image) {
   console.log(crop, image);
-});
+};
+sp.on("cropChange", onCropChange);
+sp.off("cropChange", onCropChange); // remove only this callback
+sp.off("cropChange"); // remove all cropChange listeners
 
 sp.on("fail", function (error, instance) {
   console.error(error.code, error.message);
@@ -2091,6 +2095,8 @@ sp.on("fail", function (error, instance) {
 ```
 
 `on` supports nine events: `ready`, `complete`, `cropChange`, `fail`, `loadImgEve`, `afterLoad`, `beforeSubmit`, `magnifierHoverIn`, `magnifierHoverOut`. It returns the instance itself, so calls can be chained; see [Event Hooks](#event-hooks) for details.
+
+`sp.off(name)` removes all listeners for that event; `sp.off(name, callback)` removes only the matching callback, including all of its registrations. `off` only unbinds listeners added with `on` and does not affect same-named `init` option callbacks; it returns the instance itself for chaining.
 
 `sp.destroy()` fully disposes the current instance: it cancels unfinished saves and image loads, closes previews and the camera, aborts effect tasks, unbinds window and global events, releases Blob image URLs, and removes the `.shearphoto-widget` DOM generated by the plugin (your page container element remains, only its contents are cleared). The Vue component calls it automatically on unmount, so manual calls are usually unnecessary. A destroyed instance cannot be used again; create a new one with `new shearphoto` and call `init`. Calling `destroy()` repeatedly is safe.
 

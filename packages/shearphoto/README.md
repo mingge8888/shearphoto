@@ -411,6 +411,18 @@ cropHandleSize: [10, 6]                  // 四角及上/下中点 10×6，左/�
 
 > 载入失败、保存失败、截框变化、图片 load 事件、载入后处理以及放大镜进入/离开也可以用实例事件订阅：`spRef.value.instance.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`。它们是实例事件，不是上面的组件事件，可与 `@error` 同时配置。
 
+实例事件用 `spRef.value.instance.off("事件名")` 解绑该事件的全部监听器，或用 `spRef.value.instance.off("事件名", callback)` 只解绑指定回调；`on` / `off` 均返回实例本身，可链式调用，且 `off` 只解绑事件监听，不影响 `init` 中的同名 option 回调。
+
+```js
+var raw = spRef.value.instance;
+var onCropChange = function (crop, image) {
+  console.log(crop, image);
+};
+raw.on("cropChange", onCropChange);
+raw.off("cropChange", onCropChange); // 只解绑这个回调
+raw.off("cropChange"); // 解绑 cropChange 的全部监听器
+```
+
 `shearphotoresult`：
 
 ```ts

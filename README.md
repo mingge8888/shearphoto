@@ -343,7 +343,7 @@ function fail(error) {
 | `ready` | `object`（`shearphotoinstance`） | 组件初始化完成 |
 | `error` | `object`（`Error`） | 核心加载或初始化失败 |
 
-> 载入失败、保存失败、截框变化、放大镜进入/离开和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`。它们是实例事件，不是上面的组件事件，详见[事件钩子详解](#事件钩子详解)。
+> 载入失败、保存失败、截框变化、放大镜进入/离开和提交前处理也可以用实例事件订阅：`photo.on("fail" | "cropChange" | "loadImgEve" | "afterLoad" | "beforeSubmit" | "magnifierHoverIn" | "magnifierHoverOut", fn)`，需要时用 `photo.off(...)` 解绑。它们是实例事件，不是上面的组件事件，详见[事件钩子详解](#事件钩子详解)。
 
 ### 通过 ref 调用方法
 
@@ -1276,7 +1276,7 @@ shearphoto 提供 9 个钩子（`loadImgEve`、`afterLoad`、`cropChange`、`mag
 | [`fail`](#fail)<br>[详情点击 #fail](#fail) | `init({ fail: fn })` 或 `photo.on("fail", fn)` | 载入图片失败或保存截图失败时 | `error` (`object`), `instance` (`object`) | { type: "load", code: "UNSUPPORTED_TYPE", message: "请选择 JPG、PNG、GIF、WebP、AVIF、JXL、APNG、BMP 或 HEIC 图片", detail: { fileName: "a.svg", fileType: "image/svg+xml", size: 1024 } } |
 | [`complete`](#complete)<br>[详情点击 #complete](#complete) | `init({ complete: fn })`、`photo.complete = fn` 或 `photo.on("complete", fn)` | 后端返回成功的图片数据后，或 `localSave: true` 本地保存成功后（失败只走 `fail`，不触发 `complete`） | `serverdata` (`array`) | [{ ImgUrl: "file/shearphoto_file/shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgName: "shearphoto_6b16365d9fe72271821228_310_1.jpg", ImgWidth: 250, ImgHeight: 250 }] |
 
-`photo.on("名称", fn)` 返回实例本身，可链式调用。`ready` 需在 `init` 前注册，其余事件在 `init` 前后均可；事件监听与同名 option 可以同时使用。`afterLoad` 返回 `false` 中止本次加载，`beforeSubmit` 返回 `false` 取消提交。
+`photo.on("名称", fn)` 订阅监听器，`photo.off("名称")` 或 `photo.off("名称", fn)` 解绑监听器，均返回实例本身，可链式调用。`ready` 需在 `init` 前注册，其余事件在 `init` 前后均可；事件监听与同名 option 可以同时使用，`off` 只解绑事件监听，不影响 option 回调。`afterLoad` 返回 `false` 中止本次加载，`beforeSubmit` 返回 `false` 取消提交。
 
 `fail` 的 `type` 为 `"load"`（载入失败）或 `"save"`（保存失败）；完整错误码见 [`fail` 错误码](#onerror-codes)。
 
@@ -1537,8 +1537,9 @@ fail: function (error, instance) {
 | 重新选择 | `sp.again()` | `spRef.value.again()` | 无 | 回到最初的选图界面；详细请看[again](#method-again) |
 | 呼起顶部提示 | `sp.showTip(text, options)` | `spRef.value.showTip(text, options)` | `boolean` | 呼起或更新插件原有的顶部提示；详细请看[showTip / hideTip](#method-showtip) |
 | 收起顶部提示 | `sp.hideTip()` | `spRef.value.hideTip()` | `boolean` | 按原动画收起由 `showTip` 呼起的提示；详细请看[showTip / hideTip](#method-showtip) |
-| 事件订阅 | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | 实例本身 | `ready`、`complete`、`cropChange`、`fail`、`loadImgEve`、`afterLoad`、`beforeSubmit`、`magnifierHoverIn`、`magnifierHoverOut`；详细请看[on / destroy](#method-on) |
-| 销毁实例 | `sp.destroy()` | 组件卸载时自动调用 | 无 | 释放请求、图片和 DOM；详细请看[on / destroy](#method-on) |
+| 事件订阅 | `sp.on(name, fn)` | `spRef.value.instance.on(name, fn)` | 实例本身 | `ready`、`complete`、`cropChange`、`fail`、`loadImgEve`、`afterLoad`、`beforeSubmit`、`magnifierHoverIn`、`magnifierHoverOut`；详细请看[on / off / destroy](#method-on) |
+| 事件解绑 | `sp.off(name)` / `sp.off(name, callback)` | `spRef.value.instance.off(name, callback)` | 实例本身 | 不传 callback 时移除该事件全部监听器；传入 callback 时只移除对应函数；详细请看[on / off / destroy](#method-on) |
+| 销毁实例 | `sp.destroy()` | 组件卸载时自动调用 | 无 | 释放请求、图片和 DOM；详细请看[on / off / destroy](#method-on) |
 | 按需加载外部 JS | `window.shearphoto.loadScript(url, options)` | 无（静态接口） | `Promise` | 提供给用户自己加载 JS 脚本 / 第三方依赖的接口，支持去重与就绪校验；详细请看[静态接口：loadScript](#method-loadscript) |
 | DOM 就绪后执行 | `window.shearphoto.MINGGE(fn)` | 无（静态接口） | 无 | DOM 就绪后执行 `fn`，用于等待页面可挂载再初始化插件；详细请看[快速开始](#快速开始) |
 | 准备设备检测 | `window.shearphoto.loadUA()` | 无（静态接口） | `Promise` | 等待设备检测就绪，返回 `window.shearphoto`；详细请看[静态接口：设备检测](#method-device) |
@@ -2072,16 +2073,19 @@ raw.on("complete", function (serverdata) {
 `instance` 是原始的 `shearphoto` 实例。Vue 封装没有提供的方法（例如 `on`、`destroy`、`renderComplete`），都可以通过它调用。
 
 <a id="method-on"></a>
-### `on` / `destroy`：事件订阅与销毁
+### `on` / `off` / `destroy`：事件订阅、解绑与销毁
 
 ```js
 sp.on("complete", function (serverdata) {
   console.log(serverdata);
 });
 
-sp.on("cropChange", function (crop, image) {
+var onCropChange = function (crop, image) {
   console.log(crop, image);
-});
+};
+sp.on("cropChange", onCropChange);
+sp.off("cropChange", onCropChange); // 只解绑这个回调
+sp.off("cropChange"); // 解绑 cropChange 的全部监听器
 
 sp.on("fail", function (error, instance) {
   console.error(error.code, error.message);
@@ -2089,6 +2093,8 @@ sp.on("fail", function (error, instance) {
 ```
 
 `on` 支持 `ready`、`complete`、`cropChange`、`fail`、`loadImgEve`、`afterLoad`、`beforeSubmit`、`magnifierHoverIn`、`magnifierHoverOut` 九个事件，返回实例本身，可以链式调用；详细说明见[事件钩子](#事件钩子)。
+
+`sp.off(name)` 移除该事件的全部监听器；`sp.off(name, callback)` 只移除指定 callback 的监听器，同一个 callback 重复登记时会一并移除。`off` 只解绑通过 `on` 订阅的监听器，不影响 `init` 中的同名 option 回调；返回实例本身，可以链式调用。
 
 `sp.destroy()` 会彻底销毁当前实例：取消未完成的保存和图片加载、关闭预览与摄像头、终止特效任务、解绑窗口和全局事件、释放 Blob 图片地址，并删除插件生成的 `.shearphoto-widget` DOM（你页面里的容器元素会保留，只清空内容）。Vue 组件卸载时会自动调用，通常不需要手动执行；销毁后的实例不可再使用，需要重新 `new shearphoto` 并 `init`。重复调用 `destroy()` 是安全的。
 
