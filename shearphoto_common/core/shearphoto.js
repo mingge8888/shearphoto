@@ -2414,12 +2414,6 @@ const openImageSource = async function(options) {
 			});
 		});
 	};
-	const fetchBlob = function(url) {
-		return window.fetch(url).then(function(response) {
-			if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : ""));
-			return response.blob();
-		});
-	};
 	const decodeHeic = function(blob) {
 		return new Promise(function(resolve, reject) {
 			convertHeic(blob, resolve, function(error) { reject(error || reasonError(REASON_CONVERT)); });
@@ -2606,7 +2600,7 @@ const openImageSource = async function(options) {
 		if (isHeicSource) {
 			if (info.kind === "url") {
 				let blob;
-				try { blob = await fetchBlob(source); } catch (error) { fail(REASON_FETCH, error); return; }
+				try { blob = await fetchSourceWithAbort(instance, source); } catch (error) { fail(REASON_FETCH, error); return; }
 				if (blocked()) return;
 				await convert(blob);
 			} else {
@@ -2624,7 +2618,7 @@ const openImageSource = async function(options) {
 				return;
 			}
 			let blob;
-			try { blob = await fetchBlob(source); } catch (error) { fail(REASON_FETCH, error); return; }
+			try { blob = await fetchSourceWithAbort(instance, source); } catch (error) { fail(REASON_FETCH, error); return; }
 			if (blocked()) return;
 			await deliverStatic(blob, blob.type || info.mime || staticTargetType, staticTargetType, true);
 			return;
@@ -2859,6 +2853,7 @@ const StageSource = {
 				source: relatImgUrl,
 				type: urlType,
 				direct: true,
+				guard: alive,
 				success: function(previewUrl, delivery) {
 					if (!alive()) {
 						releaseDelivery(delivery, html5);
@@ -5153,7 +5148,7 @@ let heicWorkerUrlTask = null;
 function heicWorkerUrlReady() {
 	if (heicWorkerUrl) return Promise.resolve(heicWorkerUrl);
 	if (heicWorkerUrlTask) return heicWorkerUrlTask;
-	heicWorkerUrlTask = Promise.resolve(resolveEffectWorkerSource()).then(function(url) {
+	heicWorkerUrlTask = getWorkerSource().then(function(url) {
 		heicWorkerUrlTask = null;
 		if (!url) throw heicFallbackError(langError("error.heic.decoderLoad"));
 		heicWorkerUrl = url;
@@ -5588,15 +5583,11 @@ const GifEngine = (function() {
 			return;
 		}
 		if (instance._gifRemoteUrl) {
-			if (!isFunction(fetch)) {
+			if (!isFunction(window.fetch)) {
 				fail(langError("error.gif.unsupported"));
 				return;
 			}
-			fetch(instance._gifRemoteUrl).then(function(response) {
-				if (!response || !response.ok)
-					throw langError("error.gif.download");
-				return response.arrayBuffer();
-			}).then(success, fail);
+			fetchSourceWithAbort(instance, instance._gifRemoteUrl, "arrayBuffer", "error.gif.download").then(success, fail);
 			return;
 		}
 		fail(langError("error.gif.missing"));
@@ -6497,9 +6488,10 @@ function compressGifSource(instance, zip, done) {
 	const maxEdge = zip[0];
 	const maxColors = Math.max(2, Math.round(GIF_MAX_COLORS * zip[1]));
 	probe = new Image();
+	instance._gifProbe = probe;
 	bindLoadError(probe, function(img) {
 		probe = null;
-		img.src = "";
+		clearGifProbe(instance, img);
 		/*探测期间实例销毁、换图或 GIF 源地址变化：迟到结果直接丢弃并结束等待*/
 		if (!alive() || (instance._gifUrl || instance._gifRemoteUrl) !== sourceUrl) {
 			done(false);
@@ -6529,7 +6521,7 @@ function compressGifSource(instance, zip, done) {
 		});
 	}, function(img) {
 		probe = null;
-		if (img) img.src = "";
+		clearGifProbe(instance, img);
 		done(false);
 	});
 	probe.src = sourceUrl;
@@ -11674,9 +11666,52 @@ function lifecycleAborted(instance, loadToken) {
 	return !instance.arg || !isLoadCurrent(instance, loadToken);
 }
 
-/*新一轮加载令牌: 递增并返回, 供加载/探测回调判断是否已过期*/
+/*新一轮加载令牌: 先递增让旧回调立即失效, 再中止上一轮仍挂起的下载/探测*/
 function nextLoadToken(instance) {
-	return instance._loadToken = instance._loadToken + 1;
+	instance._loadToken = instance._loadToken + 1;
+	const controller = instance._sourceAbort;
+	if (controller) {
+		instance._sourceAbort = false;
+		controller.abort();
+	}
+	clearGifProbe(instance, instance._gifProbe);
+	return instance._loadToken;
+}
+
+/*取消 GIF 尺寸探测: 清掉实例登记并中止仍挂起的图片下载; 与加载/失败回调共用*/
+function clearGifProbe(instance, image) {
+	if (!image) return;
+	if (instance._gifProbe === image) instance._gifProbe = false;
+	image.src = "";
+}
+
+/*结束当前 fetch: 仅清理自己写入的控制器, 避免迟到的旧任务误清新一轮控制器*/
+function endSourceFetch(instance, controller) {
+	if (controller && instance._sourceAbort === controller) instance._sourceAbort = false;
+}
+
+/*带中止能力的图片源 fetch: bodyType 为 "arrayBuffer" 时读字节, 否则读 Blob; errorKey 指定业务失败文案;
+  换图/重选/销毁时由 nextLoadToken 统一中止旧轮, 本轮完成后只清理自己的控制器*/
+function fetchSourceWithAbort(instance, url, bodyType, errorKey) {
+	let controller = false;
+	if (instance && isFunction(window.AbortController)) controller = instance._sourceAbort = new window.AbortController();
+	let request;
+	try {
+		request = controller ? window.fetch(url, { signal: controller.signal }) : window.fetch(url);
+	} catch (error) {
+		endSourceFetch(instance, controller);
+		throw error;
+	}
+	return request.then(function(response) {
+		if (!response || !response.ok) throw errorKey ? langError(errorKey) : new Error("HTTP " + (response ? response.status : ""));
+		return bodyType === "arrayBuffer" ? response.arrayBuffer() : response.blob();
+	}).then(function(result) {
+		endSourceFetch(instance, controller);
+		return result;
+	}, function(error) {
+		endSourceFetch(instance, controller);
+		throw error;
+	});
 }
 
 /*提示动画令牌: 切换/隐藏/清理提示时推进，旧定时回调据此丢弃*/
@@ -11926,6 +11961,43 @@ function deactivatePinch(instance, state) {
 	if (state) state.active = false;
 	instance.pinchActive = false;
 	if (instance.MoveDiv) instance.MoveDiv.pinchActive = false;
+}
+
+/*从图片地址提取文件名（去掉协议、主机、查询串与 hash），无文件名时按 MIME 补扩展名*/
+function imageFileNameFromUrl(url, mime) {
+	let path = urlWithoutSuffix(url).replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*/, "");
+	const slash = path.lastIndexOf("/");
+	let name = slash >= 0 ? path.slice(slash + 1) : path;
+	try { name = decodeURIComponent(name); } catch (error) {}
+	if (name && name !== "." && name !== "..") return name;
+	const ext = getExtensionByType(mime);
+	return "image" + (ext ? "." + ext : "");
+}
+/*把预下载 Blob 包装成 File，保留源文件名/扩展名与 MIME；File 构造失败返回 false*/
+function createNamedImageFile(blob, url, mime) {
+	const name = imageFileNameFromUrl(url, mime);
+	const detected = canonicalImageMime(mime || (blob && blob.type) || "");
+	const type = detected.indexOf("image/") === 0 ? detected : (getImageTypeByName(name) || detected);
+	try {
+		return new window.File([blob], name, type ? { type: type } : undefined);
+	} catch (error) {
+		return false;
+	}
+}
+/*判断地址是否与当前页面同源；优先用 URL 构造器，取不到时退回字符串协议+主机比较*/
+function isSameOriginImageUrl(url) {
+	const base = window.location && window.location.href && window.location.href.indexOf("about:") !== 0 ?
+		window.location.href : (window.document && window.document.baseURI) || "";
+	if (!base) return false;
+	if (isFunction(window.URL)) {
+		try {
+			return new window.URL(url, base).origin === new window.URL(base).origin;
+		} catch (error) {}
+	}
+	const baseMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/?#]+)/.exec(base);
+	const urlMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/?#]+)/.exec(url);
+	if (urlMatch) return !!baseMatch && urlMatch[1].toLowerCase() === baseMatch[1].toLowerCase();
+	return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) && !!baseMatch;
 }
 
 class shearphoto {
@@ -12731,8 +12803,10 @@ class shearphoto {
 		if (lifecycleAborted(this, loadToken)) return;
 		if (optionResult === false) this.again(tipMuted);
 	}
-	/*按地址导入图片: 地址原样交给浏览器加载; done 收到加载完成的 Image 或 false; sourceTypeHint 仅供内部重入时携带已读取的源 MIME*/
-	run(ImgUrl, done, SetPro, sourceTypeHint, tipMutedOverride) {
+	/*从图片地址提取文件名（去掉协议、主机、查询串与 hash），无文件名时按 MIME 补扩展名*/
+	/*慢网切图暂存：已有编辑图时先把新图下载成 File，下载完成前旧图与编辑状态保持原样；
+	  下载失败/无 File 能力时回落原直连流程，同源失败直接提示并保留当前图*/
+	run(ImgUrl, done, SetPro, sourceTypeHint, tipMutedOverride, skipStage) {
 		if (!this.arg || this._destroyed) return false;
 		const this_ = this;
 		const tipMuted = resolveTipMuted(this, tipMutedOverride);
@@ -12764,6 +12838,40 @@ class shearphoto {
 		const gifStateUrl = (!!this._gifUrl && ImgUrl === this._gifUrl) ||
 			(!!this._gifRemoteUrl && ImgUrl === this._gifRemoteUrl) ||
 			(!!gifEffectUrl && ImgUrl === gifEffectUrl);
+		/*外部远端地址但当前已有编辑图：先下载新图，下载完成前不清理旧图、截框、预览、保存或 GIF 状态*/
+		if (!skipStage && !SetPro && !html5.pendingDelivery && !gifStateUrl &&
+			hasValidSize(this.artworkW, this.artworkH) && !reusableOriginUrl(html5, ImgUrl) &&
+			!isBlobUrl(ImgUrl) && ImgUrl.indexOf("data:") !== 0 &&
+			isFunction(window.fetch) && isFunction(window.File)) {
+			const stageToken = nextLoadToken(this);
+			const stageFail = function() {
+				if (isSameOriginImageUrl(ImgUrl)) {
+					tipWithLang(this_, "error.image.read", undefined, tipMuted);
+					emitLangError(this_, "load", "LOAD_ERROR", "error.image.read", { url: errorUrlText(ImgUrl) });
+					if (isFunction(done)) done(false);
+					return;
+				}
+				this_.run(ImgUrl, done, SetPro, sourceTypeHint, tipMuted, true);
+			};
+			const onBlob = function(blob) {
+				if (!isLoadCurrent(this_, stageToken)) return;
+				const mime = blob && blob.type ? normalizeMimeType(blob.type) : "";
+				const file = createNamedImageFile(blob, ImgUrl, mime);
+				if (!file) {
+					stageFail();
+					return;
+				}
+				this_.loadFile(file, done, tipMuted, true);
+			};
+			try {
+				fetchSourceWithAbort(this, ImgUrl).then(onBlob, function() {
+					if (isLoadCurrent(this_, stageToken)) stageFail();
+				});
+			} catch (error) {
+				stageFail();
+			}
+			return true;
+		}
 		/*外部 blob: 地址既没有扩展名, 也拿不到真实源 MIME; 先读取 Blob.type 作为源格式提示再重入 run,
 		  避免把上一张图的 ImagesType 当成新图源格式；读取期间不改当前图片状态，读取失败按无源格式继续*/
 		if (isBlobUrl(ImgUrl) && !isString(sourceTypeHint) && !gifStateUrl &&
@@ -12780,9 +12888,7 @@ class shearphoto {
 				}
 			};
 			try {
-				window.fetch(ImgUrl).then(function(response) {
-					return response && response.ok ? response.blob() : null;
-				}).then(function(blob) {
+				fetchSourceWithAbort(this_, ImgUrl).then(function(blob) {
 					const type = blob && blob.type ? normalizeMimeType(blob.type) : "";
 					if (isGifType(type) && !resolveForcedSaveType(this_.arg, type)) {
 						/*外部 blob: 动画 GIF 自动模式：用读到的 Blob 建插件自有临时地址进入 GIF 动画管线，原 blob: 地址仍归调用方，清理时不撤销*/
@@ -13100,8 +13206,9 @@ class shearphoto {
 			}
 		});
 	}
-	/*从外部 input 的 File 对象导入图片: 自动校验类型/大小, 按 loadImgZip 压缩后载入; callback 收到加载完成的图片对象或 false*/
-	loadFile(file, callback, tipMutedOverride) {
+	/*从外部 input 的 File 对象导入图片: 自动校验类型/大小, 按 loadImgZip 压缩后载入; callback 收到加载完成的图片对象或 false
+	   fromRunUrl 表示由 run 慢网预下载转入的远端源，跳过本地文件大小/类型限制以保持 run 原有行为*/
+	loadFile(file, callback, tipMutedOverride, fromRunUrl) {
 		const this_ = this;
 		if (!this.arg || this._destroyed) {
 			if (isFunction(callback)) callback(false);
@@ -13130,7 +13237,7 @@ class shearphoto {
 		const forcedSaveType = fileInfo.forcedSaveType;
 		/*先按真实 MIME 排除明确的非图片类型(text/plain 等), 避免被误报成“白名单不允许”;
 		  通用二进制 MIME 交给扩展名白名单和浏览器解码，兼容 imageTypes 自定义格式*/
-		if (!heic && fileType && fileType !== "application/octet-stream" && (
+		if (!fromRunUrl && !heic && fileType && fileType !== "application/octet-stream" && (
 			!/^image\//i.test(fileType) ||
 			(!this.arg.imageTypes && !LOAD_ALLOWED_TYPES.includes(fileType))
 		)) {
@@ -13143,7 +13250,7 @@ class shearphoto {
 		const nameExt = getImageExtension(fileName);
 		const mimeExt = getExtensionByType(fileType);
 		/*扩展名与真实 MIME 只要有一方能识别，就都必须落在最终白名单内，避免改名文件绕过排除列表*/
-		if (this.arg.imageTypes && (
+		if (!fromRunUrl && this.arg.imageTypes && (
 			(!nameExt && !mimeExt) ||
 			(nameExt && !this.arg.imageTypes.includes(nameExt)) ||
 			(mimeExt && !this.arg.imageTypes.includes(mimeExt))
@@ -13154,10 +13261,10 @@ class shearphoto {
 				allowed: this.arg.imageTypes
 			});
 		}
-		if (file.size <= 0) {
+		if (!fromRunUrl && file.size <= 0) {
 			return fail(instanceT(this_, "error.file.empty"), "EMPTY_FILE");
 		}
-		if (file.size > maxSize) {
+		if (!fromRunUrl && file.size > maxSize) {
 			return fail(instanceT(this_, "error.file.tooBig") + Math.round(maxSize / 1024 / 1024) + "M", "FILE_TOO_LARGE", {
 				size: file.size,
 				maxSize: maxSize
@@ -13173,9 +13280,7 @@ class shearphoto {
 		const sourceFile = fileType === "image/gif" && forcedSaveType ? null : file;
 		/*强制静态 GIF 的旧动画源等读取成功进入 run 时再统一释放；读取失败则保留当前图片的 GIF 状态*/
 		/*HEIC 的 PNG 只作为加载/裁剪基准, 截图输出默认 JPEG; saveImgType 强制时按强制格式; HEIC 解码成功后再写入类型, 避免失败污染当前图片*/
-		if (!keepGif && !heic) this.HTML5.ImagesType = type;
-
-		/*本地导入统一走 ImageSource: 这里只补充实例、格式与并发令牌*/
+		/*本地导入统一走 ImageSource: 这里只补充实例、格式与并发令牌；ImagesType 等交付成功进入 run 前再写，压缩/读取期间不污染当前图*/
 		const startRead = function() {
 			openImageSourceFor(this_, {
 				source: file,
@@ -13186,6 +13291,7 @@ class shearphoto {
 				originalBlob: sourceFile,
 				guard: makeLoadGuard(this_, loadToken),
 				success: function(previewUrl) {
+					if (!keepGif && !heic) this_.HTML5.ImagesType = type;
 					this_.run(previewUrl, callback, undefined, undefined, tipMuted);
 				},
 				fail: function(reason, detail) {
@@ -16032,7 +16138,7 @@ shearphoto.loadScript = function(url, options = {}) {
 	if (shearphoto._scriptLoading[key]) return shearphoto._scriptLoading[key];
 	let done = false;
 	const task = new Promise(function(resolve, reject) {
-		const script = document.createElement("script");
+		let script = null;
 		let timer = 0;
 		function onLoad() {
 			/*load 只代表脚本执行结束：内容无效时浏览器同样触发，必须由 test 确认依赖已注册*/
@@ -16062,6 +16168,7 @@ shearphoto.loadScript = function(url, options = {}) {
 			}, timeout);
 		}
 		try {
+			script = document.createElement("script");
 			/*同 id 的旧节点先清掉，重试或版本切换时不会留下重复标签*/
 			if (options.id) {
 				const old = document.getElementById(options.id);
@@ -16136,6 +16243,27 @@ function resolveEffectWorkerSource() {
 	} catch (error) {
 		return null;
 	}
+}
+/*Worker 地址动态加载慢网络兜底：Promise 超时清退、并发共享同一任务，失败/超时可重试*/
+let workerSourceTask = null;
+function waitWorkerSource(source) {
+	if (!getThen(source)) return Promise.resolve(source);
+	if (workerSourceTask) return workerSourceTask;
+	const task = waitLoaderTask(source, function() {
+		return langError("error.script.timeout", null, "worker");
+	}).then(function(url) {
+		if (workerSourceTask === task) workerSourceTask = null;
+		return url;
+	}, function(error) {
+		if (workerSourceTask === task) workerSourceTask = null;
+		throw error;
+	});
+	workerSourceTask = task;
+	return task;
+}
+function getWorkerSource() {
+	if (workerSourceTask) return workerSourceTask;
+	return waitWorkerSource(resolveEffectWorkerSource());
 }
 /*运行时依赖真实地址: 打包器通过 loader.resource(name) 返回已发资源地址(文件可带 hash),
   原生用法或无 resource 时回退 pluginUrl 固定目录; Worker 内按需 importScripts 与主线程兜底共用同一地址规则*/
@@ -16429,19 +16557,17 @@ window.shearphoto.effectWorker = {
 	acquire: function() {
 		if (this.worker) return Promise.resolve(this.worker);
 		if (!this.supported()) return Promise.resolve(false);
+		const self_ = this,
+			epoch = this.releaseEpoch;
+		const openUrl = function(url) {
+			if (!url || epoch !== self_.releaseEpoch) return false;
+			return self_.open(url);
+		};
+		if (workerSourceTask) return workerSourceTask.then(openUrl, function() { return false; });
 		const source = resolveEffectWorkerSource();
 		if (!source) return Promise.resolve(false);
-		if (getThen(source)) {
-			const self_ = this,
-				epoch = this.releaseEpoch;
-			return Promise.resolve(source).then(function(url) {
-				if (epoch !== self_.releaseEpoch) return false;
-				return self_.open(url);
-			}, function() {
-				return false;
-			});
-		}
-		return Promise.resolve(this.open(source));
+		if (!getThen(source)) return Promise.resolve(this.open(source));
+		return waitWorkerSource(source).then(openUrl, function() { return false; });
 	},
 	/*
 	 * 一次性 Worker 请求：登记 pending → 投递 → 超时统一失败，返回 Promise。

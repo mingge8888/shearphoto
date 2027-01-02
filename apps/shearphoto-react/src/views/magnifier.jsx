@@ -116,7 +116,9 @@ export default function MagnifierView() {
 			scopeWidth: 0,             // 最近一次同步给核心的截区尺寸
 			scopeHeight: 0,
 			zoomOptions: null,         // 组件 preview() 的外部预览配置
-			hoverActive: false         // 放大镜是否悬停主图（由组件回调维护）
+			hoverActive: false,        // 放大镜是否悬停主图（由组件回调维护）
+			switchSeq: 0,              // 切图请求序号：只采用最后一次点击
+			switchAbort: null          // 切图预下载控制器：重复点击时取消旧请求
 		};
 	}
 	const state = stateRef.current;
@@ -206,15 +208,41 @@ export default function MagnifierView() {
 		syncStage();
 	}
 
-	// 切换图片：先隐藏预览，再调用组件 ref 的 load(url) 载入新图
-	function switchImage(step) {
+	// 取消尚未落地的切图请求：切新图与卸载页面共用
+	function cancelPendingSwitch() {
+		if (state.switchAbort) {
+			state.switchAbort.abort();
+			state.switchAbort = null;
+		}
+		return ++state.switchSeq;
+	}
+
+	// 切换图片：先把下一张下载成 Blob，再交给组件 loadFile 本地切换；下载期间当前图继续可操作
+	async function switchImage(step) {
 		const api = spRef.current;
 		if (!api) return;
 		state.currentImage = (state.currentImage + step + GALLERY_IMAGES.length) % GALLERY_IMAGES.length;
-		state.hoverActive = false;
-		setZoom(false);
-		state.imageReady = false;
-		api.load(GALLERY_IMAGES[state.currentImage]);
+		const url = GALLERY_IMAGES[state.currentImage];
+		const seq = cancelPendingSwitch();
+		if (typeof window.fetch !== "function") {
+			api.load(url);
+			return;
+		}
+		state.switchAbort = typeof window.AbortController === "function" ? new window.AbortController() : null;
+		try {
+			const response = await window.fetch(url, state.switchAbort ? { signal: state.switchAbort.signal } : undefined);
+			if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : ""));
+			const blob = await response.blob();
+			if (seq !== state.switchSeq) return;
+			state.switchAbort = null;
+			// 带原文件名转 File：服务器未返回准确 MIME 时，核心仍可按扩展名识别
+			const fileName = url.split(/[?#]/)[0].split("/").pop() || "image";
+			api.loadFile(typeof window.File === "function" ? new window.File([blob], fileName, { type: blob.type }) : blob);
+		} catch (error) {
+			if (seq !== state.switchSeq) return;
+			state.switchAbort = null;
+			api.load(url);
+		}
 	}
 
 	/* 6. Demo UI 事件与挂载（仅演示页面使用：布局定位、滚动避让与生命周期，可删改） */
@@ -279,6 +307,7 @@ export default function MagnifierView() {
 		return function () {
 			window.removeEventListener("resize", onWindowResize);
 			window.removeEventListener("scroll", onWindowScroll);
+			cancelPendingSwitch();
 			hideZoomPopup();
 			if (state.resizeFrame) {
 				cancelAnimationFrame(state.resizeFrame);

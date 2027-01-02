@@ -337,6 +337,8 @@
 			let scopeHeight = 0;
 			let scopeEl = null; // 核心截图区
 			let moveBoxEl = null; // 核心截框节点，避免重复 querySelector
+			let switchSeq = 0; // 切图请求序号：只采用最后一次点击
+			let switchAbort = null; // 切图预下载控制器：重复点击时取消旧请求
 
 			/* 4. 几何工具：读取图片真实宽高与截区尺寸，供初始化和响应式共用 */
 
@@ -402,13 +404,40 @@
 				sp.preview(active ? "show" : "hide");
 			}
 
-			// 切换图片：先隐藏预览，再调用 sp.run(url) 载入新图
-			function switchImage(step) {
+			// 取消尚未落地的切图请求
+			function cancelPendingSwitch() {
+				if (switchAbort) {
+					switchAbort.abort();
+					switchAbort = null;
+				}
+				return ++switchSeq;
+			}
+
+			// 切换图片：先把下一张下载成 Blob，再交给 sp.loadFile 本地切换；下载期间当前图继续可操作
+			async function switchImage(step) {
 				if (!sp) return;
 				currentImage = (currentImage + step + GALLERY_IMAGES.length) % GALLERY_IMAGES.length;
-				setZoom(false);
-				imageReady = false;
-				sp.run(GALLERY_IMAGES[currentImage]);
+				const url = GALLERY_IMAGES[currentImage];
+				const seq = cancelPendingSwitch();
+				if (typeof window.fetch !== "function") {
+					sp.run(url);
+					return;
+				}
+				switchAbort = typeof window.AbortController === "function" ? new window.AbortController() : null;
+				try {
+					const response = await window.fetch(url, switchAbort ? { signal: switchAbort.signal } : undefined);
+					if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : ""));
+					const blob = await response.blob();
+					if (seq !== switchSeq) return;
+					switchAbort = null;
+					// 带原文件名转 File：服务器未返回准确 MIME 时，核心仍可按扩展名识别
+					const fileName = url.split(/[?#]/)[0].split("/").pop() || "image";
+					sp.loadFile(typeof window.File === "function" ? new window.File([blob], fileName, { type: blob.type }) : blob);
+				} catch (error) {
+					if (seq !== switchSeq) return;
+					switchAbort = null;
+					sp.run(url);
+				}
 			}
 
 			/* 6. Demo UI 事件与启动（仅演示页面使用：布局定位、滚动避让与按钮，可按需删改） */

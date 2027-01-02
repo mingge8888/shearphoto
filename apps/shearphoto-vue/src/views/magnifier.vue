@@ -337,6 +337,8 @@ let scopeWidth = 0;                   // 最近一次同步给核心的截区尺
 let scopeHeight = 0;
 let zoomOptions = null;               // 组件 preview() 的外部预览配置
 let hoverActive = false;              // 放大镜是否悬停主图（由组件回调维护）
+let switchSeq = 0;                    // 切图请求序号：只采用最后一次点击
+let switchAbort = null;               // 切图预下载控制器：重复点击时取消旧请求
 
 /* 4. 几何工具（读取图片真实宽高与截区尺寸） */
 
@@ -421,15 +423,41 @@ function showLoadError(error) {
 	loadError.value = "商品主图加载失败：" + detail;
 }
 
-// 切换图片：先隐藏预览，再调用组件 ref 的 load(url) 载入新图
-function switchImage(step) {
+// 取消尚未落地的切图请求：切新图与卸载页面共用
+function cancelPendingSwitch() {
+	if (switchAbort) {
+		switchAbort.abort();
+		switchAbort = null;
+	}
+	return ++switchSeq;
+}
+
+// 切换图片：先把下一张下载成 Blob，再交给组件 loadFile 本地切换；下载期间当前图继续可操作
+async function switchImage(step) {
 	const api = spRef.value;
 	if (!api) return;
 	currentImage = (currentImage + step + GALLERY_IMAGES.length) % GALLERY_IMAGES.length;
-	hoverActive = false;
-	setZoom(false);
-	imageReady = false;
-	api.load(GALLERY_IMAGES[currentImage]);
+	const url = GALLERY_IMAGES[currentImage];
+	const seq = cancelPendingSwitch();
+	if (typeof window.fetch !== "function") {
+		api.load(url);
+		return;
+	}
+	switchAbort = typeof window.AbortController === "function" ? new window.AbortController() : null;
+	try {
+		const response = await window.fetch(url, switchAbort ? { signal: switchAbort.signal } : undefined);
+		if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : ""));
+		const blob = await response.blob();
+		if (seq !== switchSeq) return;
+		switchAbort = null;
+		// 带原文件名转 File：服务器未返回准确 MIME 时，核心仍可按扩展名识别
+		const fileName = url.split(/[?#]/)[0].split("/").pop() || "image";
+		api.loadFile(typeof window.File === "function" ? new window.File([blob], fileName, { type: blob.type }) : blob);
+	} catch (error) {
+		if (seq !== switchSeq) return;
+		switchAbort = null;
+		api.load(url);
+	}
 }
 
 /* 6. Demo UI 事件与挂载（仅演示页面使用：布局定位、滚动避让与生命周期，可删改） */
@@ -493,6 +521,7 @@ onMounted(function () {
 onBeforeUnmount(function () {
 	window.removeEventListener("resize", onWindowResize);
 	window.removeEventListener("scroll", onWindowScroll);
+	cancelPendingSwitch();
 	hideZoomPopup();
 	zoomOptions = null;
 	if (resizeFrame) {
