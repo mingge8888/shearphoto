@@ -13273,6 +13273,8 @@ class shearphoto {
 		/*HEIC 的 PNG 只作为加载/裁剪基准, 截图输出默认 JPEG; saveImgType 强制时按强制格式; HEIC 解码成功后再写入类型, 避免失败污染当前图片*/
 		/*本地导入统一走 ImageSource: 这里只补充实例、格式与并发令牌；ImagesType 等交付成功进入 run 前再写，压缩/读取期间不污染当前图*/
 		const startRead = function() {
+			/*等待提示期间已换图/销毁：旧令牌直接放弃，避免本地 GIF/HEIC 分支提前清理当前图片状态*/
+			if (this_._destroyed || !isLoadCurrent(this_, loadToken)) return;
 			openImageSourceFor(this_, {
 				source: file,
 				mime: fileType,
