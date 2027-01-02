@@ -229,7 +229,7 @@ import { shearphoto } from "shearphoto";
    1. 换图片：改 GALLERY_IMAGES
    2. 改参数：改 buildOptions() 返回的配置
    3. 看调用：buildOptions() 的 loadImgEve / afterLoad / magnifierHoverIn / magnifierHoverOut，以及模板 @ready/@error、下方 syncStage() / setZoom() / switchImage()
-      （组件 ref 的 load(url) 对应核心 sp.run(url)，preview()/setScope() 与核心同名）
+      （通过组件 ref 调用 load() / setScope() / preview()，不直接操作核心 DOM）
    4. 其余是演示页面的交互与响应式避让，可按自己的页面删改
 */
 
@@ -247,16 +247,16 @@ const GALLERY_IMAGES = [
 ];
 const ART_URL = GALLERY_IMAGES[0];
 
-/* 2. 插件参数配置（重点：二次开发主要改这里） */
+/* 2. 组件参数配置（重点：二次开发主要改这里） */
 
-// 组件初始化参数：模板中的 <shearphoto :options="options"> 会传给核心 sp.init()
+// 组件初始化参数：通过模板 <shearphoto :options="options"> 传入
 function buildOptions(initial) {
 	return {
 		/* 核心参数：模式、主图、截区尺寸与比例 */
 		mode: "magnifier", // 商品放大镜模式：悬停跟随，禁用保存、拉伸和双指缩放
 		autoLoadImg: ART_URL, // 初始化时直接载入第一张主图
 		isTouch: false, // 是否启用触摸操作；false 关闭所有触摸/手势事件（鼠标悬停保留，移动端页面可正常滚动）
-		preview: false, // 关闭插件内置右侧预览，改用外部 preview()
+		preview: false, // 关闭组件内置右侧预览，改用组件 preview()
 		scopeWidth: initial.width, // 截区初始宽高；容器变化时由 setScope() 同步
 		scopeHeight: initial.height,
 		mobileScopeWidth: initial.width, // 移动端也先使用同一初始尺寸
@@ -292,16 +292,18 @@ function buildOptions(initial) {
 		afterLoad: onAfterLoad,
 		/* 放大镜进入/离开主图（回调参数 event, instance）：Demo 只负责显示/隐藏外部预览 */
 		magnifierHoverIn: function () {
+			hoverActive = true;
 			if (imageReady) setZoom(true);
 		},
 		magnifierHoverOut: function () {
+			hoverActive = false;
 			setZoom(false);
 		},
 		fail: showLoadError
 	};
 }
 
-// sp.preview() 的外部预览配置：挂进 #zoom-popup，从原图取细节
+// 组件 preview() 的外部预览配置：挂进 #zoom-popup，从原图取细节
 function createPreviewOptions() {
 	return {
 		container: zoomPopup.value,
@@ -312,7 +314,7 @@ function createPreviewOptions() {
 }
 
 /* 3. 页面元素与运行状态 */
-const spRef = ref(null);              // <shearphoto> 组件引用：load()=核心 run()，preview()/setScope() 同名转发
+const spRef = ref(null);              // <shearphoto> 组件引用：用 load()/setScope()/preview() 等组件方法操作
 const stageInner = ref(null);         // 截区外层，用来计算可用宽度
 const magnifierHost = ref(null);      // 插件挂载容器
 const zoomPopup = ref(null);          // 外部放大预览容器
@@ -333,9 +335,8 @@ let zoomSize = -1;                    // 最近写入的预览尺寸，值未变
 let zoomTop = -1;
 let scopeWidth = 0;                   // 最近一次同步给核心的截区尺寸
 let scopeHeight = 0;
-let zoomOptions = null;               // sp.preview() 的外部预览配置
-let scopeEl = null;                   // 核心截图区
-let moveBoxEl = null;                 // 核心截框节点，避免重复 querySelector
+let zoomOptions = null;               // 组件 preview() 的外部预览配置
+let hoverActive = false;              // 放大镜是否悬停主图（由组件回调维护）
 
 /* 4. 几何工具（读取图片真实宽高与截区尺寸） */
 
@@ -363,16 +364,15 @@ function syncStage() {
 		scopeHeight = size.height;
 		api.setScope(size.width, size.height);
 	}
-	const boxVisible = !!(moveBoxEl && moveBoxEl.style.visibility === "visible");
 	if (!previewReady) {
 		// 把外部预览挂到 #zoom-popup；返回 true 表示创建成功
 		if (!api.preview(zoomOptions)) return;
 		previewReady = true;
 		if (zoomPopup.value) zoomPopup.value.classList.add("is-ready");
-		if (!boxVisible) api.preview("hide");
+		if (!hoverActive) api.preview("hide");
 	}
-	if (boxVisible !== zoomActive) {
-		setZoom(boxVisible);
+	if (hoverActive !== zoomActive) {
+		setZoom(hoverActive);
 		return;
 	}
 	if (!zoomActive) return;
@@ -401,13 +401,10 @@ function hideZoomPopup() {
 	zoom.setAttribute("aria-hidden", "true");
 }
 
-// 初始化完成：保存核心截图区与截框节点，供移动端预览定位与刷新恢复判断
+// 初始化完成：新组件实例就绪时重置外部预览状态，避免旧实例残留
 function onPluginReady() {
-	// 新核心实例就绪时重置外部预览状态，避免旧实例残留
+	hoverActive = false;
 	hideZoomPopup();
-	const host = magnifierHost.value;
-	scopeEl = host ? host.querySelector(".shearphoto-scope") : null;
-	moveBoxEl = scopeEl ? scopeEl.querySelector(".shearphoto-movebox") : null;
 }
 
 function onAfterLoad() {
@@ -419,17 +416,17 @@ function onAfterLoad() {
 function showLoadError(error) {
 	const detail = typeof error === "string" ? error : error && error.message ? error.message : "请检查图片地址";
 	imageReady = false;
+	hoverActive = false;
 	hideZoomPopup();
-	scopeEl = null;
-	moveBoxEl = null;
 	loadError.value = "商品主图加载失败：" + detail;
 }
 
-// 切换图片：先隐藏预览，再调用 api.load(url)（对应核心 sp.run）载入新图
+// 切换图片：先隐藏预览，再调用组件 ref 的 load(url) 载入新图
 function switchImage(step) {
 	const api = spRef.value;
 	if (!api) return;
 	currentImage = (currentImage + step + GALLERY_IMAGES.length) % GALLERY_IMAGES.length;
+	hoverActive = false;
 	setZoom(false);
 	imageReady = false;
 	api.load(GALLERY_IMAGES[currentImage]);
@@ -440,8 +437,9 @@ function switchImage(step) {
 // 手机端预览在主图上下择优显示；PC 端位置由 CSS 控制
 function positionZoom() {
 	const zoom = zoomPopup.value;
-	if (window.innerWidth > 760 || !zoom || !scopeEl) return;
-	const rect = scopeEl.getBoundingClientRect();
+	const host = magnifierHost.value;
+	if (window.innerWidth > 760 || !zoom || !host) return;
+	const rect = host.getBoundingClientRect();
 	if (rect.bottom <= 0 || rect.top >= window.innerHeight || !rect.width || !rect.height) {
 		zoom.classList.add("is-mobile-empty");
 		return;
@@ -488,7 +486,7 @@ onMounted(function () {
 	zoomOptions = createPreviewOptions();
 	window.addEventListener("resize", onWindowResize);
 	window.addEventListener("scroll", onWindowScroll, { passive: true });
-	// 插件通过 autoLoadImg 自行载图，首图尺寸由 loadImgEve 回调读取，这里直接生成参数挂载
+	// 组件通过 autoLoadImg 自行载图，首图尺寸由 loadImgEve 回调读取，这里直接生成参数挂载
 	options.value = buildOptions(readStageSize());
 });
 
@@ -496,8 +494,6 @@ onBeforeUnmount(function () {
 	window.removeEventListener("resize", onWindowResize);
 	window.removeEventListener("scroll", onWindowScroll);
 	hideZoomPopup();
-	scopeEl = null;
-	moveBoxEl = null;
 	zoomOptions = null;
 	if (resizeFrame) {
 		cancelAnimationFrame(resizeFrame);

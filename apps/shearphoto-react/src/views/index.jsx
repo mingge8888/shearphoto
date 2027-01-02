@@ -42,8 +42,7 @@ const baseOptions = {
 	isExternalApiTip: false,                     // 外部接口操作时是否显示顶部 tip 提示（默认 false；内置界面操作与 showTip/hideTip 不受影响）
 	isEffects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 	loadImgZip: [1200, 0.9],                       // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
-	beforeSubmit: function (postData) { return true; }, // 提交前钩子：可直接修改 postData；返回 false 取消提交
-	complete: function (result) { console.log("截图完成", result); } // 截图完成回调；参数 result 为后端返回数据或本地 Blob 结果
+	beforeSubmit: function (postData) { return true; } // 提交前钩子：可直接修改 postData；返回 false 取消提交
 };
 
 // 实例 1：圆形 1:1 截框（左侧外部接口按钮操作的就是这个实例）
@@ -67,6 +66,17 @@ const noEffectsOptions = Object.assign({}, baseOptions, {
 	previewRound: false,                         // 预览框是否圆形显示（比例 1:1 为正圆，其它比例显示为椭圆）
 	isEffects: false                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 });
+
+/* 组件就绪/截图完成：走组件事件，不写进 options 回调 */
+function notifyReady(ref, setReady) {
+	const api = ref.current;
+	if (api) api.importAlbum(demoAlbum, { mode: "append" });
+	setReady(true);
+}
+
+function onComplete(result) {
+	console.log("截图完成", result);
+}
 
 /* 三个实例共用同一个上传地址时只探测一次，初始状态各占一个“检测中” */
 const INSTANCE_OPTIONS = [options, squareOptions, noEffectsOptions];
@@ -101,8 +111,11 @@ function BackendEnv(props) {
 
 export default function IndexView() {
 	const spRef = useRef(null);
+	const squareRef = useRef(null);
+	const noEffectsRef = useRef(null);
 	const externalFileRef = useRef(null);
 	const [selectedEffect, setSelectedEffect] = useState("");
+	const [tipType, setTipType] = useState("");
 	const [ready, setReady] = useState(false);
 	const [backendEnvs, setBackendEnvs] = useState(createBackendEnvs);
 
@@ -133,11 +146,10 @@ export default function IndexView() {
 		return function () { alive = false; };
 	}, []);
 
-	/* 实例就绪：导入示例相册并显示徽章（demo 演示用） */
-	const demoReady = useCallback(function (instance) {
-		instance.ImportAlbum(demoAlbum, { mode: "append" });
-		setReady(true);
-	}, []);
+	/* 实例就绪：通过组件 ref 导入示例相册并显示徽章（demo 演示用）；回调稳定，避免父组件更新触发三个组件重渲染 */
+	const onMainReady = useCallback(function () { notifyReady(spRef, setReady); }, []);
+	const onSquareReady = useCallback(function () { notifyReady(squareRef, setReady); }, []);
+	const onNoEffectsReady = useCallback(function () { notifyReady(noEffectsRef, setReady); }, []);
 
 	function save() {
 		// extraParams 要显式传入，和插件内置“保存截图”保持一致；第二个参数可临时覆盖发送地址
@@ -159,11 +171,11 @@ export default function IndexView() {
 		externalFileRef.current && externalFileRef.current.click();
 	}
 
-	function onExternalFile(event) {
-		const input = event.target;
-		const file = input.files && input.files[0];
+	function onExternalFile() {
+		const input = externalFileRef.current;
+		const file = input && input.files && input.files[0];
 		if (file) spRef.current && spRef.current.loadFile(file);
-		input.value = "";
+		if (input) input.value = "";
 	}
 
 	function zoom(factor) {
@@ -189,14 +201,13 @@ export default function IndexView() {
 
 	function showTip(event) {
 		// 选择哪种提示类型就呼起哪种，选完自动回到“呼起提示”
-		const select = event.target;
-		const type = select.value;
+		const type = event.target.value;
 		if (!type) return;
 		spRef.current && spRef.current.showTip("这是一条自定义顶部提示，3 秒后自动收起。", {
 			type: type,
 			duration: 3000
 		});
-		select.value = "";
+		setTipType("");
 	}
 
 	function hideTip() {
@@ -266,7 +277,7 @@ export default function IndexView() {
 					<aside className="shearphoto-demo-panel shearphoto-demo-panel-side">
 						<div className="shearphoto-demo-panel-head">
 							<strong>实例一外部接口调用示例</strong>
-							<span>按钮直接调用组件实例方法，效果与插件内置工具条一致</span>
+							<span>按钮通过组件 ref 调用封装方法，效果与插件内置工具条一致</span>
 						</div>
 						<BackendEnv env={backendEnvs[options.uploadUrl]} />
 						<div className="shearphoto-demo-toolbar shearphoto-demo-toolbar-side">
@@ -318,7 +329,7 @@ export default function IndexView() {
 								</div>
 								<div className="shearphoto-demo-group shearphoto-demo-group-single">
 									<span className="shearphoto-demo-group-label">提示</span>
-									<select title="选择提示类型并呼起" defaultValue="" onChange={showTip}>
+									<select title="选择提示类型并呼起" value={tipType} onChange={showTip}>
 										<option value="" disabled>呼起提示</option>
 										<option value="info">普通提示</option>
 										<option value="success">成功提示</option>
@@ -332,7 +343,7 @@ export default function IndexView() {
 					</aside>
 					<div className="shearphoto-demo-stage shearphoto-demo-stage-main">
 						{/* container 由组件自动注入，不要写在 options 里 */}
-						<Shearphoto ref={spRef} options={options} onReady={demoReady} />
+						<Shearphoto ref={spRef} options={options} onReady={onMainReady} onComplete={onComplete} />
 					</div>
 				</div>
 			</div>
@@ -347,7 +358,7 @@ export default function IndexView() {
 				</div>
 				<div className="shearphoto-demo-stage">
 					{/* container 由组件自动注入，不要写在 options 里 */}
-					<Shearphoto options={squareOptions} onReady={demoReady} />
+					<Shearphoto ref={squareRef} options={squareOptions} onReady={onSquareReady} onComplete={onComplete} />
 				</div>
 			</div>
 
@@ -361,7 +372,7 @@ export default function IndexView() {
 				</div>
 				<div className="shearphoto-demo-stage">
 					{/* container 由组件自动注入，不要写在 options 里 */}
-					<Shearphoto options={noEffectsOptions} onReady={demoReady} />
+					<Shearphoto ref={noEffectsRef} options={noEffectsOptions} onReady={onNoEffectsReady} onComplete={onComplete} />
 				</div>
 			</div>
 

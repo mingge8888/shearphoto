@@ -13,12 +13,11 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sourceFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const targetFile = path.join(root, "shearphoto_common/core/shearphoto.esm.js");
-const checkOnly = process.argv.indexOf("--check") >= 0;
 
 const GENERATED_MARK = "/* 本文件由 vite_config/tools/build-esm.mjs 从 shearphoto.js 自动生成，请勿手改；改源码后执行 npm run build:esm 重新生成。*/";
 const MOUNT_LINE = "window.shearphoto = shearphoto;";
@@ -88,15 +87,28 @@ function build() {
 	return code;
 }
 
-const output = build();
-if (checkOnly) {
+/*生成或校验 ESM 产物：返回 { output, targetFile, changed }，供 CLI 与静态产物构建复用*/
+export function buildEsm(options = {}) {
+	const checkOnly = options.checkOnly === true;
+	const output = build();
 	const current = fs.existsSync(targetFile) ? fs.readFileSync(targetFile, "utf8") : "";
-	if (current !== output) {
-		console.error("[build-esm] shearphoto.esm.js 与源码不同步：执行 npm run build:esm 重新生成");
-		process.exit(1);
-	}
-	console.log("[build-esm] ESM 产物同步：" + output.length + " 字节");
-	process.exit(0);
+	const changed = current !== output;
+	if (!checkOnly && changed) fs.writeFileSync(targetFile, output);
+	return { output: output, targetFile: targetFile, changed: changed };
 }
-fs.writeFileSync(targetFile, output);
-console.log("[build-esm] 已生成 shearphoto.esm.js：" + output.length + " 字节");
+
+const isDirectRun = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (isDirectRun) {
+	const checkOnly = process.argv.indexOf("--check") >= 0;
+	const result = buildEsm({ checkOnly: checkOnly });
+	if (checkOnly) {
+		if (result.changed) {
+			console.error("[build-esm] shearphoto.esm.js 与源码不同步：执行 npm run build:esm 重新生成");
+			process.exit(1);
+		}
+		console.log("[build-esm] ESM 产物同步：" + result.output.length + " 字节");
+		process.exit(0);
+	}
+	if (result.changed) console.log("[build-esm] 已生成 shearphoto.esm.js：" + result.output.length + " 字节");
+	else console.log("[build-esm] ESM 产物已是最新：" + result.output.length + " 字节");
+}

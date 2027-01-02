@@ -442,6 +442,7 @@ interface shearphotoresult {
 spRef.value.save();                 // 保存截图
 spRef.value.load("photo/3.jpg"); // 按地址导入，地址原样加载
 spRef.value.loadFile(file);           // 外部 input 的 File 导入，支持 HEIC / GIF 动画 / AVIF / JXL / APNG / BMP 等
+spRef.value.importAlbum(list, { mode: "append" }); // 运行时追加或覆盖相册
 spRef.value.zoom(1.2);                // 放大 20%
 spRef.value.applyEffect("美肤");      // 调用截图特效
 spRef.value.rotate("left");         // 向左旋转

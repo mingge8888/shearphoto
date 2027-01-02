@@ -41,6 +41,7 @@
 		"aspx-dist": "node vite_config/tools/start.mjs aspx --dist",
 		"build": "node vite_config/tools/build.mjs",
 		"build:esm": "node vite_config/tools/build-esm.mjs",
+		"build:static": "node vite_config/tools/build-static.mjs",
 		"css:merge": "node vite_config/tools/css-merge.mjs",
 		"css:check": "node vite_config/tools/css-consistency.mjs",
 		"prebuild:lib": "node vite_config/tools/ensure-deps.mjs",

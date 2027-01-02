@@ -3,7 +3,7 @@
  * 样式一致性校验：确认「外置源码 CSS → 核心内嵌 CSS → npm 包 dist 外置 CSS」三者完全一致。
  *
  * 背景：同一份样式有三条载体，任意两条不一致都会表现为「有的环境样式生效、有的不生效」：
- *   1. shearphoto_common/static/css/shearphoto.css  唯一维护源（未压缩，供阅读与二次开发）
+ *   1. shearphoto_common/core/shearphoto.css  唯一维护源（未压缩，供阅读与二次开发）
  *   2. 核心内嵌 CORE_CSS                            压缩成一行，原生引入时由核心注入
  *   3. packages/shearphoto/dist/chunks/css/shearphoto.css  npm 包外置样式，供 import 使用
  *
@@ -20,11 +20,12 @@ import { transform } from "esbuild";
 import { default as sharp } from "sharp";
 import { optimize as optimizeSvg } from "svgo";
 import { CSS_END, CSS_START, buildCoreCss, findCssBlock, parseCoreCss } from "./css-tools.mjs";
+import { SETTINGS, urlToFile } from "./settings.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const coreFile = path.join(root, "shearphoto_common/core/shearphoto.js");
 const distFile = path.join(root, "packages/shearphoto/dist/chunks/css/shearphoto.css");
-const sourceFile = path.join(root, "shearphoto_common/static/css/shearphoto.css");
+const sourceFile = path.resolve(root, urlToFile(SETTINGS.coreCssUrl));
 
 const core = fs.readFileSync(coreFile, "utf8");
 const found = findCssBlock(core);

@@ -42,7 +42,7 @@
 				<aside class="shearphoto-demo-panel shearphoto-demo-panel-side">
 					<div class="shearphoto-demo-panel-head">
 						<strong>实例一外部接口调用示例</strong>
-						<span>按钮直接调用组件实例方法，效果与插件内置工具条一致</span>
+						<span>按钮通过组件 ref 调用封装方法，效果与插件内置工具条一致</span>
 					</div>
 					<div class="shearphoto-demo-env">
 						<span class="shearphoto-demo-env-main">
@@ -67,9 +67,8 @@
 								<span class="shearphoto-demo-group-label">编辑</span>
 								<button type="button" @click="zoom(1.2)">放大</button>
 								<button type="button" @click="zoom(1 / 1.2)">缩小</button>
-								<select v-model="selectedEffect" title="选择后立即调用特效"
-									@change="applyEffect">
-									<option value="" selected disabled>调用特效</option>
+								<select v-model="selectedEffect" title="选择后立即调用特效" @change="applyEffect">
+									<option value="" disabled>调用特效</option>
 									<option value="美肤">美肤</option>
 									<option value="素描">素描</option>
 									<option value="黑白">黑白</option>
@@ -90,8 +89,8 @@
 							</div>
 							<div class="shearphoto-demo-group">
 								<span class="shearphoto-demo-group-label">语言 / lang</span>
-								<select title="调用外部接口动态切换语言" @change="changeLang">
-									<option value="zh" selected>简体中文</option>
+								<select v-model="lang" title="调用外部接口动态切换语言" @change="changeLang">
+									<option value="zh">简体中文</option>
 									<option value="zh-TW">繁体中文</option>
 									<option value="en">English</option>
 									<option value="ja">日本語</option>
@@ -103,8 +102,8 @@
 							</div>
 							<div class="shearphoto-demo-group shearphoto-demo-group-single">
 								<span class="shearphoto-demo-group-label">提示</span>
-								<select title="选择提示类型并呼起" @change="showTip">
-									<option value="" selected disabled>呼起提示</option>
+								<select v-model="tipType" title="选择提示类型并呼起" @change="showTip">
+									<option value="" disabled>呼起提示</option>
 									<option value="info">普通提示</option>
 									<option value="success">成功提示</option>
 									<option value="wait">等待提示</option>
@@ -117,7 +116,7 @@
 				</aside>
 				<div class="shearphoto-demo-stage shearphoto-demo-stage-main">
 					<!-- container 由组件自动注入，不要写在 options 里 -->
-					<shearphoto ref="spRef" :options="options" @ready="demoReady" />
+					<shearphoto ref="spRef" :options="options" @ready="demoReady(spRef)" @complete="onComplete" />
 				</div>
 			</div>
 		</div>
@@ -140,7 +139,7 @@
 			</div>
 			<div class="shearphoto-demo-stage">
 				<!-- container 由组件自动注入，不要写在 options 里 -->
-				<shearphoto :options="squareOptions" @ready="demoReady" />
+				<shearphoto ref="squareRef" :options="squareOptions" @ready="demoReady(squareRef)" @complete="onComplete" />
 			</div>
 		</div>
 
@@ -162,7 +161,7 @@
 			</div>
 			<div class="shearphoto-demo-stage">
 				<!-- container 由组件自动注入，不要写在 options 里 -->
-				<shearphoto :options="noEffectsOptions" @ready="demoReady" />
+				<shearphoto ref="noEffectsRef" :options="noEffectsOptions" @ready="demoReady(noEffectsRef)" @complete="onComplete" />
 			</div>
 		</div>
 
@@ -208,8 +207,12 @@ const demoAlbum = [
 ];
 
 const spRef = ref(null);
+const squareRef = ref(null);
+const noEffectsRef = ref(null);
 const externalFile = ref(null);
 const selectedEffect = ref("");
+const lang = ref("zh");
+const tipType = ref("");
 const ready = ref(false);
 
 /* 三个实例共用参数（完整参数见 官方开发手册.html） */
@@ -229,8 +232,7 @@ const baseOptions = {
 	isExternalApiTip: false,                     // 外部接口操作时是否显示顶部 tip 提示（默认 false；内置界面操作与 showTip/hideTip 不受影响）
 	isEffects: true,                          // 是否显示截图左侧特效栏；false 时仍可通过外部 API 调用特效
 	loadImgZip: [1200, 0.9],                       // 载入前压缩 [最长边上限px, JPEG质量0-1]；仅影响编辑预览，false 关闭
-	beforeSubmit: function (postData) { return true; }, // 提交前钩子：可直接修改 postData；返回 false 取消提交
-	complete: function (result) { console.log("截图完成", result); } // 截图完成回调；参数 result 为后端返回数据或本地 Blob 结果
+	beforeSubmit: function (postData) { return true; } // 提交前钩子：可直接修改 postData；返回 false 取消提交
 };
 
 // 实例 1：圆形 1:1 截框（左侧外部接口按钮操作的就是这个实例）
@@ -276,10 +278,15 @@ function detectBackend(url) {
 }
 [options, squareOptions, noEffectsOptions].forEach(function (item) { detectBackend(item.uploadUrl); });
 
-/* 实例就绪：导入示例相册并显示徽章（demo 演示用） */
-function demoReady(instance) {
-	instance.ImportAlbum(demoAlbum, { mode: "append" });
+/* 实例就绪：通过组件 ref 导入示例相册并显示徽章（demo 演示用） */
+function demoReady(api) {
+	if (api) api.importAlbum(demoAlbum, { mode: "append" });
 	ready.value = true;
+}
+
+/* 截图完成：走组件 complete 事件，不写进 options 回调 */
+function onComplete(result) {
+	console.log("截图完成", result);
 }
 
 function save() {
@@ -302,11 +309,11 @@ function chooseExternalFile() {
 	externalFile.value && externalFile.value.click();
 }
 
-function onExternalFile(event) {
-	const input = event.target;
-	const file = input.files && input.files[0];
+function onExternalFile() {
+	const input = externalFile.value;
+	const file = input && input.files && input.files[0];
 	if (file) spRef.value && spRef.value.loadFile(file);
-	input.value = "";
+	if (input) input.value = "";
 }
 
 function zoom(factor) {
@@ -314,9 +321,9 @@ function zoom(factor) {
 	spRef.value && spRef.value.zoom(factor);
 }
 
-function applyEffect(event) {
+function applyEffect() {
 	//调用截图特效：下拉框选中即调用，选项值可用“美肤”或“美肤效果”
-	const name = event.target.value;
+	const name = selectedEffect.value;
 	if (!name) return;
 	selectedEffect.value = "";
 	spRef.value && spRef.value.applyEffect(name);
@@ -330,25 +337,24 @@ function again() {
 	spRef.value && spRef.value.again();
 }
 
-function showTip(event) {
+function showTip() {
 	//选择哪种提示类型就呼起哪种，选完自动回到“呼起提示”
-	const select = event.target;
-	const type = select.value;
+	const type = tipType.value;
 	if (!type) return;
 	spRef.value && spRef.value.showTip("这是一条自定义顶部提示，3 秒后自动收起。", {
 		type: type,
 		duration: 3000
 	});
-	select.value = "";
+	tipType.value = "";
 }
 
 function hideTip() {
 	spRef.value && spRef.value.hideTip();
 }
 
-function changeLang(event) {
+function changeLang() {
 	//动态切换语言：只切换实例一，语言包由核心按需加载；实例 2、3 保持中文
-	const code = event.target.value;
+	const code = lang.value;
 	const api = spRef.value;
 	if (api) {
 		api.setLang(code).catch(function (error) {

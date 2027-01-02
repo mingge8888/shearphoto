@@ -70,10 +70,10 @@ grep -nE '(^|[^=!<>])==([^=]|$)|!=[^=]' <file>
    注：真正的 ES2017 产物门禁由构建的 `BUILD_TARGET = "es2017"`（`vite_config/tools/vite-presets.mjs:31`、`packages/shearphoto/vite.config.js:12`）保证。
 3. 项目既有构建 + 校验脚本（按改动范围选跑，前三项只读、不写产物）：
    - `npm run build:esm -- --check`（核心 `shearphoto.js` 改过才跑：校验 `shearphoto.esm.js` 与源码是否同步）
-   - `npm run css:merge -- --check`（样式改过才跑：校验核心内 CSS 块与 `shearphoto_common/static/css/shearphoto.css` 是否一致）
+   - `npm run css:merge -- --check`（样式改过才跑：校验核心内 CSS 块与 `shearphoto_common/core/shearphoto.css` 是否一致）
    - `npm run doctor`（只读环境体检，不改文件、不起服务）
    - `npm run build`（完整构建：GIF 库 → npm 包 → 演示站串行；改了 `shearphoto_common/core/shearphoto.js` 或插件脚本必须跑）
 4. 跑与改动相关的冒烟/回归脚本（临时脚本放 `/tmp`，不要放进仓库）；本仓库暂无自动化测试目录，冒烟以 `npm run build` 全绿 + 手动页面验证为准
-5. 改核心/插件脚本后，`index.html` 里 `shearphoto_common/core/shearphoto.js?v=...` 的 `?v=` 版本号需手动更新（CSS/JS 用同一版本号）
+5. 改核心/插件脚本后，执行 `npm run build:static` 更新原生 HTML 静态产物，并同步 `index.html` 里 `shearphoto_common/static/js/shearphoto.js?v=...` 的 `?v=` 版本号（CSS/JS 用同一版本号）
 
 **每次交付前最后默念**：真值表方向 → 废条件 → 默认参数不二次兜底 → 闭包 ≤2 层不拖大对象 → DOM/style 二次复用必缓存 → 类型校验用项目 helper（缺则按 jQuery 语义补）→ 多处逻辑必抽共用方法 → 资源清理 → MD 只读写 → 不写基线 → 验证全绿 → 回复简短省 token。

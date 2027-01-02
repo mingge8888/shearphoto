@@ -2,7 +2,7 @@
  * shearphoto 3.0 商品主图放大镜 Demo（React 组件示例）
  * 界面与根目录 magnifier.html 保持一致，核心能力通过 <Shearphoto> 组件调用
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Shearphoto from "shearphoto/react";
 import avatarUrl from "@img/avatar.png";
 
@@ -10,7 +10,7 @@ import avatarUrl from "@img/avatar.png";
    1. 换图片：改 GALLERY_IMAGES
    2. 改参数：改 buildOptions() 返回的配置
    3. 看调用：buildOptions() 的 loadImgEve / afterLoad / magnifierHoverIn / magnifierHoverOut，以及 onReady/onError、下方 syncStage() / setZoom() / switchImage()
-      （组件 ref 的 load(url) 对应核心 sp.run(url)，preview()/setScope() 与核心同名）
+      （通过组件 ref 调用 load() / setScope() / preview()，不直接操作核心 DOM）
    4. 其余是演示页面的交互与响应式避让，可按自己的页面删改
 */
 
@@ -29,16 +29,16 @@ const GALLERY_IMAGES = [
 const ART_URL = GALLERY_IMAGES[0];
 
 export default function MagnifierView() {
-	/* 2. 插件参数配置（重点：二次开发主要改这里） */
+	/* 2. 组件参数配置（重点：二次开发主要改这里） */
 
-	// 组件初始化参数：传给 <Shearphoto options={options}>，内部会转给核心 sp.init()
+	// 组件初始化参数：通过 <Shearphoto options={options}> 传入
 	function buildOptions(initial) {
 		return {
 			/* 核心参数：模式、主图、截区尺寸与比例 */
 			mode: "magnifier", // 商品放大镜模式：悬停跟随，禁用保存、拉伸和双指缩放
 			autoLoadImg: ART_URL, // 初始化时直接载入第一张主图
 			isTouch: false, // 是否启用触摸操作；false 关闭所有触摸/手势事件（鼠标悬停保留，移动端页面可正常滚动）
-			preview: false, // 关闭插件内置右侧预览，改用外部 preview()
+			preview: false, // 关闭组件内置右侧预览，改用组件 preview()
 			scopeWidth: initial.width, // 截区初始宽高；容器变化时由 setScope() 同步
 			scopeHeight: initial.height,
 			mobileScopeWidth: initial.width, // 移动端也先使用同一初始尺寸
@@ -73,16 +73,18 @@ export default function MagnifierView() {
 			afterLoad: onAfterLoad,
 			/* 放大镜进入/离开主图（回调参数 event, instance）：Demo 只负责显示/隐藏外部预览 */
 			magnifierHoverIn: function () {
+				state.hoverActive = true;
 				if (state.imageReady) setZoom(true);
 			},
 			magnifierHoverOut: function () {
+				state.hoverActive = false;
 				setZoom(false);
 			},
 			fail: showLoadError
 		};
 	}
 
-	// sp.preview() 的外部预览配置：挂进 #zoom-popup，从原图取细节
+	// 组件 preview() 的外部预览配置：挂进 #zoom-popup，从原图取细节
 	function createPreviewOptions() {
 		return {
 			container: zoomPopupRef.current,
@@ -93,7 +95,7 @@ export default function MagnifierView() {
 	}
 
 	/* 3. 页面元素与运行状态 */
-	const spRef = useRef(null);                 // <Shearphoto> 组件引用：load()=核心 run()，preview()/setScope() 同名转发
+	const spRef = useRef(null);                 // <Shearphoto> 组件引用：用 load()/setScope()/preview() 等组件方法操作
 	const stageInnerRef = useRef(null);         // 截区外层，用来计算可用宽度
 	const magnifierHostRef = useRef(null);      // 插件挂载容器
 	const zoomPopupRef = useRef(null);          // 外部放大预览容器
@@ -113,15 +115,36 @@ export default function MagnifierView() {
 			zoomTop: -1,
 			scopeWidth: 0,             // 最近一次同步给核心的截区尺寸
 			scopeHeight: 0,
-			zoomOptions: null,         // sp.preview() 的外部预览配置
-			scopeEl: null,             // 核心截图区
-			moveBoxEl: null            // 核心截框节点，避免重复 querySelector
+			zoomOptions: null,         // 组件 preview() 的外部预览配置
+			hoverActive: false         // 放大镜是否悬停主图（由组件回调维护）
 		};
 	}
 	const state = stateRef.current;
 	const [options, setOptions] = useState(null); // 组件参数，挂载时赋值
 	const [badgeVisible, setBadgeVisible] = useState(false); // 首图加载后显示右上角徽章
 	const [loadError, setLoadError] = useState(""); // 图片加载失败提示
+
+	/* 传给组件的回调保持稳定，父组件状态变化时不触发 <Shearphoto> 无意义重渲染 */
+	const hideZoomPopup = useCallback(function () {
+		state.previewReady = false;
+		state.zoomActive = false;
+		const zoom = zoomPopupRef.current;
+		if (!zoom) return;
+		zoom.classList.remove("is-ready");
+		zoom.setAttribute("aria-hidden", "true");
+	}, []);
+	const onPluginReady = useCallback(function () {
+		/*每次 ready 对应新组件实例：旧外部预览已随旧实例销毁，重置后由 afterLoad 重新创建*/
+		state.hoverActive = false;
+		hideZoomPopup();
+	}, [hideZoomPopup]);
+	const showLoadError = useCallback(function (error) {
+		const detail = typeof error === "string" ? error : error && error.message ? error.message : "请检查图片地址";
+		state.imageReady = false;
+		state.hoverActive = false;
+		hideZoomPopup();
+		setLoadError("商品主图加载失败：" + detail);
+	}, [hideZoomPopup]);
 
 	/* 4. 几何工具（读取图片真实宽高与截区尺寸） */
 
@@ -150,16 +173,15 @@ export default function MagnifierView() {
 			state.scopeHeight = size.height;
 			api.setScope(size.width, size.height);
 		}
-		const boxVisible = !!(state.moveBoxEl && state.moveBoxEl.style.visibility === "visible");
 		if (!state.previewReady) {
 			// 把外部预览挂到 #zoom-popup；返回 true 表示创建成功
 			if (!api.preview(state.zoomOptions)) return;
 			state.previewReady = true;
 			if (zoomPopupRef.current) zoomPopupRef.current.classList.add("is-ready");
-			if (!boxVisible) api.preview("hide");
+			if (!state.hoverActive) api.preview("hide");
 		}
-		if (boxVisible !== state.zoomActive) {
-			setZoom(boxVisible);
+		if (state.hoverActive !== state.zoomActive) {
+			setZoom(state.hoverActive);
 			return;
 		}
 		if (!state.zoomActive) return;
@@ -178,43 +200,18 @@ export default function MagnifierView() {
 		api.preview(active ? "show" : "hide");
 	}
 
-	function hideZoomPopup() {
-		state.previewReady = false;
-		state.zoomActive = false;
-		const zoom = zoomPopupRef.current;
-		if (!zoom) return;
-		zoom.classList.remove("is-ready");
-		zoom.setAttribute("aria-hidden", "true");
-	}
-
-	function onPluginReady() {
-		/*每次 ready 对应新核心实例：旧外部预览已随旧实例销毁，重置后由 afterLoad 重新创建*/
-		hideZoomPopup();
-		const host = magnifierHostRef.current;
-		state.scopeEl = host ? host.querySelector(".shearphoto-scope") : null;
-		state.moveBoxEl = state.scopeEl ? state.scopeEl.querySelector(".shearphoto-movebox") : null;
-	}
-
 	function onAfterLoad() {
 		state.imageReady = true;
 		setBadgeVisible(true);
 		syncStage();
 	}
 
-	function showLoadError(error) {
-		const detail = typeof error === "string" ? error : error && error.message ? error.message : "请检查图片地址";
-		state.imageReady = false;
-		hideZoomPopup();
-		state.scopeEl = null;
-		state.moveBoxEl = null;
-		setLoadError("商品主图加载失败：" + detail);
-	}
-
-	// 切换图片：先隐藏预览，再调用 api.load(url)（对应核心 sp.run）载入新图
+	// 切换图片：先隐藏预览，再调用组件 ref 的 load(url) 载入新图
 	function switchImage(step) {
 		const api = spRef.current;
 		if (!api) return;
 		state.currentImage = (state.currentImage + step + GALLERY_IMAGES.length) % GALLERY_IMAGES.length;
+		state.hoverActive = false;
 		setZoom(false);
 		state.imageReady = false;
 		api.load(GALLERY_IMAGES[state.currentImage]);
@@ -225,8 +222,9 @@ export default function MagnifierView() {
 	// 手机端预览在主图上下择优显示；PC 端位置由 CSS 控制
 	function positionZoom() {
 		const zoom = zoomPopupRef.current;
-		if (window.innerWidth > 760 || !zoom || !state.scopeEl) return;
-		const rect = state.scopeEl.getBoundingClientRect();
+		const host = magnifierHostRef.current;
+		if (window.innerWidth > 760 || !zoom || !host) return;
+		const rect = host.getBoundingClientRect();
 		if (rect.bottom <= 0 || rect.top >= window.innerHeight || !rect.width || !rect.height) {
 			zoom.classList.add("is-mobile-empty");
 			return;
@@ -271,11 +269,11 @@ export default function MagnifierView() {
 
 	useEffect(function () {
 		state.zoomOptions = createPreviewOptions();
-		/*热更新会清理并重跑 effect 而保留组件状态与 DOM：按已连接的截区重新同步预览状态*/
-		if (state.scopeEl && state.scopeEl.isConnected && state.imageReady) syncStage();
+		/*热更新会清理并重跑 effect 而保留组件状态与 DOM：按已连接的挂载容器重新同步预览状态*/
+		if (spRef.current && magnifierHostRef.current && magnifierHostRef.current.isConnected && state.imageReady) syncStage();
 		window.addEventListener("resize", onWindowResize);
 		window.addEventListener("scroll", onWindowScroll, { passive: true });
-		// 插件通过 autoLoadImg 自行载图，首图尺寸由 loadImgEve 回调读取，这里直接生成参数挂载
+		// 组件通过 autoLoadImg 自行载图，首图尺寸由 loadImgEve 回调读取，这里直接生成参数挂载
 		setOptions(buildOptions(readStageSize()));
 
 		return function () {
